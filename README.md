@@ -4,7 +4,7 @@ A Roman city-builder in isometric pixel art. Draw a street, feed a town, and ans
 
 ![A town at harvest time](web/media/june.webp)
 
-- **Play:** the page is on its way. Until then you [build the game](#build-it) in a minute.
+- **Play:** [senate-seven.vercel.app](https://senate-seven.vercel.app/senate), with a mouse and a large screen.
 - **What is in it:** [five episodes, thirteen scenarios and four places for a free town](docs/version-1.md)
 - **Add something:** [CONTRIBUTING.md](CONTRIBUTING.md). A story is one text file, so that is the easiest way in.
 
