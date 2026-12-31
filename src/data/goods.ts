@@ -126,6 +126,8 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
   // What waits for the barge, and what the barge brought: one barge full of each.
   winePress: { wine: 80 },
   olivePress: { oil: 80 },
+  // What her hunters bring waits in her yard for a cart.
+  diana: { pork: 20 },
   quay: { ...OLD_QUAY, beans: 80, pork: 80, wood: 80 },
 };
 

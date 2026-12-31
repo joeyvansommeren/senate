@@ -3,6 +3,7 @@
 
 import { RETURN } from '../data/episodes/four';
 import { familyOf } from '../data/families';
+import { isGod } from '../data/gods';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import {
   BUILDING_NAMES,
@@ -34,6 +35,7 @@ import {
   WINTER_CARD,
 } from '../data/text/cards';
 import { HOUSE_VOICES, HOUSE_WHO } from '../data/text/elite';
+import { STRANGER_CARD } from '../data/text/gods';
 import { PLATE } from '../data/text/plate';
 import { GROVE_TOOL } from '../data/text/vines';
 import { piecesOf } from '../sim/beautyLayout';
@@ -52,6 +54,7 @@ import {
   momentOfPiece,
   momentOfVehicle,
   momentsNow,
+  momentsOfCard,
   momentsOfPlot,
   VEHICLES,
   weatherCardAt,
@@ -131,7 +134,7 @@ function wordsOf(met: Met, turn: number): Words | undefined {
       if (b.kind === 'plot') return wordsOfPlot(b, turn);
       if (b.kind === 'elite') return wordsOfHouse(b, turn);
       const buttons: Words['buttons'] = b.beats.length ? ['round', 'panel'] : ['panel'];
-      const moments = momentsNow(town, momentOfBuilding(town, b));
+      const moments = momentsOfCard(town, b);
       const book = town.state.freePlay?.scenario;
       if (b.kind === 'fountain' && book?.id === RETURN && book.state === 'open')
         return told(tertiasFountain(book.answers), book.id, moments, {
@@ -203,7 +206,9 @@ function wordsOfPerson(id: number, turn: number): Words | undefined {
   const { town } = game;
   const w = walkerOf(id);
   if (!w) return undefined;
-  const { about, truth: known } = PEOPLE_CARDS[isPorter(town, w) ? 'porter' : w.job] ?? {};
+  const { about: usual, truth: known } = PEOPLE_CARDS[isPorter(town, w) ? 'porter' : w.job] ?? {};
+  const temple = town.bld(w.bld)?.kind;
+  const about = w.job === 'stranger' && isGod(temple) ? STRANGER_CARD[temple] : usual;
   // All who go on a round share one card, and its fact is about the night watch.
   const isOther = w.job === 'round' && town.bld(w.bld)?.kind !== 'watch';
   const truth = isOther ? undefined : known;

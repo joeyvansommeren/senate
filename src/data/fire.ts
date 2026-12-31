@@ -1,6 +1,7 @@
 // The rules of fire in free play, as numbers. Heat goes from 0 to 100 and follows only from what stands where.
 import type { Kind } from '../sim/types';
 import { BUILDINGS } from './buildings';
+import { GOD_IDS } from './gods';
 
 export const FIRE = {
   /** The first two years of a town are safe. */
@@ -53,6 +54,7 @@ const NEVER_BURN: Kind[] = [
     'mint',
     'goldWasher',
   ] as const),
+  ...GOD_IDS,
   ...(['claypit', 'quarry', 'farm', 'farmhouse', 'pump', 'beans', 'landing', 'quay'] as const),
 ];
 export const canBurn = (kind: Kind) => !NEVER_BURN.includes(kind);

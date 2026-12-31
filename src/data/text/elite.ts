@@ -149,7 +149,7 @@ export const ELITE_WORDS = {
     baths: `Warm baths within ${ELITE.near} steps`,
     pipe: `A pipe with ${ELITE.pipe.water} water`,
     show: 'A show in a theatre with benches',
-    temple: 'A temple with a roof',
+    temple: 'A temple with a roof, for any god',
   } as Record<Exclude<EliteNeed, 'food' | 'kinds' | EliteWare>, string>,
   food: (units: number) => `${units} food a month`,
   kinds: (n: number) => `${n} kinds of food`,

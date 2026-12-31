@@ -16,6 +16,7 @@ import {
   SPOIL_NAMES,
 } from '../data/text';
 import { FAVOUR_WORDS } from '../data/text/favours';
+import { GOD_BEAUTY } from '../data/text/gods';
 import { PLATE } from '../data/text/plate';
 import { beautyAt, beautyDetails, beautyOf, beautyWord, bestView, conditionOf } from '../sim/beauty';
 import { isWaiting } from '../sim/beautyCare';
@@ -40,6 +41,7 @@ function reasons(t: Town, tile: number) {
   if (!now) return null;
   const has = [
     ...FAMILIES.filter((name) => now.families[name]).map((name) => FAMILY_NAMES[name]),
+    ...(now.gods ? [GOD_BEAUTY] : []),
     ...(['water', 'trees', 'high'] as const).filter((gift) => now[gift]).map((gift) => LAND_GIFTS[gift]),
   ];
   const spoils = now.spoils.map((kind) => SPOIL_NAMES[kind]);

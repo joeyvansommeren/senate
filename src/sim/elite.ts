@@ -12,6 +12,7 @@ import {
   type EliteWare,
   WARES,
 } from '../data/elite';
+import { GOD_IDS } from '../data/gods';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import { ELITE_WORDS } from '../data/text/elite';
 import { reachOfShow } from '../data/theatre';
@@ -32,7 +33,7 @@ import { addNotice } from './story/wall';
 import { theatreOf } from './theatre';
 import type { Town } from './town';
 import type { Bld, EliteHouse, Kind } from './types';
-import { templeStage, templeStageCalled, waterSupply } from './works';
+import { hasTempleRoof, waterSupply } from './works';
 
 // ---------- all houses of the town ----------
 export const elitesOf = (t: Town) => t.listOf('elite', ['elite']);
@@ -94,6 +95,12 @@ function hasPipe(t: Town, b: Bld) {
 }
 
 // ---------- what a level asks ----------
+/** Who gives it. The first one is the tool that the panel offers. Each god has an altar and a roof as good as those of Ceres. */
+export const ELITE_GIVERS: Record<'water' | 'shrine' | 'baths', Kind[]> = {
+  water: ['fountain', 'well'],
+  shrine: ['shrine', 'temple', ...GOD_IDS],
+  baths: ['baths', 'largeBaths'],
+};
 /** Everything that a house of this level asks, the first thing first. A Fine place is Pleasant too, so only the last word counts. */
 export function asksOf(level: number): EliteNeed[] {
   const defs = ELITE_LEVELS.slice(1, level + 1);
@@ -159,7 +166,7 @@ export function hasHouseNeed(t: Town, b: Bld, need: EliteNeed, level: number): b
     case 'gate':
       return isJoined(t, [t.map.gate], doorsOf(t, b));
     case 'water':
-      return isNear(t, b, ['fountain', 'well'], (o) => isOpen(o) && isWet(t, o));
+      return isNear(t, b, ELITE_GIVERS.water, (o) => isOpen(o) && isWet(t, o));
     case 'pleasant':
     case 'fine':
     case 'splendid':
@@ -169,17 +176,17 @@ export function hasHouseNeed(t: Town, b: Bld, need: EliteNeed, level: number): b
     case 'air':
       return !smokeNear(t, b);
     case 'shrine':
-      return isNear(t, b, ['shrine', 'temple'], isOpen);
+      return isNear(t, b, ELITE_GIVERS.shrine, isOpen);
     case 'clients':
       return clientsOf(t, b) >= ELITE.clients;
     case 'baths':
-      return isNear(t, b, ['baths', 'largeBaths'], (o) => isOpen(o) && isWet(t, o) && !isCold(t, o));
+      return isNear(t, b, ELITE_GIVERS.baths, (o) => isOpen(o) && isWet(t, o) && !isCold(t, o));
     case 'pipe':
       return hasPipe(t, b);
     case 'show':
       return sawShow(t, b);
     case 'temple':
-      return templeStage(t) >= templeStageCalled('roof');
+      return t.state.blds.some(hasTempleRoof);
     case 'food':
       return isEmpty ? foodMonths(t) >= ELITE.foodFirst : isFed(t, b);
     case 'kinds':

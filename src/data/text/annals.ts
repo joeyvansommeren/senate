@@ -5,6 +5,7 @@
 import type { AnnalYear } from '../../sim/types';
 import type { AnnalLine } from '../annals';
 import { number, plural } from './format';
+import { GOD_YEARS } from './godVoices';
 
 /** The words of a line. Those about Rome belong to a year: see ROME_LINES. */
 export const ANNAL_WORDS: Record<Exclude<AnnalLine, 'rome'>, string> = {
@@ -69,6 +70,7 @@ export const ANNAL_WORDS: Record<Exclude<AnnalLine, 'rome'>, string> = {
   bridge: 'We built a bridge. On the first evening all of us stood on it and looked at the water from above.',
   first: 'A street and a first winter. If you look at it kindly, it is a town.',
   temple: 'The temple is open. People go in, look up, and come out a little quieter.',
+  ...GOD_YEARS,
   fiveHundred: 'Five hundred people. I can still name the first ten. Give me a moment.',
   grew: 'So many new neighbours this year that I ran out of red paint, and then of white.',
   baths: 'We have baths now. Half of the business of this town is done without clothes.',
@@ -185,6 +187,10 @@ export const STAGE_PLACES: Record<string, string> = {
   walls: 'the walls of the temple',
   roof: 'the roof of the temple',
   opening: 'the paint of the temple',
+  godAltar: 'the altar of a new temple',
+  godWalls: 'the walls of a new temple',
+  godRoof: 'the roof of a new temple',
+  godOpening: 'the last work on a new temple',
   spring: 'the basin at the spring',
   highChannel: 'the new channel',
   waterBridge: 'the arches of the aqueduct',

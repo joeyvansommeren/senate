@@ -1,6 +1,7 @@
 // The panel about a great work: its stages as a row, what the next stage takes, and what is there.
 import type { FirstPipe } from '../data/bigTown';
 import { BUILDINGS, SITE_TICKS } from '../data/buildings';
+import { isGod, isTemple } from '../data/gods';
 import { ALL_GOODS, LOAD } from '../data/goods';
 import { CREDIT } from '../data/rules';
 import {
@@ -19,9 +20,11 @@ import {
   STAGES,
   WORK,
 } from '../data/text';
+import { POWER_LINES } from '../data/text/gods';
 import type { StageDef } from '../data/works';
 import { MONTH } from '../data/year';
 import { firstPipeSaves, pierOffers, waterAt } from '../sim/aqueduct';
+import { likesPlace } from '../sim/gods';
 import { doorsOf } from '../sim/ground';
 import { withinReach } from '../sim/places';
 import { hasRock } from '../sim/quarryPlan';
@@ -29,12 +32,14 @@ import { countWorkers, filledJobs } from '../sim/staff';
 import type { Bld, Work } from '../sim/types';
 import { isWorkOpen, stagesOf } from '../sim/works';
 import { pictureOfAqueduct } from '../view/aqueducts';
-import { pictureOf } from '../view/art';
+import { pictureOf, pictureOfAll } from '../view/art';
+import { godLayers } from '../view/gods';
 import { pictureOfHall } from '../view/halls';
-import { spriteName } from '../view/pictures';
+import { sideOf, spriteName } from '../view/pictures';
 import { ask } from './ask';
 import { asText, html, onAction } from './dom';
 import { commands, game } from './game';
+import { godHtml } from './gods';
 import { mark, svg } from './icons';
 import { handsHtml, lateHtml, monthsLeft } from './workHands';
 import { cartsHtml, hallShop, pauseButton, progress, stateLine } from './workplace';
@@ -75,6 +80,7 @@ export function workHtml(b: Bld) {
       answerRow(b),
       isHall && hallShop(b),
       isHall && pauseButton(b),
+      godHtml(b),
       work.name && `<p class="beam">${WORK.painted[work.name] ?? asText(work.name)}</p>`,
     );
   // Another stage than the next one: what it looks like, and what it gives.
@@ -82,11 +88,11 @@ export function workHtml(b: Bld) {
     return html(
       head,
       `<figure data-key="${stage.id}">${stagePicture(b, shown, 1)}</figure>`,
-      `<div class="stage"><h2>${STAGES[stage.id].name}</h2><p>${STAGES[stage.id].gives}</p></div>`,
+      `<div class="stage"><h2>${STAGES[stage.id].name}</h2><p>${givesOf(b, stage)}</p></div>`,
     );
   return html(
     head,
-    `<div class="stage now"><h2>${STAGES[stage.id].name}</h2><p>${STAGES[stage.id].gives}</p>${stagePicture(b, shown, SMALL)}</div>`,
+    `<div class="stage now"><h2>${STAGES[stage.id].name}</h2><p>${givesOf(b, stage)}</p>${stagePicture(b, shown, SMALL)}</div>`,
     work.running && stateLine(b, WORK.works),
     work.running && progress(1 - work.ticksLeft / (stage.months * MONTH)),
     // The question comes first: in a low window it would lie below the edge.
@@ -100,7 +106,13 @@ export function workHtml(b: Bld) {
     cartsHtml(b),
     work.running ? pauseButton(b) : startButton(b, stage),
     isHall && hallShop(b),
+    godHtml(b),
   );
+}
+/** What the town gets. A roof for a god gives what his own power is, as whole as it would be here today. */
+function givesOf(b: Bld, { id }: StageDef) {
+  if (id !== 'godRoof' || !isGod(b.kind)) return STAGES[id].gives;
+  return POWER_LINES[b.kind](likesPlace(game.town, b.kind, b) ? 1 : 0.5);
 }
 // ---------- the large works ----------
 /** What an aqueduct brings now, and after the next stage. */
@@ -189,15 +201,27 @@ function stageMark(i: number, name: string, work: Work, isShown: boolean) {
 /** The small picture beside the next stage. */
 const SMALL = 0.4;
 const pictureOfStage = (name: string) => pictureOfHall(name) ?? pictureOf(name);
+/** A temple of the eight is laid from parts. */
+function pictureOfGod(b: Bld) {
+  const name = spriteName(game.view, game.town, b);
+  const side = sideOf(game.view, game.town, b);
+  const parts = [name, ...godLayers(game.town, b).map((layer) => `${layer}_${side}`)];
+  return pictureOfAll(
+    parts.join(),
+    parts.map((part) => ({ name: part, at: [0, 0] })),
+  );
+}
 /** The building as it stands when this stage is finished, seen from the same side as on the map. */
 export function stagePicture(b: Bld, i: number, scale: number) {
   const work = { ...b.work!, done: i + 1, running: false };
   const { url, width, height } =
     b.kind === 'aqueduct'
       ? pictureOfAqueduct(i)
-      : pictureOfStage(spriteName(game.view, game.town, { ...b, site: 0, work }));
+      : isGod(b.kind)
+        ? pictureOfGod({ ...b, site: 0, work })
+        : pictureOfStage(spriteName(game.view, game.town, { ...b, site: 0, work }));
   // A picture of the conduit is small already.
-  const wanted = b.kind === 'temple' ? scale : Math.min(1, scale * 2);
+  const wanted = isTemple(b.kind) ? scale : Math.min(1, scale * 2);
   // The hall is wider than the panel.
   const size = Math.min(wanted, (scale < 1 ? 120 : 268) / width);
   return `<img src="${url}" alt="" width="${Math.round(width * size)}" height="${Math.round(height * size)}">`;

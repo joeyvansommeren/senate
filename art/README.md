@@ -3,7 +3,7 @@
 `art/make.sh` draws everything and packs it on the sheets in `art/out`. With names it draws only those: `art/make.sh kiln sheep_walk`.
 
 - `unpack.py` fills the work folder from the present sheets, in seconds. Then a named draw is enough and all other pictures stay the same: `python3 art/unpack.py && art/make.sh kiln`. Use it after a merge.
-- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, elite, elite_life` hold the models. `models.py` is their table.
+- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, gods, elite, elite_life` hold the models. `models.py` is their table.
 - `people, work, animals, boats` hold the figures. `elite_people` holds the rich houses, their staff and the priests. `figures.py` is their table. `sizes.py` says how large they are.
 - `ground.py` draws kerbs, smoke and fish. The ground itself, cliffs, walls and mountains have no pictures: the page works them out (`src/view/groundPatches.ts`, `groundNoise.ts`, `height.ts`, `rocks.ts`, `relief.ts`). `reduce.py` makes pixels, `pack.py` the sheets, `sheet.py` a page to judge.
 
@@ -32,7 +32,7 @@ Run `python3 art/detail_views.py` to list the workshop, nature and public jobs o
 | --- | ---: | --- |
 | [Works](works_views.py) | 124 | Market sections and shadows, landing, quay, watchtowers, yard, fires, wood, clay and stone piles |
 | [Nature](nature_finish.py) | 67 | Olive bench, garden trough and its water |
-| [Public](public_views.py) | 110 | Gate piers and arch, pool edges and corners, plus the raft figure |
+| [Public](public_views.py) | 138 | The temples of [gods.py](gods.py) with their shared sites, altars and feast layers, gate piers and arch, pool edges and corners, plus the raft figure |
 
 [detail_views.py](detail_views.py) builds the same shape for the picture, the [sunlight check](detail_light.py) and [snow](roofs.py). Use [detail_street.py](detail_street.py) for tiles, gutters and weathered plaster, [detail_fittings.py](detail_fittings.py) for chipped stone, joints and fittings, and [detail_finish.py](detail_finish.py) for palette and exposure. Keep each material rule with its owner.
 
@@ -528,6 +528,21 @@ Add a function and a row in `MODELS` or `FIGURES`. `people.put(m, figure, x, y, 
   Let the hair edge form the brow. Allow one eye pixel between lit pixels and one lit nose pixel on the outline.
   Keep beards below the face. Leave rear views unmarked. Check all four sides at 1× and 5×.
   Run `python3 art/check_faces.py RENDERS art/out` with the full cast after packing.
+
+## The temples of the gods
+
+[gods.py](gods.py) draws eight temples from few pictures. Lay them on each other with the same anchor and side:
+
+| Stage | Pictures, from below |
+| --- | --- |
+| 1 | `godsite<size>_1`, `godaltar_<name>_1` |
+| 2 | `god_<name>_2` for Diana, Hercules and Vulcan. For the others `godsite<size>_2`, `godaltar_<name>_1` |
+| 3, 4 | `god_<name>_3`, `god_<name>_4` |
+| Feast day | `god_<name>_4`, `godfeast_<name>_1` |
+
+A site looks the same from opposite sides, so it has only sides 0 and 1. The altar has all four. The feast has no shade.
+
+`god_points.py` writes `src/view/godPoints.json`: where smoke rises and where fires and lamps burn. Run it after a change of a temple.
 
 ## The houses of the rich families
 

@@ -9,9 +9,11 @@ import { note } from './coins';
 import { grainReceived, winterFor } from './contracts';
 import { isOnRaft, streetStillOpen } from './crossingTraffic';
 import { bargeDocks, isRoadShut, spareTown } from './events';
+import { quayDues } from './gods';
 import { add, countMade, countUsed } from './goods';
 import { doorsOf, pathBetween } from './ground';
-import { bargeSails } from './harbour';
+import { bargeSails, sailsForPortunus } from './harbour';
+import { markUsed } from './offerings';
 import { send, setOff } from './people';
 import { giveBack, nearest, placesFor, storeWithRoom } from './places';
 import { forgetPromises } from './promises';
@@ -31,6 +33,7 @@ import {
   mayLeaveForOrder,
   openYear,
   paidUnits,
+  priceNow,
   priceOf,
   priceWith,
   underOrder,
@@ -58,6 +61,7 @@ function partnerComes(t: Town, partner: Partner) {
   const quay = PARTNER_DEFS[partner].hasBarge && bargeSails(t) ? quayOfBarge(t) : undefined;
   // The road is closed: no new cart. Who is in the town already goes home.
   if (!quay && (t.rules.partners[partner].onlyBoat || isRoadShut(t, partner))) return;
+  if (quay && sailsForPortunus(t)) markUsed(t, 'portunus');
   const trip: TradeTrip = { partner, year: today(t).year, stops: [], load: {} };
   const start = quay ? [...wayToEdge(t, quay)!].reverse() : [t.map.gate];
   // The trip is on the map before it is planned, so that each stop is a promise for the next one.
@@ -157,6 +161,7 @@ function planSelling(t: Town, trip: TradeTrip, quay?: Bld) {
       if (!place) break;
       const some = Math.min(units, availableAt(t, place, good));
       addStop(t, trip, { place: place.id, good, units: some, way: 'out', ...(forOrder && { forOrder }) });
+      if (!forOrder) markUsed(t, 'mercury');
       units -= some;
       free -= exportSpace(good, some);
     }
@@ -254,10 +259,22 @@ function trade(t: Town, trip: TradeTrip, stop: TradeStop, place: Bld) {
     trip.from = [...new Set([...(trip.from ?? []), place.id])];
     if (stop.forOrder) trip.ordered = { good, units: (trip.ordered?.units ?? 0) + some };
   }
+  // Portunus asks each boat for something, whichever way the load goes.
+  const dues = place.kind === 'quay' ? (some * quayDues(t)) / LOAD : 0;
+  t.state.money += dues;
+  note(t, 'sold', dues);
   trip.stops = trip.stops.filter((one) => one !== stop);
   countStop(t, trip, stop, some - units);
   forgetPromises(t);
 }
+
+/** Coins for a load on its way out. The part for the order of the year has its price in writing. */
+export const coinsForLoad = (t: Town, { load, ordered }: TradeTrip) =>
+  (Object.entries(load) as [Good, number][]).reduce((sum, [good, units]) => {
+    const [usual, now] = [priceOf(t, good, 'sell'), priceNow(t, good, 'sell')];
+    const written = ordered?.good === good && now !== usual ? Math.min(units, ordered.units) : 0;
+    return sum + (written * usual + (units - written) * now) / LOAD;
+  }, 0);
 
 /** At the edge of the map he pays for what he took. */
 function payForLoad(t: Town, w: Walker) {
@@ -265,9 +282,8 @@ function payForLoad(t: Town, w: Walker) {
   const { trade } = t.state.freePlay!;
   const units = loadOf(load);
   if (units) trade.paid = paidUnits(t) + units;
-  let coins = 0;
+  const coins = coinsForLoad(t, w.trip!);
   for (const [good, units] of Object.entries(load) as [Good, number][]) {
-    coins += (units * priceOf(t, good, 'sell')) / LOAD;
     countUsed(t, good, units);
     countFoodSent(t, good, units);
     if (w.job === 'barge') countByBoat(t, good, units);

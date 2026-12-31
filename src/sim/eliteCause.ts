@@ -1,9 +1,10 @@
 // Why a rich house misses something: one sentence, and the one place or tool that helps. The panel shows only the first one.
-import { ELITE, ELITE_GIVERS, ELITE_LEVELS, type EliteNeed, type EliteWare, HOUSE_FOOD } from '../data/elite';
+import { ELITE, ELITE_LEVELS, type EliteNeed, type EliteWare, HOUSE_FOOD } from '../data/elite';
+import { isTemple } from '../data/gods';
 import { ELITE_WORDS } from '../data/text/elite';
 import { MONTH } from '../data/year';
 import { publicWater } from './beautyCare';
-import { clientsOf, type houseGoal, liveLevel, smokeNear, waterOfHouses } from './elite';
+import { clientsOf, ELITE_GIVERS, type houseGoal, liveLevel, smokeNear, waterOfHouses } from './elite';
 import { kindsEaten, wareInStores } from './eliteTable';
 import { foodMonths, waiting } from './goods';
 import { doorsOf, stepsAround, towerReaches } from './ground';
@@ -32,7 +33,7 @@ const words = ELITE_WORDS.cause;
 
 /** One that is near enough and does not work goes before a new one. */
 function nearGiver(t: Town, b: Bld, need: 'water' | 'shrine' | 'baths'): Omit<HouseCause, 'need'> {
-  const kinds = ELITE_GIVERS[need]!;
+  const kinds = ELITE_GIVERS[need];
   const near = stepsAround(t, doorsOf(t, b), ELITE.near);
   const place = t.state.blds.find(
     (o) => kinds.includes(o.kind) && (!o.work || o.work.done > 0) && doorsOf(t, o).some((d) => near.has(d)),
@@ -139,7 +140,10 @@ export function houseCause(t: Town, b: Bld, need: EliteNeed, level: number): Hou
       case 'show':
         return show(t);
       case 'temple': {
-        const temple = t.state.blds.find((o) => o.kind === 'temple');
+        // The one that is nearest to its roof.
+        const [temple] = t.state.blds
+          .filter((o) => isTemple(o.kind))
+          .sort((a, c) => (c.work?.done ?? 0) - (a.work?.done ?? 0));
         return temple ? { text: words.noRoof, show: temple.id } : { text: words.noTemple, tools: ['temple'] };
       }
       case 'food':

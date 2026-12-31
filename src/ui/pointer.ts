@@ -1,9 +1,11 @@
 // The mouse on the map: what a tool shows before you click, and what it does.
+
 import { box as boxLog } from '../blackbox/box';
 import type { BeautyTool } from '../data/beauty';
 import { PIECES } from '../data/beauty';
 import { FUEL, HALL } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
+import { isGod, ROOF } from '../data/gods';
 import { WATER } from '../data/irrigation';
 import { HERDS } from '../data/land';
 import { CLEAR_COST, ROUND_MAX_STEPS, STREET_COST } from '../data/rules';
@@ -23,6 +25,7 @@ import {
 } from '../data/text';
 import { FIELD_TOOL } from '../data/text/fields';
 import { DITCH_CARD, FIELD_WORDS, TROUGH_TIP } from '../data/text/fieldWater';
+import { GOD_PLACE } from '../data/text/gods';
 import { GROVE_TOOL } from '../data/text/vines';
 import { removePieceAt } from '../sim/beautyBuildings';
 import { border, pieceAt, piecesOf, pieceTiles } from '../sim/beautyLayout';
@@ -74,6 +77,7 @@ import {
   sizeSays,
   staysInHand,
 } from './gardens';
+import { godNotes } from './gods';
 import { goldNotes } from './goldPanel';
 import { buildPress, hasRoom, holdPress, isPressKind } from './groveTool';
 import { chooseAt, shortNote, showInfo } from './info';
@@ -325,6 +329,8 @@ function lookRemove(tile: number) {
     showTip(GROVE_TOOL.leaves(plantsOf(town, id).length), true);
   const grove = groveAt(town, tile);
   if (grove) showTip(GROVE_TOOL.age(grove.plant, yearsOf(town, tile)));
+  const temple = town.bld(id);
+  if (temple?.god && temple.work!.done >= ROOF) showTip(GOD_PLACE.removes, true);
   const goods = goodsLost(id);
   const question = goods && TIPS.willLose(goods) + (game.asksToRemove ? TIPS.clickAgain : '');
   const line = id ? undefined : crossingAt(town, tile)?.crossing;
@@ -588,6 +594,11 @@ function lookBuilding(kind: Kind, tile: number) {
     if (kind === 'largeBaths') notes.push(...bathNotes(homes));
     const safe = kind === 'fountain' ? savedByWater(x, y) : undefined;
     if (safe?.words) notes.push(safe.words);
+  }
+  if (isGod(kind)) {
+    // Why it is only half stands first, and then what that is worth here.
+    showTip(godNotes(kind, x, y));
+    return;
   }
   if (kind === 'elite') {
     const { homes, notes: says } = plotNotes(x, y);

@@ -1,9 +1,11 @@
 // Smoke, dust and the small landing of a new building. Everything is short and soft; nothing shakes.
 import { Graphics, Sprite } from 'pixi.js';
+import { type God, isGod } from '../data/gods';
 import { COLOURS, MOTION } from '../data/look';
 import type { Bld, Kind } from '../sim/types';
 import { show, sprite } from './art';
 import { type Point, TILE_X, TILE_Y } from './camera';
+import { smokeOfGod } from './gods';
 import { chance } from './life';
 import { reducedMotion } from './motion';
 import { setPlume } from './plume';
@@ -43,6 +45,11 @@ const CHIMNEYS: Partial<Record<Kind, Chimney>> = {
   baths: { x: -1.23, y: 1.14, up: 1.4, puffs: 6, scale: 0.73, steam: true },
 };
 
+/** The fire in the yard of Vulcan never goes out. The others burn a little incense, and nobody sees that from here. */
+function fireOf(god: God): Chimney | undefined {
+  const at = smokeOfGod(god);
+  return at && { ...at, puffs: 9, scale: 1.1, thick: 1 };
+}
 /** While snow lies, one home in so many shows that somebody sits by the fire. */
 const HOMES_THAT_SMOKE = 3;
 export const isHearthLit = (b: Bld) =>
@@ -76,7 +83,14 @@ export function drawSmoke(
   clock: number,
   high = 0,
 ) {
-  const chimney = b.kind === 'plot' ? hearthOf(high) : b.kind === 'elite' ? kitchenOf(b) : CHIMNEYS[b.kind];
+  const chimney =
+    b.kind === 'plot'
+      ? hearthOf(high)
+      : b.kind === 'elite'
+        ? kitchenOf(b)
+        : isGod(b.kind)
+          ? fireOf(b.kind)
+          : CHIMNEYS[b.kind];
   if (!chimney) return;
   let plume = v.smoke.get(b.id);
   if (!foot) {

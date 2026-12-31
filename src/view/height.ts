@@ -1,7 +1,9 @@
 // The shape of the ground, in pixels above level 0. The rules know only the level of each tile. Here that becomes land:
 // soft slopes and cliffs where nobody builds, straight walls beside paved streets and buildings, and streets that climb.
 // Everything is worked out on the map and not in the picture, so a hill is the same hill from all four sides.
+
 import type { PieceKind } from '../data/beauty';
+import { isTemple } from '../data/gods';
 import { tileHash } from '../data/hash';
 import { BUILDABLE, TERRAIN } from '../data/terrain';
 import { piecesOf, pieceTiles } from '../sim/beautyLayout';
@@ -143,7 +145,7 @@ export function findShape(
   }
   for (const b of t.state.blds) {
     if (SOFT_KINDS.includes(b.kind)) continue;
-    const own = b.kind === 'temple' || b.q > 1 ? HOLD.stone : HOLD.wall;
+    const own = isTemple(b.kind) || b.q > 1 ? HOLD.stone : HOLD.wall;
     for (const tile of tilesOf(t, b)) hold[tile] = own;
   }
   const theatre = theatreGrounds(t, planned);

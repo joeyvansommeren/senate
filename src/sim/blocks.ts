@@ -17,6 +17,7 @@ import { blockReach, type Reach } from './blockReach';
 import { crossingAt, streetStep } from './crossingLine';
 import { isField } from './fieldLand';
 import { canSow, sowFields } from './fields';
+import { godRefusal } from './gods';
 import {
   canPave,
   distancesFrom,
@@ -108,6 +109,8 @@ export function proposeBlock(t: Town, block: Block, at: number, turns = 0) {
       skip(name, wrongGround(t, tilesIn(t, x, y, BUILDINGS[kind].size)), tile, kind);
     else if (problem === 'trees')
       skip(name, PLACE_PROBLEMS.trees(FORESTER.trees, FORESTER.within), tile, kind);
+    else if (problem === 'godPlaces' || problem === 'godWants')
+      skip(name, godRefusal(t, { kind, x, y }, problem), tile, kind);
     else if (problem && problem !== 'money' && problem !== 'water')
       skip(name, PLACE_PROBLEMS[problem], tile, kind);
     else if (units > left) skip(name, PLACE_PROBLEMS.water(units, left), tile, kind);

@@ -38,6 +38,7 @@ import { forgetPromises } from './promises';
 import { stayForShow } from './shows';
 import { has } from './stores';
 import { helpMerchant, merchantArrives } from './story/merchant';
+import { strangerArrives } from './stranger';
 import { theatreOf } from './theatre';
 import type { Town } from './town';
 import { helpTrader, traderArrives } from './traders';
@@ -239,12 +240,15 @@ export function sendErrand(t: Town) {
 
 /** The first of August is the feast day of the open temple. */
 export function sendFeast(t: Town) {
-  if (templeStage(t) >= WORKS.temple.length && today(t).month === FEAST_MONTH) holdFeast(t);
+  if (templeStage(t) < WORKS.temple.length || today(t).month !== FEAST_MONTH) return;
+  holdFeast(t, t.state.blds.find((b) => b.kind === 'temple')!);
 }
-/** From each home somebody walks to the temple, stays a while, and goes back. It costs nothing. */
-export function holdFeast(t: Town) {
-  const temple = t.state.blds.find((b) => b.kind === 'temple')!;
-  const homes = t.state.blds.filter((b) => b.kind === 'plot' && b.live);
+/** From each home somebody walks to the temple, stays a while, and goes back. It costs nothing. With "part" only every
+ * so-many-th home is asked: the others go to another feast in these days. */
+export function holdFeast(t: Town, temple: Bld, part = { of: 1, at: 0 }) {
+  const homes = t.state.blds
+    .filter((b) => b.kind === 'plot' && b.live)
+    .filter((_, i) => i % part.of === part.at);
   homes.slice(0, ERRANDS_AT_MOST).forEach((home, i) => {
     const way = pathBetween(t, doorsOf(t, home), doorsOf(t, temple));
     // Not all at once: a door opens, and then the next one.
@@ -317,6 +321,7 @@ function arrive(t: Town, w: Walker): boolean {
   const goesOn =
     (w.trip && !traderArrives(t, w)) ||
     (w.job === 'merchant' && !w.trip && !merchantArrives(t, w)) ||
+    (w.job === 'stranger' && !strangerArrives(t, w)) ||
     (leavesStreet(w) && !arrivesFromLand(t, w)) ||
     ((w.job === 'cart' || w.job === 'hand') && w.carry && !cartArrives(t, w));
   if (goesOn) return false;

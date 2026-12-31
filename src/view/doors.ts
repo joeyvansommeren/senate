@@ -162,6 +162,7 @@ const CHARACTERS: Partial<Record<Kind, DoorSign>> = {
   farm: 'sheaves',
   beans: 'sheaves',
   temple: 'flowers',
+  venus: 'flowers',
   food: 'basket',
   goods: 'basket',
 };

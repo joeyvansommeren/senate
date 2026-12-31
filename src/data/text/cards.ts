@@ -7,6 +7,7 @@ import { CONTRACT } from '../contracts';
 import type { CrossingKind } from '../crossings';
 import { KNOT } from '../scenarios/knot';
 import { FLOOD, STORM } from '../weather';
+import { GOD_CARDS } from './godCards';
 import { KNOT_GATE } from './knot';
 
 /** When a line fits. "any" fits always. The others follow the states of buildings (view/states.ts), the seasons, and how the
@@ -194,6 +195,7 @@ export type CardThing =
   | 'cart';
 
 export const BUILDING_CARDS: Partial<Record<Kind, CardText>> = {
+  ...GOD_CARDS,
   plot: {
     about:
       'A family needs a street to the gate, water and a food seller at the door. Pin a named family to follow them in the annals.',
@@ -4673,6 +4675,10 @@ export const PEOPLE_CARDS: Partial<Record<Job | 'porter', CardText>> = {
     about:
       'A trader from another town. With a clear way to the quay, a barge can take twice as much as an ox cart.',
     truth: 'A painting found at Ostia shows workers loading the grain ship Isis Geminiana.',
+    says: {},
+  },
+  stranger: {
+    about: 'Nobody here knows this person. The road from the gate leads past some work and on to a temple.',
     says: {},
   },
 };

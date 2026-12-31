@@ -3,6 +3,8 @@
 // {people} how many live here, {good} what he carries, {place} a well or a fountain, {partner} a town that trades with us,
 // {month} its name, {district} the name that the player gave to this part of the town. The rules: dry, warm, true for this town now, and no joke that is only funny once. Who is not free
 // has a name and a wish, as anybody else. A list of all lines for the reader is in docs/plan/voices.md.
+import { GOD_VOICES } from './godVoices';
+
 export const VOICES = {
   // ---------- at the door ----------
   sellsBread: [
@@ -782,6 +784,7 @@ export const VOICES = {
     'Pick up the child. Slowly.',
     'I count the doors that he passes.',
   ],
+  ...GOD_VOICES,
 } as const satisfies Record<string, readonly string[]>;
 export type Voice = keyof typeof VOICES;
 

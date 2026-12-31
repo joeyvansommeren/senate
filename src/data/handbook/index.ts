@@ -1,7 +1,9 @@
 import { FREE_PLAY_TOOLS } from '../../sim/story/tools';
+import { GOD_IDS } from '../gods';
 import { MODES } from '../modes';
 import { buildings } from './buildings';
 import { events, scenarios } from './events';
+import { gods } from './gods';
 import { growth } from './growth';
 import { guides } from './guides';
 import type { Page, Rules } from './page';
@@ -50,6 +52,9 @@ const scopes: [string, string[]][] = [
     'Free play',
     [
       'Town ranks',
+      'gods',
+      'p-stranger',
+      ...GOD_IDS.map((god) => `b-${god}`),
       'council',
       'favours',
       'shows',
@@ -113,6 +118,7 @@ export function handbook(r: Rules = MODES.freePlay): Page[] {
     ...growth(r),
     ...guides(r),
     ...quarry(r),
+    ...gods(r),
     ...buildings(r),
     ...people(r),
     ...town(r),

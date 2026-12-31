@@ -83,6 +83,8 @@ function sizeOf(name: string) {
   if (kind === 'site') return Number(floors);
   if (kind.startsWith('home') || kind === 'arrive') return 2;
   if (kind.startsWith('temple')) return 4;
+  if (/^god(altar|feast)?$/.test(kind)) return BUILDINGS[floors as Kind]?.size ?? 1;
+  if (/^godsite\d/.test(kind)) return Number(kind[7]);
   return BUILDINGS[kind as Kind]?.size ?? 1;
 }
 

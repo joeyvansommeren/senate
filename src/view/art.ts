@@ -3,6 +3,7 @@ import { ImageSource, Rectangle, Sprite, Texture, type WebGLRenderer } from 'pix
 import themes from '../../art/out/sheets.json';
 import table from '../../art/out/sprites.json';
 import '../boot/pageParts';
+import { isGod } from '../data/gods';
 import { eventOf } from '../sim/events';
 import { hasPits } from '../sim/pitLand';
 import type { Town } from '../sim/town';
@@ -46,6 +47,7 @@ type Theme =
   | 'gold'
   | 'patron'
   | 'elite'
+  | 'gods'
   | 'water'
   | 'theatre'
   | 'stone'
@@ -150,6 +152,8 @@ export async function loadArtOf(t: Town) {
     wanted.push('patron');
   // Its first rich plot calls for them itself: the houses, and the people at their doors.
   if (state.blds.some(({ kind }) => kind === 'elite')) wanted.push('elite');
+  // Its first temple for one of the eight calls for these: most towns have none for years.
+  if (state.blds.some(({ kind }) => isGod(kind))) wanted.push('gods');
   // The card gives the others back. If one comes into sight all the same, it goes there again.
   for (const [i, theme] of themes.entries())
     if (!wanted.includes(theme as Theme) && sheetAt(i).isReady) sheetAt(i).source.unload();

@@ -29,6 +29,7 @@ import { $, asText, html, onAction, paint, setHidden } from './dom';
 import { cropsHtml, dropBrush, hasFieldTool, takeNextCrop } from './fieldTool';
 import { commands, dropDrag, game, type Tool } from './game';
 import { formOf, isDesign, isPiece, nextForm, setForm, toolOfPiece } from './gardens';
+import { godRow, godsPageHtml, goToTemple, hasGodsPage, isGodTool, templesRow } from './gods';
 import { ALL_OPEN, findTools, type GroupName, groupOf, groupsWith, type ToolName } from './groups';
 import { helpButton, toolTopic } from './handbook/topics';
 import { svg } from './icons';
@@ -78,6 +79,7 @@ const costOf = (tool: ToolName) =>
         : 0;
 /** "extra" stands on the button too. */
 function toolRow(tool: ToolName, extra = '') {
+  if (isGodTool(tool)) return godRow(tool, extra);
   const cost = costOf(tool);
   const key = TOOL_KEYS[tool];
   return html(
@@ -103,6 +105,8 @@ let drawer: GroupName | 'find' | null = null;
 export const hasDrawer = () => drawer !== null;
 /** The rest of a long group is open too. */
 let hasMore = false;
+/** The page with all gods lies over the group Town. */
+let hasGods = false;
 
 /** Every tool that this town will have. An episode opens them one by one. */
 function toolsLater(now: ToolName[]): ToolName[] {
@@ -238,7 +242,10 @@ function gardenLink() {
 }
 
 function groupHtml({ name, tools, more }: ReturnType<typeof groupsWith>[number]) {
-  const rows = (some: ToolName[]) => some.map((tool) => toolRow(tool)).join('');
+  const isTown = name === 'town' && hasGodsPage();
+  if (isTown && hasGods) return godsPageHtml();
+  const rows = (some: ToolName[]) =>
+    some.map((tool) => (isTown && tool === 'temple' ? templesRow() : toolRow(tool))).join('');
   // What you draw with one drag stands apart from what you place piece by piece.
   const drawn = tools.filter(isDesign);
   const single = tools.filter((tool) => !isDesign(tool));
@@ -247,6 +254,7 @@ function groupHtml({ name, tools, more }: ReturnType<typeof groupsWith>[number])
     drawn.length > 0 && `<div data-key="${name}-drawn">${rows(drawn)}</div>`,
     `<div data-key="${name}">${rows(single)}`,
     more.length > 0 &&
+      !isTown &&
       (hasMore
         ? rows(more)
         : `<button class="tool" data-do="more-tools" data-key="more"><i>${svg('down')}</i><span>${TOOL_ACTIONS.more}</span></button>`),
@@ -323,11 +331,27 @@ function openDrawer(next: typeof drawer) {
   if (next === 'find' && document.activeElement instanceof HTMLElement) beforeFind = document.activeElement;
   drawer = next;
   hasMore = false;
+  hasGods = false;
   words = '';
   chosen = 0;
   if (next !== 'find') closeLedgerAndInfo();
   refreshTools();
   if (next === 'find') $('drawer').querySelector('input')!.focus();
+}
+/** A temple that stands gets a visit, and the drawer makes room for its panel. */
+function visitTemple(tool: ToolName) {
+  if (!goToTemple(tool)) return false;
+  closeDrawer();
+  refreshTools();
+  return true;
+}
+/** To the page of the gods and back. The keyboard goes along. */
+function showGods(on: boolean) {
+  const hadFocus = $('drawer').contains(document.activeElement);
+  hasGods = on;
+  refreshTools();
+  const row = on ? '[data-do=gods-back]' : '[data-do=gods-page]';
+  if (hadFocus) $('drawer').querySelector<HTMLElement>(row)?.focus();
 }
 /** One panel at a time. */
 function closeLedgerAndInfo() {
@@ -368,7 +392,7 @@ function findKey(e: KeyboardEvent) {
     refreshTools();
     $(`found-${chosen}`).scrollIntoView({ block: 'nearest' });
   } else if (e.key === 'Enter') {
-    if (tools[chosen]) setTool(tools[chosen]);
+    if (tools[chosen] && !visitTemple(tools[chosen])) setTool(tools[chosen]);
   } else if (e.key === 'Escape') {
     const back = beforeFind;
     toggleFind();
@@ -460,6 +484,13 @@ onAction({
     else openDrawer(name);
     refreshTools();
   },
+  god: (button) => {
+    const tool = button.dataset.tool as ToolName;
+    if (visitTemple(tool) || button.getAttribute('aria-disabled')) return;
+    toggleTool(tool);
+  },
+  'gods-page': () => showGods(true),
+  'gods-back': () => showGods(false),
   'more-tools': () => {
     hasMore = true;
     refreshTools();

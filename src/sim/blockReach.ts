@@ -1,6 +1,7 @@
 // Reach is for the first floor of each new plot, once sites open. It promises neither workers nor goods.
 
 import { BUILDINGS } from '../data/buildings';
+import { isTemple } from '../data/gods';
 import { HANDSOME, HANDSOME_WANTS } from '../data/homes';
 import { walkSteps } from '../data/patron';
 import { ALTAR } from '../data/works';
@@ -80,7 +81,7 @@ export function blockReach(t: Town, sites: Site[], roads: Set<number>, rounds: n
     const errand = errandOf(b.kind);
     const { size } = BUILDINGS[b.kind];
     const reach =
-      b.kind === 'temple' && b.work?.done ? ALTAR.reach : (BUILDINGS[b.kind].reach ?? 0) + walkSteps(b);
+      isTemple(b.kind) && b.work?.done ? ALTAR.reach : (BUILDINGS[b.kind].reach ?? 0) + walkSteps(b);
     if (!errand || !reach || b.paused || dry?.has(b.id)) continue;
     if (Math.max(left - b.x - size, b.x - right - 1, top - b.y - size, b.y - bottom - 1) > reach + 1)
       continue;

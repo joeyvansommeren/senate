@@ -2,6 +2,7 @@
 
 import { LARGE_BUILDINGS } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
+import { isGod } from '../data/gods';
 import { FORESTER } from '../data/goods';
 import { BUILDABLE, DEEP, PAVABLE, TERRAIN } from '../data/terrain';
 import { GROUND_REASON, PLACE_PROBLEMS } from '../data/text';
@@ -24,6 +25,7 @@ import { soilAt } from './ditches';
 import { cutAt, dug } from './ditchLine';
 import { eliteLimitWords, eliteProblem, waterOfHouses } from './elite';
 import { hasFields, isField } from './fieldLand';
+import { godProblem, godRefusal } from './gods';
 import { drinksBelow, hasGold, stretchOf, washerOf } from './gold';
 import { landProblem } from './land';
 import { landRequest } from './patronHouse';
@@ -306,6 +308,9 @@ export type PlaceProblem =
   | 'drinksBelow'
   | 'bankForSeats'
   | 'one'
+  | 'sameGod'
+  | 'godPlaces'
+  | 'godWants'
   | 'dry'
   | 'tower'
   | 'water'
@@ -355,6 +360,7 @@ export function placeProblem(
   }
   if (kind === 'quarry' && !t.rules.stone) return 'closed';
   if (!t.rules.bigTown && LARGE_BUILDINGS.includes(kind)) return 'closed';
+  if (isGod(kind) && !(t.rules.gods && t.state.freePlay)) return 'closed';
   const { size } = BUILDINGS[kind];
   if (!inside(t, x, y) || !inside(t, x + size - 1, y + size - 1)) return 'outside';
   const tiles = tilesIn(t, x, y, size);
@@ -406,6 +412,8 @@ export function placeProblem(
   const barren = landProblem(t, kind, x, y);
   if (barren) return barren;
   if (kind === 'temple' && t.state.blds.some((b) => b.kind === kind)) return 'one';
+  const refusal = godProblem(t, { kind, x, y });
+  if (refusal) return refusal;
   if (kind === 'aqueduct') {
     // The old channel is short, and its pipes are the school of the builders.
     if (t.listOf('conduit', ['conduit']).length && !conduitRuns(t)) return 'oldTower';
@@ -464,6 +472,7 @@ export function whyNot(t: Town, kind: Kind, x: number, y: number): string {
     return PLACE_PROBLEMS.water(waterFor(t, kind, x, y), waterSupply(t) - publicWater(t));
   if (problem === 'trees') return PLACE_PROBLEMS.trees(FORESTER.trees, FORESTER.within);
   if (problem === 'money') return PLACE_PROBLEMS.money(priceAt(t, kind, x, y), Math.floor(t.state.money));
+  if (problem === 'godPlaces' || problem === 'godWants') return godRefusal(t, { kind, x, y }, problem);
   return PLACE_PROBLEMS[problem];
 }
 

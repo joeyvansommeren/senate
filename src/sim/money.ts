@@ -19,6 +19,7 @@ import { note, turnCoins } from './coins';
 import { crossingsOf, stride } from './crossingLine';
 import { houseTax } from './elite';
 import { farmYear } from './fieldWork';
+import { taxGift } from './gods';
 import { closeGold } from './gold';
 import { foodMonths, isKiln, stockOf } from './goods';
 import { isPress, pressYear } from './groves';
@@ -34,7 +35,7 @@ import type { Bld } from './types';
 
 /** A family in the tents pays again when the roof is on. */
 const taxOf = (t: Town, b: Bld) =>
-  b.house ? houseTax(b) : b.site ? 0 : (b.floors * t.rules.taxPerFloor[b.q]) / 12;
+  (b.house ? houseTax(b) : b.site ? 0 : (b.floors * t.rules.taxPerFloor[b.q]) / 12) * taxGift(t);
 /** What the town gets. The homes in the street of a lender pay him. */
 export const monthlyTax = (t: Town, b: Bld) =>
   paysLender(t, b) ? 0 : taxOf(t, b) * (isCoinShort(t) ? COIN.taxes : 1);

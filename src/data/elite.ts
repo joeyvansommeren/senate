@@ -1,7 +1,7 @@
 // The houses of rich families: they bring no hands, and they pay for what the town has over. A player reads "domus" and the name
 // of the family, and never "elite". The rules are in sim/elite.ts, the servant and the shelves in sim/eliteTable.ts, and the
 // words in text/elite.ts.
-import type { FoodFamily, Good, Kind, Stock } from '../sim/types';
+import type { FoodFamily, Good, Stock } from '../sim/types';
 
 /** What the place, the street and the shelves must give. */
 export type EliteNeed =
@@ -145,15 +145,6 @@ export const ELITE_ROOM: Stock = {
   cloth: 10,
   wine: 20,
   oil: 20,
-};
-
-/** Who gives it. The first one is the tool that the panel offers. */
-export const ELITE_GIVERS: Partial<Record<EliteNeed, Kind[]>> = {
-  water: ['fountain', 'well'],
-  shrine: ['shrine', 'temple'],
-  baths: ['baths', 'largeBaths'],
-  show: ['theatre'],
-  temple: ['temple'],
 };
 
 /** The drawing above the roof when this is what the house misses. */

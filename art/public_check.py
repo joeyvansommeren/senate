@@ -58,6 +58,8 @@ def base(name, f, v):
         if name == 'aqwater':
             return front + half(1)
         return front + Counter((x+1, y, z) for x, y, z in front.elements())
+    if name.startswith('godfeast_'):
+        return points(build('god_' + name.removeprefix('godfeast_'), 4))
     if name.startswith('elite_'):
         return points(build('elite', f))
     under = dict(bathdry='largeBaths', bathfire='largeBaths', bathers='largeBaths',

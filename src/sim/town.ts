@@ -5,6 +5,7 @@
 import { BUILDINGS } from '../data/buildings';
 import { EPISODES } from '../data/episodes';
 import { FIELDS } from '../data/fields';
+import { isGod } from '../data/gods';
 import { GOODS, LOAD } from '../data/goods';
 import { LEVELS, type Level } from '../data/levels';
 import { FREE_PLAY_START, MODES, type ModeRules, NO_BARLEY, OLD_FREE_PLAY, WITH_BEER } from '../data/modes';
@@ -33,6 +34,7 @@ import { stepFire } from './fire';
 import { stepFlood } from './flood';
 import { newFreePlay } from './freePlay';
 import { ageBasket } from './fresh';
+import { stepGods } from './gods';
 import { setStoneFirst } from './gold';
 import { stepGoods } from './goods';
 import { canPave, doorsOf, placeProblem, priceAt, tilesOf } from './ground';
@@ -775,6 +777,7 @@ export class Town {
     stepStorm(this, tick);
     if (tick === SCHEDULE.feast) sendFeast(this);
     stepGoods(this, tick);
+    stepGods(this, tick);
     stepFarms(this, tick);
     stepLand(this, tick);
     stepFields(this, tick);
@@ -838,9 +841,11 @@ export function newBuilding(id: number, kind: Kind, x: number, y: number): Bld {
     kind === 'temple' ||
     kind === 'aqueduct' ||
     kind === 'marketHall' ||
-    kind === 'theatre'
+    kind === 'theatre' ||
+    isGod(kind)
   )
     b.work = { done: 0, running: false, ticksLeft: 0, got: {} };
+  if (isGod(kind)) b.god = { whole: false };
   return b;
 }
 

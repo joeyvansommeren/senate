@@ -1,7 +1,9 @@
 // What a home misses: one cause, and the one thing that you can do about it.
+
 import { BUILDINGS } from '../data/buildings';
 import { RETURN } from '../data/episodes/four';
 import { familyName, familyOf } from '../data/families';
+import { GOD_IDS } from '../data/gods';
 import {
   BEST_QUALITY,
   FOOD_FOR_NEWCOMERS,
@@ -90,7 +92,7 @@ const GIVERS: Partial<Record<Need, Kind[]>> = {
   newCloth: ['goods'],
   moreWater: ['fountain'],
   fountain: ['fountain'],
-  shrine: ['shrine', 'temple'],
+  shrine: ['shrine', 'temple', ...GOD_IDS],
   baths: ['baths'],
   food: ['food'],
   bread: ['food'],

@@ -1,6 +1,7 @@
 // Is the trade of a saved town whole? The totals of the year, the traders on the road and the orders belong together: each part
 // alone may look good, and still open a way around the limits.
 import { BEDS } from '../data/bigTown';
+import { OFFERING } from '../data/gods';
 import { ALL_GOODS, LOAD } from '../data/goods';
 import { FREE_PLAY_START, type ModeRules } from '../data/modes';
 import { scenarioOf } from '../data/scenarios';
@@ -58,6 +59,9 @@ export function isTradeWhole({ freePlay, walkers, tick }: State, map: MapDef, ru
   const { orders, done, year, paid = 0 } = freePlay!.trade;
   const thanks = thanksIn(freePlay!.order, year);
   const trips = walkers.flatMap(({ trip, place }) => (trip ? [{ trip, place }] : []));
+  // An offering to Mercury opens a load more, and may be over by now. The next one to any god comes only after the year in which
+  // that load could leave, so the last one tells it.
+  const isMercurys = rules.gods && freePlay!.gods?.last?.god === 'mercury';
   const fits = (partner: Partner, good: Good, way: TradeRow['way']) => {
     const units = done[partner][way === 'sell' ? 'sold' : 'bought'][good] ?? 0;
     const active = trips
@@ -65,10 +69,13 @@ export function isTradeWhole({ freePlay, walkers, tick }: State, map: MapDef, ru
       .reduce((sum, { trip }) => sum + unitsOfTrip(trip, way, good), 0);
     const isThanked = way === 'sell' && thanks?.partner === partner && thanks.good === good;
     const beds = way === 'sell' && rules.bigTown && BEDS.goods.includes(good) ? BEDS.loads : 0;
-    const most = mostLoads({ rules }, partner, good, way) + (isThanked ? ORDERS.thanks : 0) + beds;
+    const usual = mostLoads({ rules }, partner, good, way);
+    const favour = way === 'sell' && usual && isMercurys ? OFFERING.sales.each : 0;
+    const most = usual + (isThanked ? ORDERS.thanks : 0) + beds + favour;
     return units >= active && units <= most * LOAD;
   };
   const beds = rules.bigTown ? BEDS.loads * BEDS.goods.length * partners.length : 0;
+  const favour = isMercurys ? OFFERING.sales.all : 0;
   const exports = partners.map((partner) => countedFor(done[partner].sold));
   return (
     isYearOpen(tick, year, start) &&
@@ -87,6 +94,6 @@ export function isTradeWhole({ freePlay, walkers, tick }: State, map: MapDef, ru
     partners.every((partner) =>
       ALL_GOODS.every((good) => fits(partner, good, 'sell') && fits(partner, good, 'buy')),
     ) &&
-    exports.reduce((sum, units) => sum + units, 0) <= (rules.exports.at(-1)!.loads + beds) * LOAD
+    exports.reduce((sum, units) => sum + units, 0) <= (rules.exports.at(-1)!.loads + beds + favour) * LOAD
   );
 }

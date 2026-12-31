@@ -22,9 +22,12 @@ decklow deckhigh raillow railhigh pierlow pierhigh pierhead pierfoam plank plank
 ramp deckworn bank bankrail bar stonelow stonehigh stonepier stonepierlow stonedeck stonewall
 stoneramp stonerampwall centrehigh
 """.split()
+GOD = 'jupiter minerva venus mercury vulcan diana hercules portunus'.split()
+TEMPLES = ([f'god_{name}' for name in GOD] + [f'godaltar_{name}' for name in GOD] +
+           [f'godfeast_{name}' for name in GOD] + ['godsite2', 'godsite3', 'godsite4', 'godsite5'])
 ELITE_LAYERS = 'elite_open elite_shut elite_water elite_bloom elite_lamps elite_birds elite_litter'.split()
-NAMES = tuple(STREET + WORKS + WATER + ['elite'] + ELITE_LAYERS)
-LAYERS = set('bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn'.split()) | set(ELITE_LAYERS)
+NAMES = tuple(STREET + WORKS + TEMPLES + WATER + ['elite'] + ELITE_LAYERS)
+LAYERS = set('bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn'.split()) | {f'godfeast_{name}' for name in GOD} | set(ELITE_LAYERS)
 SHADE_ONLY = {'thshade'}
 FIGURES = ('raft',)
 

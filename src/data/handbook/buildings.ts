@@ -5,6 +5,7 @@ import { BUILDINGS } from '../buildings';
 import { COIN } from '../coin';
 import { ELITE, ELITE_GIFT, ELITE_LEVELS } from '../elite';
 import { CROPS, FIELDS, PUMP } from '../fields';
+import { godStages, isGod, isTemple } from '../gods';
 import { GOLD } from '../gold';
 import { BREAD_PER_MONTH, FARM, FIRING, FORESTER, GOOD_DEFS, LOAD, ROOM, SPOILS } from '../goods';
 import { PEOPLE_PER_FLOOR } from '../homes';
@@ -24,6 +25,7 @@ import { BARGE, BARGE_MONTHS } from '../trade';
 import { GROVE, PLANT_KINDS, PLANTS, PRESSES } from '../vines';
 import { ALTAR, CONDUIT_WATER, SECOND_CHANNEL, SECOND_WATER, type StageDef, WORKS } from '../works';
 import { MONTH } from '../year';
+import { godFacts, godNotes, godPictures } from './gods';
 import { building, burnsWood, enabled, keys, months, type Page, type Rules, span } from './page';
 
 // One question for a first visit, one check for a return visit. The cost and crew come from the tables below.
@@ -233,6 +235,7 @@ function notes(r: Rules): Record<string, Notes> {
       'Check which landings fish at the mouth. Boats in other parts of the lake keep their catch.',
       'gold-sand',
     ],
+    ...godNotes,
     mint: [
       `The mint strikes the small bronze of the town, once. A full crew needs ${COIN.striking / MONTH} months. After that its fire stays out.`,
       'You can place it only after you choose a picture. If nothing happens, check its hands.',
@@ -256,6 +259,7 @@ const art: Record<string, string> = {
   goldWasher: building('goldyard'),
   conduit: building('conduit', 5),
   temple: building('temple', 5),
+  ...godPictures,
   farm: building('farm', 4),
   quay: building('quay', 3),
 };
@@ -268,6 +272,7 @@ function stages(k: Kind, r: Rules): StageDef[] | undefined {
   if (k === 'conduit') return r.secondChannel ? [...WORKS.conduit, SECOND_CHANNEL] : WORKS.conduit;
   if (k === 'marketHall') return MARKET_HALL;
   if (k === 'temple') return WORKS.temple;
+  if (isGod(k)) return godStages(k);
   if (k === 'theatre') return theatreStages('north');
   // Only the fixed stages use the price here. The other bills depend on the chosen route.
   if (k === 'aqueduct') return aqueductStages(0);
@@ -352,7 +357,7 @@ function details(k: Kind, r: Rules) {
   } else if (recipe && k !== 'forester') {
     if (recipe.from) add('Needs per month', supply({ [recipe.from]: recipe.perMonth }));
     add('Full month', supply({ [recipe.good]: recipe.perMonth }));
-  } else if (!year && BRINGS[k] && !PRESSES.includes(k)) add('Gives', `[g-${BRINGS[k]}]`);
+  } else if (!year && BRINGS[k] && !PRESSES.includes(k) && !isGod(k)) add('Gives', `[g-${BRINGS[k]}]`);
   if (k === 'brewhouse') {
     add('Kettle on the fire', span([BREW.months[0], BREW.months.at(-1)!]));
     add('Barley a year', `up to ${exactLoads(BREW_YEAR.barley * LOAD)}`);
@@ -382,7 +387,8 @@ function details(k: Kind, r: Rules) {
     add('Winter help', `Up to ${QUARRY.helpers} more hands from ${span(QUARRY.winter)}`);
     add('Room in the yard', exactLoads(ROOM.quarry!.stone!));
   }
-  if (k === 'temple') add('Walk to the altar', `${ALTAR.reach} steps · ${ALTAR.maxFloors} floors`);
+  if (isGod(k)) facts.push(...godFacts(k));
+  if (isTemple(k)) add('Walk to the altar', `${ALTAR.reach} steps · ${ALTAR.maxFloors} floors`);
   if (k === 'marketHall')
     add('Finished hall', `${HALL.at(-1)!.sellers} sellers · up to ${HALL.at(-1)!.reach} steps to a round`);
   if (burnsWood(r) && (k === 'baths' || k === 'largeBaths')) add('Monthly fuel', supply({ wood: FUEL[k] }));

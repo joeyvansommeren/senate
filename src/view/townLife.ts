@@ -15,6 +15,7 @@ import { endLife, forgetCreatures, forgetLife } from './life';
 import { drawMoments, type Moments, newMoments } from './moments';
 import { isFlat } from './plans';
 import { drawPloughing } from './ploughing';
+import { drawPriests } from './priests';
 import { drawRichPeople, newStrolls, type Strolls } from './richPeople';
 import { drawPoet } from './roadVisit';
 import { drawTents, newTents, type Tents } from './ruins';
@@ -81,6 +82,7 @@ export function drawTownLife(v: View, t: Town, part: number) {
   drawFlocks(v, t);
   drawMoments(v, t);
   drawRichPeople(v, t);
+  drawPriests(v, t);
   drawYards(v, t);
   drawWild(v, t);
   drawGoats(v, t);

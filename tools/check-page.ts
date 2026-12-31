@@ -31,6 +31,7 @@ import { GAME_PAGE, openBrowser } from './browser';
 import { blackBoxChecks } from './check-blackbox';
 import { eliteChecks } from './check-elite';
 import { eveningChecks, height, width } from './check-evenings';
+import { godChecks } from './check-gods';
 import { fullItaly, ITALY_SIZES } from './check-italy';
 import { patronChecks } from './check-patron';
 import { twoStreetChecks } from './check-two-streets';
@@ -3932,6 +3933,7 @@ Object.assign(
   checks,
   eveningChecks(() => newTown({ viewport: { width, height } })),
   patronChecks(() => newTown({ viewport: { width, height } })),
+  godChecks(() => newTown({ viewport: { width, height } })),
   eliteChecks(() => newTown({ viewport: { width, height } })),
 );
 
@@ -7221,48 +7223,20 @@ Object.assign(checks, {
         },
       });
     });
-    const later = (theme: string) => themes.filter((one) => one === theme).length;
-    /** The valley of Arretium has tufa, and needs no picture of the other three rocks. */
-    const allStone = themes.filter((one) => one.startsWith('stone')).length;
-    const otherRocks = allStone - later('stone') - later('stone0');
+    /** So many sheets stay packed when these themes are open. A new theme is packed until a town asks for it. */
+    const without = (...opened: string[]) => themes.filter((one) => !opened.includes(one)).length;
     equal(
       await page.evaluate(() => (window as unknown as { packedAtStart: number }).packedAtStart),
-      later('free') +
-        later('fire') +
-        later('large') +
-        later('aqueduct') +
-        later('theatre') +
-        later('groves') +
-        later('beer') +
-        later('gold') +
-        later('patron') +
-        later('elite') +
-        later('mint') +
-        later('pit') +
-        later('water') +
-        later('fields') +
-        allStone,
+      without('town'),
     );
     await page.evaluate(() => void freeTown());
     const packed = await page.evaluate(() => document.querySelectorAll('script[data-part^=sheet]').length);
-    // It has no market hall, no large baths, no theatre and no mint, so their pictures stay packed, and so does what it may not build.
+    // The valley of Arretium has tufa, and needs no picture of the other three rocks. What it may not build stays packed too.
     const { fire, bigTown, pit, water, fields } = await page.evaluate(() => game.town.rules);
+    const allowed = Object.entries({ fire, aqueduct: bigTown, pit, water, fields });
     equal(
       packed,
-      otherRocks +
-        later('large') +
-        (pit ? 0 : later('pit')) +
-        later('theatre') +
-        later('groves') +
-        later('beer') +
-        later('gold') +
-        later('patron') +
-        later('elite') +
-        later('mint') +
-        (fire ? 0 : later('fire')) +
-        (water ? 0 : later('water')) +
-        (fields ? 0 : later('fields')) +
-        (bigTown ? 0 : later('aqueduct')),
+      without('town', 'free', 'stone', 'stone0', ...allowed.flatMap(([theme, on]) => (on ? theme : []))),
     );
   },
   'page 112: a sheet takes one byte for a pixel on the graphics card, and the page forgets its pixels':

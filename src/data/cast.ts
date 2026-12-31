@@ -1,6 +1,8 @@
 // The one table of looks: which pictures of art/ stand for the same thing. To add a look, draw it and write its name here.
 // The rules know none of this.
 
+import type { God } from './gods';
+
 /** People of the town. Each also exists with a water jar: the name with "_jar". At most a third of them wear red, blue or
  * yellow. */
 export const RESIDENTS = [
@@ -30,6 +32,18 @@ export const LOOKS: Record<string, string[]> = {
   sack: ['sackB', 'sack', 'sackC'],
   /** Driver and donkey. The cart itself shows what it carries. */
   cart: ['A A', 'B B', 'C A', 'D B', 'B A', 'C B', 'D A', 'A B'],
+};
+
+/** Who comes to the temple of a god. He wears what anybody here could wear. */
+export const STRANGERS: Record<God, string> = {
+  jupiter: 'oldman',
+  minerva: 'womanD',
+  venus: 'matron',
+  diana: 'womanE',
+  vulcan: 'manD',
+  hercules: 'manF',
+  portunus: 'manB',
+  mercury: 'potman',
 };
 
 /** Light over a whole home: as it was built, warm from the sun, dusty from the street, washed by the rain. */

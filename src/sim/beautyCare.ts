@@ -1,6 +1,7 @@
 import { GARDENERS, PIECES, SACRED_REACH } from '../data/beauty';
 import { FIRST_PIPE_TAKES } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
+import { GOD_IDS } from '../data/gods';
 import { hasFirstPipe, waterFor } from './aqueduct';
 import { layout } from './beautyLayout';
 import { waterOfHouses } from './elite';
@@ -92,7 +93,7 @@ export function care(t: Town) {
 
   if (sacred.size) {
     const keepers = t
-      .listOf('keepers of sacred pieces', ['shrine', 'temple'])
+      .listOf('keepers of sacred pieces', ['shrine', 'temple', ...GOD_IDS])
       .filter(
         (b) =>
           !b.site && !b.paused && (b.kind === 'shrine' ? b.staffed : !!b.work?.done) && doorsOf(t, b).length,

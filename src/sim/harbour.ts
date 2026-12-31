@@ -9,6 +9,7 @@ import { SCHEDULE } from '../data/year';
 import { startOf, today } from './calendar';
 import { note } from './coins';
 import { xyOf } from './ground';
+import { favourRuns } from './offerings';
 import type { Town } from './town';
 import type { Bld, TownEvent, Walker } from './types';
 import { hushOf } from './visits';
@@ -61,7 +62,17 @@ export function lampMonth(t: Town): number | undefined {
 /** Does a barge sail so many months from now? Each sailing season, and one November by the light of a lamp. */
 export function bargeSails(t: Town, after = 0): boolean {
   const month = ((((today(t).month - 1 + after) % 12) + 12) % 12) + 1;
-  return (month >= BARGE_MONTHS[0] && month <= BARGE_MONTHS[1]) || t.month() + after === lampMonth(t);
+  return (
+    (month >= BARGE_MONTHS[0] && month <= BARGE_MONTHS[1]) ||
+    t.month() + after === lampMonth(t) ||
+    favourRuns(t, 'portunus', t.month() + after)
+  );
+}
+/** Does a barge sail now only because Portunus keeps the way open? */
+export function sailsForPortunus(t: Town): boolean {
+  const { month } = today(t);
+  const isSeason = month >= BARGE_MONTHS[0] && month <= BARGE_MONTHS[1];
+  return !isSeason && t.month() !== lampMonth(t) && favourRuns(t, 'portunus');
 }
 /** Gives the reason if that is not possible, else an empty text. */
 export function lightLamp(t: Town): string {

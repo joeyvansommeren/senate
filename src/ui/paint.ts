@@ -1,5 +1,6 @@
 // One sheet for goods and groups, one for the tools, and one for the great works, the hill, the mint, visitors and letters.
 // The first and the last also have a copy of twice the size.
+
 import small from '../../art/icons/icons-24.json';
 import smallUrl from '../../art/icons/icons-24.png';
 import large from '../../art/icons/icons-48.json';
@@ -10,6 +11,7 @@ import moreLarge from '../../art/icons/more-48.json';
 import moreLargeUrl from '../../art/icons/more-48.png';
 import tools from '../../art/icons/tools.json';
 import toolsUrl from '../../art/icons/tools.png';
+import { GOD_IDS } from '../data/gods';
 
 const sheets = {
   small: { url: smallUrl, cells: small },
@@ -45,6 +47,7 @@ const symbols: Record<string, Picture> = {
   bakery: 'bread',
   conduit: 'aqueduct',
   temple: 'town',
+  ...Object.fromEntries(GOD_IDS.map((god) => [god, 'town'])),
   repair: 'hammer',
   pigs: 'pork',
   sheep: 'wool',

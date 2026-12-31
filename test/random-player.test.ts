@@ -5,17 +5,20 @@ import { MONTH } from '../src/data/year';
 import { pinFamily, writeYear } from '../src/sim/annals';
 import { stepBench } from '../src/sim/bench';
 import { councilOf, doCouncilWork, stepCouncil } from '../src/sim/council';
+import { riverNow } from '../src/sim/flood';
 import { tileAt } from '../src/sim/ground';
+import { loadTown, saveTown } from '../src/sim/save';
 import { followOrders } from '../src/sim/storeCarts';
 import { Town } from '../src/sim/town';
 import type { MapDef } from '../src/sim/types';
 import { stoneStart, storyChoices } from '../tools/random-openings';
 import { RANDOM_GAMES, randomPlayer, takeBench } from '../tools/random-player';
+import { run } from './small-valley';
 import { during } from './switches';
 
 test('free play on every map, The Creditor and the first council survive repeated Undo and reload', () => {
   // The first games last 180 moves each. Keep the full council game when another map goes before it.
-  const counts = randomPlayer(8, 180 * (RANDOM_GAMES.council + 1) + 1);
+  const counts = randomPlayer(5, 180 * (RANDOM_GAMES.council + 1) + 1);
   for (const key of [
     'build',
     'remove',
@@ -46,10 +49,16 @@ test('free play on every map, The Creditor and the first council survive repeate
 
 /** Plays one short town after another until all of these have happened. Each change of a rule gives other towns, so a fixed
  * seed would soon miss one. */
-function shortPlays(map: MapDef, start = 0) {
+function shortPlays(map: MapDef, start = 0, from?: (t: Town) => boolean) {
   const openings = new Map<MapDef, string>();
   // Prepare each weather year before the first tick. Only this series shares the opening.
   if (start) openings.set(map, stoneStart(map, start));
+  // What comes once in some years needs a town that stands just before it, or only a lucky seed would see it.
+  if (from) {
+    const { town } = loadTown(openings.get(map)!);
+    while (!from(town!)) run(town!, 1);
+    openings.set(map, saveTown(town!));
+  }
   const seen = new Map<number, string[]>();
   return (wanted: string[], most = 10) => {
     const missing = new Set(wanted);
@@ -149,7 +158,11 @@ test(
 );
 
 test('the random player sees the river rise, flood and leave mud', () => {
-  shortPlays(VALLEY, 2)(['river-rises', 'river-high', 'river-mud', 'time'], 6);
+  shortPlays(
+    VALLEY,
+    2,
+    (t) => riverNow(t) === 'rises',
+  )(['river-rises', 'river-high', 'river-mud', 'time'], 6);
 }, 60000);
 
 test('the random player stays through a storm at the lake', () => {

@@ -95,6 +95,10 @@ ROOFS = {
     # The second level has the clay of the town house in domus.py.
     'elite/1': 'Rosso', 'elite/3': 'Wine', 'elite/4': 'Palace',
 
+    # The temples in gods.py.
+    'god_jupiter': 'Terracotta', 'god_minerva': 'Smoked', 'god_venus': 'Buff', 'god_mercury': 'Madder',
+    'god_vulcan': 'Umber', 'god_diana': 'Smoked', 'god_hercules': 'Apricot', 'god_portunus': 'Umber',
+
     'farmhouse': 'Farm', 'forester': 'Bark', 'pighut': 'Straw', 'fold': 'Straw', 'landing': 'Straw', 'goldyard': 'Straw',
     # The wooden porch of the farmhouse, and the potter's shed.
     'porch': 'Shingle',

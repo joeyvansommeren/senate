@@ -12,7 +12,7 @@ import { countPeople } from './homes';
 import { upkeepRate } from './money';
 import { has, spaceIn } from './stores';
 import type { Town } from './town';
-import { mostLoads, priceOf } from './trade';
+import { mostLoads, priceNow } from './trade';
 import type { Bld, FreePlay, Good } from './types';
 
 /** The town said yes to him, now or on his second visit. */
@@ -94,5 +94,5 @@ export function brewYear(t: Town) {
   const { barley, beer } = BREW_YEAR;
   const sold = Math.min(beer, mostLoads(t, BREWER.buyer, 'beer', 'sell'));
   const costs = brewCosts(upkeepRate(t));
-  return { barley, beer, costs, sold, earns: Math.round(sold * priceOf(t, 'beer', 'sell')) };
+  return { barley, beer, costs, sold, earns: Math.round(sold * priceNow(t, 'beer', 'sell')) };
 }

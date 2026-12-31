@@ -2,6 +2,7 @@
 
 import { DESIGNS, type DesignTool, FIRST_PIECES, MEMORIALS, MORE_PIECES } from '../../data/beauty';
 import { EPISODES } from '../../data/episodes';
+import { GOD_IDS } from '../../data/gods';
 import { TOOL_GAP } from '../../data/story';
 import { THEATRE } from '../../data/theatre';
 import { honours } from '../beautySites';
@@ -31,6 +32,7 @@ export const FREE_PLAY_TOOLS: readonly ToolName[] = [
 const BEAUTY_TOOLS: ToolName[] = [...(Object.keys(DESIGNS) as DesignTool[]), ...FIRST_PIECES, ...MORE_PIECES];
 export function freePlayTools(t: Town): ToolName[] {
   const extra: ToolName[] = LARGE_KINDS.filter((kind) => canOffer(t, kind));
+  if (t.rules.gods) extra.push(...GOD_IDS);
   if (hasRock(t)) extra.push('quarry');
   if (offersTheatre(t)) extra.push('theatre');
   if (wantsMint(t)) extra.push('mint');

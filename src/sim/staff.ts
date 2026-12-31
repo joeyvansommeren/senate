@@ -20,6 +20,7 @@ import { farmNeedsWorkers, isHarvest, wantsHands } from './farms';
 import { hasCartRoad, hasGateRoad, hasNeighbours } from './ferryRoads';
 import { hasFields } from './fieldLand';
 import { farmHands, helpersWanted, livesFromPumps } from './fieldWork';
+import { handsWithHercules } from './gods';
 import { goldHands, goldOf, goldYear, isGoldSeason, washerOf } from './gold';
 import { isKiln, waiting } from './goods';
 import { doorsOf, dryPlaces, isJoined } from './ground';
@@ -48,7 +49,7 @@ export function jobsOf(t: Town, b: Bld): number {
   if (b.kind === 'pump' && !PUMP.months.includes(today(t).month)) return 0;
   // The hands come to a great work when its goods are there.
   if (b.work) return b.kind === 'marketHall' ? hallOf(b).hands : buildersOf(b);
-  return BUILDINGS[b.kind].jobs;
+  return handsWithHercules(t, b);
 }
 /** A hall sells while its next stage is built. So its builders are counted apart, with the great works, and too few hands
  * for the building never close the shop. */

@@ -13,6 +13,7 @@ import { COIN_STORY } from './coinLaw';
 import { WINTER_BARGAIN } from './contractLaw';
 import { RICH_HOUSES } from './eliteLaw';
 import { FAVOUR_BOOK } from './favourLaw';
+import { GODS_LAW } from './godLaw';
 import { GOLD_SAND } from './goldLaw';
 import { GROVE_JARS, GROVE_LAND, GROVE_LIFE, GROVE_ROAD } from './groveLaw';
 import { HANDS } from './handsLaw';
@@ -55,6 +56,7 @@ export const LAWS = [
   HOMES_BALANCE,
   COIN_STORY,
   GOLD_SAND,
+  GODS_LAW,
   NEWS_BOOK,
   RECEIPT,
   WINTER_BARGAIN,

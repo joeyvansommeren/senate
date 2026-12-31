@@ -3,6 +3,7 @@
 import type { Sprite } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { RESIDENTS } from '../data/cast';
+import { isGod } from '../data/gods';
 import { tileHash } from '../data/hash';
 import { MOTION } from '../data/look';
 import { TERRAIN } from '../data/terrain';
@@ -13,7 +14,7 @@ import type { Bld } from '../sim/types';
 import { isBelowLine } from './aqueductPlan';
 import { sprite } from './art';
 import { depthOf, groundAt, headingTo, middleOf, type Point, project, SIDES } from './camera';
-import { isAtFeast, isGuest, templeOf } from './guests';
+import { isAtFeast, isGuest, templeOfGuest } from './guests';
 import { surfaceAt } from './height';
 import { reducedMotion } from './motion';
 import { type Figure, forgetFigure, newFigure, setPose } from './people';
@@ -25,6 +26,8 @@ export interface FeastPicture {
   key: string;
   sprites: Sprite[];
   alpha: number;
+  /** Ids of the temples with guests, also while the garlands fade. */
+  temples: number[];
   /** More people than the rules send. They come when the first real guest has arrived. */
   crowd: Bystander[];
   crowdAlpha: number;
@@ -38,6 +41,7 @@ export const newFeastPicture = (): FeastPicture => ({
   key: '',
   sprites: [],
   alpha: 0,
+  temples: [],
   crowd: [],
   crowdAlpha: 0,
 });
@@ -52,12 +56,15 @@ export function drawFeast(v: View, t: Town, now: number) {
   const fade = (alpha: number, isOn: boolean) => Math.min(1, Math.max(0, alpha + (isOn ? passed : -passed)));
   feast.alpha = fade(feast.alpha, guests.length > 0);
   feast.crowdAlpha = Math.min(feast.alpha, fade(feast.crowdAlpha, guests.some(isAtFeast)));
-  const temple = feast.alpha > 0 ? templeOf(t) : undefined;
-  const key = temple ? [t.revision, v.turn, temple.id].join() : '';
+  // In August two temples may have their guests at the same time.
+  const temples = [...new Set(guests.flatMap((w) => templeOfGuest(t, w) ?? []))];
+  if (temples.length) feast.temples = temples.map(({ id }) => id);
+  const ids = feast.alpha > 0 ? feast.temples.filter((id) => t.bld(id)) : [];
+  const key = ids.length ? [t.revision, v.turn, ...ids].join() : '';
   if (key !== feast.key) {
     clear(feast);
     feast.key = key;
-    if (temple) decorate(v, t, temple);
+    for (const id of ids) decorate(v, t, t.bld(id)!);
   }
   for (const one of feast.sprites) one.alpha = feast.alpha;
   feast.crowd.forEach(({ figure, headings }, i) => {
@@ -84,11 +91,13 @@ function decorate(v: View, t: Town, temple: Bld) {
       // The way to the stairs stays open.
       if (isFront && i > 0 && i < size - 1) continue;
       const [a, b] = [at(i - half), at(i + 1 - half)];
+      addPeople(v, t, a, [dx, dy], i + side * size);
+      // The eight have garlands of their own: see godLayers().
+      if (isGod(temple.kind)) continue;
       const [left, right] = [project(v, t, ...a, up), project(v, t, ...b, up)].sort((p, q) => p[0] - q[0]);
       const garland = sprite(right[1] < left[1] ? 'garland_up' : 'garland_down', ...left);
       garland.zIndex = Math.min(depthOf(v, t, ...a), depthOf(v, t, ...b)) + 0.4;
       v.feast.sprites.push(v.layers.things.addChild(garland));
-      addPeople(v, t, a, [dx, dy], i + side * size);
     }
   });
   for (const tile of new Set(doorsOf(t, temple)))

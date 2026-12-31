@@ -47,6 +47,9 @@ APPROVED = {
     'largeBaths': (1,), 'domus': (1,), 'elite': (1, 2, 3, 4), 'temple': (1, 2, 3, 4, 5), 'templew': (1, 2, 3, 4, 5),
     'conduit': (1, 2, 3, 4, 5), 'thsite': (2, 3, 4), 'thchair': (1,),
     'propdoor': (1,), 'thscreen': (1,), 'thplank': (1,), 'hallcentre': (1,),
+    **{f'god_{name}': (2, 3, 4) if name in ('vulcan', 'diana', 'hercules') else (3, 4) for name in detail_views.public_views.GOD},
+    **{f'godaltar_{name}': (1,) for name in detail_views.public_views.GOD},
+    **{f'godsite{n}': (1, 2) for n in (2, 3, 4, 5)},
     'thseats': (1, 2), 'thstage': (1, 2), 'tharches': (1,), 'thwall': (1, 2),
 }
 

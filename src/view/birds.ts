@@ -1,5 +1,6 @@
 // Birds in the air and a ship on the sea. Each flight is a long loop over its own place, with its own pauses, so that two
 // of them never do the same at the same moment.
+import { isTemple } from '../data/gods';
 import { tileHash } from '../data/hash';
 import { TERRAIN } from '../data/terrain';
 import { today } from '../sim/calendar';
@@ -88,7 +89,7 @@ const ROOFS_APART = 15;
 function overRoofs(t: Town): Flight[] {
   const flights: Flight[] = [];
   for (const b of t.state.blds) {
-    const isTall = b.kind === 'granary' || b.kind === 'temple' || b.kind === 'baths' || (b.live && b.q > 0);
+    const isTall = b.kind === 'granary' || isTemple(b.kind) || b.kind === 'baths' || (b.live && b.q > 0);
     if (!isTall || b.site) continue;
     const [x, y] = middleOfBuilding(b);
     if (flights.some((other) => Math.hypot(other.x - x, other.y - y) < ROOFS_APART)) continue;

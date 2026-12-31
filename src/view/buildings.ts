@@ -2,6 +2,7 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { HANDSOME_HOUSE, HOME_CLOTHS } from '../data/cast';
+import { isGod, OPEN } from '../data/gods';
 import { BLOCK_COLOURS, COLOURS, MOTION } from '../data/look';
 import { hasRoof, heatStep } from '../sim/fire';
 import { tilesOf } from '../sim/ground';
@@ -33,6 +34,7 @@ import { type EliteLayer, eliteLayers, layerName } from './elitePictures';
 import { alphaStep, wantedAlpha } from './fade';
 import { ovenSmoke, yardScene } from './farmyard';
 import { type Flames, moveFlames, newFlames } from './fire';
+import { godLayers } from './gods';
 import { hallLook } from './hallState';
 import { type GreatLook, type HallPicture, lastWing, makeHall, moveHall } from './halls';
 import { shapeOf } from './height';
@@ -45,6 +47,7 @@ import {
   isBuildingSite,
   layerOf,
   placeOfWheel,
+  sideOf,
   spriteName,
   WORK_BEHIND,
   WORK_INSIDE,
@@ -260,6 +263,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
   const heat = v.lens === 'safety' && hasRoof(b) ? heatStep(b.heat) : undefined;
   const floors = partsAbove(name, v.ground.place);
   const great = flat ? undefined : greatLook(t, b);
+  const altar = flat ? [] : godLayers(t, b).map((one) => `${one}_${sideOf(v, t, b)}`);
   const more = b.site || burns ? [] : jarsAndLamps(t, b, name);
   // Who comes to a show and goes home again needs no new picture.
   const shown = picture?.hall?.look;
@@ -278,6 +282,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
     b.portico,
     floors.at(-1)?.name,
     ...more,
+    ...altar,
     great?.what === 'theatre' ? keyOfTheatre(great) : JSON.stringify(great, withoutArm),
     ...things,
   ].join();
@@ -301,6 +306,12 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
     }));
     if (!flat && !great) {
       if (layer) made.box.addChild(sprite(`${layer}_1_0_${name.slice(-1)}`));
+      addFloors(
+        made.box,
+        altar
+          .flatMap((one) => (hasArt(`${one}_s`) ? [`${one}_s`, one] : [one]))
+          .map((one) => ({ name: one, up: 0 })),
+      );
       const mark = look && roofMark(name, look.roof);
       if (mark) addFloors(made.box, [mark]);
       if (look) addCloth(made.box, name, look);
@@ -462,13 +473,15 @@ function drawBuilding(
     ? v.hasSnow && isHearthLit(b)
     : b.kind in PRESS_NAMES
       ? !b.site && pressSmokes(t, b)
-      : picture.state === 'works';
+      : isGod(b.kind)
+        ? (b.work?.done ?? 0) >= OPEN
+        : picture.state === 'works';
   const smokes = isVisible && !!picture.sprite && isWarm;
   drawSmoke(
     v,
     b,
     smokes ? foot : undefined,
-    Number(name.slice(-1)),
+    isGod(b.kind) ? sideOf(v, t, b) : Number(name.slice(-1)),
     picture.depth,
     picture.alpha,
     clock,

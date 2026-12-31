@@ -4,6 +4,7 @@
 
 import { BUILDINGS } from '../data/buildings';
 import { EPISODES } from '../data/episodes';
+import { POWER } from '../data/gods';
 import {
   BUSY_KILNS,
   FARM,
@@ -28,6 +29,7 @@ import { countEffort, DAILY_WORK, isCutOff, unitIsMade, unitsNow } from './effor
 import { mealsOfHouses } from './elite';
 import { isBusySeason } from './farms';
 import { ageVegetables } from './fresh';
+import { gift, godShare, mostGift } from './gods';
 import { goldWait, stepGold } from './gold';
 import { doorsOf, isJoined } from './ground';
 import { hasBreadEnough, plateFloors } from './hawkers';
@@ -184,7 +186,8 @@ function makeGoods(t: Town, b: Bld, tick: number) {
   const { good, perMonth } = made;
   const from = b.kind === 'bakery' ? flourOf(t, b) : made.from;
   const units = unitsNow(t, b, tick, perMonth);
-  if (!units || spaceIn(t, b, good) < units || (from && has(b, from) < units)) return;
+  if (!units || spaceIn(t, b, good) < units + mostGift(t, good, units) || (from && has(b, from) < units))
+    return;
   // Also when the bakery rests: the question is slow, so it is asked once for each unit.
   unitIsMade(t, b);
   if (made.stopsWhenEnough && hasBreadEnough(t)) return;
@@ -192,13 +195,17 @@ function makeGoods(t: Town, b: Bld, tick: number) {
     add(b, from, -units);
     countUsed(t, from, units);
   }
-  add(b, good, units);
-  countMade(t, good, units);
+  const all = units + gift(t, good, units);
+  add(b, good, all);
+  countMade(t, good, all);
 }
 
+/** The most that one firing gives now. The kiln waits until all of it finds room. */
+export const firedUnits = (t: Town) =>
+  FIRING.pottery + (godShare(t, 'vulcan') ? Math.ceil((FIRING.pottery * POWER.vulcan) / 100) : 0);
 const FUEL = Object.entries(FIRING_NEEDS) as [Good, number][];
 const canFire = (t: Town, b: Bld) =>
-  FUEL.every(([good, units]) => has(b, good) >= units) && spaceIn(t, b, FIRED) >= FIRING.pottery;
+  FUEL.every(([good, units]) => has(b, good) >= units) && spaceIn(t, b, FIRED) >= firedUnits(t);
 
 /** A firing without hands waits. It is not lost. */
 function stepKiln(t: Town, b: Bld, extra: boolean) {
@@ -221,7 +228,8 @@ function openKiln(t: Town, b: Bld) {
   const { story } = t.state;
   // A later episode goes on in a town that has fired for years.
   const isFirst = !!story && EPISODES[story.episode].cracks && !story.cracked;
-  const units = Math.round(FIRING.pottery * (isFirst ? FIRST_FIRING : 1));
+  const fired = Math.round(FIRING.pottery * (isFirst ? FIRST_FIRING : 1));
+  const units = fired + gift(t, FIRED, fired, spaceIn(t, b, FIRED) - fired);
   add(b, FIRED, units);
   countMade(t, FIRED, units);
   if (!story || !isFirst) return;
@@ -267,7 +275,7 @@ export function waitOf(t: Town, b: Bld): Wait {
   }
   if (isKiln(b)) {
     if (b.fire) return WORKS;
-    if (spaceIn(t, b, FIRED) < FIRING.pottery) return wait('room', noRoom(t, FIRED));
+    if (spaceIn(t, b, FIRED) < firedUnits(t)) return wait('room', noRoom(t, FIRED));
     const lacking = FUEL.find(([good, units]) => has(b, good) < units);
     return lacking ? wait('goods', noGoods(t, lacking[0])) : WORKS;
   }

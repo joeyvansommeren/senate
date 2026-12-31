@@ -2,6 +2,7 @@
 import { BEAUTY } from '../data/beauty';
 import { BUILDINGS, ROUND_SERVICES } from '../data/buildings';
 import { FAMILY_NAMES_ALL, MOST_FAMILIES } from '../data/families';
+import { OFFERING } from '../data/gods';
 import { tileHash } from '../data/hash';
 import {
   BAD_MONTHS,
@@ -32,6 +33,7 @@ import { livesFinely, takesBread } from './hawkers';
 import { levelRules } from './levelRules';
 import { eat, eatsBread, eatsVaried, foodsOf } from './meals';
 import { mealWatch } from './mealWatch';
+import { favourRuns, markUsed } from './offerings';
 import { dustGap, quarryBank } from './quarry';
 import { floorsOutside, ruinsOf } from './ruins';
 import { missedMeal } from './scenario';
@@ -146,7 +148,7 @@ export function stepHome(t: Town, home: Bld, tickOfMonth: number) {
     if (t.rules.meals) {
       if (!eat(home, takesBread(t, home), livesFinely(t, home), mealWatch.get(t)?.missed))
         missedMeal(t, home);
-      home.cloth = Math.max(0, (home.cloth ?? 0) - 1);
+      home.cloth = Math.max(0, (home.cloth ?? 0) - Number(!clothRests(t, home)));
       if (home.oil) home.oil--;
       if (home.wine) home.wine--;
       if (home.beer) home.beer--;
@@ -155,6 +157,12 @@ export function stepHome(t: Town, home: Bld, tickOfMonth: number) {
   if (tickOfMonth === SCHEDULE.judge + ((home.id * 7) % SCHEDULE.judgeSpread)) judge(t, home);
 }
 
+/** After an offering to Venus cloth lasts twice as long: every second month nothing wears out. */
+function clothRests(t: Town, home: Bld) {
+  if (!home.cloth || !(t.month() % 2) || !favourRuns(t, 'venus')) return false;
+  markUsed(t, 'venus');
+  return true;
+}
 /** Once a month: better, worse, or one more floor. */
 function judge(t: Town, home: Bld) {
   if (!t.isTest && !hasEnoughToStay(t, home)) return;
@@ -164,7 +172,13 @@ function judge(t: Town, home: Bld) {
     // A good memory gives the street time to put a service right. Hunger never waits.
     // Wine or beer at the counter does the same as an afternoon at the theatre, and all together do no more.
     const extra = Number((t.rules.theatre && remembersShow(t, home)) || !!home.wine || !!home.beer);
-    if (++home.bad < (home.hungry > 0 ? HUNGER.decline : BAD_MONTHS + levelRules(t).patience + extra)) return;
+    const usual = home.hungry > 0 ? HUNGER.decline : BAD_MONTHS + levelRules(t).patience + extra;
+    if (++home.bad < usual) return;
+    // Somebody swore to stay one month more.
+    if (!home.hungry && home.bad < usual + OFFERING.patience && favourRuns(t, 'jupiter')) {
+      markUsed(t, 'jupiter');
+      return;
+    }
     home.q--;
     home.bad = 0;
     // The next loss needs hungry months of its own.

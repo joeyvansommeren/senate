@@ -17,6 +17,7 @@ import { DEEP, TERRAIN } from '../data/terrain';
 import { care, type Neglect } from './beautyCare';
 import { forgetLayout, indexPieces, piecesOf, pieceTiles, touching } from './beautyLayout';
 import { newSpoils, type Spoils, updateBuildings, updateCarts, updateSource } from './beautySpoils';
+import { godBeauty } from './gods';
 import { staffGardens } from './staff';
 import { theatreBeauty } from './theatre';
 import type { Town } from './town';
@@ -121,7 +122,7 @@ export function treeChanged(t: Town, tile: number, change: 1 | -1) {
 }
 
 export const beautyAt = (t: Town, tile: number) =>
-  t.state.freePlay ? (fields(t).points[tile] ?? 0) + theatreBeauty(t, tile) : 0;
+  t.state.freePlay ? (fields(t).points[tile] ?? 0) + theatreBeauty(t, tile) + godBeauty(t, tile) : 0;
 
 /** One real view from this building. Never combine the best parts of different views. */
 export function bestView(t: Town, b: Bld) {
@@ -130,11 +131,11 @@ export function bestView(t: Town, b: Bld) {
   if (!t.state.freePlay) return best;
   const { points } = fields(t);
   const theatre = t.rules.theatre;
-  let high = points[best] + (theatre ? theatreBeauty(t, best) : 0);
+  let high = points[best] + (theatre ? theatreBeauty(t, best) : 0) + godBeauty(t, best);
   for (let y = b.y; y < b.y + size; y++)
     for (let x = b.x; x < b.x + size; x++) {
       const tile = y * t.map.size + x;
-      const value = points[tile] + (theatre ? theatreBeauty(t, tile) : 0);
+      const value = points[tile] + (theatre ? theatreBeauty(t, tile) : 0) + godBeauty(t, tile);
       if (value > high) {
         high = value;
         best = tile;
@@ -143,6 +144,18 @@ export function bestView(t: Town, b: Bld) {
   return best;
 }
 export const beautyOf = (t: Town, b: Bld) => beautyAt(t, bestView(t, b));
+/** The best that this ground gets from everything around it. The temple that stands on it does not count. */
+export function beautyBeside(t: Town, { kind, x, y, id }: Pick<Bld, 'kind' | 'x' | 'y'> & { id?: number }) {
+  const { size } = BUILDINGS[kind];
+  const { points } = fields(t);
+  let best = Number.NEGATIVE_INFINITY;
+  for (let b = y; b < y + size; b++)
+    for (let a = x; a < x + size; a++) {
+      const tile = b * t.map.size + a;
+      best = Math.max(best, points[tile] + theatreBeauty(t, tile) + godBeauty(t, tile, id));
+    }
+  return best;
+}
 export const isPleasant = (t: Town, b: Bld) => beautyOf(t, b) >= BEAUTY.pleasant;
 
 /** Grade three covers all three layers. A weaker piece under it can take over immediately when it goes. */
@@ -280,7 +293,8 @@ export function beautyDetails(t: Town, tile: number) {
   if (!t.state.freePlay) return null;
   const f = fields(t);
   const theatre = theatreBeauty(t, tile);
-  const points = f.points[tile] + theatre;
+  const gods = godBeauty(t, tile);
+  const points = f.points[tile] + theatre + gods;
   const families = Object.fromEntries(
     FAMILIES.map((name) => [name, f.families[name].filter((layer) => layer[tile]).length]),
   ) as Record<Family, number>;
@@ -288,6 +302,7 @@ export function beautyDetails(t: Town, tile: number) {
   return {
     points,
     ...(theatre && { theatre }),
+    ...(gods && { gods }),
     word: beautyWord(points),
     families,
     spoils,

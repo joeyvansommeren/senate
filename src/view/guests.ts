@@ -1,6 +1,7 @@
 // Where guests stand: at a well, a shrine or the baths, and at the feast of the temple. The rules bring them all to the
 // nearest street tile and let them wait there; the picture gives each one a place of his own.
 import { BUILDINGS } from '../data/buildings';
+import { GOD_IDS } from '../data/gods';
 import { ERRAND_STAY } from '../data/rules';
 import { TILE_TICKS } from '../data/year';
 import { doorsOf, neighbours, xyOf } from '../sim/ground';
@@ -11,7 +12,16 @@ import { shapeOf } from './height';
 import type { View } from './view';
 
 export const isGuest = (w: Walker) => w.stays !== undefined;
-export const templeOf = (t: Town) => t.state.blds.find((b) => b.kind === 'temple');
+/** The temples that somebody walks to on a feast day. */
+export const templesOf = (t: Town) => t.listOf('temples of all gods', ['temple', ...GOD_IDS]);
+/** Whose guest he is. At the temple and on the way home the rules have forgotten it, but he turned round on its street. */
+export function templeOfGuest(t: Town, w: Walker): Bld | undefined {
+  if (w.place !== undefined) return t.bld(w.place);
+  const all = templesOf(t);
+  const here = all.filter((b) => doorsOf(t, b).includes(w.path[0]));
+  // His street may be another one by now. Then he comes from the oldest temple, as in a town that has only one.
+  return here.length ? here[w.id % here.length] : all[0];
+}
 /** He has arrived and does not go home yet. */
 export const isAtFeast = (w: Walker) => isGuest(w) && !!w.left && !w.i && w.wait > 0;
 
@@ -31,7 +41,7 @@ interface GuestPlace {
  * temple, and comes back before he goes home. */
 export function placeAtFeast(t: Town, w: Walker): GuestPlace | undefined {
   if (!isAtFeast(w)) return undefined;
-  const temple = templeOf(t);
+  const temple = templeOfGuest(t, w);
   if (!temple) return undefined;
   const [x, y] = xyOf(t, w.path[0]);
   const places = doorsOf(t, temple)
@@ -50,7 +60,7 @@ export function placeAtFeast(t: Town, w: Walker): GuestPlace | undefined {
     const goesOn = since < left;
     return { off, looks: goesOn ? goal : [-goal[0], -goal[1]], way: Math.max(0.01, far * part) };
   }
-  const half = BUILDINGS.temple.size / 2;
+  const half = BUILDINGS[temple.kind].size / 2;
   // The nearest wall, not the middle: so he looks straight at it.
   const wall = (n: number, from: number) => Math.min(from + 2 * half, Math.max(from, n)) - n;
   return { off, looks: [wall(a + 0.5, temple.x), wall(b + 0.5, temple.y)], way: 0 };
@@ -61,7 +71,7 @@ export function placeAtFeast(t: Town, w: Walker): GuestPlace | undefined {
 export type Guests = Map<number, { tile: number; spot: number }>;
 export const newGuests = (): Guests => new Map();
 
-const PLACES: Kind[] = ['well', 'fountain', 'shrine', 'temple', 'baths'];
+const PLACES: Kind[] = ['well', 'fountain', 'shrine', 'temple', ...GOD_IDS, 'baths'];
 /** The place that he comes from. The rules forget it when he turns back, so it follows from the street tile where he turned.
  * If two places of his home share that tile, his number decides: so he never changes his mind, also not in a town that
  * was saved and opened. */

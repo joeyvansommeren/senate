@@ -2,6 +2,7 @@
 
 import { BUILDINGS } from '../data/buildings';
 import { HANDSOME_HOUSE } from '../data/cast';
+import { isGod } from '../data/gods';
 import { LOAD, ROOM } from '../data/goods';
 import { tileHash } from '../data/hash';
 import { SETTLE_MONTHS } from '../data/homes';
@@ -24,6 +25,7 @@ import type { Bld, Good, Kind } from '../sim/types';
 import { SIDES } from './camera';
 import { ELITE_SITE, eliteLook } from './elitePictures';
 import { EMPTY_YARD, isCold } from './farmyard';
+import { godLook, godSide } from './gods';
 import { hallNameOf } from './hallState';
 import { lookOfHome } from './looks';
 import { PRESS_NAMES, pressStage } from './presses';
@@ -167,6 +169,7 @@ function look(t: Town, b: Drawable, state: State): [name: string, floors: number
     if (b.site || !work?.done) return ['templew', 1];
     return work.running ? ['templew', work.done + 1] : ['temple', work.done];
   }
+  if (isGod(b.kind)) return godLook(b, b.id === undefined);
   // Ruin, channel under work, wet channel, tower in scaffolding, ready.
   if (b.kind === 'conduit')
     return ['conduit', Math.min(5, 1 + 2 * (work?.done ?? 0) + (work?.running ? 1 : 0))];
@@ -249,7 +252,7 @@ export function spriteName(v: View, t: Town, b: Drawable, state: State = 'works'
       ? theatreNameOf(t, b)[1]
       : variantOf(name, b);
   const side = sideOf(v, t, b);
-  return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE ? side % 2 : side}`;
+  return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE ? side % 2 : godSide(`${name}_`, side)}`;
 }
 /** The way it looks in the picture, from 0 to 3. */
 export const sideOf = (v: View, t: Town, b: Drawable) => (frontOf(v, t, b) + v.turn) % 4;
@@ -265,7 +268,7 @@ export const landingKind = ({ x, y }: Drawable) => Math.floor((x + y) / ONE_LAND
 
 /** Pictures with scaffolding or pegs: when one of these goes, some dust stays for a moment. */
 export const isBuildingSite = (name: string) =>
-  /^(site\d|hallsite|homesite|domussite|templew)_|^conduit_[24]_/.test(name);
+  /^(site\d|hallsite|homesite|domussite|templew|godsite\d)_|^conduit_[24]_/.test(name);
 
 // ---------- work ----------
 /** It stands ready and cannot work, or no street joins it to the gate, so it gets a sign. Not before somebody lives here: then

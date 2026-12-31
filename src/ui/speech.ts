@@ -2,6 +2,7 @@
 // src/data/text/voices.ts.
 
 import { BEAUTY } from '../data/beauty';
+import { type God, isGod } from '../data/gods';
 import { BEST_QUALITY, HANDSOME, MAX_FLOORS } from '../data/homes';
 import { TERRAIN } from '../data/terrain';
 import { BUILDING_NAMES, GOOD_NAMES, MONTH_NAMES, PARTNER_NAMES, VOICES, type Voice } from '../data/text';
@@ -15,6 +16,7 @@ import { errandOf, fullPlace, isDry } from '../sim/errands';
 import { isHarvest } from '../sim/farms';
 import { isSmokeNear, watchCameInTime } from '../sim/fire';
 import { riverNow } from '../sim/flood';
+import { godTemples, isOpenTemple } from '../sim/gods';
 import { isBrown } from '../sim/gold';
 import { inside, tileAt } from '../sim/ground';
 import { countPeople, missingNeeds } from '../sim/homes';
@@ -28,7 +30,7 @@ import type { Bld, Ruin, Walker } from '../sim/types';
 import { stopsFor } from '../sim/visits';
 import { snowNow } from '../sim/weather';
 import { templeStage, templeStageCalled } from '../sim/works';
-import { isAtWater, errandOf as turnedAt } from '../view/guests';
+import { isAtWater, templeOfGuest, errandOf as turnedAt } from '../view/guests';
 import { bestQuality } from '../view/plans';
 
 // ---------- what somebody could speak about ----------
@@ -66,6 +68,8 @@ function atWork(t: Town, w: Walker): Voice | undefined {
       return w.left === 1 || w.left === 3 ? 'oxWithBlock' : 'oxToRock';
     case 'boat':
       return w.left !== 1 ? 'boatOut' : w.units ? 'boatFull' : 'boatEmpty';
+    case 'stranger':
+      return 'godStranger';
     case 'resident':
       return undefined;
   }
@@ -112,6 +116,9 @@ function isNearWater(t: Town, { x, y }: Bld) {
   return false;
 }
 const districtOf = (t: Town, home?: Bld) => home && districtAt(t, tileAt(t, home.x, home.y))?.name;
+/** One topic for each god whose doors are open. */
+const openTemples = (t: Town) =>
+  godTemples(t).map((b): [topic: Voice, isTrue: boolean] => [b.kind as God, isOpenTemple(b)]);
 /** What the whole street speaks about now, the news first. */
 function inTown(t: Town, home: Bld): Voice[] {
   const { month, season } = today(t);
@@ -141,6 +148,7 @@ function inTown(t: Town, home: Bld): Voice[] {
     [season, true],
     ['district', !!districtOf(t, home)],
     ['temple', templeStage(t) >= templeStageCalled('walls')],
+    ...openTemples(t),
     ['smallTown', people < SMALL_TOWN],
     ['largeTown', people >= LARGE_TOWN],
     ['river', isNearWater(t, home)],
@@ -156,7 +164,10 @@ export function topicOf(t: Town, w: Walker, turn = asked): Voice {
   if (visitor) return visitor;
   const work = atWork(t, w);
   if (work) return work;
-  if (w.stays !== undefined) return 'feast';
+  if (w.stays !== undefined) {
+    const temple = templeOfGuest(t, w)?.kind;
+    return isGod(temple) ? temple : 'feast';
+  }
   const home = t.bld(w.bld);
   if (!home?.live) return 'stranger';
   const mind = atHome(t, home);

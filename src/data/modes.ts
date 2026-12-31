@@ -90,6 +90,8 @@ export interface ModeRules {
   contracts: boolean;
   /** A great work may have twice the hands. A scenario keeps its own pace. */
   manyHands: boolean;
+  /** Temples for eight more gods, and what they leave in the work of the town: data/gods.ts. Open towns only. */
+  gods: boolean;
   /** The old conduit has a third stage. */
   secondChannel: boolean;
   /** What each partner buys and sells, and how many loads a year the town may sell to all of them. */
@@ -170,6 +172,7 @@ export const MODES: Record<Mode, ModeRules> = {
     twoStreets: false,
     contracts: false,
     manyHands: false,
+    gods: false,
     secondChannel: false,
     partners: PARTNER_DEFS,
     exports: EXPORT_STEPS,
@@ -220,6 +223,7 @@ export const MODES: Record<Mode, ModeRules> = {
     twoStreets: true,
     contracts: true,
     manyHands: true,
+    gods: true,
     secondChannel: true,
     get partners() {
       return this.beer ? BEER_PARTNERS : this.fields ? FIELD_PARTNERS : PARTNER_DEFS;
@@ -269,6 +273,7 @@ export const MODES: Record<Mode, ModeRules> = {
     twoStreets: false,
     contracts: false,
     manyHands: false,
+    gods: false,
     secondChannel: false,
     partners: PARTNER_DEFS,
     exports: EXPORT_STEPS,

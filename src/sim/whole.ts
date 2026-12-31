@@ -9,6 +9,7 @@ import { EPISODES } from '../data/episodes';
 import { MOST_FAMILIES } from '../data/families';
 import { FIELDS } from '../data/fields';
 import { FIRE as FIRE_RULES } from '../data/fire';
+import { isGod, isTemple } from '../data/gods';
 import { GOLD } from '../data/gold';
 import { ALL_GOODS, GOODS, LOAD, ROOM } from '../data/goods';
 import { BEST_QUALITY, HANDSOME } from '../data/homes';
@@ -68,6 +69,7 @@ import { areCrossingsWhole } from './wholeCrossings';
 import { areFavours } from './wholeFavours';
 import { wholeFields } from './wholeFields';
 import { wholeFire } from './wholeFire';
+import { wholeTemple } from './wholeGods';
 import { wholeGroves } from './wholeGroves';
 import { wholeIrrigation } from './wholeIrrigation';
 import { wholeNews } from './wholeNews';
@@ -132,7 +134,7 @@ const RESULT = { months: 0, people: 0, coins: 0, food: 0 };
 // The words that a field may have. Some of them become a part of the page, so another word is never let in.
 const JOBS: Job[] = [
   ...(['round', 'cart', 'resident', 'mover', 'merchant', 'hand'] as const),
-  ...(['herder', 'woodman', 'ox', 'farmer', 'boat', 'barge'] as const),
+  ...(['herder', 'woodman', 'ox', 'farmer', 'boat', 'barge', 'stranger'] as const),
 ];
 const STORE_ORDERS: StoreOrder['kind'][] = ['takes', 'fetches', 'refuses', 'clears'];
 const TRADE_ORDERS: TradeOrder['kind'][] = ['none', 'sell', 'buy'];
@@ -378,12 +380,14 @@ function isBuilding(b: Bld, map: MapDef, rules: ModeRules, tick: number) {
     )
   )
     return false;
+  if (!wholeTemple(b, tick)) return false;
   if (kind === 'farm') return isLike(crop, CROP);
   if (work && !areHandsWhole(b, stagesOf({ rules }, b), rules, tick)) return false;
   const large = kind === 'aqueduct' || kind === 'marketHall';
   if (kind === 'theatre')
     return !crop && isLike(work, WORK) && isStock(work!.got) && wholeStage(b, map, tick);
-  if (!large && kind !== 'conduit' && kind !== 'temple') return !crop && !work;
+  if (isGod(kind) && !rules.gods) return false;
+  if (!large && kind !== 'conduit' && !isTemple(kind)) return !crop && !work;
   if (!isLike(work, WORK) || !isStock(work!.got)) return false;
   if (kind === 'aqueduct' && !Array.isArray(b.line)) return false;
   // A finished work has no stage that could run.

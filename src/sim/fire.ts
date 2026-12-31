@@ -13,6 +13,7 @@ import { conditionOf } from './beauty';
 import { layout } from './beautyLayout';
 import { today } from './calendar';
 import { doorsOf, dryPlaces, tileAt, towerReaches } from './ground';
+import { favourRuns } from './offerings';
 import { burnDown, lostInside, rebuildPrice, stepHomeless } from './ruins';
 import { spotFor } from './spots';
 import { addNotice } from './story/wall';
@@ -88,6 +89,19 @@ export function douse(t: Town, b: Bld, text: string) {
   cool(t, b);
   b.heat = FIRE.hot;
   say(t, b, 'out', text);
+}
+
+/** Would Vulcan have something to do in the next months: a roof that smells or smokes, or summers in which one could? */
+export function offeringCools(t: Town, months: number) {
+  const free = t.state.freePlay;
+  if (!free || !t.rules.fire) return false;
+  const b = t.bld(free.fire?.id);
+  return (!!b && fireStage(t, b) !== 'burning') || t.month() + months > safeUntil(free);
+}
+/** The fish are in the fire, and the roof that smelled of smoke is cool. Flames stay flames. */
+export function coolByOffering(t: Town) {
+  const b = t.bld(t.state.freePlay!.fire?.id);
+  if (b && fireStage(t, b) !== 'burning') cool(t, b);
 }
 
 /** A watchman is on this street tile. Only his real walk counts: an empty post or a drawn line protects nobody. */
@@ -218,7 +232,8 @@ export function stepFire(t: Town) {
   const { month, season } = today(t);
   sayBefore(t, free);
   if (now < safeUntil(free) || season === 'winter') return;
-  const mayWarn = !free.fire || now - free.fire.month >= FIRE.rest * (free.fire.burnt ?? 1);
+  const mayWarn =
+    !favourRuns(t, 'vulcan') && (!free.fire || now - free.fire.month >= FIRE.rest * (free.fire.burnt ?? 1));
   const hot = heatRoofs(t, month, mayWarn);
   const { fire } = free;
   const b = t.bld(fire?.id);

@@ -1,7 +1,9 @@
 // The groups of the tools, their order, and the search by name. Only lists and words: no page and no town.
+
 import { DESIGNS, type DesignTool, FIRST_PIECES, MEMORIALS, MORE_PIECES } from '../data/beauty';
+import { GOD_IDS, isTemple } from '../data/gods';
 import { GROUP_NAMES } from '../data/text/ui';
-import type { ToolName as TownTool } from '../sim/types';
+import type { Kind, ToolName as TownTool } from '../sim/types';
 
 /** The brush for the fields is no building and no street, but it has a row as they have. */
 export type ToolName = TownTool | 'field';
@@ -41,7 +43,8 @@ export const GROUPS: Group[] = [
     tools: ['claypit', 'quarry', 'goldWasher', 'forester', 'kiln', 'sheep', 'weaver', 'brewhouse'],
   },
   { name: 'trade', tools: ['food', 'goods', 'marketHall', 'store', 'granary', 'quay'] },
-  { name: 'town', tools: ['shrine', 'temple', 'theatre', 'mint', 'yard', 'watch'] },
+  // The eight gods have a page of their own behind the row "Temples": see gods.ts.
+  { name: 'town', tools: ['shrine', 'temple', 'theatre', 'mint', 'yard', 'watch'], more: [...GOD_IDS] },
   {
     name: 'gardens',
     tools: [...(Object.keys(DESIGNS) as DesignTool[]), ...MEMORIALS, ...FIRST_PIECES],
@@ -61,6 +64,8 @@ export const groupsWith = (tools: ToolName[]) =>
 export const groupOf = (tool: string) =>
   GROUPS.find(({ tools, more = [] }) => ([...tools, ...more] as string[]).includes(tool))?.name;
 
+/** Whoever looks for a god finds all of them. */
+const GOD_WORDS = ['god', 'gods', 'temples'];
 /** The tools with these words in their name, best first: a name that begins so, then a word that begins so, then the
  * rest. The name of a group finds all its tools. */
 export function findTools(words: string, tools: ToolName[], nameOf: (tool: ToolName) => string): ToolName[] {
@@ -72,6 +77,7 @@ export function findTools(words: string, tools: ToolName[], nameOf: (tool: ToolN
     if (name.startsWith(wanted)) return 0;
     if (name.includes(` ${wanted}`)) return 1;
     if (isWord && name.includes(wanted)) return 2;
+    if (isWord && isTemple(tool as Kind) && GOD_WORDS.some((word) => word.startsWith(wanted))) return 2;
     const group = groupOf(tool);
     return isWord && group && GROUP_NAMES[group].toLowerCase().startsWith(wanted) ? 3 : -1;
   };

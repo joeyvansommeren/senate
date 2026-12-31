@@ -2,6 +2,7 @@
 // everywhere. The promise to the player: somebody there = it has workers, nobody there = it has none.
 // See docs/research/18-states-and-variations.md, section 2.
 import { BUILDINGS } from '../data/buildings';
+import { GOD_IDS } from '../data/gods';
 import { fireStage } from '../sim/fire';
 import { waitOf } from '../sim/goods';
 import { doorsOf } from '../sim/ground';
@@ -74,6 +75,6 @@ const WITH_PEOPLE: State[] = ['works', 'waits', 'full', 'enough'];
 export const hasPeople = (state: State) => WITH_PEOPLE.includes(state);
 
 /** These have no sign of their own for "nobody", so they still turn grey: great works, which have a site around them. */
-const TURNS_GREY: Kind[] = ['conduit', 'temple'];
+const TURNS_GREY: Kind[] = ['conduit', 'temple', ...GOD_IDS];
 export const turnsGrey = (kind: Kind, state: State) =>
   TURNS_GREY.includes(kind) && (state === 'nobody' || state === 'paused' || state === 'cutOff');

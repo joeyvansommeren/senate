@@ -1,7 +1,9 @@
 // Everybody who walks in the town.
 
 import { Container, Graphics, Sprite } from 'pixi.js';
+import { STRANGERS } from '../data/cast';
 import { CROPS, FIELDS } from '../data/fields';
+import { isGod } from '../data/gods';
 import { TREES } from '../data/land';
 import { COLOURS, roundColour } from '../data/look';
 import { CARRIERS } from '../data/porters';
@@ -380,6 +382,7 @@ function roleOf(t: Town, w: Walker, kind: Kind) {
   if (isTroupe(w)) return 'troupe';
   if (w.job === 'cart') return `cart_${(w.units && w.carry) || 'empty'}`;
   if (w.job === 'mover' || w.job === 'merchant') return w.job;
+  if (w.job === 'stranger') return isGod(kind) ? STRANGERS[kind] : 'resident';
   if (w.job === 'herder') return kind === 'sheep' ? 'shepherd' : 'pigboy';
   // He carries the trunk home. Before that he has only his axe, which is too small to see.
   if (w.job === 'woodman' && hasPits(t) && !treeAtWork(w)) return hasTrunk(t, w) ? OX_TRUNK : 'oxled';

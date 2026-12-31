@@ -179,7 +179,7 @@ function prompt(path: string) {
     .replace(/^FREE_STEP_WORDS\./, 'STEP_WORDS.')
     .replace(/^FREE_LINES\./, 'EVENT_LINES.')
     .replace(/^FREE_RUIN_WORDS\./, 'RUIN_WORDS.')
-    .replace(/^BIG_STAGES\./, 'STAGES.')
+    .replace(/^(BIG|GOD)_STAGES\./, 'STAGES.')
     .replace(/^AFTER_WORDS\.2\.say$/, 'AFTER_WORDS.1.say')
     .replace(/^STEP_WORDS\.corner\.task$/, 'STEP_WORDS.decent.task')
     .replace(/^FIRE_WORDS\.empty$/, 'CONCLUSIONS.nobody');

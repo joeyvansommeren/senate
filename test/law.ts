@@ -6,7 +6,7 @@
 
 import { PIECES } from '../src/data/beauty';
 import { BUILDINGS } from '../src/data/buildings';
-import { ALL_GOODS, GOOD_DEFS, LOAD } from '../src/data/goods';
+import { ALL_GOODS, GOOD_DEFS } from '../src/data/goods';
 import { THEATRE } from '../src/data/theatre';
 import { MONTH, SCHEDULE } from '../src/data/year';
 import { springsOf } from '../src/sim/aqueduct';
@@ -15,8 +15,9 @@ import { COIN_KINDS } from '../src/sim/coins';
 import { crossingsOf, stride } from '../src/sim/crossingLine';
 import { loadTown, saveTown } from '../src/sim/save';
 import type { Town } from '../src/sim/town';
-import { priceOf } from '../src/sim/trade';
+import { coinsForLoad } from '../src/sim/traders';
 import type { CoinKind, Good, State, Stock } from '../src/sim/types';
+import { mostDues } from './godLaw';
 import { inTown } from './small-valley';
 import { checkWalks } from './walkLaw';
 
@@ -291,9 +292,7 @@ function valueOfLoads(t: Town) {
   const values = new Map<number, number>();
   for (const { id, trip } of t.state.walkers) {
     if (!trip) continue;
-    let value = 0;
-    for (const [good, units] of Object.entries(trip.load))
-      value += (units * priceOf(t, good as Good, 'sell')) / LOAD;
+    const value = coinsForLoad(t, trip);
     if (value) values.set(id, value);
   }
   return values;
@@ -321,7 +320,7 @@ export const COINS_FROM: Law<Income> = {
   *wrong(t, kept) {
     const happened = kept.watch.look(t);
     const loads = valueOfLoads(t);
-    let mayCome = 0.01;
+    let mayCome = 0.01 + mostDues(t);
     for (const [id, value] of kept.loads) if (!loads.has(id)) mayCome += value;
     for (const [good, coins] of STALL) {
       const used = kept.used[good]!.follow(t);

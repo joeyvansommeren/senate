@@ -1,5 +1,6 @@
 // What does not work in the town now. The same trouble in several places is one line, with a way to go past them.
 
+import { isTemple } from '../data/gods';
 import { MAX_FLOORS } from '../data/homes';
 import {
   BUILDING_NAMES,
@@ -153,7 +154,7 @@ function homeLoses(home: Bld, best: number): string {
   if (!full) return '';
   if (full.kind === 'well') return 'water';
   if (full.kind === 'fountain') return 'fountain';
-  if (full.kind === 'temple' || full.kind === 'shrine') return 'shrine';
+  if (isTemple(full.kind) || full.kind === 'shrine') return 'shrine';
   return 'baths';
 }
 function homesText(why: string, n: number) {

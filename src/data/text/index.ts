@@ -10,6 +10,7 @@ export * from './fieldWater';
 export * from './fire';
 export * from './format';
 export * from './freePlay';
+export * from './gods';
 export * from './land';
 export * from './levels';
 export * from './meals';

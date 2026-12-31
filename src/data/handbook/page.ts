@@ -1,3 +1,4 @@
+import { GOD_IDS } from '../gods';
 import type { ModeRules } from '../modes';
 import { MONTH_NAMES } from '../text/rules';
 
@@ -34,6 +35,8 @@ export type Rules = ModeRules & {
   upkeep?: number;
 } & Partial<Record<Switch, boolean>>;
 const required: Record<string, keyof Rules> = {
+  ...Object.fromEntries(GOD_IDS.map((god) => [god, 'gods' as const])),
+  stranger: 'gods',
   stone: 'stone',
   vegetables: 'water',
   kitchenGarden: 'water',

@@ -115,6 +115,7 @@ export function rulesOfScenario(id: string): ModeRules {
     trust: false,
     twoStreets: false,
     contracts: false,
+    gods: false,
     theatre: MODES.freePlay.theatre && scenarioHas(id, 'theatre'),
     coin: MODES.freePlay.coin && scenarioHas(id, 'coin'),
     goods: stone ? [...GOODS, 'stone'] : GOODS,

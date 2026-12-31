@@ -1,4 +1,5 @@
 // The page "Town": what needs me now? The troubles, each with a way to its place, and the great works.
+import { isTemple } from '../data/gods';
 import {
   BUILDING_NAMES,
   LEDGER,
@@ -29,6 +30,7 @@ import { councilRow } from './council';
 import { asText, html } from './dom';
 import { favourSection } from './favours';
 import { game } from './game';
+import { godsLine } from './gods';
 import { homeTitle } from './home';
 import { mark, svg } from './icons';
 import { type PageHtml, placeRow } from './ledger';
@@ -61,6 +63,7 @@ export function townPage(): PageHtml {
       favourSection(),
       councilRow(),
       coinRow(),
+      godsLine(),
       worksTable(),
       waterTable(),
       rankTable(),
@@ -145,8 +148,7 @@ function waterTable() {
 function worksTable() {
   // A finished work needs nobody.
   const works = game.town.state.blds.filter(
-    (b) =>
-      b.work && b.work.done < stagesOf(game.town, b).length && (b.kind === 'temple' || hasTool('fountain')),
+    (b) => b.work && b.work.done < stagesOf(game.town, b).length && (isTemple(b.kind) || hasTool('fountain')),
   );
   if (!works.length) return '';
   const rows = works.map((b) => {

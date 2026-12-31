@@ -1,6 +1,7 @@
 // Every building: what it costs, who works there and how far it helps. Names are in text.ts.
 
 import type { Kind, StaffGroup } from '../sim/types';
+import { GOD_IDS, GODS, type God } from './gods';
 import { THEATRE } from './theatre';
 
 export interface BuildingDef {
@@ -26,6 +27,13 @@ export interface BuildingDef {
   income?: number;
   /** Homes within this many tiles have bad air. */
   smoke?: number;
+}
+
+/** Built in stages, as the temple of Ceres. */
+function temples() {
+  return Object.fromEntries(
+    GOD_IDS.map((god) => [god, { size: GODS[god].size, cost: 0, jobs: 0 }]),
+  ) as Record<God, BuildingDef>;
 }
 
 export const BUILDINGS: Record<Kind, BuildingDef> = {
@@ -67,6 +75,7 @@ export const BUILDINGS: Record<Kind, BuildingDef> = {
   conduit: { size: 2, cost: 0, jobs: 0 },
   temple: { size: 4, cost: 0, jobs: 0 },
   aqueduct: { size: 2, cost: 0, jobs: 0 },
+  ...temples(),
   marketHall: { size: 5, cost: 0, jobs: 8, rounds: 2, visitMonths: 3, fetch: 56 },
   theatre: { size: THEATRE.side, cost: 0, jobs: 0 },
   /** Its crew works only while a coin is struck. */
@@ -83,7 +92,7 @@ export const STAFF_GROUPS: Record<StaffGroup, Kind[]> = {
   food: ['food', 'marketHall', 'farm', 'beans', 'landing', 'pigs', 'granary', 'bakery', 'farmhouse', 'pump'],
   stores: ['store', 'quay'],
   // A stage takes a few months, and only when its goods are there. The workshops wait for that.
-  works: ['aqueduct', 'conduit', 'temple', 'theatre', 'mint'],
+  works: ['aqueduct', 'conduit', 'temple', ...GOD_IDS, 'theatre', 'mint'],
   workshops: [
     'claypit',
     'forester',

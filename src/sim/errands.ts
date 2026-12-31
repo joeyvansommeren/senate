@@ -2,6 +2,7 @@
 
 import { BEAUTY } from '../data/beauty';
 import { BUILDINGS } from '../data/buildings';
+import { GOD_IDS, isTemple } from '../data/gods';
 import { BEST_QUALITY, HANDSOME, HANDSOME_WANTS, MAX_FLOORS } from '../data/homes';
 import { walkSteps } from '../data/patron';
 import { DRY_MONTHS, DRY_WELL_FLOORS } from '../data/rules';
@@ -22,7 +23,7 @@ const floorsToServe = (home: Bld) => Math.max(1, home.floors);
 /** What people come to this kind of place for. */
 export const errandOf = (kind: Kind | undefined): Errand | undefined => {
   if (kind === 'well' || kind === 'fountain') return 'water';
-  if (kind === 'temple') return 'shrine';
+  if (isTemple(kind)) return 'shrine';
   if (kind === 'largeBaths') return 'baths';
   return kind === 'shrine' || kind === 'baths' ? kind : undefined;
 };
@@ -31,14 +32,14 @@ export const errandOf = (kind: Kind | undefined): Errand | undefined => {
 export const isDry = (t: Town) => startOf(t).dry && DRY_MONTHS.includes(today(t).month);
 /** How many floors of homes this place can serve now. */
 export function floorsServed(t: Town, b: Bld): number {
-  if (b.kind === 'temple') return ALTAR.maxFloors;
+  if (isTemple(b.kind)) return ALTAR.maxFloors;
   if (b.kind === 'well' && isDry(t)) return DRY_WELL_FLOORS;
   return BUILDINGS[b.kind].maxFloors ?? 0;
 }
 /** Can people go there now? */
 export function isOpen(b: Bld) {
   if (b.site || b.paused) return false;
-  if (b.kind === 'temple') return !!b.work?.done;
+  if (isTemple(b.kind)) return !!b.work?.done;
   return !BUILDINGS[b.kind].jobs || b.staffed;
 }
 
@@ -100,7 +101,8 @@ export function shareErrands(t: Town) {
   for (const h of homes) h.at = {};
   const dry = t.rules.bigTown ? dryPlaces(t) : undefined;
   share(t, last, 'water', ['fountain', 'well'], dry, kept);
-  share(t, last, 'shrine', ['shrine', 'temple']);
+  const altars = new Set(t.listOf('temples of the gods', [...GOD_IDS]).map(({ kind }) => kind));
+  share(t, last, 'shrine', ['shrine', 'temple', ...altars]);
   share(t, last, 'baths', t.rules.bigTown ? ['largeBaths', 'baths'] : ['baths'], dry);
 }
 
@@ -177,7 +179,7 @@ function share(
   // When the wells get low, the newest home loses its water first.
   const oldestFirst = errand === 'water' && isDry(t);
   for (const kind of kinds) {
-    const reach = kind === 'temple' ? ALTAR.reach : BUILDINGS[kind].reach!;
+    const reach = isTemple(kind) ? ALTAR.reach : BUILDINGS[kind].reach!;
     const pairs: Pair[] = [];
     for (const place of t.state.blds) {
       if (place.kind !== kind || !isOpen(place) || dry?.has(place.id) || isCold(t, place)) continue;

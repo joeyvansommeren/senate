@@ -7,6 +7,7 @@ import type { CrossingKind } from '../data/crossings';
 import type { EliteLevel } from '../data/elite';
 import type { PoetVisit } from '../data/episodes/five';
 import type { EventKey, Outcome } from '../data/events';
+import type { God } from '../data/gods';
 import type { Level } from '../data/levels';
 import type { RockField } from '../data/rockFields';
 import type { Back, Programme, Seats, Show } from '../data/theatre';
@@ -49,6 +50,7 @@ export type Kind =
   | 'brewhouse' // of the man from over the pass, only at Comum
   | 'conduit' // the old water channel with its tower
   | 'temple'
+  | God // one temple for each: data/gods.ts
   | 'aqueduct'
   | 'marketHall'
   | 'theatre'
@@ -151,6 +153,9 @@ export interface Bld {
   crop?: Crop;
   work?: Work;
   theatre?: Theatre;
+  /** The temple of one of the eight: does its god like this ground? Asked once a month. The month since the start in which it
+   * opened, and the year of its last feast. */
+  god?: { whole: boolean; opened?: number; feast?: number };
   /** A household remembers a visit until this tick. Never a need. */
   joyUntil?: number;
   /** An aqueduct: the tiles from its spring to its tower, the tower not included. */
@@ -311,7 +316,8 @@ export type Job =
   | 'ox' // from a quarry to a great block and back
   | 'farmer' // to a field and back
   | 'boat' // to the nets and back, on the water
-  | 'barge'; // the merchant on the water
+  | 'barge' // the merchant on the water
+  | 'stranger'; // comes to the temple of a god and is gone
 /** The work of a yard and its gang at the rock. All of it in ticks of one hand. */
 export interface Dig {
   /** The tile that they cut now, and the work that is in it. */
@@ -697,6 +703,8 @@ export interface FreePlay {
   elite?: EliteBook;
   /** Only in a town that began with favours. */
   favours?: FavourBook;
+  /** What the temples of the eight gods remember. Not there before one of them gave something. */
+  gods?: GodBook;
   /** One harvest year of paid work, only in new open towns. */
   trust?: WorkYear;
   /** One line for each year that has ended, the oldest one first. Its picture is not in the save: see annals.ts. */
@@ -945,6 +953,16 @@ export interface Favour {
 export interface FavourBook {
   now?: Favour;
   past: { id: FavourId; month: number; outcome: FavourOutcome }[];
+}
+
+export interface GodBook {
+  /** Hundredths of a unit that a gift has not made whole yet, for each good. */
+  rest: Partial<Record<Good, number>>;
+  /** The favour after an offering, if it lasts. Months since the start; "until" is the first one without it. "used": it gave
+   * something, so nobody can take the offering back. */
+  favour?: { god: God; since: number; until: number; used?: true };
+  /** The last offering, to any god. */
+  last?: { god: God; month: number };
 }
 
 /** What money comes in for, and what it goes out for. */

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { ELITE, ELITE_GIFT, ELITE_LEVELS, type EliteNeed } from '../src/data/elite';
+import { GOD_IDS, GODS, ROOF } from '../src/data/gods';
 import { VALLEY } from '../src/data/maps';
 import { SCENARIOS } from '../src/data/scenarios';
 import { MONTH, SCHEDULE } from '../src/data/year';
@@ -195,6 +196,28 @@ test('each need alone holds a level back, and says why in one short sentence', (
   t.rebuild(true);
   expect(missingAt(t, plot, 1)).toContain('gate');
   expect(houseCause(t, plot, 'gate', 1).tools).toEqual(['street']);
+});
+
+test('a temple of any god has the roof and the altar that a house wants', () => {
+  for (const god of GOD_IDS) {
+    const { t, plot, shrine, temple } = lavish();
+    t.state.blds = t.state.blds.filter((b) => b !== shrine && b !== temple);
+    const own = put(t, god, 9, 24 - GODS[god].size);
+    own.god = { whole: false };
+    t.rebuild();
+    const missing = () => missingAt(t, plot, 4).filter((need) => need === 'shrine' || need === 'temple');
+    expect(missing(), god).toEqual(['shrine', 'temple']);
+    // Nothing stands there yet, and he is not sent for a second temple.
+    expect(houseCause(t, plot, 'temple', 4).show).toBe(own.id);
+    own.work!.done = ROOF - 1;
+    expect(missing(), god).toEqual(['temple']);
+    own.work!.done = ROOF;
+    expect(missing(), god).toEqual([]);
+  }
+  const { t, plot, temple } = lavish();
+  t.state.blds = t.state.blds.filter((b) => b !== temple);
+  t.rebuild();
+  expect(houseCause(t, plot, 'temple', 4).tools).toEqual(['temple']);
 });
 
 test('three good months add a level, one at a time', () => {

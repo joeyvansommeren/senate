@@ -2,6 +2,7 @@
 import { aqueductStages, MARKET_HALL } from '../data/bigTown';
 import { EPISODES } from '../data/episodes';
 import { RETURN } from '../data/episodes/four';
+import { GOD_IDS, godStages, isGod, isTemple, ROOF } from '../data/gods';
 import { ALL_GOODS } from '../data/goods';
 import type { ModeRules } from '../data/modes';
 import { STAGE_PROBLEMS, WORK } from '../data/text';
@@ -13,6 +14,7 @@ import { recordOpening } from './annals';
 import { aqueductWater } from './aqueduct';
 import { note } from './coins';
 import { layCartWays, shareErrands } from './errands';
+import { godStageDone } from './gods';
 import { doorsOf } from './ground';
 import { holdFeast, recallBuilders } from './people';
 import { stepShows } from './shows';
@@ -33,6 +35,7 @@ function stagesOfKind(b: Bld): StageDef[] {
   if (b.kind === 'aqueduct') return aqueductStages(b.line!.length, b.work?.stone);
   if (b.kind === 'marketHall') return MARKET_HALL;
   if (b.theatre) return theatreStages(b.theatre.back, b.theatre.seats);
+  if (isGod(b.kind)) return godStages(b.kind);
   return b.kind === 'temple' ? WORKS.temple : [];
 }
 const conduitStage = (t: Town) => t.state.blds.find((b) => b.kind === 'conduit')?.work?.done ?? 0;
@@ -42,6 +45,9 @@ export const conduitRuns = (t: Town) => conduitStage(t) >= WORKS.conduit.length;
 export const templeStage = (t: Town) => t.state.blds.find((b) => b.kind === 'temple')?.work?.done ?? 0;
 /** The number of a stage of the temple, counted from 1. */
 export const templeStageCalled = (id: string) => WORKS.temple.findIndex((stage) => stage.id === id) + 1;
+/** Has this temple its roof, for Ceres or for one of the eight? */
+export const hasTempleRoof = ({ kind, work }: Bld) =>
+  isTemple(kind) && (work?.done ?? 0) >= (kind === 'temple' ? templeStageCalled('roof') : ROOF);
 export const waterSupply = (t: Town) => {
   if (t.isTest) return t.map.waterSupply;
   const book = t.state.freePlay?.scenario;
@@ -69,7 +75,7 @@ export const buildersOf = (b: Bld) => (lackingGoods(b).length ? 0 : (runningStag
 export const hasBuilders = (b: Bld) => (b.kind === 'marketHall' ? !!b.work!.crew : b.staffed);
 
 const worksOf = (t: Town) =>
-  t.listOf('great works', ['conduit', 'temple', 'aqueduct', 'marketHall', 'theatre']);
+  t.listOf('great works', ['conduit', 'temple', 'aqueduct', 'marketHall', 'theatre', ...GOD_IDS]);
 /** Units of this good that all running stages still wait for. */
 export const lackedByWorks = (t: Town, good: Good) =>
   worksOf(t).reduce(
@@ -81,7 +87,7 @@ export const lackedByWorks = (t: Town, good: Good) =>
 export const isWorkOpen = ({ state: { story } }: Town, b: Bld) =>
   !story || !EPISODES[story.episode].closed.includes(b.kind);
 
-const LARGE_WORKS: Kind[] = ['aqueduct', 'marketHall', 'theatre'];
+const LARGE_WORKS: Kind[] = ['aqueduct', 'marketHall', 'theatre', ...GOD_IDS];
 /** The player takes back that he began a stage: coins and goods come back, and a hall goes on selling. What is finished
  * stays. Then there is nothing to take back, and false tells that. */
 function takeBackStage(t: Town, id: number, stage: StageDef): boolean {
@@ -175,7 +181,8 @@ export function stepWorks(t: Town, tickOfMonth: number) {
     if (b.kind === 'conduit' && work.done === WORKS.conduit.length) recordOpening(t, 'channel');
     if (b.kind === 'temple' && work.done === WORKS.temple.length) {
       recordOpening(t, 'temple');
-      holdFeast(t);
+      holdFeast(t, b);
     }
+    if (isGod(b.kind)) godStageDone(t, b);
   }
 }

@@ -33,6 +33,7 @@ THEMES = {
     'large': r'hall|largeBaths|bath(dry|fire|ers)|ruin5|ash5|P(weigher|seller|fishwife|bather|stoker)', # the market hall and the large baths, see halls.py
     'fire': r'\w+_burns_|ruin|ash\d|tent_|smoke_|haze_|P(bucket|splash|hook|lookup|sits)',
     'theatre': r'th(seats|shade|site|moss|arches|stage|screen|wall|statue|plank|chair)_|troupecart_|propdoor_|P(seated[01]|lawn[01]|mime|tragic|comic|piper|reader|troupe|rowsweeper|warmcat|playchild\w*)_', # see theatre.py and troupe.py
+    'gods': r'god(_|site|altar_|feast_)|P(priest|priestess)(_stand)?_', # the eight temples and who serves them, see gods.py
     # The great houses and who lives there, see elite.py and elite_people.py.
     'elite': r'elite(_[a-z]+)?_|P(senator|lady|elder|diner|daughter|steward)(_stand)?_|P(hoop|puppy|client|neighbour|doorkeeper|musician|litter)_',
     'free': r'home4|Pmatron|P(viper|fieldmouse|grainkeeper|drawback|startled|sill|castskin|milk|masonseal|silverwolf|smith|stranger|mooring|towline|votive|wetfeet)_|(deck|rail|pier)(low|high|worn)|pier(head|foam)|plank|ferrystage|ramp_|bank|bar_|Praft|herbs|roses|bed(cone|edge|corner)|hedge|clippedbird|topiary|fruitpot|flowerring|arbour|orchard|trough|poolrim|poolcorner|lilies|urn_|[gp]wall_|wallpost|gatepier|gatearch|gbench|benchsit|planetree|kerbtree|treebase|pergola|crossroads|offering|godfigure|trophy|(well|fountain|shrine|watch)fine',

@@ -15,6 +15,7 @@ type Switches = Partial<
     | 'coin'
     | 'contracts'
     | 'fire'
+    | 'gods'
     | 'favours'
     | 'gold'
     | 'handsome'

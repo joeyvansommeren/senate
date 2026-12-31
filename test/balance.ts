@@ -7,6 +7,7 @@ import { WINTER_SHIFT } from '../src/data/trust';
 import { GROVE, PLANTS, PRESS_GOODS, PRESSES } from '../src/data/vines';
 import { MONTH, SCHEDULE } from '../src/data/year';
 import { floodPaidNow } from '../src/sim/flood';
+import { giftOf } from '../src/sim/gods';
 import { bearing, groveBook, plantGround, plantOf } from '../src/sim/groves';
 import { secondHands } from '../src/sim/manyHands';
 import { monthlyTax, monthlyUpkeep } from '../src/sim/money';
@@ -14,7 +15,9 @@ import { isUnpaid, jobsOf, paidHands } from '../src/sim/staff';
 import { stormPaidNow } from '../src/sim/storm';
 import type { Town } from '../src/sim/town';
 import { paidUnits, priceOf } from '../src/sim/trade';
+import { coinsForLoad } from '../src/sim/traders';
 import type { CoinKind, Good, Grove, State } from '../src/sim/types';
+import { mostDues } from './godLaw';
 import { type Law, Line, Watch } from './law';
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
@@ -73,6 +76,8 @@ interface Fruit {
   plants: Map<number, Pick<Grove, 'since' | 'picked'>>;
   /** Press -> thousandths of a unit in its closed jars, and those that are not a whole unit yet. */
   held: Map<number, { jars: number; bits: number }>;
+  /** Hundredths of a unit that Minerva still owes. */
+  owed: Record<'wine' | 'oil', number>;
   made: Record<'wine' | 'oil', Line>;
   before: Record<'wine' | 'oil', number>;
 }
@@ -93,6 +98,10 @@ export const FRUIT_BALANCE: Law<Fruit> = {
       Object.entries(grovesOf(t)).map(([tile, { since, picked }]) => [Number(tile), { since, picked }]),
     ),
     held: heldNow(t),
+    owed: {
+      wine: t.state.freePlay?.gods?.rest.wine ?? 0,
+      oil: t.state.freePlay?.gods?.rest.oil ?? 0,
+    },
     made: {
       wine: new Line(t.state.tick, (s) => s.flows.wine?.made, t.state),
       oil: new Line(t.state.tick, (s) => s.flows.oil?.made, t.state),
@@ -139,9 +148,14 @@ export const FRUIT_BALANCE: Law<Fruit> = {
       rest[good] += (picked.get(id) ?? 0) + 1000 * (was.jars - now.jars) + (was.bits - now.bits);
       kept.held.set(id, now);
     }
-    for (const good of ['wine', 'oil'] as const)
-      if (!near(rest[good], 1000 * come[good]))
+    for (const good of ['wine', 'oil'] as const) {
+      // Minerva adds her part, and what is no whole unit yet stands in her own book.
+      const owed = t.state.freePlay?.gods?.rest[good] ?? 0;
+      const gift = ((rest[good] / 1000) * giftOf(t, good) - (owed - kept.owed[good])) / 100;
+      kept.owed[good] = owed;
+      if (!near(rest[good] / 1000 + gift, come[good]))
         yield `${rest[good] / 1000} ${good} was picked or opened, and the book says ${come[good]}`;
+    }
   },
 };
 
@@ -151,7 +165,7 @@ interface Coins {
   lines: Map<CoinKind, Line>;
   before: Map<CoinKind, number>;
   /** Traders who had everything and were on their last way out, with their loads. */
-  leaving: Map<number, Partial<Record<Good, number>>>;
+  leaving: Map<number, { load: Partial<Record<Good, number>>; value: number }>;
   paid: number;
   made: Map<Good, Line>;
   madeBefore: Map<Good, number>;
@@ -160,7 +174,8 @@ const KINDS: CoinKind[] = ['taxes', 'sold', 'wages', 'upkeep', 'building', 'boug
 function leavingNow(t: Town) {
   const leaving: Coins['leaving'] = new Map();
   for (const { id, trip, place } of t.state.walkers)
-    if (trip && place === undefined && !trip.stops.length) leaving.set(id, { ...trip.load });
+    if (trip && place === undefined && !trip.stops.length)
+      leaving.set(id, { load: { ...trip.load }, value: coinsForLoad(t, trip) });
   return leaving;
 }
 /** A sale brings its whole price, and only then. Wages are the hours that were worked, taxes and repairs those of the houses that
@@ -197,12 +212,10 @@ export const COINS_BALANCE: Law<Coins> = {
     }
     let due = 0;
     let units = 0;
-    for (const [id, load] of kept.leaving) {
+    for (const [id, { load, value }] of kept.leaving) {
       if (t.state.walkers.some((w) => w.id === id)) continue;
-      for (const [good, some] of Object.entries(load) as [Good, number][]) {
-        due += (some * priceOf(t, good, 'sell')) / LOAD;
-        units += some;
-      }
+      due += value;
+      for (const some of Object.values(load)) units += some;
     }
     kept.leaving = leavingNow(t);
     const now = paidUnits(t);
@@ -210,7 +223,8 @@ export const COINS_BALANCE: Law<Coins> = {
     kept.paid = now;
     if (happened !== 'time' || t.listOf('theatre', ['theatre']).length) return;
     const got = (kind: CoinKind) => come.get(kind) ?? 0;
-    if (!near(got('sold'), due)) yield `${got('sold')} coins for loads of ${due}`;
+    const dues = got('sold') - due;
+    if (!near(dues, 0) && (dues < 0 || dues > mostDues(t))) yield `${got('sold')} coins for loads of ${due}`;
     // The count of the year begins again in January.
     if (paid > 0 && !near(paid, units)) yield `${units} units left the town, and ${paid} are paid`;
     if (-got('bought') > bought + 1e-6) yield `${-got('bought')} coins for goods of ${bought}`;
@@ -383,7 +397,7 @@ export const HOMES_BALANCE: Law<Homes> = {
   *wrong(t, kept) {
     const happened = kept.watch.look(t);
     const there = new Set(t.state.walkers.map(({ id }) => id));
-    const gone = [...kept.leaving].filter(([id]) => !there.has(id)).map(([, load]) => load);
+    const gone = [...kept.leaving].filter(([id]) => !there.has(id)).map(([, { load }]) => load);
     kept.leaving = leavingNow(t);
     const jars = jarsNow(t);
     const isMonthOver = t.state.tick % MONTH === SCHEDULE.useUp;

@@ -7,6 +7,7 @@ import { FISHING, HERDS } from '../land';
 import { TERRAIN } from '../terrain';
 import { FIELD_NAMES } from './fieldWater';
 import { plural } from './format';
+import { GOD_PLACE, TEMPLE_NAMES } from './gods';
 import { loadCount, loadsOf } from './ui';
 
 // ---------- names ----------
@@ -44,6 +45,7 @@ export const BUILDING_NAMES: Record<Kind, string> = {
   brewhouse: 'Brewhouse',
   conduit: 'Old conduit',
   temple: 'Temple of Ceres',
+  ...TEMPLE_NAMES,
   aqueduct: 'Aqueduct',
   marketHall: 'Market hall',
   theatre: 'Theatre',
@@ -154,6 +156,7 @@ export const PLACE_PROBLEMS = {
   oneTheatre: 'The town has a theatre already',
   bankForSeats: 'Needs level ground or one rise',
   one: 'One temple is enough',
+  sameGod: GOD_PLACE.same,
   dry: 'No water. Mend the Old conduit',
   bank: 'Needs a bank beside deep water',
   noExit: 'No barge route out to sea',

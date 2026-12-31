@@ -34,6 +34,7 @@ export const BRINGS: Partial<Record<Kind, Good>> = {
   winePress: 'wine',
   olivePress: 'oil',
   brewhouse: 'beer',
+  diana: 'pork',
 };
 
 /** Its carts fetch these goods from there. Shops and great works ask for what they need: see carts.ts. */

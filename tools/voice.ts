@@ -4,6 +4,7 @@ import { aqueductStages, MARKET_HALL } from '../src/data/bigTown';
 import { COUNCIL_MEMBERS, COUNCIL_WANTS } from '../src/data/council';
 import { HOME_EPISODES } from '../src/data/episodes';
 import { FAVOUR_IDS } from '../src/data/favours';
+import { GOD_IDS } from '../src/data/gods';
 import { LEVELS, type Level } from '../src/data/levels';
 import { ARRETIUM } from '../src/data/maps';
 import { RANKS } from '../src/data/rank';
@@ -87,6 +88,7 @@ export const JOB_TOPICS: Record<Job | 'porter', Voice[]> = {
   woodman: ['toTree', 'fromTree'],
   ox: ['oxToRock', 'oxWithBlock'],
   boat: ['boatOut', 'boatFull', 'boatEmpty'],
+  stranger: ['godStranger'],
   resident: [
     'toWater',
     'withJar',
@@ -105,6 +107,7 @@ export const JOB_TOPICS: Record<Job | 'porter', Voice[]> = {
     'quiet',
     'air',
     'variety',
+    ...GOD_IDS,
     'fine',
     'thirdFood',
     'newCloth',

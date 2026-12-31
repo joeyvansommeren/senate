@@ -45,7 +45,9 @@ import { harvestAhead, isHarvest } from './farms';
 import { hasFields } from './fieldLand';
 import { cutsIn, fieldsAhead, helpersByMonth } from './fieldWork';
 import { floodBill, floodDue } from './flood';
+import { giftOf, isHuntMonth, powerOf, quayDues } from './gods';
 import { isKiln, onTheWay, unitsOfFood } from './goods';
+import { doorsOf } from './ground';
 import { isPress, plantOf, pressAhead } from './groves';
 import { bargeSails } from './harbour';
 import { clothAMonth, jarsAMonth, townFloors } from './hawkers';
@@ -70,11 +72,12 @@ import {
   loadsWith,
   mostExports,
   onQuays,
+  priceNow,
   priceOf,
   priceWith,
   tradeOrder,
 } from './trade';
-import { quayOfBarge } from './traders';
+import { coinsForLoad, quayOfBarge } from './traders';
 import { shiftAhead, shiftPay } from './trust';
 import type { Bld, Good, Partner, Stock, TownOrder } from './types';
 import { templeStage, templeStageCalled } from './works';
@@ -94,6 +97,8 @@ export interface Outlook {
   /** Homes with bread on the table find no beans, pork or fish in this month. */
   isPlain: boolean[];
   trips: ExpectedTrip[];
+  /** Units that go over the quay, in or out. */
+  byQuay: number;
 }
 /** An order of the year, or one that somebody thinks about. */
 type Wish = Pick<TownOrder, 'partner' | 'good' | 'units' | 'sent' | 'due'>;
@@ -155,8 +160,13 @@ function gifts(t: Town, count: number): { good: Good; months: number[] }[] {
     if (b.kind === 'farmhouse') return isInUse(t, b) && usualPartner(t, b) ? fieldsAhead(t, b, count) : [];
     if (isPress(b))
       return isInUse(t, b) && usualPartner(t, b)
-        ? { good: PLANTS[plantOf(b)].good, months: pressAhead(t, b, count).goes }
+        ? withGift(t, PLANTS[plantOf(b)].good, pressAhead(t, b, count).goes)
         : [];
+    // The hunters come home on the first of the month, so those of this month are in the yard already.
+    if (b.kind === 'diana') {
+      const units = openPlaces(t, doorsOf(t, b), 'pork').length ? powerOf(t, 'diana') : 0;
+      return { good: 'pork', months: spread(units, isHuntMonth, 1).map((some, i) => (i ? some : 0)) };
+    }
     const full = YIELDS[b.kind];
     if (!full || b.kind === 'farm' || !isInUse(t, b)) return [];
     // What no street brings to a store helps nobody.
@@ -170,6 +180,10 @@ function gifts(t: Town, count: number): { good: Good; months: number[] }[] {
     return { good: full.good, months: spread(units, (m) => m >= from && m <= to, to - from + 1) };
   });
 }
+const withGift = (t: Town, good: Good, months: number[]) => {
+  const more = 1 + giftOf(t, good) / 100;
+  return { good, months: more === 1 ? months : months.map((units) => units * more) };
+};
 /** Units of food a year from the land, in a year in which nothing goes wrong. */
 export function foodOfLand(t: Town): number {
   const others = gifts(t, 2 * YEAR).filter(({ good }) => GOOD_DEFS[good].family);
@@ -226,14 +240,15 @@ function workshops(t: Town): Workshop[] {
   return t.state.blds.flatMap((b): Workshop[] => {
     if (!isInUse(t, b)) return [];
     if (isKiln(b)) {
-      const perUnit = (units = 0) => units / FIRING.pottery;
+      const fired = FIRING.pottery * (1 + giftOf(t, FIRED) / 100);
+      const perUnit = (units = 0) => units / fired;
       const needs = Object.fromEntries(
         Object.entries(FIRING_NEEDS).map(([good, units]) => [good, perUnit(units)]),
       );
       return [
         {
           good: FIRED,
-          perMonth: FIRING.pottery / FIRING.months,
+          perMonth: fired / FIRING.months,
           needs,
           inHarvest: away.has(b.id) ? 0 : quicker,
         },
@@ -251,7 +266,9 @@ function workshops(t: Town): Workshop[] {
         },
       ];
     const made = MADE[b.kind];
-    return made?.from ? [{ ...made, needs: { [made.from]: 1 } }] : [];
+    if (!made?.from) return [];
+    const more = 1 + giftOf(t, made.good) / 100;
+    return [{ ...made, perMonth: made.perMonth * more, needs: { [made.from]: 1 / more } }];
   });
 }
 
@@ -296,15 +313,15 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean)
       }
       continue;
     }
-    for (const [good, units] of Object.entries(trip.load) as [Good, number][]) {
-      coins += (units * priceOf(t, good, 'sell')) / LOAD;
+    coins += coinsForLoad(t, trip);
+    for (const [good, units] of Object.entries(trip.load) as [Good, number][])
       if (countCargo) inTransit(good, units);
-    }
-    for (const { good, units, way, place, price, winter } of trip.stops) {
+    for (const { good, units, way, place, price, winter, forOrder } of trip.stops) {
       const destination = t.bld(place);
       const quay = destination?.kind === 'quay';
+      if (quay) coins += (units * quayDues(t)) / LOAD;
       if (way === 'out') {
-        coins += (units * priceOf(t, good, 'sell')) / LOAD;
+        coins += (units * (forOrder ? priceOf : priceNow)(t, good, 'sell')) / LOAD;
         if (!countCargo) continue;
         // withinReach already leaves out promised goods. onQuays and unitsOfFood do not.
         if (quay) stock[good] -= units;
@@ -398,10 +415,11 @@ function forecast(
   /** Units that were traded since the limits began. */
   let traded: Record<string, number> = {};
   const riverDue = floodDue(t);
-  const outlook: Outlook = { coins, purse: [], food: [], missing: [], isPlain: [], trips: [] };
+  const outlook: Outlook = { coins, purse: [], food: [], missing: [], isPlain: [], trips: [], byQuay: 0 };
   const start = today(t);
   const isPassed = (comes: number) => t.state.tick % MONTH >= comes;
   const hasQuay = !!quayOfBarge(t);
+  const dues = quayDues(t);
   const isDryStore = templeStage(t) >= templeStageCalled('roof');
   const appetite = appetiteOf({ bread: floors * breadPart, grain: floors * (1 - breadPart) });
   let purse = t.state.money - t.creditLimit + outlook.coins;
@@ -425,6 +443,13 @@ function forecast(
     const { partner } = orders;
     const isBarge = PARTNER_DEFS[partner].hasBarge && hasQuay && bargeSails(t, after);
     if (!isBarge && (t.rules.partners[partner].onlyBoat || isRoadShut(t, partner, t.month() + after))) return;
+    const countDues = (units: number) => {
+      if (!isBarge) return;
+      const coins = (units * dues) / LOAD;
+      outlook.byQuay += units;
+      outlook.coins += coins;
+      purse += coins;
+    };
     for (const way of ['buy', 'sell'] as const) {
       let free = isBarge ? BARGE : OX_CART;
       /** All but what the player keeps: what homes and workshops need. */
@@ -443,6 +468,7 @@ function forecast(
           stock[good] -= units;
           outlook.coins += coins;
           purse += coins;
+          countDues(units);
           outlook.trips.push({ partner, good, units, after, forOrder: true });
         }
       }
@@ -479,6 +505,7 @@ function forecast(
         stock[good] += sign * units;
         outlook.coins -= sign * units * price;
         purse -= sign * units * price;
+        countDues(units);
         outlook.trips.push({ partner, good, units, after });
       }
     }

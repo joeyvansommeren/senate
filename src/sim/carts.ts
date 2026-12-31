@@ -54,6 +54,8 @@ export function stepCarts(t: Town, b: Bld) {
   if (b.work) {
     // The carts come before the hands do.
     if (!b.paused) for (const [good, units] of lackingGoods(b)) fetch(t, b, good, units);
+    // What the hunters of Diana brought goes to a granary, while her builders are at work too.
+    if (b.kind === 'diana' && !b.paused && has(b, 'pork')) bring(t, b, 'pork', 1);
     if (b.kind !== 'marketHall' || !b.work.done) return;
   }
   if (b.kind === 'quarry') {
@@ -264,7 +266,9 @@ export function cartArrives(t: Town, w: Walker): boolean {
     return false;
   }
   const units = w.units ?? 0;
-  if (units && owner.work && (owner.kind !== 'marketHall' || !onSale(owner, good))) {
+  // A hall sells some goods, and the pork of Diana's hunters found no room.
+  const isOwn = owner.kind === 'marketHall' ? onSale(owner, good) : owner.kind === 'diana' && good === 'pork';
+  if (units && owner.work && !isOwn) {
     // What arrives at a great work is built in.
     owner.work.got[good] = (owner.work.got[good] ?? 0) + units;
     countUsed(t, good, units);

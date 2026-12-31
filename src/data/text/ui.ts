@@ -6,6 +6,7 @@ import { LOAD } from '../goods';
 import { TEMPLE_HARVEST } from '../works';
 import { BIG_STAGES } from './bigTown';
 import { number, plural } from './format';
+import { GOD_STAGES } from './gods';
 
 const steps = (kind: Kind) => BUILDINGS[kind].reach;
 
@@ -349,6 +350,7 @@ export const CLOSE = 'Close';
 /** By the ids in src/data/works.ts: what the stage is called, and what the town gets from it. */
 export const STAGES: Record<string, { name: string; gives: string }> = {
   ...BIG_STAGES,
+  ...GOD_STAGES,
   channel: { name: 'Clear the channel', gives: 'The channel is wet again.' },
   tower: { name: 'Mend the tower', gives: 'Water for 3 fountains.' },
   second: { name: 'The second channel', gives: 'Water for 10 fountains, or for 7 and the baths.' },

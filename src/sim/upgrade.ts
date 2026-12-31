@@ -25,6 +25,7 @@ import { forgetOrders } from './trade';
 import type { FreePlay, Good, State, TownEvent } from './types';
 import { weddingGifts } from './wedding';
 import { canResumeFavour, isFavourBook, isFavourRecord } from './wholeFavours';
+import { dropStrangeGods } from './wholeGods';
 import { dropStaleWork } from './wholeTrust';
 import { wholeTwoStreets } from './wholeTwoStreets';
 
@@ -303,7 +304,9 @@ export const upgrade = (state: State, version: number): State =>
   version === 1
     ? dropFalseGold(fromVersion1(state))
     : dropStaleWork(
-        dropStrangeFavours(
-          dropStrangeLevel(dropStrangeOrders(closeOldNews(mendUndo(dropStrangeWeather(withVoice(state)))))),
+        dropStrangeGods(
+          dropStrangeFavours(
+            dropStrangeLevel(dropStrangeOrders(closeOldNews(mendUndo(dropStrangeWeather(withVoice(state)))))),
+          ),
         ),
       );

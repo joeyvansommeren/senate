@@ -119,6 +119,13 @@ const roles: Record<string, Role> = {
     `The barge needs an open way to the edge of the map. Look for it from ${span(BARGE_MONTHS)}.`,
     'b-quay',
   ],
+  stranger: [
+    'oldman',
+    'godStranger',
+    'Somebody comes through the gate when a temple of the [gods|gods] opens, and after each offering. He stops at some work and goes on to the temple.',
+    'He asks for nothing and costs nothing. If no street leads to the temple, he does not come.',
+    'gods',
+  ],
   ox: [
     'oxcart',
     'oxWithBlock',

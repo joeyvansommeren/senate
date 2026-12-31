@@ -110,6 +110,7 @@ else:
     # those places. The pages lie below each other in one picture.
     paint = {}; [paint.__setitem__(table[n][0], paint.get(table[n][0], 0) + int((found[n] >= 2).sum())) for n in names]
     most = sorted(paint, key=lambda s: (-paint[s], s)); pages = -(-len(most) // 16)
+    most += [-1 - i for i in range(pages * 16 - len(most))] # empty places, so that every page has its eight for paint
     places = sorted(range(len(most)), key=lambda i: (i % 16 > 7, i)); sheets = [s for _, s in sorted(zip(places, most))]
     big = np.zeros((24, pages * SIZE // 2, SIZE // 2), bool)
     for n in names:

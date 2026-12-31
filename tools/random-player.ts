@@ -9,6 +9,7 @@ import { BUILDINGS } from '../src/data/buildings';
 import { RETURN } from '../src/data/episodes/four';
 import { EVENTS, type EventId } from '../src/data/events';
 import { FIELD_CROPS } from '../src/data/fields';
+import { isGod } from '../src/data/gods';
 import { COMUM, FREE_MAPS } from '../src/data/maps';
 import { MODES } from '../src/data/modes';
 import { TOWN_SHARE } from '../src/data/patron';
@@ -54,6 +55,7 @@ import { answerFavour, askNow, favourAsked } from '../src/sim/favours';
 import { fieldsOf, hasFields, layFarm, restOf, sowFields } from '../src/sim/fields';
 import { riverNow } from '../src/sim/flood';
 import { beginFreePlay } from '../src/sim/freePlay';
+import { godTemples, isOpenTemple } from '../src/sim/gods';
 import { banksOfGold, hasGold, washerOf } from '../src/sim/gold';
 import { waiting } from '../src/sim/goods';
 import {
@@ -72,6 +74,7 @@ import { isLampOffered, lightLamp } from '../src/sim/harbour';
 import { answerLoaf, loafAsked } from '../src/sim/loaf';
 import { callMasons } from '../src/sim/masons';
 import { nearPlaces, wantedOf } from '../src/sim/nearPlaces';
+import { giveOffering } from '../src/sim/offerings';
 import { answerWalk, walkRequest } from '../src/sim/patron';
 import { landRequest, patronOf, refuseLand } from '../src/sim/patronHouse';
 import { paveWithStone, pavingOffer } from '../src/sim/paving';
@@ -217,6 +220,8 @@ function keptRefund(t: Town, step: Back) {
 /** Time can make these final. Of any other step the town must be able to say how it was before. */
 const CAN_BE_FINAL = new Set([
   'potters',
+  // It has given something, or its month is over.
+  'offering',
   ...['stage', 'council', 'theatre', 'show', 'near', 'coin', 'halve', 'bench', 'answer', 'contract'],
   // What he took from the rock, when the men have cut there since then.
   ...['raze', 'remove', 'pluck', 'drag', 'clear', 'rock', 'piece', 'design'],
@@ -739,6 +744,11 @@ export function randomPlayer(
         t.setStoneFirst(isStone);
         return `winter hands ${isStone ? 'stone' : 'gold'}`;
       }
+      const open = godTemples(t).filter(isOpenTemple);
+      if (open.length && !roll(10)) {
+        const temple = pick(open);
+        if (!giveOffering(t, temple.id)) return `offering ${temple.id}`;
+      }
       if (hasFields(t) && !roll(8)) return workLand();
       const what = roll(t.rules.theatre ? 50 : t.rules.stone ? 46 : 40);
       if (what >= 46) return hallStep();
@@ -1094,7 +1104,7 @@ export function randomPlayer(
           // still open. That records a vote only. The site already has its own Undo.
           !(key === 'council' && now.next === last.next && !started) &&
           changed &&
-          (!started || ['aqueduct', 'marketHall', 'theatre'].includes(started.kind))
+          (!started || isGod(started.kind) || ['aqueduct', 'marketHall', 'theatre'].includes(started.kind))
         ) {
           stack.push({
             index: total,
