@@ -94,7 +94,7 @@ What keeps it small, the best first: a rule in the page and no picture; one part
 
 ## Figures
 
-A man is 32 px high. One walk (8 pictures) covers one tile: `STEPS` in `src/view/people.ts`. `walk()` in `people.py` knows that length, so a planted foot stays nearly where it is: it slides 4 px in a short tunic and 6 px in a long dress. A longer step (`CALM`, `DRESS`) slides less, but then people hurry, and calm is worth more. Only one picture in four may be wide.
+A man is 38 px high: `put()` in `people.py` stretches a pose, `body()` keeps the head small. One walk (8 pictures) covers one tile: `STEPS` in `src/view/people.ts`. `walk()` in `people.py` knows that length, so a planted foot stays nearly where it is: it slides 4 px in a short tunic and 6 px in a long dress. A longer step (`CALM`, `DRESS`) slides less, but then people hurry, and calm is worth more. Only one picture in four may be wide.
 
 | Name | Frames | What | Speed |
 |---|---|---|---|

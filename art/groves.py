@@ -70,7 +70,7 @@ def treader(m, p, first):
                  feet=((-.055, -.03-.42*lift[0], lift[0]), (.055, .02-.62*lift[1], lift[1])))
     hands = body(m, pose, actor='womanA' if first else 'hewerA', tunic='white' if first else 'yellow', hem='wine' if first else 'white',
                  head='bun' if first else 'white', skin='skinD' if first else 'skin')
-    m.rod((0, .044 if first else -.125, .914), hands['left'], .016, None, 'thatchD', 6)
+    m.rod((0, .044 if first else -.125, .731), hands['left'], .016, None, 'thatchD', 6)
     m.rod(hands['left'], hands['right'], .011, None, 'rope', 6)
     m.rod(hands['right'], (.016, -.135, .227), .011, None, 'rope', 6)
     m.ball(.016, -.135, .227, .018, 'rope')
@@ -125,13 +125,13 @@ REACH = (0, .5, 1, .55) # an arm goes up into the branches, takes hold, draws, a
 
 
 def climber(m, t):
-    pose = stand((-.085, -.133, .363-.1*(1-t)), (.072-.03*(1-t), -.12-.02*t, .33+.1*t), .17, .24-.2*(1-t), nod=.25-.46*t,
-                 feet=((-.051, -.038, .096), (.044, .014, 0)), hip=(0, 0, .185))
+    pose = stand((-.085, -.133, .29-.08*(1-t)), (.072-.03*(1-t), -.12-.02*t, .33+.1*t), .17, .24-.2*(1-t), nod=.25-.46*t,
+                 feet=((-.051, -.038, .077), (.044, .014, 0)), hip=(0, 0, .185))
     body(m, pose, actor='climber', tunic='blue', hem='woolD', belt='leather', head='cap', skin='skinD')
 
 
 def gatherer(m, t):
-    pose = stand((-.062, -.132, .3+.1*t), (.057, -.11, .33+.115*t), .24-.06*t, -.21, nod=.2-.47*t)
+    pose = stand((-.062, -.132, .28+.08*t), (.057, -.11, .3+.09*t), .24-.06*t, -.21, nod=.2-.37*t)
     body(m, pose, actor='oilreach', tunic='wine', hem='woolD', mantle='wool', long=True, head='bun')
 
 
@@ -168,21 +168,27 @@ def vintager(m, p): # bends to the grapes, cuts, and lays them in his basket
     i = frame(p)
     x, y, z, lean, turn = ((.04, -.195, .324, .4, .1), (.03, -.225, .35, .44, 0), (.02, -.228, .335, .47, 0),
                            (.07, -.18, .29, .46, .22), (.13, -.12, .2, .5, .44), (.1, -.15, .26, .45, .3))[i]
-    hands = body(m, brace((-.09, -.195, .29), (x, y, z), .21+3.9*(lean-.4), turn, nod=.42), tunic='blue', hem='white', head='hat', skin='skinD')
-    sickle(m, hands['left'], -.17, .92)
+
+    def picker(m):
+        hands = body(m, brace((-.09, -.195, .29), (x, y, z), .21+3.9*(lean-.4), turn, nod=.42), tunic='blue', hem='white', head='hat', skin='skinD')
+        sickle(m, hands['left'], -.17, .92)
+        if i in (2, 3):
+            vines.bunch(m, x, y-.012, z-.049, .8)
+    put(m, picker, k=1)
     vines.hamper(m, .148, -.041, 0, True, 1.05)
-    if i in (2, 3):
-        vines.bunch(m, x, y-.012, z-.049, .8)
 
 
 def gleaner(m, p):
     i = frame(p)
     x, y, z, lean, turn = ((-.03, -.2, .25, .6, -.1), (.02, -.22, .28, .55, 0), (.03, -.222, .262, .58, 0),
                            (-.05, -.18, .23, .6, -.2), (-.12, -.12, .19, .62, -.36), (-.07, -.16, .22, .6, -.2))[i]
-    body(m, brace((x, y, z), (.075, -.2, .26), .34+5.4*(lean-.55), turn, nod=.5), tunic='white', hem='band', head='bun', belt='wine', long=True)
+
+    def picker(m):
+        body(m, brace((x, y, z), (.075, -.2, .26), .34+5.4*(lean-.55), turn, nod=.5), tunic='white', hem='band', head='bun', belt='wine', long=True)
+        if i in (2, 3):
+            vines.bunch(m, x, y-.012, z-.049, .8)
+    put(m, picker, k=1)
     vines.hamper(m, -.163, .01, 0, i > 3)
-    if i in (2, 3):
-        vines.bunch(m, x, y-.012, z-.049, .8)
 
 
 def bearer(load, **look):
@@ -203,7 +209,7 @@ def bearer(load, **look):
 
 def oilreach(m, p): # beside a young tree, that needs no ladder
     i = frame(p)
-    gatherer(m, (0, .55, 1, 1, .6, .1)[i])
+    put(m, gatherer, k=1, t=(0, .55, 1, 1, .6, .1)[i])
     vines.hamper(m, .19, -.03, 0, False, .95)
     m.dome(.19, -.03, .118, .085, 'oilpit', .4, 10)
 

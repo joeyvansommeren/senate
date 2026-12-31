@@ -361,7 +361,7 @@ def armful(m, p):
     body(m, pose, tunic='wine', belt='leather', hem='sack', head='cap')
     for i in range(15):
         a = i * 2.4
-        d, h = .078 * math.cos(a), .085 * math.sin(a)
+        d, h = .078 * math.cos(a), .068 * math.sin(a)
         mid = (.01, -.118 + d * .48, z + h * .48)
         tip = (.195, -.115 + d, z + h + .038)
         m.rod((-.18, -.12 + d, z + h - .025), mid, .018, .013, 'wheatD', 5)
@@ -525,12 +525,15 @@ def feed(m, i):
 def hone(m, i):
     z = (.216, .235, .27, .242)[i]
     m.cyl(0, .053, 0, .12, .072, None, 'wood', 8)
-    b = body(m, stand((-.047, -.132, .184), (.024, -.134, z), .285,
-                      hip=(0, .045, .125), feet=((-.069, -.09, 0), (.076, -.114, 0)), nod=.489),
-             actor='oldman', tunic='blue', belt='sack', hair='hairG', beard=True)
-    sickle(m, b['left'], 1.271)
-    h = b['right']
-    m.rod(h, h + Vector((-.064, -.014, .008)), .016, None, 'stone', 6)
+
+    def sitter(m):
+        b = body(m, stand((-.047, -.132, .164), (.024, -.134, z - .02), .285,
+                          hip=(0, .045, .1), feet=((-.069, -.09, 0), (.076, -.114, 0)), nod=.489),
+                 actor='oldman', tunic='blue', belt='sack', hair='hairG', beard=True)
+        sickle(m, b['left'], 1.271)
+        h = b['right']
+        m.rod(h, h + Vector((-.064, -.014, .008)), .016, None, 'stone', 6)
+    put(m, sitter, k=1)
 
 
 def rest(m, i):
@@ -572,7 +575,7 @@ for action in ('feed', 'hone', 'rest', 'smoke'):
 # rail and flume are our reconstruction. Origin at water, bank along +y.
 def treader(m, p, left):
     pose = walk(p, .066)
-    pose.update(lean=.141, hands=[(-.069, -.137, .265), (.069, -.137, .265)], nod=.28)
+    pose.update(lean=.21, hands=[(-.069, -.137, .212), (.069, -.137, .212)], nod=.28)
     body(m, pose, actor='climber' if left else 'hewerA', tunic='white' if left else 'ochre', belt='leather', hem='blue' if left else 'wine',
          head=None if left else 'white', skin='skinD' if left else 'skin')
 

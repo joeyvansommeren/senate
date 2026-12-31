@@ -10,13 +10,14 @@ from mathutils import Vector
 from beauty import garland
 from handsome import acroter, limed
 from homes import TONES
-from kit import S
+from kit import Model, S
 import public_life as life
 from people import CITIZENS, BODIES, body, put
 from sites import blocks, logs, rough_wall, stones
 import detail_fittings as detail
 import public_site as trade
 import public_stages as stages
+from sizes import HEAD, TALL
 
 S.update({
  'seatS': ('#dccfb4', '#cfc0a2', 5, ''), 'seatF': ('#bfae8e', '#b2a081', 5, ''), 'seatT': ('#c9b897', '#b7a484', 9, ''), 'seatU': ('#d3c3a2', '#bdab8a', 14, ''), 'stain': ('#a3927a', '#93836d', 16, ''), 'mossA': ('#7f8a58', '#6c784a', 18, ''), 'mossB': ('#949a6c', '#7c8557', 18, ''), 'statue': ('#e2d2b4', '#cfbd9c', 6, ''), 'trod': ('#b69a70', '#a88c63', 9, ''), 'trodD': ('#94794f', '#866c46', 9, ''), 'turfT': ('#868f57', '#76804e', 12, ''),
@@ -356,19 +357,22 @@ ONE_SIDE, TWO_SIDES, NO_SHADE = set(), set(), {'thseats', 'thmoss', 'tharches'}
 CROWD = tuple(CITIZENS)
 def sits(m, p, name, turn): # 0 still, 1 laughs with the head back, 2 leans to a neighbour
     i = round(p * 3) % 3; k = BODIES.get(name, 1); look = CITIZENS[name]
-    lean, nod, twist = ((.08, .1, 0), (-.12, -.3, .1), (.16, .16, .45))[i]; hands = (((-.05, -.1, .165), (.05, -.1, .165)), ((-.04, -.1, .22), (.04, -.105, .23)), ((-.05, -.1, .165), (.02, -.12, .24)))[i]
-    put(m, lambda q: body(q, dict(hip=(0, .04, .115), lean=lean, nod=nod, turn=twist, feet=((-.035, -.105, 0), (.035, -.115, 0)), hands=hands, elbows=((-1, .2, -.4), (1, .2, -.4))), **look), k=k, rot=turn)
+    apart = .6 if name[:3] in ('wom', 'gir') else 1 # women sit with the knees closer
+    lean, nod, twist = ((.27, .06, 0), (-.12, -.3, .1), (.25, .16, .45))[i]; knee = lambda s: (s * .064 * apart, -.09, .125); hands = ((knee(-1), knee(1)), ((-.03, -.115, .235), (.03, -.12, .245)), (knee(-1), (.02, -.12, .217)))[i]
+    put(m, lambda q: body(q, dict(hip=(0, .04, .115 / TALL), lean=lean, nod=nod, turn=twist, feet=((-.068 * apart, -.075, 0), (.068 * apart, -.085, 0)), hands=hands, elbows=((-1, .1, -.2), (1, .1, -.2))), **look), k=k, rot=turn)
 def lies(m, p, name, turn): # on the grass, with the knees up. 0 still, 1 laughs
     i = round(p * 2) % 2; k = BODIES.get(name, 1); look = CITIZENS[name]
     aside = .05 if name[:3] in ('wom', 'gir') else 0 # women sit with the legs to one side
-    put(m, lambda q: body(q, dict(hip=(0, .035, .04), lean=(.16, -.16)[i], nod=(.02, -.3)[i], turn=(0, .25)[i], feet=((-.035 + aside, -.068, 0), (.035 + aside * 1.2, -.075, 0)), hands=[((-.045, -.075, .105), (-.09, .1, .03))[i], (.045, -.075, .11)], elbows=((-1, .3, -.2), (1, .2, -.3))), **look), k=k, rot=turn)
+    put(m, lambda q: body(q, dict(hip=(0, .035, .04 / TALL), lean=(.16, -.16)[i], nod=(.02, -.3)[i], turn=(0, .25)[i], feet=((-.035 + aside, -.068, 0), (.035 + aside * 1.2, -.075, 0)), hands=[((-.045, -.075, .097), (-.09, .1, .024))[i], (.045, -.075, .102)], elbows=((-1, .3, -.2), (1, .2, -.3))), **look), k=k, rot=turn)
 
 # ---------- the players ----------
 def face(q, x, y, z, r, out, mt, glad): # hair all round, a warm face, and a mouth that goes up or down. Without the hair it would be a skull
     q.ball(x, y - out * r * .3, z + r * .3, r * 1.08, 'hairR' if glad else 'hair', 1.08, 11); q.ball(x, y + out * r * .2, z, r * .98, mt, 1.12, 11); e = y + out * r * 1.1
     for d in (-1, 1): q.box(x + d * r * .2, e - .004, z + r * .2, x + d * r * .5, e + .004, z + r * .36, 'hair')
     for d in (-1, 0, 1): q.ball(x + d * r * .3, e, z - r * .42 + (r * .14 if glad else -r * .12) * abs(d), r * .17, 'robeR', 1, 6)
-def mask(q, B, mt, glad): h = B['head']; face(q, h.x, h.y - .004, h.z + .004, .052, -1, mt, glad) # larger than a face, so that also the last row sees who laughs
+def mask(q, B, mt, glad): # larger than a face, so that also the last row sees who laughs. It stays round when the player is made taller
+    h = B['head']; one = Model(3); face(one, 0, -.004, .004, .052 * HEAD, -1, mt, glad)
+    for k, (V, F) in one.p.items(): q.add([(h.x + x, h.y + y, h.z + z / TALL) for x, y, z in V], F, k)
 def barefoot(q): V, F = q.p.pop('woodD', ([], [])); V and q.add(V, F, 'skin')
 def marbled(q): # all that a statue wears is stone
     for k in [k for k in q.p if k not in ('statue', 'seatS')]: V, F = q.p.pop(k); q.add(V, F, 'statue')

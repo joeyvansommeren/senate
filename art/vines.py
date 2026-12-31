@@ -248,7 +248,7 @@ def tread(m, first):
     hands = body(m, pose, tunic='white' if first else 'yellow', hem='wine' if first else 'white',
                  head='bun' if first else 'white', skin='skinD' if first else 'skin')
     # Both loops hang from the beam at y = -.066, above the vat.
-    m.rod((0, .044 if first else -.125, .914), hands['left'], .016, None, 'thatchD', 6)
+    m.rod((0, .044 if first else -.125, .731), hands['left'], .016, None, 'thatchD', 6)
     m.rod(hands['left'], hands['right'], .011, None, 'rope', 6)
     m.rod(hands['right'], (.016, -.135, .227), .011, None, 'rope', 6)
     m.ball(.016, -.135, .227, .018, 'rope')

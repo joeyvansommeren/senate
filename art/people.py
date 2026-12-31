@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from mathutils import Vector
 from kit import Model, S
 import figure_finish as finish
-from sizes import FIGURE
+from sizes import FIGURE, HEAD, SLIM, TALL
 
 S.update({
  'skinL': ('#e5b68f', '#d5a179', 5, ''), 'copper': ('#a35831', '#773d22', 7, ''),
@@ -21,7 +21,28 @@ def put(m, draw, x=0, y=0, z=0, rot=0, k=FIGURE, wide=1, actor=None, **options):
     small = Model(3)
     small.actor = actor or getattr(m, 'actor', None)
     draw(small, **options); c, s = math.cos(rot), math.sin(rot)
-    for mt, (V, Q) in small.p.items(): m.add([(x + k * (wide * a * c - b * s), y + k * (wide * a * s + b * c), z + k * h) for a, b, h in V], Q, mt)
+    if small.alive: grow(small)
+    for mt, (V, Q) in small.p.items():
+        start = len(m.p[mt][0]) if mt in m.p else 0
+        m.add([(x + k * (wide * a * c - b * s), y + k * (wide * a * s + b * c), z + k * h) for a, b, h in V], Q, mt)
+        # Remember who is tall already, and on what ground he stands.
+        if small.alive: m.grown.append((mt, start, start + len(V), z))
+        else: m.grown += [(mt, start + i, start + j, z + k * base) for own, i, j, base in small.grown if own == mt]
+
+def grow(m):
+    """Stretches a model upward. People that were put into it have their height already and only move up with their ground."""
+    done = {}
+    for mt, i, j, base in m.grown: done.setdefault(mt, {}).update(dict.fromkeys(range(i, j), base))
+    for mt, (V, _) in m.p.items():
+        own = done.get(mt, {})
+        V[:] = [(a, b, h + own[n] * (TALL - 1) if n in own else h * TALL) for n, (a, b, h) in enumerate(V)]
+
+def firm(m, z, draw):
+    """Draws a thing of fixed shape beside a living person. It keeps its own shape when grow() stretches him, and its height z stays in his hands."""
+    own = Model(3)
+    own.actor = getattr(m, 'actor', None)
+    draw(own)
+    for mt, (V, Q) in own.p.items(): m.add([(x, y, z + (h - z) / TALL) for x, y, h in V], Q, mt)
 
 # ---- the body ----
 def bend(a, b, one, two, hint):
@@ -30,8 +51,8 @@ def bend(a, b, one, two, hint):
     along = (one * one - two * two + far * far) / (2 * far); out = Vector(hint) - d * Vector(hint).dot(d); out.normalize()
     return a + d * along + out * math.sqrt(max(0, one * one - along * along)), b
 
-def loft(m, rings, mt, right, back, n=14, gather=0, dye=None):
-    """Cloth around the body: rings of (middle, half width, half depth, folds)."""
+def loft(m, rings, mt, right, back, n=14, gather=0, dye=None, edge=None):
+    """Cloth around the body: rings of (middle, half width, half depth, folds). edge = how far each corner of the hem, the two lowest rings, is lifted."""
     V = []
     for row, (c, w, d, fold) in enumerate(rings):
         for i in range(n):
@@ -42,6 +63,7 @@ def loft(m, rings, mt, right, back, n=14, gather=0, dye=None):
                 # The near fold rises to the hand. The far hem stays at the ankle.
                 lift = max(0, math.cos(a + .32)) ** 6 * gather * (1 - row * .42)
                 point += (right * .04 - back * .026 + Vector((0, 0, .057))) * lift
+            if edge and row < 2: point.z += edge[i]
             V.append(tuple(point))
     k = len(rings)
     faces = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(k - 1) for i in range(n)] + [tuple(range((k - 1) * n, k * n)), tuple(range(n))[::-1]]
@@ -49,6 +71,27 @@ def loft(m, rings, mt, right, back, n=14, gather=0, dye=None):
         finish.panels(m, V, faces, n, mt, dye)
     else:
         m.add(V, faces, mt)
+
+# The lower edge of a mantle: longest behind the left leg, shorter at the sides.
+MANTLE_EDGE = (.022, .007, -.004, -.009, .003, .016, .026, .03, .03, .03, .03, .03, .03, .028)
+def pleats(paint, border=None):
+    """One fold runs from the hem up to the other shoulder, a short one opens below the hip. Both belong to the cloth."""
+    def colour(row, side):
+        if not row: return border or finish.shade(paint, -14)
+        fold = (1, 1, 2, 3, 4)[min(row, 4)]
+        if side == fold: return finish.shade(paint, -30)
+        if side == fold + 1: return finish.shade(paint, 15)
+        if side == 5 and row < 3: return finish.shade(paint, -22)
+        if side in (8, 12): return finish.shade(paint, 24)
+        return paint
+    return colour
+def hood(paint):
+    """The cloth is in shade where it turns in at the neck, and light on the crown."""
+    def colour(row, side):
+        if side in (8, 12): return finish.shade(paint, 24)
+        if row == 2: return finish.shade(paint, -20)
+        return finish.shade(paint, 14) if row > 3 else paint
+    return colour
 
 PER_CYCLE = 1 / FIGURE  # one tile in model units
 CALM, DRESS = .084, .068
@@ -278,6 +321,14 @@ def body(m, pose, tunic='white', skin='skin', hair='hair', long=False, mantle=No
     role = actor or getattr(m, 'actor', None)
     build = shape or CAST.get(role, DEFAULT_BUILD)
     living = skin in ('skinL', 'skin', 'skinD')
+    if living: m.alive = True
+    slim = SLIM if living else 1
+    before = {mt: len(V) for mt, (V, _) in m.p.items()}
+    def reshape(change):
+        """Changes all that was drawn since the last mark, and sets a new one."""
+        for mt, (V, _) in m.p.items():
+            for n in range(before.get(mt, 0), len(V)): V[n] = tuple(change(Vector(V[n]) - m.off) + m.off)
+            before[mt] = len(V)
     knees = []; stands = hip.z > .13
     for side, foot, roll in zip((-1, 1), pose['feet'], pose.get('pitch', (0, 0))): # legs and sandals
         top = hip + right * (side * build.hips)
@@ -339,21 +390,37 @@ def body(m, pose, tunic='white', skin='skin', hair='hair', long=False, mantle=No
         buckle = band[0][0] + up*.01 - cloth_back*(band[0][2]+.002) + right*.012
         m.ball(*buckle,.012,'pallaL' if belt != 'ochre' else 'bronze',.78,7)
     if apron:
-        loft(m, [(drop + ahead * (.012 + wide * .4), .045, .048 + wide * .5, 0),
-                 (at(0, -.012, .04), .043, .042, 0),
-                 (at(0, -.01, .12), .035, .038, 0)], apron, right, back,
+        # The cloth ends at the sides, so nothing of it comes through the back of the dress.
+        tuck = .02 if living else 0
+        loft(m, [(drop + ahead * (.012 + wide * .4 + tuck + wide * tuck * 12), .045, .048 + wide * .5 - tuck - wide * tuck * 12, 0),
+                 (at(0, -.012 - tuck, .04), .043, .042 - tuck, 0),
+                 (at(0, -.01 - tuck, .12), .035, .038 - tuck, 0)], apron, right, back,
              dye=finish.apron(apron, role) if living else None)
     if mantle:
         corner = drop.lerp(half, .75 if long else .55) - ahead * .024 - right * .01
-        loft(m, [(corner, .062, .042 + wide * .5, .07),
+        if living:
+            # The free end hangs from the shoulders and follows the hips a little, one step behind the feet.
+            swing = max(-1, min(1, (feet[0].y - feet[1].y) * 4))
+            aside, trail = right * (.017 * swing), back * (.01 * abs(swing))
+            corner += aside + trail + back * (wide * .1)
+            hips = at(-.012, .02, .05)
+            loft(m, [(corner, .072 + pelvis, .045 + wide * .58, .09),
+                     (corner.lerp(hips, .13), .071 + pelvis, .045 + wide * .56, .09),
+                     (corner.lerp(hips, .5), .062 + pelvis, .046 + wide * .36, .06),
+                     (hips, .053 + pelvis, .043, .03),
+                     (at(-.012, .019, .1), .064 + chest * .7, .045, .02),
+                     (at(-.012, .013, .138), .074 + chest * .7, .042, 0),
+                     (at(-.008, .008, .158), .05 + chest * .4, .034, 0),
+                     (at(-.006, .004, .17), .028, .025, 0)], mantle, right, back, dye=pleats(mantle, 'pallaL' if mantle == 'palla' else None), edge=MANTLE_EDGE)
+        else: loft(m, [(corner, .062, .042 + wide * .5, .07),
                  (at(-.012, .02, .05), .06, .042, .05),
                  (at(-.012, .017, .1), .064, .043, .03),
                  (at(-.014, .012, .14), .058, .041, 0),
-                 (at(-.008, .006, .163), .034, .03, 0)], mantle, right, back,
-             dye=finish.wrap(mantle) if living else None)
+                 (at(-.008, .006, .163), .034, .03, 0)], mantle, right, back)
+    if living: reshape(lambda v: v - right * ((v - hip).dot(right) * (1 - slim)))
     out = {}; elbows = pose.get('elbows')
     for i, (name, side, hand) in enumerate(zip(('left', 'right'), (-1, 1), pose['hands'])): # arms
-        top = at(side * build.chest, -build.reach * .5, .14 + build.rise)
+        top = at(side * build.chest * slim, -build.reach * .5, .14 + build.rise)
         elbow, hand = bend(top, hand, .078, .078, elbows[i] if elbows else right * (side * .7) - ahead * .6 - up * .5)
         half = top + (elbow - top) * build.sleeve; cloth = sleeves or (mantle if mantle and side < 0 else tunic)
         m.rod(top, half, .0245, .0235, cloth, 8); m.rod(half, elbow, .0175, .0165, skin, 7); m.rod(elbow, hand, .0165, .0125, skin, 7)
@@ -361,11 +428,12 @@ def body(m, pose, tunic='white', skin='skin', hair='hair', long=False, mantle=No
             m.rod(half.lerp(top, .23), half, .025, .024, hem, 8)
         palm(m, elbow, hand, right * side, skin)
         m.ball(*top, .0245, cloth, 1, 7); out[name] = hand
+    if living: reshape(lambda v: v)
     nod = pose.get('nod', lean * .6); face = up * math.cos(nod) + ahead * math.sin(nod); front = ahead * math.cos(nod) - up * math.sin(nod)
     neck = at(0, -build.reach, .155 + build.rise)
     H = neck + spine * .012 + face * .047 + right*pose.get('head_shift', 0)
     m.rod(neck, H, build.neck, build.neck, skin, 7)
-    portrait(m, H, front, face, right, build, skin, hair, beard, covered=head in ('hat','shortbrim','widebrim','plainhat'))
+    portrait(m, H, front, face, right, build, skin, hair, beard, covered=head in ('cap','hat','shortbrim','widebrim','plainhat'))
     if head == 'helmet': m.dome(*H, .05, 'bronzeL', 1.05, 12); m.cyl(H.x, H.y, H.z - .002, H.z + .008, .054, None, 'bronze', 12); m.box(H.x - .007, H.y - .05, H.z + .045, H.x + .007, H.y + .05, H.z + .08, 'wine')
     if head in ('hat', 'plainhat', 'shortbrim', 'widebrim'):
         brim = {'shortbrim': .066, 'widebrim': .101}.get(head, .084)
@@ -376,11 +444,26 @@ def body(m, pose, tunic='white', skin='skin', hair='hair', long=False, mantle=No
         loft(m, [(base + face * z - front * f, w, d, 0) for z, f, w, d in
                  ((.009, 0, .052, .052), (.04, .004, .049, .045), (.068, .021, .023, .023))], 'slate' if head == 'bluecap' else 'leather', right, -front)
         m.rod(base + face * .006, base + face * .022, .053, .054, 'ink' if head == 'bluecap' else 'brim', 12)
-    if head == 'cap': b = H - front * .009; m.dome(b.x, b.y, b.z + .008, .0475, 'felt', 1.08, 12); m.cyl(b.x, b.y, b.z + .004, b.z + .013, .0485, None, 'feltD', 12)
+    if head == 'cap':
+        # It moves with the head and sits a little back: the brim is over the hair and leaves the face free.
+        base, axis = H - front * .007, (face - front * .28).normalized()
+        loft(m, [(base + axis * z, r, r, 0) for z, r in ((.013, .0505), (.026, .049), (.04, .041), (.051, .027), (.056, .008))], 'felt', right, axis.cross(right))
+        m.rod(base + axis * .01, base + axis * .018, .0515, .0515, 'feltD', 12)
     if head == 'white': m.turn(H.x, H.y, H.z + .012, [(.046, 0), (.054, .03), (.03, .05)], 'white', 10)
     if head == 'bun': m.ball(*(H - front * .046 + face * .012), .021, hair, 1, 8); m.rod(H - front * .02 + face * .02, H - front * .046 + face * .012, .03, .02, hair, 7)
-    if head == 'veil': loft(m, [(H - front * .022 - face * .075, .054, .036, 0), (H - front * .02 - face * .02, .05, .038, 0), (H - front * .023 + face * .028, .049, .043, 0), (H - front * .026 + face * .048, .037, .03, 0), (H - front * .026 + face * .06, .012, .012, 0)], mantle, right, -front, dye=finish.wrap(mantle) if living else None)
-    out['head'] = H; out['top'] = H.z + .05; return out
+    if head == 'veil' and living:
+        # Wide on the shoulders, in at the neck, round over the crown. The face stays free.
+        fall = lambda f, u: H - front * f + face * u
+        loft(m, [(fall(.026, -.09), .072, .037, .03), (fall(.026, -.078), .069, .037, .03), (fall(.024, -.052), .045, .036, .02), (fall(.021, -.012), .051, .04, 0),
+                 (fall(.022, .022), .05, .043, 0), (fall(.025, .044), .04, .034, 0), (fall(.027, .057), .025, .021, 0), (fall(.028, .063), .008, .007, 0)],
+             mantle, right, -front, dye=hood(mantle), edge=[h * .6 for h in MANTLE_EDGE])
+    elif head == 'veil': loft(m, [(H - front * .022 - face * .075, .054, .036, 0), (H - front * .02 - face * .02, .05, .038, 0), (H - front * .023 + face * .028, .049, .043, 0), (H - front * .026 + face * .048, .037, .03, 0), (H - front * .026 + face * .06, .012, .012, 0)], mantle, right, -front)
+    top = H + up * .05
+    if living:
+        # The neck stays where it is. grow() stretches the head again, so here it is lower than it looks.
+        def small(v): d = v - neck; return neck + Vector((d.x * HEAD, d.y * HEAD, d.z * HEAD / TALL))
+        reshape(small); H, top = small(H), small(top)
+    out['head'] = H; out['top'] = top.z; return out
 
 # ---- goods: one piece, in the hand, on a cart, in a heap or in a store ----
 def catch(m, x, y, z, k=1):
@@ -496,7 +579,12 @@ def donkey(m, p, skin='fur', light='furL', blanket='wine'): # between its two po
     put(m, quadruped, y=-.34, k=DONKEY.height, stock=DONKEY, p=p, moves=True,
         coat=skin, dark=light, blanket=blanket)
 
-def driver(m, p, **look): put(m, person, -.25, -.4, 0, 0, 1, p=p, pace=2, arms='front', **look) # he holds the donkey by the head
+def driver(m, p, **look): # he leads the donkey, which is a picture of its own: a slack end of the rope hangs from his near hand
+    def man(q):
+        h = person(q, p, pace=2, arms='front', **look)['right']
+        low = h + Vector((.03, -.012, -.055))
+        q.rod(h, low, .006, None, 'rope', 4); q.rod(low, low + Vector((.026, -.014, .012)), .006, None, 'rope', 4)
+    put(m, man, -.25, -.4, 0, 0, 1)
 
 def ox(m, x, y, p, h=.3, skin='oxW', dark='oxWD', moves=True):
     # Import at draw time. animals.py also uses the human poses and cart parts.
@@ -514,7 +602,10 @@ def merchant(m, p): # the trader from Pisae: two oxen, a cart with a cloth roof,
         y0, y1 = .26 + j * .115, .26 + (j + 1) * .115
         for i in range(n): a, b = math.pi * i / n, math.pi * (i + 1) / n; m.add([(.215 * math.cos(a), y0, .35 + .2 * math.sin(a)), (.215 * math.cos(b), y0, .35 + .2 * math.sin(b)), (.215 * math.cos(b), y1, .35 + .2 * math.sin(b)), (.215 * math.cos(a), y1, .35 + .2 * math.sin(a))], [(0, 1, 2, 3)], 'wine' if j in (0, 4) else 'cream2')
     m.box(-.2, .3, .25, .2, .8, .42, 'hole'); m.sack(-.1, .2, .25, 1); m.jar(.08, .2, .25, 1.05, 'samian'); m.plates(-.1, .85, .25, 4, 1); m.jar(.1, .85, .25, .9, 'clay')
-    put(m, person, -.31, -.84, 0, 0, 1, p=p, pace=2, arms='right', tunic='cream', skin='skinD', head='hat', hair='hairG', mantle='wine', beard=True); m.rod((-.25, -.9, .02), (-.24, -.84, .56), .01, None, 'woodL', 5)
+    def man(q):
+        h = person(q, p, pace=2, arms='tool', tunic='cream', skin='skinD', head='hat', hair='hairG', mantle='wine', beard=True)['right']
+        q.rod((h.x, h.y - .02, .012), h, .0105, None, 'woodL', 6); q.rod(h, (h.x + .008, h.y + .014, .51), .0105, None, 'woodL', 6)
+    put(m, man, -.31, -.84, 0, 0, 1)
 
 # ---- tools ----
 def tool(m, a, b, r=.0095, mt='woodL'): m.rod(a, b, r, None, mt, 6)
@@ -583,14 +674,22 @@ def person(m, p=0, arms='swing', pace=1, load=None, **look):
     rise = P['hip'][2] - .19
     if arms == 'timber':
         P['head_shift'] = -.03
-        P['hands'][1] = (.18, -.071, .382+rise)
+        P['hands'][1] = (.183, -.071, .345+rise)
         P['hands'][0] = (-.134, -.035 + .48*P['hands'][0][1], .23+rise)
         P['elbows'] = [(-1, .3, -.5), (1, .1, -1)]
     elif arms in ('tool', 'stone'):
         if arms == 'stone': P['hands'][0] = (-.104,-.055,.365+rise)
         P['hands'][1] = (.149, -.025 + .44*P['hands'][1][1], .232+rise)
+    elif arms == 'right' and load:
+        # The hand holds the neck of the sack. The elbow stays beside the head.
+        P['hands'][1] = (.082, .02, .445+rise)
+        P['elbows'] = [(-.7, .6, -.5), (1, .9, -.3)]
+    elif arms == 'strap':
+        P['hands'][1] = (.078, -.08, .335+rise)
+        P['elbows'] = [(-.7, .6, -.5), (1, .5, -1)]
     elif arms == 'bundle':
-        P['hands'][1] = (.129, -.081, .397+rise)
+        P['head_shift'] = -.024
+        P['hands'][1] = (.146, -.081, .37+rise)
     elif arms == 'ladder':
         P['head_shift'] = -.026
         P['hands'][1] = (.157, -.094, .35+rise)
@@ -611,14 +710,14 @@ def person(m, p=0, arms='swing', pace=1, load=None, **look):
     return grip
 
 CITIZENS = {
-    'manA': dict(tunic='white', mantle='red', hem='red'), 'manB': dict(tunic='green', hair='hair', skin='skinD', hem='ochre'),
-    'womanA': dict(tunic='blue', long=True, mantle='yellow', head='veil', hem='white'), 'womanB': dict(tunic='wine', long=True, skin='skinL', hair='copper', hem='yellow', belt='ochre'),
-    'oldman': dict(tunic='cream', long=True, hair='hairG', mantle='slate', skin='skinD', beard=True), 'girl': dict(tunic='yellow', hem='wine', belt='wine'),
-    # Most people wear undyed wool. So red, blue and yellow stay seldom in a crowd.
-    'manC': dict(tunic='felt', skin='skinL', head='bluecap', sleeves='wine', belt='dark', hem='bark'), 'manD': dict(tunic='cream', mantle='bark', hair='copper', skin='skinL', beard=True, belt='leather'),
-    'manE': dict(tunic='white', mantle='trim', long=True, hair='hairG', hem='wine'), 'manF': dict(tunic='slate', skin='skinD', belt='woodD', hem='cream'),
-    'womanC': dict(tunic='cream', long=True, mantle='oliveB', head='veil', hem='bark'), 'womanD': dict(tunic='straw2', long=True, hem='bark', belt='bark', skin='skinD'),
-    'womanE': dict(tunic='iron', long=True, mantle='bark', head='veil', hair='hairG', hem='iron'), 'boy': dict(tunic='white', hair='hairR', skin='skinL', belt='leather', hem='green'),
+    'manA': dict(tunic='white', mantle='red', hem='red'), 'manB': dict(tunic='leafB', hair='hair', skin='skinD', hem='yellow'),
+    'womanA': dict(tunic='blue', long=True, mantle='yellow', head='veil', hem='white'), 'womanB': dict(tunic='wine', long=True, skin='skinL', hair='hair', hem='yellow', belt='ochre'),
+    'oldman': dict(tunic='cream', long=True, hair='hairG', mantle='blue', skin='skinD', beard=True), 'girl': dict(tunic='yellow', hem='wine', belt='wine'),
+    # One clear dye for each person, with undyed wool or a dark cloth beside it.
+    'manC': dict(tunic='ochre', skin='skinL', head='bluecap', sleeves='wine', belt='dark', hem='bark'), 'manD': dict(tunic='cream', mantle='blue', hair='hairR', skin='skinL', beard=True, belt='leather', hem='ochre'),
+    'manE': dict(tunic='white', mantle='trim', long=True, hair='hairG', hem='wine'), 'manF': dict(tunic='blue', skin='skinD', belt='woodD', hem='cream'),
+    'womanC': dict(tunic='cream', long=True, mantle='leafB', head='veil', hem='wine'), 'womanD': dict(tunic='green', long=True, hem='yellow', belt='yellow', skin='skinD'),
+    'womanE': dict(tunic='iron', long=True, mantle='wine', head='veil', hair='hairG', hem='iron'), 'boy': dict(tunic='white', hair='hairR', skin='skinL', belt='red', hem='red'),
 }
 # Scale a whole figure once. The shape owns breadth in every pose.
 BODIES = {'girl': .8, 'boy': .76, 'manC': .98, 'manD': 1.05, 'manF': 1.03,
@@ -630,7 +729,7 @@ RESIDENTS = {
     'manB': Build(hips=.039, chest=.079, neck=.024, jaw=.033, nose=.017, sleeve=.16, cut='curls'),
     'womanA': Build(hips=.033, chest=.058, neck=.016, rise=.011, jaw=.021, brow=.009),
     'womanB': Build(hips=.038, chest=.067, brow=.011, nose=.011, cut='knot', sleeve=.46),
-    'oldman': Build(hips=.027, chest=.054, reach=.025, rise=-.013, nose=.02, brow=.003, cut='bald'),
+    'oldman': Build(hips=.027, chest=.054, reach=.02, rise=.004, nose=.02, brow=.003, cut='bald'),
     'womanC': Build(hips=.04, chest=.064, belly=.113, waist=.107, jaw=.022, brow=.011),
     'womanD': Build(hips=.032, chest=.052, waist=.078, jaw=.023, cut='plait', brow=.012, sleeve=.43),
     'womanE': Build(hips=.034, chest=.056, reach=.012, rise=-.008, jaw=.024, brow=.003),
@@ -664,7 +763,7 @@ def resident(m, name, p, jar):
         P.update(lean=.01, nod=-.13, elbows=[(-1, .2, -.5), (1, .3, -.3)])
         hands[1] = (.071, -.032, z + .032)
     elif name == 'oldman':
-        P.update(lean=.43, nod=.22, hands=[(-.025, .062, z + .044), (.005, .064, z + .032)])
+        P.update(lean=.21, nod=.02, hands=[(-.025, .062, z + .044), (.005, .064, z + .032)])
     elif name == 'womanC':
         P.update(lean=-.18, nod=.01)
         hands[1] = (.039, -.112, z + .022)
@@ -723,7 +822,8 @@ def resident(m, name, p, jar):
     B = body(m, P, **look)
     if jar:
         h = B['head']
-        m.jar(h.x - .077, h.y, B['top'] - .105, 1.05)
+        z = B['top'] - .102
+        firm(m, z, lambda q: q.jar(h.x - .088, h.y + .024, z, 1.05))
     if name == 'womanE':
         h = B['right']
         tool(m, tip, h + (h - Vector(tip)).normalized() * .025, .011, 'woodD')
@@ -737,7 +837,7 @@ def matron(m, p, pose=None): # the lady of the house: a long white dress, and a 
     P = pose or {**walk(p, DRESS, scale=1.03), 'nod': .04}; P['hands'][0] = (-.03, -.085, .27 + P['hip'][2] - .19) # one hand holds the mantle together
     def draw(q):
         B = body(q, P, tunic='linenW', skin='skinD', long=True, mantle='palla', head='veil', hem='wine', belt='pallaL', hair='hair'); up = P['hip'][2]
-        for a, b in (((.052, -.034, up + .148), (-.05, -.05, up + .02)), ((-.05, -.05, up + .02), (-.066, .0, up - .075)), ((-.066, .0, up - .075), (-.03, .062, up - .1)), ((-.03, .062, up - .1), (.05, .045, up - .085))): q.rod(a, b, .009, None, 'pallaL', 5) # the border
+        for a, b in (((.052, -.034, up + .148), (-.05, -.05, up + .02)), ((-.05, -.05, up + .02), (-.066, .0, up - .075))): q.rod(a, b, .009, None, 'pallaL', 5) # the border
         h = B['head']; [q.ball(h.x + d, h.y - .012, h.z - .02, .0075, 'pallaL', 1, 5) for d in (-.04, .04)]
     put(m, draw, k=1.03)
 def matron_stand(m, p): # she waits, looks along the street, and pulls her mantle straight
@@ -747,31 +847,35 @@ def ward(q, p, still=None): # the child: a boy of six in a white tunic with a re
 def nurse(m, p, still=None): # an old woman with grey hair below a tied cloth, a brown dress and an apron. She leads the child by the hand
     P = still[0] if still else {**walk(p, .085, scale=.97), 'lean': .1, 'nod': .1}; up = P['hip'][2] - .19; P['hands'][1] = (.105, -.035, .2 + up) if not still else P['hands'][1]
     def old(q):
-        B = body(q, P, tunic='umber', long=True, skin='skinD', hair='hairG', apron='linenW', belt='bark', hem='bark'); h = B['head']; q.ball(h.x, h.y + .012, h.z + .014, .044, 'linenW', .95, 9); q.rod((h.x, h.y + .04, h.z), (h.x, h.y + .06, h.z - .045), .016, .008, 'linenW', 6); q.ball(h.x, h.y - .012, h.z + .012, .038, 'hairG', .7, 8)
+        B = body(q, P, tunic='umber', long=True, skin='skinD', hair='hairG', apron='linenW', belt='bark', hem='bark'); h = B['head']; firm(q, h.z, lambda c: (c.ball(h.x, h.y + .017, h.z + .013, .043, 'linenW', .95, 9), c.rod((h.x, h.y + .04, h.z), (h.x, h.y + .058, h.z - .045), .016, .008, 'linenW', 6)))
     put(m, old, -.07, .01, k=.97, wide=1.1)
-    def child(q): C = still[1] if still else {**walk((p + .125) % 1, .1, scale=.62)}; C['hands'][0] = (-.075, -.01, .325); ward(q, p, C)
+    # Two short steps for each of hers. The planted foot keeps the speed of the street.
+    def child(q): C = still[1] if still else {**walk((2 * p + .125) % 1, .1, scale=1.24)}; C['hands'][0] = (-.075, -.01, .325); ward(q, p, C)
     put(m, child, .095, -.03, k=.62)
 def nurse_stand(m, p): # he pulls at her hand and points, and she bends to him
     i = round(p * 4) % 4; old = dict(hip=(0, 0, .185), lean=(.08, .1, .2, .14)[i], turn=(0, 0, .5, .35)[i], feet=((-.034, 0, 0), (.034, .012, 0)), hands=[(-.05, -.085, .23), (.105, -.035, .2)], nod=(.05, .1, .4, .3)[i])
     boy = dict(hip=(0, 0, .19), lean=.02, turn=(0, .3, -.3, -.2)[i], feet=((-.034, 0, 0), (.034, .02, 0)), hands=[(-.075, -.01, .325), ((.09, -.01, .19), (.1, -.11, .34), (.08, -.05, .22), (.09, -.01, .19))[i]], nod=(0, 0, -.25, -.2)[i]); nurse(m, p, (old, boy))
 
 def foodman(m, p, **look):
-    B = person(m, p, **{**dict(arms='both', load=(.16, .6), tunic='white', belt='red', hem='red'), **look})
+    B = person(m, p, **{**dict(arms='both', load=(.16, .6), tunic='red', belt='white', hem='white'), **look})
     # Rest the tray on the crown. The lip must clear the face from both front views.
-    y, z = B['head'].y + .033, B['top'] - .004
-    m.cyl(0, y, z, z + .012, .111, None, 'woodL', 14)
-    m.turn(0, y, z + .005, [(.11, 0), (.119, .035), (.106, .035)], 'cane', 14)
-    for i in range(8):
-        g = i * .9
-        q = .072 * (i > 0)
-        m.ball(q * math.cos(g), y + q * math.sin(g), z + .05 + .02 * (i == 0), .037, 'bread', .7, 8)
+    x, y, z = B['head'].x, B['head'].y + .046, B['top'] + .032
+    m.cyl(x, y - .036, z - .034, z, .03, None, 'cream2', 9) # a pad of cloth
+    def tray(q):
+        q.cyl(x, y, z, z + .012, .097, None, 'woodL', 14)
+        q.turn(x, y, z + .005, [(.096, 0), (.106, .035), (.094, .035)], 'cane', 14)
+        for i in range(8):
+            g = i * .9
+            far = .063 * (i > 0)
+            q.ball(x + far * math.cos(g), y + far * math.sin(g), z + .05 + .02 * (i == 0), .035, 'bread', .7, 8)
+    firm(m, z, tray)
 def potman(m, p, **look): # a yoke with jars
     grip = person(m, p, **{**dict(arms='yoke', load=(.31, .96), tunic='blue', head='cap', hem='white', apron='sack'), **look})
     m.at(*grip['shift'])
     z = .352; sway = math.sin(p * 2 * math.pi) * .008; tool(m, (-.21, .012, z), (.21, .012, z), .0115)
     for x in (-.2, .2):
         for a, b in ((-.05, 0), (.05, 0), (0, .05), (0, -.05)): m.rod((x, .012, z), (x + a, .012 + b + sway, .185), .0035, None, 'rope', 4)
-        m.turn(x, .012 + sway, .165, [(.05, 0), (.066, .03), (.055, .03)], 'cane', 10); [m.jar(x + a, .012 + b + sway, .178, .74, 'samian') for a, b in ((-.03, -.02), (.03, -.02), (0, .03))]
+        firm(m, .19, lambda q: (q.turn(x, .012 + sway, .165, [(.05, 0), (.066, .03), (.055, .03)], 'cane', 10), [q.jar(x + a, .012 + b + sway, .178, .74, 'samian') for a, b in ((-.03, -.02), (.03, -.02), (0, .03))]))
     m.at()
 
 def builder(m, p): # a ladder on the shoulder, a box of tools
@@ -793,31 +897,37 @@ def watchman(m, p): # a spear and a bucket: he looks for fire too
     m.rod((h.x, h.y, .515), (h.x, h.y, .553), .014, .03, 'iron', 7)
     m.rod((h.x, h.y, .553), (h.x, h.y, .636), .03, .003, 'steel', 7)
     h = B['left']; m.turn(h.x, h.y, h.z - .1, [(.024, 0), (.036, .07), (.028, .07)], 'woodD', 8); [m.rod((h.x, h.y + d, h.z - .03), (h.x, h.y, h.z), .004, None, 'rope', 4) for d in (-.03, .03)]
+def strap(m, grip, load):
+    """A rope from the load on the back, over the shoulder, to the hand before the chest."""
+    over = Vector((.066, -.01, .372)) + grip['shift']
+    m.rod(grip['right'], over, .009, None, 'rope', 5); m.rod(over, Vector(load) + grip['shift'], .009, None, 'rope', 5)
 def mover(m, p):
-    grip = person(m, p, arms='right', load=(.43, 1.15), tunic='green', hair='hairR', belt='leather', hem='ochre')
+    grip = person(m, p, arms='strap', load=(.43, 1.15), tunic='green', hair='hairR', belt='leather', hem='ochre')
     h = grip['left']
+    strap(m, grip, (.062, .08, .415))
     m.at(*grip['shift'])
-    m.ball(.02, .1, .345, .082, 'sack', 1.0, 10); m.rod((-.07, .1, .425), (.1, .1, .425), .03, None, 'wine', 8); m.box(-.07, .07, .2, .09, .14, .27, 'blue')
+    firm(m, .4, lambda q: (q.ball(.02, .1, .345, .082, 'sack', 1.0, 10), q.rod((-.07, .1, .425), (.1, .1, .425), .03, None, 'wine', 8), q.box(-.07, .07, .2, .09, .14, .27, 'blue')))
     m.at()
     tool(m, (h.x, h.y - .05, .01), (h.x, h.y, h.z + .16), .0095, 'wood')
 def farmer(m, p, **look):
-    clothes = dict(tunic='cream', skin='skin', hair='hairG', beard=True, head='hat', belt='green', hem='green')
+    clothes = dict(tunic='blue', skin='skin', beard=True, head='hat', belt='yellow', hem='yellow')
     lean = {'farmerB': .16, 'farmerC': .41}.get(getattr(m, 'actor', None), .298)
     hand = person(m, p, arms='tool', load=(lean, .85), **{**clothes, **look})['right']
     sickle(m, hand, 1.17+.28*math.sin(math.tau*p), 1.38)
 def sack(m, p, **look): # a full sack on the back; the neck of the sack lies on the shoulder
     grip = person(m, p, **{**dict(arms='right', load=(.44, 1.17), tunic='ochre', hair='hairR', belt='leather'), **look})
     m.at(*grip['shift'])
-    m.ball(.01, .112, .275, .094, 'sack', 1.08, 11); m.ball(.03, .105, .36, .08, 'sack', .95, 10); m.rod((.055, .07, .42), (.062, .03, .452), .03, .02, 'sack', 7); m.rod((.062, .026, .455), (.066, .0, .475), .018, .032, 'sack', 7)
+    firm(m, .42, lambda q: (q.ball(.01, .112, .275, .094, 'sack', 1.08, 11), q.ball(.03, .105, .36, .08, 'sack', .95, 10), q.rod((.055, .07, .42), (.062, .03, .452), .03, .02, 'sack', 7), q.rod((.062, .026, .455), (.066, .0, .475), .018, .032, 'sack', 7)))
     m.at()
 
-def back_basket(m, fill): m.turn(0, .098, .165, [(.046, 0), (.072, .15), (.06, .15)], 'cane', 10); m.dome(0, .098, .305, .062, fill, .9, 9)
+def back_basket(m, fill): firm(m, .33, lambda q: (q.turn(0, .098, .165, [(.046, 0), (.072, .15), (.06, .15)], 'cane', 10), q.dome(0, .098, .305, .062, fill, .9, 9)))
 def digger(m, p):
-    grip = person(m, p, arms='tool', load=(.37, 1), tunic='oliveB', skin='skinD', belt='woodD', head='cap')
+    grip = person(m, p, arms='tool', load=(.37, 1), tunic='green', skin='skinD', belt='woodD', hem='yellow', head='cap')
     h = grip['right']
     back_basket(m.at(*grip['shift']), 'bankL')
     m.at()
-    spade(m, h + Vector((0,.072,-.118)), h + Vector((0,-.093,.153)))
+    # The blade goes up behind the hand, clear of the face.
+    spade(m, h + Vector((-.012,-.052,-.122)), h + Vector((.045,.052,.143)))
 
 def woodman(m, p):
     grip = person(m, p, arms='timber', load=(.38, 1.16), tunic='leafB', belt='leather', hem='ochre', beard=True)
@@ -828,9 +938,11 @@ def woodman(m, p):
     axis = Vector((0,1,-.132))
     a, b = centre-axis*.257, centre+axis*.276
     m.rod(centre-Vector((.063,0,.059)), centre-Vector((.004,0,.041)), .032, .027, 'leather', 8)
-    m.rod(a,b,.042,.049,'bark',10)
-    for end, d in ((a,-1),(b,1)):
-        m.rod(end-axis*(.004*d), end+axis*(.01*d), .036, None, 'cut', 10)
+    def trunk(q):
+        q.rod(a,b,.042,.049,'bark',10)
+        for end, d in ((a,-1),(b,1)):
+            q.rod(end-axis*(.004*d), end+axis*(.01*d), .036, None, 'cut', 10)
+    firm(m, centre.z, trunk)
     # Show the heel of the hand underneath, the fingers curled over it.
     palm = hand + Vector((-.04,0,-.021))
     m.rod(palm, hand, .021, .019, 'skin', 7)
@@ -841,26 +953,26 @@ def woodman(m, p):
     axe(m, h+Vector((.011,.052,.086)), h+Vector((-.025,-.087,-.117)))
 
 def baker(m, p): # a board with loaves, a white cap
-    z = person(m, p, arms='front', load=(.18, .64), tunic='white', belt='white', hair='hairG', head='white', apron='cream2', hem='ochre')['left'].z + .012; m.box(-.13, -.215, z, .13, -.09, z + .012, 'woodL'); [m.ball(-.085 + (i % 3) * .085, -.182 + (i // 3) * .06, z + .03, .036, 'bread', .7, 8) for i in range(6)]
+    z = person(m, p, arms='front', load=(.18, .64), tunic='yellow', belt='white', head='white', apron='white', hem='white')['left'].z + .012; m.box(-.13, -.215, z, .13, -.09, z + .012, 'woodL'); [m.ball(-.085 + (i % 3) * .085, -.182 + (i // 3) * .06, z + .03, .036, 'bread', .7, 8) for i in range(6)]
 def mason(m, p): # a cut stone on the shoulder, a hammer in the hand, a leather apron
-    B = person(m, p, arms='stone', load=(.34, 1.13), tunic='slate', belt='woodD', apron='leather', head='cap')
+    B = person(m, p, arms='stone', load=(.34, 1.13), tunic='blue', belt='woodD', apron='leather', head='cap')
     h = B['left']
-    m.box(h.x-.08,h.y-.059,h.z-.016,h.x+.027,h.y+.102,h.z+.076,'rock')
+    firm(m, h.z-.016, lambda q: q.box(h.x-.08,h.y-.059,h.z-.016,h.x+.027,h.y+.102,h.z+.076,'rock'))
     mallet(m, B['right'])
 
 # ---- the same people in other clothes ----
-DRIVERS = {'A': dict(tunic='yellow', head='plainhat', skin='skinL', hem='ochre'), 'B': dict(tunic='cream', skin='skinD', head='browncap', hem='bark', belt='leather'), 'C': dict(tunic='sack', mantle='bark', hair='hairG', beard=True), 'D': dict(tunic='oliveB', hair='hairR', head='plainhat', belt='leather')}
+DRIVERS = {'A': dict(tunic='yellow', head='plainhat', skin='skinL', hem='ochre'), 'B': dict(tunic='blue', skin='skinD', head='cap', hem='cream', belt='leather'), 'C': dict(tunic='sack', mantle='leafB', hair='hairG', beard=True), 'D': dict(tunic='green', hair='hairR', head='plainhat', belt='leather', hem='yellow')}
 for letter, look in DRIVERS.items(): look['actor'] = 'driver' + letter
 DONKEYS = {'A': dict(), 'B': dict(skin='bark', light='sack', blanket='oliveB')}
-OTHERS = {'foodmanB': (foodman, dict(tunic='cream', skin='skinD', hair='hairG', beard=True, belt='bark', hem='bark')), 'foodwoman': (foodman, dict(tunic='oliveB', long=True, belt='cream', hem='cream')),
-          'potmanB': (potman, dict(tunic='sack', skin='skinD', beard=True, head=None, hem='leather', belt='leather')), 'potwoman': (potman, dict(tunic='straw2', long=True, head=None, hair='hairR', hem='bark', belt='bark')),
-          'farmerB': (farmer, dict(tunic='sack', skin='skinL', hair='hairR', beard=False, head='shortbrim', belt='leather', hem='bark')), 'farmerC': (farmer, dict(tunic='slate', skin='skinD', hair='hair', beard=False, head='widebrim', hem='cream', belt='cream')), 'sackB': (sack, dict(tunic='cream', hair='hairG', beard=True, head='hat', hem='bark')), 'sackC': (sack, dict(tunic='slate', skin='skinD', head='widebrim', hair='hair', hem='cream'))}
+OTHERS = {'foodmanB': (foodman, dict(tunic='blue', skin='skinD', beard=True, belt='cream', hem='cream')), 'foodwoman': (foodman, dict(tunic='leafB', long=True, belt='cream', hem='cream')),
+          'potmanB': (potman, dict(tunic='ochre', skin='skinD', beard=True, head=None, hem='wine', belt='leather')), 'potwoman': (potman, dict(tunic='yellow', long=True, head=None, hem='wine', belt='wine')),
+          'farmerB': (farmer, dict(tunic='ochre', skin='skinL', hair='hairR', beard=False, head='shortbrim', belt='leather', hem='wine')), 'farmerC': (farmer, dict(tunic='leafB', skin='skinD', hair='hair', beard=False, head='widebrim', hem='cream', belt='cream')), 'sackB': (sack, dict(tunic='red', beard=True, head='hat', hem='cream')), 'sackC': (sack, dict(tunic='blue', skin='skinD', head='widebrim', hair='hair', hem='cream'))}
 
 # ---- a load changes hands: at a shop, a store or a workshop. README.md says who stands where ----
 GOODS = ('grain', 'bread', 'beans', 'pork', 'fish', 'clay', 'wood', 'pottery', 'wool', 'cloth', 'vegetables', 'wine', 'oil', 'barley', 'beer')
-TAKERS = {'A': dict(tunic='oliveB', long=True, belt='cream', hem='cream', head='bun', apron='cream2'), 'B': dict(tunic='white', skin='skinD', belt='red', hem='red', apron='sack'), 'C': dict(tunic='sack', hair='hairR', belt='leather', hem='bark', head='cap')}
+TAKERS = {'A': dict(tunic='leafB', long=True, belt='cream', hem='cream', head='bun', apron='cream2'), 'B': dict(tunic='white', skin='skinD', belt='red', hem='red', apron='sack'), 'C': dict(tunic='red', hair='hairR', belt='leather', hem='cream', head='cap')}
 GRIP = .062 # half the way between the two hands
-HOLDS = ((-.17, .2), (-.2, .275), (-.115, .262)) # where the piece is, before him and above the ground: in the cart, held out, at his chest
+HOLDS = ((-.17, .17), (-.2, .275), (-.115, .262)) # where the piece is, before him and above the ground: in the cart, held out, at his chest
 def hand_pose(i, gives):
     """Three calm poses. Who gives: over the bed of the cart, held out, empty. Who takes: open hands, both hands on it, at his chest."""
     where = ((0, 1, None) if gives else (None, 1, 2))[i]
@@ -870,17 +982,19 @@ def hand_pose(i, gives):
         return dict(hip=(.017, .015, .18), lean=.11, nod=.05, feet=feet, hands=hands, flare=.02)
     y, z = HOLDS[where]
     hip = ((-.019, .008, .151), (-.01, .005, .164), (.018, .021, .16))[where]
-    return dict(hip=hip, lean=(.63, .34, -.095)[where], nod=(.5, .1, .12)[where],
+    return dict(hip=hip, lean=(.69, .34, -.095)[where], nod=(.5, .1, .12)[where],
                 feet=feet, hands=[(-GRIP, y+.012, z), (GRIP, y+.012, z)], flare=.02)
 
 def hands(m, p, gives, look): body(m, hand_pose(round(p * 3) % 3, gives), **look)
 def piece(m, p, what):
     """Only the piece. Who holds it cuts his shape out of it, so the game can lay it on anybody in the same pose."""
     i = round(p * 3) % 3; hands(m, (0, 1, 2)[i] / 3, i < 2, dict(tunic='sack')); m.cover(); y, z = HOLDS[i]; z -= .03
-    if what == 'wood': m.rod((-.17, y, z + .03), (.17, y, z + .035), .036, .034, 'bark', 9); [m.rod((x, y, z + .03), (x * 1.02, y, z + .03), .029, None, 'cut', 9) for x in (-.17, .17)]; return
-    if what == 'cloth': m.rod((-.095, y, z + .03), (.095, y, z + .03), .036, None, 'wine', 10); [m.rod((x, y, z + .03), (x * 1.02, y, z + .03), .024, None, 'cream2', 9) for x in (-.095, .095)]; return
-    if what == 'clay': m.basket(0, y, z - .02, 1.05); m.dome(0, y, z + .06, .062, 'bankL', .7, 9); return
-    k, down = {'pottery': (1.15, .055), 'grain': (.95, .05), 'barley': (.95, .05), 'beer': (.9, .05), 'bread': (.95, .03), 'beans': (.92, .03), 'fish': (.92, .03), 'vegetables': (.92, .03), 'pork': (1.0, .02), 'wool': (.95, .03), 'wine': (1.05, .07), 'oil': (1.0, .05)}[what]; good(m, what, 0, y, z - down + .02, k)
+    def thing(q):
+        if what == 'wood': q.rod((-.17, y, z + .03), (.17, y, z + .035), .036, .034, 'bark', 9); [q.rod((x, y, z + .03), (x * 1.02, y, z + .03), .029, None, 'cut', 9) for x in (-.17, .17)]; return
+        if what == 'cloth': q.rod((-.095, y, z + .03), (.095, y, z + .03), .036, None, 'wine', 10); [q.rod((x, y, z + .03), (x * 1.02, y, z + .03), .024, None, 'cream2', 9) for x in (-.095, .095)]; return
+        if what == 'clay': q.basket(0, y, z - .02, 1.05); q.dome(0, y, z + .06, .062, 'bankL', .7, 9); return
+        k, down = {'pottery': (1.15, .055), 'grain': (.95, .05), 'barley': (.95, .05), 'beer': (.9, .05), 'bread': (.95, .03), 'beans': (.92, .03), 'fish': (.92, .03), 'vegetables': (.92, .03), 'pork': (1.0, .02), 'wool': (.95, .03), 'wine': (1.05, .07), 'oil': (1.0, .05)}[what]; good(q, what, 0, y, z - down + .02, k)
+    firm(m, HOLDS[i][1], thing)
 def half(m, p, what): # the cart when half of the load is gone. What stays lies in front, near the donkey: they take from the open end
     cart(m, p, None)
     if what == 'beer': [good(m, what, x, y, .19, 1, i) for i, (x, y) in enumerate(((-.075, .19), (.075, .19), (-.07, .38)))]
@@ -903,15 +1017,15 @@ def yoke(m, p, hang, out=.2):
     for x in (-out, out):
         y = .012 + math.sin(p * 2 * math.pi) * (.008 if x > 0 else -.008)
         for a, b in ((-.05, 0), (.05, 0), (0, .05), (0, -.05)): m.rod((x, .012, z), (x + a, y + b, .215), .0035, None, 'rope', 4)
-        hang(x, y)
+        firm(m, .235, lambda q: hang(q, x, y))
 def carrier(m, p, who, what=None):
     look = DRIVERS[who]; up = walk(p, CALM)['hip'][2] - .19
     if what is None: person(m, p, **look); return
     if what in ('fish', 'clay', 'pottery', 'pork', 'wine', 'oil', 'beer'): # his hands lie on the pole
         grip = person(m, p, arms='yoke', load=(.32, 1), **look)
-        def hang(x, y):
+        def hang(m, x, y):
             if what == 'pottery': m.jar(x, y, .145, 1.35, 'samian'); return
-            if what in ('wine', 'oil', 'beer'): good(m, what, x, y, .1 if what == 'wine' else .115, 1.1); return
+            if what in ('wine', 'oil', 'beer'): good(m, what, x, y, .1 if what == 'wine' else .115, .9 if what == 'beer' else 1.1); return
             if what == 'pork': # two hams on each rope, with the shank up
                 for d, h in ((-.035, .0), (.035, .02)): m.rod((x, y + d, .235 + h), (x, y + d * 1.15, .15 + h), .018, .046, 'ham', 9); m.ball(x, y + d * 1.15, .148 + h, .046, 'ham', .9, 9); m.ball(x, y + d * 1.2, .128 + h, .036, 'fat', .6, 8); m.rod((x, y + d, .23 + h), (x, y + d * .6, .275 + h), .009, None, 'fat', 5)
                 return
@@ -925,33 +1039,35 @@ def carrier(m, p, who, what=None):
     arms = 'right' if what in ('grain', 'barley', 'wool') else 'bundle'
     grip = person(m, p, arms=arms, load=(.436, 1.15) if heavy else (.276, .77), **look)
     m.at(*grip['shift'])
-    z = .345 + up
-    if what in ('grain', 'barley'): # the neck of the sack lies on his shoulder
-        # Follow the sack's rise. The same dyer's mark goes on the cart goods.
-        tie = 'green' if what == 'barley' else 'wine'
-        cloth = 'straw' if what == 'barley' else 'sack'
-        m.ball(.01, .112, .275 + up, .094, cloth, 1.08, 11)
-        m.ball(.03, .105, .36 + up, .08, cloth, .95, 10)
-        m.turn(.013, .112, .275 + up, [(.096, -.012), (.095, .014)], tie, 11)
-        m.rod((.055,.07,.42+up), (.062,.03,.452+up), .03, .02, cloth, 7)
-        m.rod((.062,.026,.455+up), (.066,0,.475+up), .018, .032, cloth, 7)
-        m.rod((.057,.042,.442+up), (.063,.02,.462+up), .026, .024, tie, 8)
-    if what == 'wool': # a round bale on his back, tied with rope
-        c = Vector((.0, .125, .3 + up)); m.ball(*c, .1, 'woolD', 1.05, 12)
-        for k in range(22): a, b = k * 2.4, math.asin(-.9 + 1.85 * (k + .5) / 22); d = Vector((math.cos(a) * math.cos(b), math.sin(a) * math.cos(b), math.sin(b))); m.ball(*(c + d * .088), .032, 'wool', 1, 7)
-        for t in range(10): # the rope goes round and up to his hand
-            g, h = t * math.pi / 5, (t + 1) * math.pi / 5; m.rod(c + Vector((0, math.cos(g), math.sin(g))) * .12, c + Vector((0, math.cos(h), math.sin(h))) * .12, .008, None, 'bark', 4)
-        m.rod(c + Vector((0, -.06, .105)), (.058, -.015, .45 + up), .007, None, 'bark', 4)
-    if what in ('bread', 'beans'): # a flat basket on his shoulder
-        x, y = .118, .012; m.turn(x, y, z, [(.052, 0), (.084, .06), (.072, .06)], 'cane', 12)
-        m.turn(x, y, z, [(.075, .039), (.086, .055), (.085, .062)], 'straw', 12)
-        if what == 'bread': [m.ball(x + .038 * math.cos(g), y + .038 * math.sin(g), z + .072, .034, 'bread', .75, 8) for g in (.3, 1.9, 3.5, 5.0)]; m.ball(x, y, z + .1, .032, 'bread', .75, 8)
-        else: m.dome(x, y, z + .045, .072, 'beans', .72, 11); [m.rod((x + .035 * math.cos(g) - .018, y + .035 * math.sin(g), z + .094), (x + .035 * math.cos(g) + .018, y + .035 * math.sin(g) + .012, z + .098), .008, .005, 'beansL', 5) for g in (0, 1.3, 2.6, 3.9, 5.2)]
-    if what == 'wood': # three thin logs with a rope round them
-        for x, h, e in ((.084, .032, 0), (.142, .036, .02), (.112, .082, -.015)): m.rod((x, -.2 + e, z + h), (x, .2 + e, z + h + .012), .031, .029, 'bark', 9); [m.rod((x, d * .2 + e + d * .001, z + h + .006 + d * .006), (x, d * .205 + e, z + h + .006 + d * .006), .025, None, 'cut', 9) for d in (-1, 1)]
-        for y in (-.1, .12): m.rod((.05, y, z + .05), (.112, y, z + .118), .006, None, 'rope', 4); m.rod((.112, y, z + .118), (.175, y, z + .05), .006, None, 'rope', 4)
-    if what == 'cloth': # three rolls
-        for x, h, c, e in ((.084, .026, 'cream2', 0), (.144, .026, 'wine', .012), (.112, .072, 'blue', -.01)): m.rod((x, -.135 + e, z + h), (x, .135 + e, z + h + .008), .031, None, c, 10); [m.rod((x, d * .135 + e, z + h + .004 + d * .004), (x, d * .139 + e, z + h + .004 + d * .004), .02, None, 'trim', 8) for d in (-1, 1)]
+    z = .33 + up if what in ('bread', 'beans') else .318 + up
+    def bundle(q):
+        if what in ('grain', 'barley'): # the neck of the sack lies on his shoulder
+            # Follow the sack's rise. The same dyer's mark goes on the cart goods.
+            tie = 'green' if what == 'barley' else 'wine'
+            cloth = 'straw' if what == 'barley' else 'sack'
+            q.ball(.01, .112, .275 + up, .094, cloth, 1.08, 11)
+            q.ball(.03, .105, .36 + up, .08, cloth, .95, 10)
+            q.turn(.013, .112, .275 + up, [(.096, -.012), (.095, .014)], tie, 11)
+            q.rod((.055,.07,.42+up), (.062,.03,.452+up), .03, .02, cloth, 7)
+            q.rod((.062,.026,.455+up), (.066,0,.475+up), .018, .032, cloth, 7)
+            q.rod((.057,.042,.442+up), (.063,.02,.462+up), .026, .024, tie, 8)
+        if what == 'wool': # a round bale on his back, tied with rope
+            c = Vector((.0, .125, .3 + up)); q.ball(*c, .1, 'woolD', 1.05, 12)
+            for k in range(22): a, b = k * 2.4, math.asin(-.9 + 1.85 * (k + .5) / 22); d = Vector((math.cos(a) * math.cos(b), math.sin(a) * math.cos(b), math.sin(b))); q.ball(*(c + d * .088), .032, 'wool', 1, 7)
+            for t in range(10): # the rope goes round and up to his hand
+                g, h = t * math.pi / 5, (t + 1) * math.pi / 5; q.rod(c + Vector((0, math.cos(g), math.sin(g))) * .12, c + Vector((0, math.cos(h), math.sin(h))) * .12, .008, None, 'bark', 4)
+            q.rod(c + Vector((0, -.06, .105)), (.058, -.015, .45 + up), .007, None, 'bark', 4)
+        if what in ('bread', 'beans'): # a flat basket on his shoulder
+            x, y = .13, .016; q.turn(x, y, z, [(.052, 0), (.084, .06), (.072, .06)], 'cane', 12)
+            q.turn(x, y, z, [(.075, .039), (.086, .055), (.085, .062)], 'straw', 12)
+            if what == 'bread': [q.ball(x + .038 * math.cos(g), y + .038 * math.sin(g), z + .072, .034, 'bread', .75, 8) for g in (.3, 1.9, 3.5, 5.0)]; q.ball(x, y, z + .1, .032, 'bread', .75, 8)
+            else: q.dome(x, y, z + .045, .072, 'beans', .72, 11); [q.rod((x + .035 * math.cos(g) - .018, y + .035 * math.sin(g), z + .094), (x + .035 * math.cos(g) + .018, y + .035 * math.sin(g) + .012, z + .098), .008, .005, 'beansL', 5) for g in (0, 1.3, 2.6, 3.9, 5.2)]
+        if what == 'wood': # three thin logs with a rope round them
+            for x, h, e in ((.112, .032, 0), (.17, .036, .02), (.14, .082, -.015)): q.rod((x, -.2 + e, z + h), (x, .2 + e, z + h + .012), .031, .029, 'bark', 9); [q.rod((x, d * .2 + e + d * .001, z + h + .006 + d * .006), (x, d * .205 + e, z + h + .006 + d * .006), .025, None, 'cut', 9) for d in (-1, 1)]
+            for y in (-.1, .12): q.rod((.078, y, z + .05), (.14, y, z + .118), .006, None, 'rope', 4); q.rod((.14, y, z + .118), (.203, y, z + .05), .006, None, 'rope', 4)
+        if what == 'cloth': # three rolls
+            for x, h, c, e in ((.11, .026, 'cream2', 0), (.17, .026, 'wine', .012), (.138, .072, 'blue', -.01)): q.rod((x, -.135 + e, z + h), (x, .135 + e, z + h + .008), .031, None, c, 10); [q.rod((x, d * .135 + e, z + h + .004 + d * .004), (x, d * .139 + e, z + h + .004 + d * .004), .02, None, 'trim', 8) for d in (-1, 1)]
+    firm(m, z if arms == 'bundle' else .42 + up, bundle)
     m.at()
 
 LOADS = ('empty', *GOODS)

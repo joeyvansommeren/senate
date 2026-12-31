@@ -20,6 +20,7 @@ import people
 import work
 from kit import Model, S
 from coin_marks import MARKS
+from sizes import TALL
 
 
 S['ember'] = ('#d45428', '#ad3920', 13, 'glow')
@@ -189,25 +190,26 @@ def coinyard(m, f, v):
 
 
 def hold_die(m, t):
-    pose = work.brace((-.04,-.167,.25),(.064,-.127,.211),.5-.16*t)
+    pose = work.brace((-.04,-.167,.204),(.064,-.127,.178),.5-.16*t)
     hands = people.body(m,pose,actor='kiln_work',tunic='slate',head='white',apron='leather')
     # A long grip keeps both hands clear of the head of the hammer.
-    m.cyl(0,-.243,.23,.327,.029,.035,'iron')
-    m.cyl(0,-.243,.317,.342,.043,None,'steel')
+    m.cyl(0,-.243,.184,.262,.029,.035,'iron')
+    m.cyl(0,-.243,.254,.274,.043,None,'steel')
     for hand in (hands['left'], hands['right']):
-        m.rod(hand,(0,-.243,.26),.01,.012,'woodD')
+        m.rod(hand,(0,-.243,.21),.01,.012,'woodD')
 
 
 def strike(m, t):
     from mathutils import Vector
     # Slightly less than a quarter turn, then a short rest on the die.
-    grip = Vector((.018,-.115+.038*t,.37+.059*t))
-    head = Vector((0,-.254+.156*t*t,.377+.201*t))
+    grip = Vector((.018,-.115+.038*t,.3+.135*t))
+    head = Vector((0,-.254+.156*t*t,.31+.255*t))
     axis = (head-grip).normalized()
     pose = work.brace((-.069,-.06,.225),grip,.437-.52*t,turn=.08-.2*t, nod=.28)
     h = people.body(m,pose,actor='woodman',tunic='clay',apron='leather',beard=True,skin='skinD')
     m.rod(h['right']-axis*.042,head,.014,None,'cut')
     face = Vector((0,axis.z,-axis.y)).normalized()*.043
+    face.z /= TALL
     m.rod(head-face,head+face,.038,None,'iron',8)
     m.rod(head-face,head-face*1.18,.037,None,'steel',8)
 
@@ -223,7 +225,7 @@ def carry(m, p, full):
 
 
 def weigh(m, t):
-    pose = work.stand((-.103,-.136,.336+.026*t),(.063,-.082,.23),.23, nod=.16+.15*t)
+    pose = work.stand((-.103,-.136,.269+.021*t),(.063,-.082,.2),.23, nod=.16+.15*t)
     people.body(m,pose,actor='weigher',tunic='green',hair='hairG',hem='cream')
 
 

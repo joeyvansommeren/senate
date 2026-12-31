@@ -23,6 +23,14 @@ failed=0
 for p in $pids; do wait $p || failed=1; done
 if ((failed)); then grep -h -A12 Traceback $W/log*.txt; exit 1; fi
 if ((study)); then exit 0; fi
+# In a long run Metal sometimes loses a material and paints it black. A short new run of those names repairs it.
+for try in 1 2 3; do
+    lost=(${=$(python3 art/check_black.py $W/r)})
+    ((#lost)) || break
+    echo "Black material, drawn again: $lost"
+    $B -b --factory-startup --python-exit-code 1 -P art/render.py -- $W/r 0/1 $lost > $W/log-again$try.txt 2>&1
+done
+lost=$(python3 art/check_black.py $W/r); [[ -z $lost ]] || { echo "Still black: $lost"; exit 1 }
 python3 art/ground.py $W/g
 python3 art/reduce.py $W/r $W/s --changed
 python3 art/pack.py $W/s $W/g ${OUT:-art/out}

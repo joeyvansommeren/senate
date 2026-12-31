@@ -55,15 +55,16 @@ def mat(k):
 
 class Model:
     """Collects parts per material and becomes one Blender object per material."""
-    def __init__(s, seed=1): s.p = {}; s.r = random.Random(seed); s.tiles = ('tileA', 'tileA', 'tileB', 'tileC'); s.off = Vector((0, 0, 0)); s.rot = 0; s.over = None
+    def __init__(s, seed=1): s.p = {}; s.r = random.Random(seed); s.tiles = ('tileA', 'tileA', 'tileB', 'tileC'); s.off = Vector((0, 0, 0)); s.rot = 0; s.over = None; s.alive = False; s.grown = []
     def add(s, vs, fs, m):
         V, Q = s.p.setdefault(m, ([], [])); n = len(V); c, k = math.cos(s.rot), math.sin(s.rot)
         V.extend((x * c - y * k + s.off.x, x * k + y * c + s.off.y, z + s.off.z) for x, y, z in vs); Q.extend(tuple(i + n for i in f) for f in fs)
     def cover(s, how='bare'):
         """All parts so far only hide. What comes now is a picture of its own that lies exactly on the building.
         shade = it throws a shade on the ground; lit = the sun reaches it under the roof, so that one can read it; bare = neither."""
-        V, Q = [], []
-        for vs, fs in s.p.values(): n = len(V); V.extend(vs); Q.extend(tuple(i + n for i in f) for f in fs)
+        V, Q, start = [], [], {}
+        for mt, (vs, fs) in s.p.items(): n = start[mt] = len(V); V.extend(vs); Q.extend(tuple(i + n for i in f) for f in fs)
+        s.grown = [('hold', a + start[mt], b + start[mt], z) for mt, a, b, z in s.grown]
         s.p = {'hold': (V, Q)}; s.over = how
     def unseen(s):
         """All parts so far only throw their shade on what comes now: the neighbours of a tile in a long row."""

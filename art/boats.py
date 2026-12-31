@@ -3,12 +3,14 @@ import math
 import bridges # its colours of old wood
 from mathutils import Vector
 from kit import S
-from people import body, fishes, good, person, put
+from people import body, fishes, good, put, walk
+from sizes import TALL
 from work import brace, web
 import detail_fittings as detail
 
 S.update({'pullW': ('#b3d3cf', '#a5c8c5', 9, ''), 'tar': ('#4a3a30', '#352822', 12, ''), 'hull': ('#97714a', '#7a5836', 14, ''), 'hullL': ('#b08a5e', '#947046', 14, ''), 'sail': ('#eee0bf', '#d8c69e', 7, ''), 'sailR': ('#a85a48', '#8f4839', 7, '')})
 frame = lambda p, n: round(p * n) % n
+fixed = lambda x, y, z: (x, y, z / TALL) # a seat, a floor or a grip of the boat, for a pose that put() makes taller
 
 def hull(m, stations, strakes=('tar', 'hull', 'hullL', 'hull'), floor='hullL', thick=.022):
     """stations: (y, half width at the top, half width at the bottom, height of the edge) from the bow to the stern."""
@@ -64,24 +66,24 @@ def barge(m, p, full=False, low=False): # low = the men bend down, to pass below
     m.pole(0, .8, .27, .012, 'woodD', .15)
     def steer(q):
         hands = [grip.lerp(pin, t) for t in (0, .32)]
-        pose = brace(*[(-x, .61-y, z-.155) for x,y,z in hands],
+        pose = brace(*[fixed(-x, .61-y, z-.155) for x,y,z in hands],
                      .23+.19*math.cos(math.tau*p), -.41*swing, width=.065)
         body(q, pose, actor='stern', tunic='cream', skin='skinD', head='hat', belt='wine', hem='wine')
     put(m, steer, 0, .61, .155, math.pi, 1)
     t = .5-.5*math.cos(math.tau*p)
-    top = Vector((.035, -.81+.16*t, .633-.06*t))
-    toe = Vector((.098, -.99+.23*t, 0))
+    top = Vector((.015, -.825+.06*t, .728-.064*t))
+    toe = Vector((.085, -1.02+.16*t, 0))
     def push(q):
-        hands = [top.lerp(toe, a) - Vector((-.018, -.662, .165)) for a in (.21, .355)]
-        body(q, brace(*hands, .51-.61*t, .23, weight=.94-.72*t, width=.067),
+        hands = [fixed(*(top.lerp(toe, a) - Vector((-.018, -.662, .165)))) for a in (.21, .335)]
+        body(q, brace(*hands, .51-.45*t, .23, weight=.94-.72*t, width=.067),
              actor='bow', tunic='blue', hair='hairR', belt='woodD')
     put(m, push, -.018, -.662, .165, 0, 1)
     m.rod(top, toe, .011, None, 'woodL', 5)
 
 def bent(m, i, full): # one lies over his oar, the other holds the pole flat over the boat
     s = (0, .02, 0, -.02)[i]; m.rod((s, .5, .235), (s * -2, 1.2, -.02), .011, None, 'woodL', 6); m.box(s * -2 - .012, 1.0, 0, s * -2 + .012, 1.16, .07, 'wood'); m.pole(0, .8, .24, .012, 'woodD', .15)
-    put(m, lambda q: body(q, dict(hip=(0, .05, .085), lean=1.12, nod=.75, feet=((-.04, -.03, 0), (.04, .03, 0)), hands=[(-.035 + s, -.13, .085), (.045 + s, -.14, .08)]), actor='stern', tunic='cream', skin='skinD', head='hat', belt='wine', hem='wine'), 0, .64, .155, math.pi, 1)
-    put(m, lambda q: body(q, dict(hip=(0, .05, .085), lean=1.05, nod=.8, feet=((-.04, -.05, 0), (.04, .04, 0)), hands=[(.05, -.12, .075), (.09, -.02, .08)]), actor='bow', tunic='blue', hair='hairR', belt='woodD'), -.05, -.62, .165, 0, 1); m.rod((.13, -.98, .2), (.12, .1, .235 if full else .2), .009, None, 'woodL', 5)
+    put(m, lambda q: body(q, dict(hip=fixed(0, .05, .085), lean=1.25, nod=.75, feet=((-.04, -.03, 0), (.04, .03, 0)), hands=[fixed(-.035 + s, -.13, .085), fixed(.045 + s, -.14, .08)]), actor='stern', tunic='cream', skin='skinD', head='hat', belt='wine', hem='wine'), 0, .64, .155, math.pi, 1)
+    put(m, lambda q: body(q, dict(hip=fixed(0, .05, .085), lean=1.2, nod=.8, feet=((-.04, -.05, 0), (.04, .04, 0)), hands=[fixed(.05, -.12, .075), fixed(.09, -.02, .08)]), actor='bow', tunic='blue', hair='hairR', belt='woodD'), -.05, -.62, .165, 0, 1); m.rod((.13, -.98, .2), (.12, .1, .235 if full else .2), .009, None, 'woodL', 5)
 
 # ---- the raft of a ferry: boards on two long boats, with a post for the rope at one side ----
 def raft(m, p):
@@ -119,9 +121,9 @@ def boat(m, p, what='row'):
     blade = pin + Vector((math.sqrt(.331**2-dy**2-dz**2), dy, dz))
     grip = pin.lerp(blade, -.39)
     def row(q):
-        hands = [(s*grip.x, seat-grip.y, grip.z) for s in (-1, 1)]
-        pose = dict(hip=(0, 0, .125), lean=-.19+.93*reach, nod=.22*reach,
-                    feet=((-.056, -.136, .055), (.056, -.136, .055)), hands=hands)
+        hands = [fixed(s*grip.x, seat-grip.y, grip.z) for s in (-1, 1)]
+        pose = dict(hip=fixed(0, 0, .125), lean=-.19+.93*reach, nod=.22*reach,
+                    feet=(fixed(-.056, -.136, .055), fixed(.056, -.136, .055)), hands=hands)
         body(q, pose, actor='rower', tunic='cream', skin='skinD', belt='wine', head='cap')
     put(m, row, 0, seat, 0, math.pi, 1)
     for s in (-1, 1):
@@ -139,7 +141,8 @@ def boat(m, p, what='row'):
         B = {}
         def draw_net(r):
             pose = brace(*hands, .73-.82*lift, .1, width=.052)
-            B.update(body(r, pose, actor='netter', tunic='wine', skin='skin', belt='yellow', hair='hair', hem='yellow'))
+            grips = body(r, pose, actor='netter', tunic='wine', skin='skin', belt='yellow', hair='hair', hem='yellow')
+            B.update({side: Vector((grips[side].x, grips[side].y, grips[side].z*TALL)) for side in ('left', 'right')})
         put(m, draw_net, 0, -.29, .055, 0, 1)
         base = Vector((0, -.29, .055))
         knot = base + (B['left']+B['right'])*.5 + Vector((0, -.051, -.035))
@@ -148,7 +151,7 @@ def boat(m, p, what='row'):
         web(m, knot, (0, -.68, .003), .14, lift)
         m.basket(.02, .32, .06, .95)
         fishes(m, .02, .32, .14, .95, 6)
-    else: m.ball(0, -.27, .1, .06, 'rope', .6, 9); [m.ball(.06 * math.cos(g), -.27 + .05 * math.sin(g), .115, .01, 'cream2', 1, 5) for g in range(6)]; put(m, lambda r: body(r, dict(hip=(0, 0, .12), lean=.12, feet=((-.035, -.1, .055), (.035, -.1, .055)), hands=[(-.04, -.09, .17), (.04, -.09, .17)]), actor='netter', tunic='wine', belt='yellow'), 0, .34, 0, 0, 1)
+    else: m.ball(0, -.27, .1, .06, 'rope', .6, 9); [m.ball(.06 * math.cos(g), -.27 + .05 * math.sin(g), .115, .01, 'cream2', 1, 5) for g in range(6)]; put(m, lambda r: body(r, dict(hip=fixed(0, 0, .12), lean=.12, feet=(fixed(-.035, -.1, .055), fixed(.035, -.1, .055)), hands=[(-.04, -.09, .15), (.04, -.09, .15)]), actor='netter', tunic='wine', belt='yellow'), 0, .34, 0, 0, 1)
 
 # ---- the sea ship with one square sail ----
 SHIP = [(-.95, .02, .006, .42), (-.84, .11, .05, .33), (-.6, .21, .14, .25), (-.2, .27, .2, .215), (.25, .275, .2, .215), (.6, .22, .14, .26), (.82, .13, .06, .35), (.93, .04, .012, .47)]
@@ -170,8 +173,12 @@ def ship(m, p, moored=False):
         for a in range(n):
             for b in range(k): m.add([Q(a / n, b / k), Q((a + 1) / n, b / k), Q((a + 1) / n, (b + 1) / k), Q(a / n, (b + 1) / k)], [(0, 1, 2, 3)], 'sailR' if b == 4 else 'sail')
         for s in (0, 1): m.rod(Q(s, 1), ((s * 2 - 1) * .24, .3, .24), .0035, None, 'rope', 3)
-    for s in (-1, 1): m.rod((s * .15, .66, .4), (s * .3, .98, .0), .01, None, 'woodL', 5); m.rod((s * .25, .87, .13), (s * .3, .98, .0), .026, .03, 'woodL', 6)
-    put(m, person, .02, .7, .235, 0, 1, p=0, arms='front', tunic='ochre', mantle='blue', beard=True); moored or put(m, person, -.03, -.68, .255, 0, 1, p=0, actor='deckhand', arms='right', tunic='cream', skin='skinD', head='cap')
+    for s in (-1, 1): m.rod((s * .105, .564, .52), (s * .3, .98, .0), .01, None, 'woodL', 5); m.rod((s * .25, .87, .13), (s * .3, .98, .0), .026, .03, 'woodL', 6)
+    def steer(q): body(q, {**walk(0), 'lean': .16, 'hands': [fixed(s * .1125, -.1, .265) for s in (-1, 1)]}, tunic='ochre', mantle='blue', beard=True)
+    put(m, steer, 0, .68, .235, 0, 1)
+    def lookout(q): # one hand holds the stay before him
+        pose = walk(0); pose['hands'][1] = fixed(.03, -.11, .406); body(q, pose, tunic='cream', skin='skinD', head='cap')
+    moored or put(m, lookout, -.03, -.68, .255, 0, 1, actor='deckhand')
 
 FIGURES = {'barge': barge, 'barge_full': lambda m, p: barge(m, p, True), 'barge_low': lambda m, p: barge(m, p, low=True), 'barge_low_full': lambda m, p: barge(m, p, True, True), 'raft': raft, 'boat_row': boat, 'boat_net': lambda m, p: boat(m, p, 'net'), 'ship': ship, 'ship_moored': lambda m, p: ship(m, p, True)}
 FRAMES = {'barge': 4, 'barge_full': 4, 'barge_low': 4, 'barge_low_full': 4, 'raft': 4, 'boat_row': 4, 'boat_net': 4, 'ship': 4, 'ship_moored': 2}

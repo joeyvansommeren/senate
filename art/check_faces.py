@@ -58,7 +58,8 @@ def check(path, read):
             box = w//4, h//4, w//16
         images += 1
         if not marks: continue
-        pixels = read(key, *box) if read else sprite(str(file))
+        # reduce.py lights a finished building again, with the workers in it. So the sheets hold other skin colours there.
+        pixels = read(key, *box) if read and key.startswith('P') else sprite(str(file))
         for skin, cells, tip, eye in marks:
             # Ignore a whole figure clipped away behind a wall by whole().
             visible = {(x, y): tuple(pixels[y, x, :3]) for x, y in cells if pixels[y, x, 3] == 255}

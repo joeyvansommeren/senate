@@ -5,10 +5,13 @@ on:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   code:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -16,4 +19,17 @@ jobs:
       - run: bun run lint
       - run: bun run check
       - run: bun run build
-      - run: bun test
+  # All tests in one process take longer than 45 minutes on a machine of GitHub, so ten machines share them.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun test --timeout=120000 $(find ./test -name '*.test.ts' | sort | awk 'NR % 10 == ${{ matrix.part }}')

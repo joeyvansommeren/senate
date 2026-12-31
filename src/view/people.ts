@@ -233,13 +233,13 @@ function farFromBoat(v: View, w: Walker, { x, y }: { x: number; y: number }) {
   return isOnIt ? BOAT_FAR : Number.POSITIVE_INFINITY;
 }
 /** To the middle of somebody who stands here. */
-const farFrom = (p: { x: number; y: number }, [x, y]: Point) => Math.hypot(p.x - x, p.y - y + 14);
-/** The person at this point of the screen, at most 18 pixels away. */
+const farFrom = (p: { x: number; y: number }, [x, y]: Point) => Math.hypot(p.x - x, p.y - y + 17);
+/** The person at this point of the screen, at most 20 pixels away. */
 export function walkerUnder(v: View, t: Town, screenX: number, screenY: number): Walker | undefined {
   const p = toPicture(v, screenX, screenY);
   const isCovered = coverAt(v, t, p);
   let best: Walker | undefined;
-  let nearest = 18;
+  let nearest = 20;
   for (const w of t.state.walkers) {
     if (isHidden(t, w)) continue;
     const spot = placeInPicture(v, t, w, 0);

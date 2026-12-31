@@ -5,6 +5,7 @@ import math
 from mathutils import Vector
 from kit import S
 from people import body, burden, put, walk
+from sizes import TALL
 from work import brace, stand
 from farms import heap
 import fields
@@ -258,7 +259,7 @@ def northman(m, pose):
         a = (i-4)*.543
         d = j/6
         r = (.055+.044*min(1, d*3)+.008*d) * (1+.059*math.sin(4*a))
-        u = .167-.185*d+.036*abs(i-4)*d/4
+        u = .167-.012*abs(i-4)-.185*d+.036*abs(i-4)*d/4
         return hip+Vector((math.sin(a)*r, math.cos(a)*r*.83-u*math.sin(lean)+.006,
                            u*math.cos(lean)+.014*math.cos(a)))
 
@@ -275,7 +276,7 @@ def northman(m, pose):
 def stir(m, phase):
     a = TAU*phase
     top = Vector((-.041+.026*math.cos(a), -.077-.026*math.sin(a), .376))
-    end = Vector((.022+.082*math.cos(a), -.374-.063*math.sin(a), .222))
+    end = Vector((.022+.082*math.cos(a), -.374-.063*math.sin(a), .178))
     pose = stand(top, top.lerp(end, .31), lean=.207+.07*math.sin(a), nod=.19)
     northman(m, pose)
     m.rod(top.lerp(end, -.23), end, .012, .009, 'cane', 7)
@@ -285,7 +286,7 @@ def stir(m, phase):
 def shovel(m, phase):
     # Draw back the wet malt, lift the blade and reach again. His chin stays up.
     a = TAU*phase
-    end = Vector((.015+.05*math.cos(a), -.31-.099*math.cos(a), .066+.041*math.sin(a)))
+    end = Vector((.015+.05*math.cos(a), -.31-.099*math.cos(a), .053+.033*math.sin(a)))
     start = Vector((-.073, -.011-.045*math.cos(a), .293))
     pose = brace(start, start.lerp(end, .367), lean=.412+.29*math.cos(a),
                  nod=.18, turn=.24+.21*math.cos(a))
@@ -313,30 +314,30 @@ def mash(m, f, v):
 
 def traveller(m, p):
     pose = walk(p, .074)
-    burden(pose, p, .385, 1.14)
-    pose.update(nod=.13, hands=[(-.074, -.07, .313), (.10, -.109, .238)])
+    burden(pose, p, .3, 1.14)
+    pose.update(nod=-.16, hands=[(-.1, -.06-.04*math.sin(p*TAU), .2), (.133, -.1, .238)])
     put(m, northman, k=1, wide=1.28, pose=pose)
-    z = pose['hip'][2]
+    z = pose['hip'][2]*TALL
     for s in (-1, 1):
-        m.rod((s*.071, -.062, z+.118), (s*.065, .075, z+.18), .012, None, 'leather', 6)
-        m.rod((s*.065, .075, z+.18), (s*.102, .11, z+.047), .01, None, 'rope', 6)
-    kettle(m, 0, .155, z-.038, .69, False)
+        m.rod((s*.071, -.062, z+.148), (s*.065, .075, z+.225), .012, None, 'leather', 6)
+        m.rod((s*.065, .075, z+.225), (s*.102, .11, z+.077), .01, None, 'rope', 6)
+    kettle(m, 0, .155, z-.008, .69, False)
     last = None
     for i in range(11):
         t = i*math.pi/10
-        point = (.15*math.cos(t), .155, z+.115+.112*math.sin(t))
+        point = (.15*math.cos(t), .155, z+.145+.112*math.sin(t))
         if last:
             m.rod(last, point, .011, None, 'iron', 6)
         last = point
-    m.rod((.112, -.111, .403), (.098, -.104+.078*math.sin(p*TAU), .008),
+    m.rod((.176, -.112, .49), (.166, -.104+.078*math.sin(p*TAU), .008),
           .012, .008, 'woodL', 7)
 
 
 def drinker(which):
     def draw(m, p):
         # The third man drinks. Petronius has stopped with the cup well below his nose.
-        nod, height, reach = ((.06, .259, .114), (.145, .33, .092),
-                              (-.185, .381, .069), (.82, .262, .132))[which]
+        nod, height, reach = ((.06, .259, .114), (.145, .32, .092),
+                              (-.185, .36, .069), (.82, .262, .132))[which]
         hand = (.038, -reach, height)
         other = (-.064, -.048, .217) if which != 3 else (-.036, -.115, .246)
         pose = stand(other, hand, lean=.112 if which == 3 else .01, nod=nod)
@@ -346,8 +347,8 @@ def drinker(which):
                       hair='hairG' if which in (1, 3) else 'hair',
                       long=which == 3, mantle='wine' if which == 3 else None)
         x, y, z = person['right']
-        m.turn(x-.02, y-.024, z-.014, [(.029, 0), (.04, .064), (.031, .064), (.029, .05)], 'cask')
-        m.cyl(x-.02, y-.024, z+.036, z+.041, .029, None, 'wort', 9)
+        m.turn(x-.02, y-.024, z-.014, [(.029, 0), (.04, .054), (.031, .054), (.029, .042)], 'cask')
+        m.cyl(x-.02, y-.024, z+.027, z+.032, .029, None, 'wort', 9)
         m.cyl(x-.02, y-.024, z-.011, z+.002, .033, None, 'woodD', 9)
     return draw
 

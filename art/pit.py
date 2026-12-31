@@ -690,7 +690,7 @@ def drag(m,p):
     bole(m,(0,.07,.131),(0,1.04,.082),.092)
     for y in (.135,.18):
         m.rod((0,y,.128),(0,y+.021,.127),.099,None,'rope')
-    people.put(m,people.person,-.27,-.55,k=1,p=p,pace=2,arms='front',tunic='leafB',head='hat',beard=True)
+    animals.lead(m,p,-.27,-.55,animals.OX,-.67,tunic='leafB',head='hat',beard=True)
 
 
 model('falling',falling,4,range(1,9),shade=True)

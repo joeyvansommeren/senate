@@ -3,7 +3,9 @@
 import math
 from mathutils import Vector
 from kit import S
-from people import FIGURE, body, broom, donkey, person, put
+from animals import DONKEY, lead
+from people import FIGURE, body, broom, donkey, put
+from sizes import TALL
 from theatre import face, stands, troupecart
 
 S.update({'cat': ('#b98a5c', '#a3764b', 9, ''), 'catD': ('#8d6440', '#7a5535', 9, '')})
@@ -20,7 +22,7 @@ def troupe(m, p):
         for y in AXLES:
             for i in range(4): g = p * 5 * math.pi / 2 + i * math.pi / 2; Y, Z = BACK + y - WHEEL * .62 * math.cos(g), WHEEL - WHEEL * .62 * math.sin(g); m.rod((x - .006, Y, Z), (x + .006, Y, Z), .013, None, 'woodD', 6)
     swing = .012 * math.sin(p * 4 * math.pi); m.rod((swing * .4, BACK + .36, .4), (swing, BACK + .375, .33), .005, None, 'rope', 4); face(m, swing, BACK + .385, .29, .05, 1, 'maskC', 1) # a mask swings at the back
-    put(m, person, -.25, -.42, 0, 0, 1, p=p, pace=2, arms='front', tunic='robeR', head='cap', belt='ochre', hem='ochre', hair='hairR') # he leads the donkey by the head
+    lead(m, p, -.25, -.42, DONKEY, -.34, tunic='robeR', head='cap', belt='ochre', hem='ochre', hair='hairR') # he leads the donkey by the head
 
 # ---- on the seats ----
 def rowsweeper(m, p): # along the row with short strokes, and once he straightens his back
@@ -55,9 +57,9 @@ VOICE = [ # a girl with a mask that is too large for her: she comes, asks, point
     stands((-.045, -.11, .34), (.045, -.11, .34), .04, .1), stands((-.045, -.11, .34), (.15, -.05, .32), 0, .3, -.05), stands((-.045, -.11, .34), (.1, -.15, .36), .12, -.2, .05), stands((-.045, -.1, .35), (.045, -.1, .35), .22, 0, .25, ((-.045, -.03, 0), (.045, .02, 0)), (0, .02, .165)),
     stands((-.05, -.12, .24), (.05, -.12, .24), -.05, -.1, -.1), stands((-.05, -.13, .2), (.13, .0, .24), .5, 0, .6)]
 def childmask(q, x, y, z): # flat, of painted wood and without hair: with hair she would seem to carry a head
-    n = 12; disc = lambda r, d, h=1.18: [(x + r * math.cos(2 * math.pi * i / n), y + d, z + r * h * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    n = 12; disc = lambda r, d, h=1.18 / TALL: [(x + r * math.cos(2 * math.pi * i / n), y + d, z + r * h * math.sin(2 * math.pi * i / n)) for i in range(n)]
     for r, d0, d1, mt in ((.054, .006, -.006, 'robeB'), (.046, -.004, -.0105, 'ochre')): q.add(disc(r, d0) + disc(r, d1), [tuple(range(n)), tuple(range(n, 2 * n))[::-1]] + [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)], mt)
-    for d in (-1, 1): q.box(x + d * .017 - .006, y - .014, z + .008, x + d * .017 + .006, y - .009, z + .02, 'robeR')
+    for d in (-1, 1): q.box(x + d * .017 - .006, y - .014, z + .006, x + d * .017 + .006, y - .009, z + .016, 'robeR')
     for d in (-1, 0, 1): q.box(x + d * .012 - .007, y - .014, z - .026 + .006 * abs(d), x + d * .012 + .007, y - .009, z - .017 + .006 * abs(d), 'robeR')
 def playchildB(m, p):
     def girl(q): i = picture(p); a = body(q, VOICE[i], actor='girl', tunic='yellow', long=True, hem='wine', belt='wine', hair='hair')['left']; childmask(q, a[0] + .04, a[1] - .012, a[2] + (.03 if i < 4 else 0))

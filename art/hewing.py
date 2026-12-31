@@ -9,7 +9,7 @@ import pit
 import plants
 from kit import Model
 from woodland import brackets, endgrain, litter
-from people import body, ox, person, put
+from people import body, ox
 from work import brace
 
 
@@ -72,8 +72,10 @@ def hewer(coat, cap):
     """He cuts with a chisel: up, a moment above, down, and the chips fly."""
     def draw(m, p):
         i = round(p * 6) % 6; t = (0, .35, .8, 1, .9, .3)[i]
-        h = body(m, brace((-.025, -.147, .264), mix((.056, -.15, .272), (.103, -.094, .39), t), .479 - .276*t, -.16+.12*t, head_shift=-.024), tunic=coat, apron='leather', head=cap, skin='skinD')['right']
-        e = h + Vector(mix((-.074, -.036, -.002), (.006, .004, .105), t)); d = Vector(mix((0, 0, 1), (.15, -1, 0), t)).normalized() * .05
+        # The arm swings out to the side, so that the iron passes beside his face.
+        x, y, z = mix((.056, -.15, .272), (.155, -.07, .385), t)
+        h = body(m, brace((-.025, -.147, .264), (x + .06 * math.sin(math.pi * t), y, z), .479 - .276*t, -.16+.12*t, head_shift=-.024), tunic=coat, apron='leather', head=cap, skin='skinD')['right']
+        e = h + Vector(mix((-.074, -.036, -.002), (.05, .01, .095), min(1, 3 * t))); d = Vector(mix((0, 0, 1), (.15, -1, 0), t)).normalized() * .05
         m.rod(h, e, .014, None, 'cut'); m.rod(e-d, e+d*1.25, .031, None, 'iron'); m.rod((-.018, -.179, .205), (-.018, -.158, .29), .01, None, 'steel')
         if i == 0: [m.box(x - .009, y - .009, z, x + .009, y + .009, z + .012, 'chalkCut') for x, y, z in ((.03, -.23, .2), (-.06, -.25, .16), (.0, -.28, .11))]
     return draw
@@ -129,7 +131,7 @@ def oldcut(m, f, v): # the stump after some years: grey wood, moss and dry grass
 def oxled(m, p): # out to the tree: the ox has its yoke and the rope, and nothing behind it
     ox(m, 0, -.67, p, skin='oxW', dark='oxWD'); m.rod((-.186, -.705, .412), (.186, -.705, .412), .024, None, 'wood'); m.rod((-.12, -.705, .43), (.12, -.67, .45), .02, None, 'ropeD')
     for s in (-1, 1): m.rod((s * .128, -.705, .418), (s * .121, -.7, .252), .012, None, 'woodD')
-    put(m, person, -.27, -.55, k=1, p=p, pace=2, arms='front', tunic='leafB', head='hat', beard=True)
+    animals.lead(m, p, -.27, -.55, animals.OX, -.67, tunic='leafB', head='hat', beard=True)
 def oxrest(m, p): ox(m, 0, -.2, p, skin='oxW', dark='oxWD', moves=False); m.rod((-.186, -.235, .412), (.186, -.235, .412), .024, None, 'wood'); [m.rod((s * .128, -.235, .418), (s * .121, -.23, .252), .012, None, 'woodD') for s in (-1, 1)]
 
 def great(m, p): # the great block on the ox cart, in pale stone

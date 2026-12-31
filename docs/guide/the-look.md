@@ -8,7 +8,7 @@ Isometric pixel art, warm and calm. A sunny town with deep shade. Read this befo
 |---|---|
 | Ground tile | 80 × 40 pixels, four fixed directions |
 | Light | From the upper left, the shade falls to the lower right |
-| A standing adult | 32 pixels. Children, animals, carts and doors follow from that |
+| A standing adult | 38 pixels. Children, animals, carts and doors follow from that |
 | Colours | The shared palette of 256 in `art/out/palette.json`. No new colours for one picture |
 | Zoom | Whole steps, so that each pixel stays sharp |
 

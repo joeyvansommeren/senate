@@ -7,6 +7,7 @@ import farms, homes, town
 import public_ruins as remains
 from people import CITIZENS, body, person, put
 from sites import blocks, stones, tiles
+from sizes import TALL
 from work import brace, frame, stand
 
 S.update({
@@ -203,7 +204,7 @@ def pail(m, h, tip=0, full=True): # it hangs from the hand h; tip turns it over 
     x, y, z = h; d = Vector((0, -math.sin(tip), -math.cos(tip))); a = Vector(h) + d * .035; b = a + d * .085; m.rod(a, b, .044, .031, 'wood', 10); m.rod(a + d * .018, a + d * .03, .0445, .0425, 'iron', 10); full and m.rod(a - d * .001, a + d * .002, .038, None, 'water', 10); [m.rod((x, y, z), tuple(a + Vector((s * .04, 0, 0))), .004, None, 'rope', 4) for s in (-1, 1)]
 def bucket(m, p, **look): h = person(m, p, load=(.2,.72), **look)['right']; pail(m, (h.x + .016, h.y, h.z + .02)) # a walk with a pail of water
 def splash(m, p, **look): # swings the pail back and forth, and the water goes up to the roof
-    i = frame(p); y, z, tip, lean = ((-.09, .2, 0, .1), (.05, .19, -.4, .02), (-.13, .27, 1.3, .3), (-.15, .34, 2, .28), (-.13, .27, 1.2, .2), (-.1, .21, .2, .12))[i]
+    i = frame(p); y, z, tip, lean = ((-.09, .2, 0, .1), (.05, .19, -.4, .02), (-.13, .27, 1.3, .3), (-.17, .265, 1.7, .28), (-.13, .27, 1.2, .2), (-.1, .21, .2, .12))[i]
     B = body(m, brace((.0, y, z - .02), (.07, y, z), 1.92*lean-.11), **look); pail(m, B['right'], tip, i < 2)
     if i in (2, 3): [m.ball(.05 + .02 * math.sin(k * 2.2), y - .1 - k * .035 - .05 * (i - 2), z + .02 + k * .05 + .06 * (i - 2) - .004 * k * k, .019 - .0015 * k, ('foam', 'water')[k % 2], 1.1, 6) for k in range(7)]
 def hook(m, p): # the watchman pulls loose what still glows, with an iron hook on a long pole
@@ -212,7 +213,7 @@ def hook(m, p): # the watchman pulls loose what still glows, with an iron hook o
 def lookup(m, p, **look): # looks up at a roof, and now and then holds a hand over the eyes
     up = frame(p) > 2; body(m, stand((-.075, -.02, .19), (.028, -.068, .385) if up else (.08, -.02, .19), -.06, feet=((-.034, 0, 0), (.036, .012, 0)), hip=(0, 0, .19), nod=-.5), **look)
 def sits(m, p, **look): # on a bundle beside the tent; the head goes up and down again
-    m.ball(0, .05, .055, .085, 'sack', .75, 10); body(m, dict(hip=(0, .04, .115), lean=.3, nod=.12 if frame(p) > 3 else .55, feet=((-.035, -.12, 0), (.035, -.13, 0)), hands=[(-.02, -.1, .16), (.02, -.105, .16)], elbows=((-1, .2, -.4), (1, .2, -.4))), **look)
+    m.ball(0, .05, .055, .085, 'sack', .75, 10); put(m, lambda q: body(q, dict(hip=(0, .04, .115 / TALL), lean=.3, nod=.12 if frame(p) > 3 else .55, feet=((-.035, -.12, 0), (.035, -.13, 0)), hands=[(-.02, -.1, .137), (.02, -.105, .137)], elbows=((-1, .2, -.4), (1, .2, -.4))), **look), k=1)
 def in_size(draw, name, k=1): return lambda m, p: put(m, lambda q: draw(q, p, **CITIZENS[name]), k=k)
 
 # name: (function, size in tiles, floors or pictures, variants)

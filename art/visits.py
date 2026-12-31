@@ -27,6 +27,7 @@ import figures
 from kit import S
 from people import body, put, walk
 from work import stand
+from sizes import HEAD, TALL
 
 S.update({
     'adder': ('#57482a', '#382e1b', 22, ''),
@@ -158,7 +159,7 @@ def mason(m, p):
                  nod=.89, pitch=(0, 1.12))
     grip = body(m, pose, tunic='green', belt='umber', hair='hairR', beard=True)
     m.ball(*grip['right'], .03, 'clay')
-    m.ball(-.109, -.151, .029, .061, 'samian', .61)
+    m.ball(-.109, -.151, .029, .061, 'samian', .61 / TALL)
 
 
 def seam(m, p):
@@ -241,8 +242,8 @@ def stranger(m, p):
         h = grip['head']
         for i in range(7):
             a = math.pi * i / 6
-            q.ball(h.x + .039 * math.cos(a), h.y + .041 * math.sin(a),
-                   h.z + .007, .021, 'silver', 1.23)
+            q.ball(h.x + .039 * HEAD * math.cos(a), h.y + .041 * HEAD * math.sin(a),
+                   h.z + .005, .021 * HEAD, 'silver', 1.23 / TALL)
     put(m, pull, k=1.28, wide=1.13, rot=-.255)
 
 

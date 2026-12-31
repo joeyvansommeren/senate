@@ -23,7 +23,7 @@ export const onDeck = (row: number, depth: number) =>
 export const railBand = (row: number) => row + HALF + 0.002 + ON_DECK;
 
 /** The tallest thing that must not look over a hill in pieces is so many pixels high above its own ground. */
-const REACHES = 34;
+const REACHES = 40;
 /** Does something with its top at "top" pixels hide a thing that stands "rows" of tiles behind it, on ground at "low"
  * pixels? Only things in the same column of the picture count: at most one tile aside. */
 export const hides = (top: number, low: number, rows: number) =>

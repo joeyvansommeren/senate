@@ -131,8 +131,6 @@ for t, name, f, v, fn, size in jobs:
             floor.hide_render = False; [setattr(ob, 'visible_camera', False) for ob in O]; shot(n + '_s.png', W + 160, H, foot, 1, 96)
     else:
         W, H, foot = figure_box(name)
-        # The long shadow of a 40 px carrier reaches beyond the ordinary canvas.
-        if (proof or depth) and W == 72: W = 104
         frames = figures.FRAMES.get(name, 8)
         for p in ([0] if proof or depth else range(frames)):
             sides = [0] if proof or depth else [r for r in range(4) if not views or (f'P{name}', str(p), '0', str(r)) in views]

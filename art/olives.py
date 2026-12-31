@@ -175,13 +175,13 @@ def tree(m, stage, variant):
 
 def climber(m):
     # The left foot takes the next rung. The free hand draws a spray towards the basket.
-    pose = stand((-.085, -.133, .363), (.072, -.12, .425), .17, .24, nod=-.21,
-                 feet=((-.051, -.038, .096), (.044, .014, 0)), hip=(0, 0, .185))
+    pose = stand((-.085, -.133, .29), (.072, -.12, .425), .17, .24, nod=-.21,
+                 feet=((-.051, -.038, .077), (.044, .014, 0)), hip=(0, 0, .185))
     body(m, pose, tunic='blue', hem='woolD', belt='leather', head='cap', skin='skinD')
 
 
 def gatherer(m):
-    pose = stand((-.062, -.132, .397), (.057, -.11, .446), .18, -.21, nod=-.27)
+    pose = stand((-.062, -.132, .34), (.057, -.11, .37), .18, -.21, nod=-.17)
     body(m, pose, tunic='wine', hem='woolD', mantle='wool', long=True, head='bun')
 
 

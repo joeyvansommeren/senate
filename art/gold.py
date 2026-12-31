@@ -4,6 +4,7 @@ import math
 from mathutils import Vector
 from kit import Model
 from people import body
+from sizes import TALL
 from work import brace, frame
 
 TAU = math.tau
@@ -104,7 +105,7 @@ def scrape(m, p):
     a, e = Vector((-.047, -.075-.046*q, .279-.049*q)), Vector((.0, -.2-.17*q, z))
     body(m, brace(tuple(a), tuple(a.lerp(e, .304)), .27+.49*q, .135, nod=.45, head_shift=.023), tunic='oliveB', head='hat', **WORKER)
     m.rod(a.lerp(e, -.25), e, .014, .013, 'woodL', 6)
-    m.box(-.075, e.y-.016, max(0, e.z-.004), .075, e.y+.009, e.z+.058, 'iron')
+    m.box(-.075, e.y-.016, max(0, e.z-.004), .075, e.y+.009, e.z+.046, 'iron')
     if i in (3, 4, 5):
         m.dome(0, e.y+.05, 0, .055, 'gravel', .5, 9)
 
@@ -115,7 +116,7 @@ def pour(m, p):
     tip = (0, .25, .7, 1, .6, .1)[i]
     x, y, z = 0, -.17-.03*tip, .265+.05*tip
     body(m, brace((-.06, y+.03, z), (.06, y+.03, z), .49-.35*tip, nod=.4), tunic='slate', head='cap', hem='bark', **WORKER)
-    d = Vector((0, -math.sin(tip*1.3), math.cos(tip*1.3)))
+    d = Vector((0, -math.sin(tip*1.3), math.cos(tip*1.3)/TALL))
     c = Vector((x, y, z-.02))
     m.rod(c-d*.055, c+d*.065, .051, .067, 'woodL', 10)
     m.rod(c+d*.064, c+d*.068, .059, None, 'water', 10)
@@ -144,7 +145,7 @@ def pan(m, p):
                  hands=[tuple(c+Vector((-.085, .01, .018))), tuple(c+Vector((.085, .01, .018)))],
                  elbows=((-1, .1, 0), (1, .1, 0))),
          tunic='blue', head='bun', skin='skin', belt='cream')
-    m.turn(c.x, c.y, c.z-.02, [(.04, 0), (.088, .034), (.08, .036), (.036, .012)], 'woodL', 14)
+    m.turn(c.x, c.y, c.z-.02, [(.04, 0), (.088, .027), (.08, .029), (.036, .01)], 'woodL', 14)
     m.cyl(c.x+tilt.x, c.y+tilt.y, c.z-.006, c.z+.004, .062, None, 'bank', 12)
     m.rod(c+tilt+Vector((-.035, -.028, .006)), c+tilt+Vector((.03, -.034, .006)), .0075, .004, 'yellow', 5)
 

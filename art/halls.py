@@ -22,6 +22,7 @@ from sites import basket, blocks, bricks, logs, rough_wall, stones
 import public_baths
 import detail_fittings as detail
 import public_site as trade
+from sizes import HEAD, TALL
 
 S.update({
  'hallW': ('#eadcc0', '#dccbaa', 4, 'wall'), 'hallR': ('#98503f', '#844436', 5, ''), 'vault': ('#b9a688', '#af9c7e', 2.2, ''), 'vaultD': ('#94866f', '#887a65', 6, ''), 'rib': ('#c9baa0', '#bdae94', 5, ''),
@@ -315,7 +316,7 @@ def bathers(m, f, v): # round the pool, all in cloths and wide shirts. f: 1 few,
     for i, (x, y, turn, sits) in enumerate(PLACES[:4] if f == 1 else PLACES):
         look = dict(MEN[i % 5], actor=('bather', 'oldman', 'mover', 'womanA', 'manB')[i % 5]); b = (v + i) % 2; turn += .25 * b
         def one(q, sits=sits, look=look, b=b):
-            if sits: body(q, dict(hip=(0, .04, .12), lean=.05 + .1 * b, nod=.1 + .2 * b, feet=((-.035, -.11, 0), (.035, -.12, 0)), hands=[(-.05, -.09, .17), (.05, -.09, .17 + .12 * b)], elbows=((-1, .2, -.4), (1, .2, -.4))), **look)
+            if sits: body(q, dict(hip=(0, .04, .12 / TALL), lean=.05 + .1 * b, nod=.1 + .2 * b, feet=((-.035, -.11, 0), (.035, -.12, 0)), hands=[(-.05, -.09, .146), (.05, -.09, .146 + .12 * b)], elbows=((-1, .2, -.4), (1, .2, -.4))), **look)
             else: body(q, dict(hip=(0, 0, .19), lean=.03, turn=.15 * b, nod=.05 + .1 * b, feet=((-.034, 0, 0), (.034, .01, 0)), hands=[(-.05, -.09, .25 + .05 * b), (.08, -.05, .2 + .06 * b)]), **look)
         put(m, one, x, y, .06 if not sits else .05, turn, 1.3)
         if sits: m.at(x, y, 0, turn); m.box(-.14, .0, .03, .14, .14, .19, 'travL'); m.at()
@@ -343,13 +344,13 @@ def seller(m, p, **look):
         m.cyl(x, y, z+.023, z+.027, .039, None, 'woodD', 10)
 
 def bather(m, p): # comes from the baths in a wide shirt, a towel over his shoulder and an oil flask in his hand
-    B = person(m, p, tunic='towel', hem='wine', belt='linenW', skin='skin', hair='hair'); up = B['head'].z; m.box(-.085, -.05, up - .16, -.035, .02, up - .075, 'white'); m.box(-.085, .02, up - .22, -.035, .055, up - .075, 'white'); h = B['right']; m.ball(h.x, h.y, h.z - .045, .017, 'bronzeL', 1.3, 6); m.rod(h, (h.x, h.y, h.z - .03), .003, None, 'rope', 4)
+    B = person(m, p, tunic='towel', hem='wine', belt='linenW', skin='skin', hair='hair'); up = B['head'].z + .016; m.box(-.085, -.05, up - .16, -.035, .02, up - .075, 'white'); m.box(-.085, .02, up - .22, -.035, .055, up - .075, 'white'); h = B['right']; m.ball(h.x, h.y, h.z - .045, .017, 'bronzeL', 1.3, 6); m.rod(h, (h.x, h.y, h.z - .03), .003, None, 'rope', 4)
 def bather_stand(m, p): # dries his hair, and talks
-    i = round(p * 4) % 4; B = body(m, dict(hip=(0, 0, .19), lean=.02, turn=(0, .15, .3, .1)[i], nod=(.1, .25, 0, .05)[i], feet=((-.034, 0, 0), (.034, .01, 0)), hands=[((-.05, -.03, .45), (-.03, -.05, .44), (-.08, -.08, .25), (-.08, -.03, .2))[i], ((.05, -.03, .45), (.04, -.04, .46), (.1, -.1, .3), (.08, -.06, .22))[i]]), tunic='towel', hem='wine', belt='linenW'); h = B['head']; m.ball(h.x, h.y + .01, h.z + .02, .046, 'white', .8, 9) if i < 2 else m.box(-.085, -.05, h.z - .16, -.035, .045, h.z - .075, 'white')
+    i = round(p * 4) % 4; B = body(m, dict(hip=(0, 0, .19), lean=.02, turn=(0, .15, .3, .1)[i], nod=(.1, .25, 0, .05)[i], feet=((-.034, 0, 0), (.034, .01, 0)), hands=[((-.05, -.03, .424), (-.03, -.05, .416), (-.08, -.08, .25), (-.08, -.03, .2))[i], ((.05, -.03, .424), (.04, -.04, .43), (.1, -.1, .3), (.08, -.06, .22))[i]]), tunic='towel', hem='wine', belt='linenW'); h = B['head']; m.ball(h.x, h.y + .01, h.z + .015, .046 * HEAD, 'white', .8 / TALL, 9) if i < 2 else m.box(-.085, -.05, h.z - .144, -.035, .045, h.z - .059, 'white')
 def stoker(m, p): # pushes wood into the furnace with both hands, and wipes his face
     i = round(p * 6) % 6; y = (-.09, -.14, -.19, -.2, -.13, -.06)[i]; lean = (.15, .3, .5, .5, .3, .1)[i]; z = (.24, .2, .15, .15, .2, .28)[i]
-    hands = [(-.05, y, z), (.05, y, z)] if i < 5 else [(-.08, -.03, .2), (.03, -.07, .42)]
-    body(m, brace(*hands, lean*1.49), tunic='bark', skin='skinD', belt='leather', head='cap'); i < 4 and m.rod((0, y + .08, z), (.01, y - .2, z - .03), .03, None, 'bark', 7)
+    hands = [(-.05, y, z), (.05, y, z)] if i < 5 else [(-.08, -.03, .2), (.075, -.05, .385)]
+    body(m, brace(*hands, lean*1.49), tunic='slate', skin='skinD', belt='leather', head='cap'); i < 4 and m.rod((0, y + .08, z), (.01, y - .2, z - .03), .03, None, 'bark', 7)
 
 FIGURES = {'weigher': weigher, 'seller': seller, 'sellerB': lambda m, p: seller(m, p, tunic='slate', long=True, head='bun', apron='cream', hem='cream'), 'fishwife': lambda m, p: seller(m, p, tunic='slate', long=True, head='bun', hair='hairG', apron='linen', hem='iron'), 'bather': bather, 'bather_stand': bather_stand, 'stoker': stoker}
 FRAMES = {'weigher': 4, 'seller': 4, 'sellerB': 4, 'fishwife': 4, 'bather_stand': 4, 'stoker': 6}

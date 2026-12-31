@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sizes import FIGURE, figure_box
+from sizes import FIGURE, TALL, figure_box
 from works_views import BOATS
 
 # Opt in only the cargo on a figure. The porter who carries beans wears sackcloth,
@@ -41,7 +41,7 @@ def materials(key, tags, points):
     name, phase = actor[1:], int(frame)
     if name.startswith('piece_'):
         y, z = people.HOLDS[phase]
-        xyz -= np.array((0, y, z))*FIGURE
+        xyz -= np.array((0, y, z*TALL))*FIGURE
         allowed = set(tags) - {'hold'}
     elif name.startswith('carrier_'):
         what = name[8:]
@@ -49,7 +49,7 @@ def materials(key, tags, points):
             xyz[:, 1] -= np.sign(xyz[:, 0])*FIGURE*.008*sin(phase*tau/8)
             allowed = BASKETS[what].split()
         else:
-            xyz[:, 2] -= FIGURE*(people.walk(phase/8, people.CALM)['hip'][2]-.19)
+            xyz[:, 2] -= FIGURE*TALL*(people.walk(phase/8, people.CALM)['hip'][2]-.19)
             allowed = BUNDLES[what].split()
     elif name in BOATS:
         if name == 'ship':

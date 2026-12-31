@@ -407,7 +407,7 @@ function placeOfPerson(v: View, id: number): Place | undefined {
   const isLarge = figure.parts.length > 1 || /boat|barge/.test(figure.role);
   return isLarge
     ? { rect: around([x, y], 56, 52, 24), face: [x, y - 14] }
-    : { rect: around([x, y], 16, 40), face: [x, y - 17] };
+    : { rect: around([x, y], 16, 46), face: [x, y - 21] };
 }
 function roundPoints(points: Point[], high: number): Place {
   const [across, down] = [points.map(([x]) => x), points.map(([, y]) => y)];

@@ -14,6 +14,7 @@ import public_street as street
 import civic
 import detail_fittings as detail
 import garden_life
+from sizes import TALL
 
 S.update({
  # Cut travertine keeps its pale top. The courses below it show mortar and pores.
@@ -562,7 +563,7 @@ SITTERS = (dict(actor='oldman', tunic='cream', long=True, hair='hairG', skin='sk
            dict(actor='manD', tunic='ochre', hair='hairR', belt='leather', hem='woodL'))
 def benchsit(m, f, v): # on a bench: 0 an old man, 1 a woman, 2 two who talk
     bench(m, 1, 0); m.cover()
-    def sit(x, look, turn=0, k=1.24): put(m, lambda q: body(q, dict(hip=(0, .03, .185), lean=.06, turn=turn, nod=.12, feet=((-.035, -.115, -.005), (.035, -.12, -.005)), hands=[(-.045, -.08, .235), (.05, -.085, .225)], elbows=((-1, .2, -.4), (1, .2, -.4))), **look), x, 0, .005, 0, k)
+    def sit(x, look, turn=0, k=1.24): put(m, lambda q: body(q, dict(hip=(0, .03, .185 / TALL), lean=.06, turn=turn, nod=.12, feet=((-.035, -.115, -.005), (.035, -.12, -.005)), hands=[(-.045, -.08, .198), (.05, -.085, .188)], elbows=((-1, .2, -.4), (1, .2, -.4))), **look), x, 0, .005, 0, k)
     if v == 2: sit(-.13, SITTERS[2], .5); sit(.14, SITTERS[1], -.5)
     else: sit((.1, -.12)[v], SITTERS[v], (-.15, .2)[v])
 

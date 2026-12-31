@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from mathutils import Vector
 from kit import S
 import figure_finish as finish
-from sizes import FIGURE
+from sizes import FIGURE, TALL
 from people import bend, body, burden, cart_wheel, good, loft, ox, person, put, walk
 
 S.update({
@@ -646,11 +646,22 @@ def dove_fly(m,p): flight(m,p,'dove')
 def heron_fly(m,p): flight(m,p,'heron')
 
 
+def lead(m, p, x, y, stock, at, **look):
+    """A man walks beside the head. A slack rope runs from his near hand to the halter."""
+    grip = {}
+    put(m, lambda q: grip.update(person(q, p, pace=2, arms='front', **look)), x, y, k=1)
+    hand = Vector((x, y, 0)) + Vector((grip['right'].x, grip['right'].y, grip['right'].z * TALL))
+    nod = .024 * math.sin(4*math.pi*p - .7)
+    ring = Vector((-.119, -.665, .61) if stock == OX else (-.096, -.571, .881)) + Vector((0, 0, nod))
+    ring = ring * stock.height + Vector((0, at, 0))
+    low = hand.lerp(ring, .5) - Vector((0, 0, .024))
+    m.rod(hand, low, .006, None, 'rope', 4); m.rod(low, ring, .006, None, 'rope', 4)
+
 def plough(m, p): # two white oxen, a light plough and a man
     for x in (-.135, .135): ox(m, x, -.36, p, skin='oxW', dark='oxWD')
     m.rod((-.24, -.42, .42), (.24, -.42, .42), .019, None, 'wood', 7); [m.rod((x, -.42, .42), (x, -.42, .3), .009, None, 'woodD', 5) for x in (-.22, -.05, .05, .22)]; m.rod((0, -.45, .4), (0, .5, .13), .017, None, 'woodL', 6); m.rod((0, .5, .13), (0, .62, .035), .022, .018, 'wood', 6); m.rod((0, .66, .03), (0, .46, .012), .024, .012, 'iron', 6); m.rod((0, .6, .06), (0, .74, .28), .013, None, 'wood', 6); m.rod((-.03, .74, .28), (.03, .74, .28), .011, None, 'woodD', 5)
     for k in range(7): [m.ball(s * (.05 - .015 * (k % 2)), .57 + k * .05, .01, .022, 'soilL' if (k + s) % 2 else 'soil', .8, 6) for s in (-1, 1)]
-    def man(q): P = burden(walk(p, .07, scale=2), p, .465); P['hands'] = [(-.085, -.1, .25), (0, -.135, .275)]; h = body(q, P, tunic='ochre', skin='skinD', head='hat', belt='woodD', hem='red')['left']; q.rod(h, (h.x + .02, h.y - .32, h.z + .2), .006, .004, 'woodL', 4)
+    def man(q): P = burden(walk(p, .07, scale=2), p, .465); P['hands'] = [(-.085, -.1, .25), (0, -.135, .28 / TALL)]; h = body(q, P, tunic='ochre', skin='skinD', head='hat', belt='woodD', hem='red')['left']; q.rod(h, (h.x + .02, h.y - .32, h.z + .2), .006, .004, 'woodL', 4)
     put(m, man, 0, .875, 0, 0, 1)
 
 def oxgrain(m): oxcart(m, 0); m.cover(); m.box(-.2, .19, .25, .2, .87, .34, 'wheat'); [good(m, 'grain', -.1 + (k % 2) * .2, .3 + k // 2 * .2, .33, 1.2, k) for k in range(6)] # what lies on the cart is a picture of its own: oxload_grain, and oxload_stone in stone.py
@@ -661,7 +672,7 @@ def oxcart(m, p): # two white oxen and an empty cart; the man walks in front of 
     m.box(-.23, .16, .2, .23, .9, .25, 'woodL')
     for x in (-.23, .205): [m.box(x, .16, z, x + .025, .9, z + .05, 'wood') for z in (.25, .32)]; [m.box(x - .004, y, .22, x + .029, y + .03, .39, 'woodD') for y in (.17, .5, .85)]
     for y in (.15, .88): [m.box(-.23, y, z, .23, y + .025, z + .05, 'wood') for z in (.25, .32)]
-    put(m, person, -.34, -.3, 0, 0, 1, p=p, pace=2, arms='front', tunic='green', skin='skinD', head='hat', belt='woodD'); m.rod((-.3, -.4, .26), (-.24, -.72, .5), .006, .004, 'woodL', 4)
+    put(m, person, -.34, -.3, 0, 0, 1, p=p, pace=2, arms='front', tunic='green', skin='skinD', head='hat', belt='woodD'); m.rod((-.3, -.4, .255 * TALL), (-.24, -.72, .56), .006, .004, 'woodL', 4)
 
 FIGURES = {'oxcart': oxcart, 'swallow': swallow, 'gull': gull, 'dove': dove, 'dove_fly': dove_fly, 'heron': heron, 'heron_fly': heron_fly, 'duck': duck, 'plough': plough}
 for name, fn, look in (('sheep', sheep, {}), ('shorn', sheep, dict(wool=False)), ('pig', swine, {}), ('boar', swine, dict(wild=True)), ('deer', deer, {}), ('stag', deer, dict(antlers=True)), ('hare', hare, {}), ('goat', goat, {}), ('dog', dog, {}), ('hen', hen, {})):
