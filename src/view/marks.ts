@@ -1,0 +1,1136 @@
+// Lines, marks, labels and signs: everything that explains the town and is not part of it.
+
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
+import { PIECES } from '../data/beauty';
+import { BUILDINGS } from '../data/buildings';
+import { COLOURS } from '../data/look';
+import { walkSteps } from '../data/patron';
+import { BUILDABLE } from '../data/terrain';
+import { BUILDING_NAMES, CARTS_OVER, GOOD_ICONS, NO_CARTS_OVER, SIGNS } from '../data/text';
+import { CART_END } from '../data/text/foodRoad';
+import { GROVE } from '../data/vines';
+import { isCold } from '../sim/baths';
+import { type PieceSite, pieceAt, piecesOf, pieceTiles } from '../sim/beautyLayout';
+import { buildSites } from '../sim/buildSites';
+import { crossingAt, crossingLine, crossingsOf } from '../sim/crossingLine';
+import { isWorn } from '../sim/crossingSites';
+import { crossingTraffic } from '../sim/crossingTraffic';
+import { wetTiles } from '../sim/ditches';
+import { isWatered, soilOf } from '../sim/fieldLand';
+import { fireStage } from '../sim/fire';
+import { lowTiles } from '../sim/flood';
+import { foodRoad } from '../sim/foodRoad';
+import {
+  canPave,
+  cliffsOn,
+  doorsOf,
+  dryPlaces,
+  inside,
+  pathBetween,
+  stepsAround,
+  tileAt,
+  tilesOf,
+  xyOf,
+} from '../sim/ground';
+import { plantGround } from '../sim/groves';
+import { missingNeeds } from '../sim/homes';
+import { nearPlaces, type Wanted, wantedOf } from '../sim/nearPlaces';
+import { rockLeft } from '../sim/pit';
+import { hasPits } from '../sim/pitLand';
+import { isPoetRoom, poetRoad } from '../sim/poet';
+import { homesOn } from '../sim/rounds';
+import { ruinsOf } from '../sim/ruins';
+import { showPhase } from '../sim/shows';
+import { trouble } from '../sim/staff';
+import { guide } from '../sim/story';
+import { stepKey } from '../sim/story/steps';
+import { theatreOf } from '../sim/theatre';
+import type { Town } from '../sim/town';
+import type { Bld, Crossing, District, Kind } from '../sim/types';
+import { lackingGoods } from '../sim/works';
+import { ghostOfAqueduct } from './aqueducts';
+import { sprite } from './art';
+import { drawBeauty, leavesOf } from './beautyMap';
+import { footOf, iconOf, tallness } from './buildings';
+import { groundAt, LEVEL, middleOf, type Point, pointUnder, project, TILE_X, TILE_Y } from './camera';
+import { ghostOf } from './crossings';
+import { spanOf } from './decks';
+import { ghostOfDitch } from './ditchGhost';
+import { wallUnder } from './ground';
+import { emptyHall } from './halls';
+import { findShape, shapeOf, streetAt, surfaceAt } from './height';
+import { colourOfBeat } from './people';
+import { isStuck, spriteName } from './pictures';
+import { drawPlan } from './pieces';
+import { askedNow, bestQuality, isFlat, safetySign, showsRounds, wantedBy, wantsQuiet } from './plans';
+import { drawSafety } from './safetyMap';
+import type { Ghost, Hints, Sowing, View } from './view';
+import { groupWishes, placeWishes, type Sign, type Wishes } from './wishes';
+
+const LABEL_STYLE = {
+  fontFamily: 'Alegreya Sans, Optima, sans-serif',
+  fontSize: 15,
+  fontWeight: '700',
+  fill: COLOURS.light,
+} as const;
+
+export interface MarksPicture {
+  /** As long as this text is the same, nothing is drawn again. */
+  key: string;
+  /** The same for the signs and for the labels, which cost more time. */
+  signs: string;
+  labels: string;
+  /** Parts of the plan "Beauty" that stand on hills. */
+  hills: Graphics[];
+  wishes: Wishes;
+}
+export const newMarksPicture = (): MarksPicture => ({
+  key: '',
+  signs: '',
+  labels: '',
+  hills: [],
+  wishes: { targets: new Map() },
+});
+
+interface Label {
+  x: number;
+  y: number;
+  words: string;
+  colour: number;
+}
+/** Draws all marks again, but only if something changed. "stamp" is a text that changes with the town. */
+export function drawMarks(v: View, t: Town, stamp: string): boolean {
+  fitSigns(v);
+  placeWishes(v);
+  const key = [
+    stamp,
+    v.turn,
+    v.lens,
+    v.world.scale.x === 0.5,
+    v.hints.over,
+    v.siteTool && [v.siteTool, Math.round(v.world.x / 40), Math.round(v.world.y / 20), v.world.scale.x],
+    JSON.stringify([v.chosen, v.asked, v.proposed]),
+  ].join('|');
+  if (key === v.marks.key) return false;
+  v.marks.key = key;
+  const { lines, top, ghost } = v.layers;
+  lines.clear();
+  top.clear();
+  for (const hill of v.marks.hills.splice(0)) hill.destroy();
+  for (const old of ghost.removeChildren()) old.destroy({ children: true });
+
+  const labels: Label[] = [];
+  // The first street begins at the gate. After that everybody knows where it is.
+  if (!hasStreet(t)) {
+    const [x, y] = middleOf(v, t, t.map.start[1]);
+    labels.push({ x, y: y - 102, words: SIGNS.gate, colour: COLOURS.ink });
+  }
+  for (const district of v.quarters) labels.push(drawQuarter(v, t, district));
+  const book = t.state.story ?? t.state.freePlay;
+  if (book && !book.seen.includes(stepKey('street')) && guide(t)?.id === 'street') {
+    const house = t.state.blds.find((b) => b.kind === 'family');
+    if (house) {
+      const [x, y] = footOf(v, t, house);
+      labels.push({
+        x,
+        y: y - (v.buildings.get(house.id)?.high ?? tallness(v, t, house)) - 21,
+        words: BUILDING_NAMES.family,
+        colour: COLOURS.ink,
+      });
+    }
+  }
+  drawHintsBelow(v, t);
+  if (v.lens === 'beauty')
+    v.marks.hills = drawBeauty(v, t, lines, (g, ...tile) => markTile(v, g, t, ...tile));
+  drawRounds(v, t, labels);
+  v.nearPlaces = [];
+  if (v.siteTool) drawSites(v, t, v.siteTool, labels);
+  drawHintsAbove(v, t);
+  drawSprings(v, t, labels);
+  drawGains(v, t, labels);
+  drawFaces(v, t);
+  drawChosen(v, t, labels);
+  if (v.lens === 'errands') drawErrandReach(v, t);
+  if (v.lens === 'busy') drawCartsOver(v, t, labels);
+  if (v.lens === 'safety')
+    drawSafety(v, t, (beat, lane) => drawRoute(v, t, beat.tiles, { colour: COLOURS.reach, width: 5, lane }));
+  showLabels(v, labels);
+  showSigns(v, groupWishes(v, t, findSigns(v, t)));
+  return true;
+}
+
+/** The player has drawn a street. */
+const hasStreet = (t: Town) => t.state.roads.some((road, tile) => road && !t.map.start.includes(tile));
+
+// ---------- what the tool in the hand shows ----------
+function drawHintsBelow(v: View, t: Town) {
+  if (v.hints.ghost || v.hints.ghosts?.length || v.hints.sowing || v.lens === 'safety') drawLowGround(v, t);
+  if (v.hints.reach) drawTowerReach(v, t, t.map.tower);
+  if (v.hints.tower) drawNewReach(v, t, v.hints.tower);
+  const near = [...(v.hints.near ?? [])].filter(([, steps]) => steps >= 0);
+  markBand(
+    v,
+    t,
+    near.map(([tile]) => tile),
+  );
+  // Also while the panel of a ditch is open: that is the land that it is for.
+  const isOpen = v.chosen.ditch !== undefined;
+  drawWet(v, t, v.hints.wet ?? (isOpen ? [...wetTiles(t)] : []));
+  if (v.hints.ditch) drawNewDitch(v, t, v.hints.ditch);
+  markBand(v, t, v.hints.loud ?? []);
+  if (v.hints.sowing) drawSowing(v, t, v.hints.sowing);
+}
+
+/** The land of the farmhouses, with a soft edge that is brighter around the house at work. */
+function drawSowing(v: View, t: Town, { reach, others, free, refused, plant }: Sowing) {
+  const { lines } = v.layers;
+  for (const [tiles, power] of [
+    [others, 0.5],
+    [reach, 1],
+  ] as const) {
+    const edges = edgesOf(v, t, new Set(tiles));
+    for (const [width, alpha] of SOFT_EDGE) {
+      for (const [from, to] of edges) lines.moveTo(...from).lineTo(...to);
+      lines.stroke({ width, color: COLOURS.white, alpha: alpha * power, cap: 'round', join: 'round' });
+    }
+  }
+  const isGood = (tile: number) =>
+    plant ? plantGround(t, tile) === GROVE.soil.hill : soilOf(t, tile) === 'good';
+  for (const tile of free) drawSprout(v, t, tile, isGood(tile));
+  for (const tile of refused) markTile(v, lines, t, tile, COLOURS.bad, 0.4);
+}
+/** Lines over each other, from wide and faint to narrow. */
+const SOFT_EDGE = [
+  [22, 0.07],
+  [13, 0.1],
+  [6, 0.16],
+  [2, 0.6],
+] as const;
+/** Water in the ground, the same sign for each tool. */
+function drawDrop(v: View, t: Town, tile: number) {
+  const [x, y] = middleOf(v, t, tile);
+  v.layers.lines
+    .ellipse(x, y + 9, 8, 3.5)
+    .fill({ color: COLOURS.waterReach, alpha: 0.95 })
+    .stroke({ width: 1, color: COLOURS.ink, alpha: 0.4 });
+}
+/** The land says by itself how good it is: three tall sprouts on good soil, two small ones on grass, and a drop on wet
+ * land. From far away they are a large and a small dot. */
+function drawSprout(v: View, t: Town, tile: number, isGood: boolean) {
+  const { lines } = v.layers;
+  const [x, y] = middleOf(v, t, tile);
+  if (isWatered(t, tile)) drawDrop(v, t, tile);
+  if (v.world.scale.x <= 0.5) {
+    lines
+      .ellipse(x, y, isGood ? 8 : 4, isGood ? 5 : 2.5)
+      .fill({ color: COLOURS.sprout, alpha: 0.95 })
+      .stroke({ width: 1.5, color: COLOURS.ink, alpha: 0.45 });
+    return;
+  }
+  const blades = isGood
+    ? [
+        [-8, 13],
+        [1, 17],
+        [8, 13],
+      ]
+    : [
+        [-4, 8],
+        [4, 8],
+      ];
+  for (const [width, color, alpha] of [
+    [4.4, COLOURS.ink, 0.45],
+    [2.4, COLOURS.sprout, 1],
+  ] as const) {
+    for (const [bend, high] of blades)
+      lines
+        .moveTo(x + Math.sign(bend) * 2, y + 5)
+        .quadraticCurveTo(x + bend * 0.4, y + 5 - high * 0.6, x + bend, y + 5 - high);
+    lines.stroke({ width, color, alpha, cap: 'round' });
+  }
+}
+
+function drawHintsAbove(v: View, t: Town) {
+  const { hints } = v;
+  const { top } = v.layers;
+  // Below everything, so that it never covers a tick.
+  if (hints.rock) drawRock(v, t, hints.rock);
+  if (hints.better) drawGround(v, t, hints.better);
+  if (hints.paving) drawGround(v, t, hints.paving);
+  if (hints.round) {
+    const colour = hints.roundBad ? COLOURS.ink : COLOURS.good;
+    drawRoute(v, t, hints.round, { colour, width: 7, lane: 0, dashed: hints.roundBad });
+  }
+  for (const [i, round] of (hints.rounds ?? []).entries())
+    drawRoute(v, t, round, { colour: COLOURS.good, width: 7, lane: i });
+  const isProposed = v.lens === 'busy' && v.proposed && v.proposed.bld === v.chosen.bld;
+  const streets = hints.streets ?? (isProposed ? v.proposed!.tiles : undefined);
+  if (streets) drawNewStreets(v, t, streets);
+  if (hints.remove !== undefined && hints.remove >= 0) {
+    const b = t.bld(t.buildingAt[hints.remove]);
+    const p = pieceAt(t, hints.remove);
+    const line = b ? undefined : crossingAt(t, hints.remove)?.crossing;
+    if (line) outlineCrossing(v, t, line, COLOURS.bad);
+    for (const tile of b ? tilesOf(t, b) : line ? [] : p ? pieceTiles(t, p) : [hints.remove])
+      markTile(v, top, t, tile, COLOURS.bad, 0.55);
+  }
+  const served = new Set(hints.marks);
+  const chosenBeat = t.state.beats.find((b) => b.id === v.chosen.beat);
+  for (const id of homesOn(t, chosenBeat?.tiles ?? [])) served.add(id);
+  for (const id of served) drawTick(v, t, id);
+  for (const id of hints.loses ?? []) drawTick(v, t, id, true);
+  for (const id of hints.spares ?? []) drawSpare(v, t, id);
+  for (const id of hints.hears ?? []) drawHears(v, t, id);
+  if (hints.ghost) drawGhost(v, t, hints.ghost);
+  for (const ghost of hints.ghosts ?? []) drawGhost(v, t, ghost);
+  for (const walk of hints.walks ?? [])
+    drawRoute(v, t, walk, { colour: COLOURS.good, width: 5, lane: 0, dashed: true });
+  for (const tile of hints.closes ?? []) markTile(v, top, t, tile, COLOURS.bad, 0.55);
+  if (hints.crossing) drawCrossingGhost(v, t, hints.crossing);
+  if (hints.design) drawDesign(v, t, hints.design);
+  for (const site of hints.lacks ?? []) drawLack(v, t, site);
+  const wall = piecesOf(t).find(({ id }) => id === hints.wall);
+  if (wall) markPiece(v, top, t, wall, COLOURS.bad, 0.55);
+}
+
+/** A garden or a line in the hand, with its own pictures on the ground that it takes. */
+function drawDesign(v: View, t: Town, design: NonNullable<View['hints']['design']>) {
+  const { pieces, roads, bad } = design;
+  if (roads.length) drawNewStreets(v, t, roads);
+  const { lines } = v.layers;
+  for (const p of pieces) markPiece(v, lines, t, p, bad ? COLOURS.bad : COLOURS.good, 0.45);
+  drawPlan(v, t, design, bad);
+  drawWallEnds(v, t, pieces, bad);
+}
+/** A dot where a new wall begins and where it ends, also at the entrance of a courtyard. */
+function drawWallEnds(v: View, t: Town, pieces: PieceSite[], isBad: boolean) {
+  const ends = new Map<string, { at: Point; count: number }>();
+  for (const p of pieces) {
+    if (p.across === undefined) continue;
+    for (const at of endsOfWall(v, t, p)) {
+      const key = at.map(Math.round).join();
+      ends.set(key, { at, count: (ends.get(key)?.count ?? 0) + 1 });
+    }
+  }
+  // Before the posts, which would hide them.
+  const dots = v.layers.ghost.addChild(new Graphics());
+  for (const { at, count } of ends.values())
+    if (count === 1)
+      dots
+        .circle(...at, 6)
+        .fill(isBad ? COLOURS.bad : COLOURS.good)
+        .stroke({ width: 2.5, color: COLOURS.white });
+}
+/** The two corners between which a wall stands. */
+function endsOfWall(v: View, t: Town, { tile, across }: PieceSite): [Point, Point] {
+  const [x, y] = xyOf(t, tile);
+  const isAlongX = across !== tile + 1;
+  const up = Math.max(t.map.height[tile], t.map.height[across!]) * LEVEL;
+  return [
+    isAlongX ? project(v, t, x, y + 1, up) : project(v, t, x + 1, y, up),
+    project(v, t, x + 1, y + 1, up),
+  ];
+}
+/** The tiles of a piece, or the line of a wall between two tiles. */
+function markPiece(v: View, g: Graphics, t: Town, p: PieceSite, color: number, alpha: number) {
+  if (p.across === undefined) {
+    for (const tile of pieceTiles(t, p)) markTile(v, g, t, tile, color, alpha);
+    return;
+  }
+  const [from, to] = endsOfWall(v, t, p);
+  g.moveTo(...from)
+    .lineTo(...to)
+    .stroke({ width: 9, color, alpha: Math.min(1, alpha * 1.6), cap: 'round' });
+}
+
+/** A place where the player could go over: white, because everything else here is blue or green. */
+function drawGround(v: View, t: Town, tiles: number[]) {
+  const { top } = v.layers;
+  for (const tile of tiles) markTile(v, top, t, tile, COLOURS.white, 0.4);
+  for (const [from, to] of edgesOf(v, t, new Set(tiles))) top.moveTo(...from).lineTo(...to);
+  top.stroke({ width: 3, color: COLOURS.white, cap: 'round' });
+}
+
+/** Stone in the land. What the yard reaches glows, with a line round it, below everything that stands there. */
+function drawRock(v: View, t: Town, { near, far }: NonNullable<Hints['rock']>) {
+  const { lines } = v.layers;
+  for (const tile of far) markTile(v, lines, t, tile, COLOURS.dust, 0.35);
+  for (const tile of near) markTile(v, lines, t, tile, COLOURS.dust, 0.6);
+  // The same as in markBand().
+  if (!near.length) return;
+  for (const [from, to] of edgesOf(v, t, new Set(near))) lines.moveTo(...from).lineTo(...to);
+  lines.stroke({ width: 3, color: COLOURS.white, cap: 'round' });
+}
+
+/** The whole bridge as it will stand, a little clear, so that the water below it stays in sight. */
+function drawCrossingGhost(v: View, t: Town, plan: NonNullable<Hints['crossing']>) {
+  const picture = ghostOf(v, t, plan);
+  if (!picture) return;
+  picture.alpha = plan.bad ? 0.55 : 0.85;
+  if (plan.bad) picture.tint = COLOURS.badTint;
+  v.layers.ghost.addChild(picture);
+}
+
+/** The new street as it will lie on the hills, before anything is paid: where it climbs, arrows point up. Where the land
+ * is too steep, a red cross stands between the two tiles. */
+function drawNewStreets(v: View, t: Town, tiles: number[]) {
+  const { top } = v.layers;
+  const roads = Uint8Array.from(t.state.roads);
+  const good = tiles.filter((tile) => canPave(t, tile));
+  for (const tile of good) roads[tile] = 1;
+  const shape = findShape(t, roads);
+  /** A point of a tile in the picture. u and w go from -0.5 to 0.5. */
+  const at = (tile: number, u: number, w: number, lift = 0): Point => {
+    const [x, y] = xyOf(t, tile);
+    const up = roads[tile] ? streetAt(shape, tile, u, w) : t.map.height[tile];
+    return project(v, t, x + 0.5 + u, y + 0.5 + w, up * LEVEL + lift);
+  };
+  for (const tile of tiles) {
+    // A street that is there already is a good place to begin and to end, not a mistake.
+    if (t.state.roads[tile]) continue;
+    const isGood = !v.hints.gaps?.includes(tile) && canPave(t, tile);
+    const half = 0.46;
+    const corners = [
+      at(tile, -half, -half),
+      at(tile, half, -half),
+      at(tile, half, half),
+      at(tile, -half, half),
+    ];
+    top.poly(corners.flat()).fill({ color: isGood ? COLOURS.newStreet : COLOURS.bad, alpha: 0.85 });
+    if (!isGood) {
+      const [x, y] = at(tile, 0, 0);
+      top
+        .moveTo(x - 7, y - 7)
+        .lineTo(x + 7, y + 7)
+        .moveTo(x + 7, y - 7)
+        .lineTo(x - 7, y + 7)
+        .stroke({ width: 4, color: COLOURS.white, cap: 'round' });
+      continue;
+    }
+    if (!shape.climbs[tile]) continue;
+    const slope = (a: Point, b: Point) => streetAt(shape, tile, ...a) - streetAt(shape, tile, ...b);
+    const [alongX, alongY] = [slope([0.4, 0], [-0.4, 0]), slope([0, 0.4], [0, -0.4])];
+    const isX = Math.abs(alongX) > Math.abs(alongY);
+    const way = Math.sign(isX ? alongX : alongY);
+    if (!way) continue;
+    const place = (far: number, aside: number) => (isX ? at(tile, far, aside) : at(tile, aside, far));
+    for (const far of [-0.2, 0.14])
+      top
+        .moveTo(...place(far * way, -0.22))
+        .lineTo(...place((far + 0.16) * way, 0))
+        .lineTo(...place(far * way, 0.22));
+    top.stroke({ width: 3, color: COLOURS.ink, alpha: 0.75, join: 'round', cap: 'round' });
+  }
+  for (const i of cliffsOn(t, tiles)) {
+    const [ax, ay] = middleOf(v, t, tiles[i - 1]);
+    const [bx, by] = middleOf(v, t, tiles[i]);
+    const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
+    top
+      .circle(x, y, 11)
+      .fill(COLOURS.bad)
+      .moveTo(x - 4, y - 4)
+      .lineTo(x + 4, y + 4)
+      .moveTo(x + 4, y - 4)
+      .lineTo(x - 4, y + 4)
+      .stroke({ width: 3, color: COLOURS.white });
+  }
+}
+
+/** The ground of a district, and its name in the middle of it, above the roofs. */
+function drawQuarter(v: View, t: Town, { name, tiles }: District): Label {
+  drawGround(v, t, tiles);
+  const middles = tiles.map((tile) => middleOf(v, t, tile));
+  const [xs, ys] = [middles.map(([x]) => x), middles.map(([, y]) => y)];
+  return {
+    x: (Math.min(...xs) + Math.max(...xs)) / 2,
+    y: (Math.min(...ys) + Math.max(...ys)) / 2 - 60,
+    words: name,
+    colour: COLOURS.ink,
+  };
+}
+/** Land that ditch water reaches: a drop on each tile, and a line where it ends. */
+function drawWet(v: View, t: Town, tiles: number[]) {
+  const { lines } = v.layers;
+  for (const [from, to] of edgesOf(v, t, new Set(tiles))) lines.moveTo(...from).lineTo(...to);
+  lines.stroke({ width: 2, color: COLOURS.waterReach, alpha: 0.9, cap: 'round' });
+  for (const tile of tiles) drawDrop(v, t, tile);
+}
+/** Land that the river can reach: a line around it, and a small wave on each second tile, so that no colour has to say it. */
+function drawLowGround(v: View, t: Town) {
+  const { lines } = v.layers;
+  const low = lowTiles(t);
+  if (!low.size) return;
+  for (const [from, to] of edgesOf(v, t, low)) lines.moveTo(...from).lineTo(...to);
+  lines.stroke({ width: 2, color: COLOURS.reach, alpha: 0.65, cap: 'round' });
+  for (const tile of low) {
+    if (((tile % t.map.size) + Math.floor(tile / t.map.size)) % 2 || t.buildingAt[tile]) continue;
+    const [x, y] = middleOf(v, t, tile);
+    lines
+      .moveTo(x - 9, y)
+      .lineTo(x - 5, y - 3)
+      .lineTo(x, y)
+      .lineTo(x + 5, y - 3)
+      .lineTo(x + 9, y);
+  }
+  lines.stroke({ width: 1.5, color: COLOURS.reach, alpha: 0.7 });
+}
+/** The ditch itself, half clear, on the land that it waters. A marsh that dries has the colour of dry ground, and short lines
+ * over it, so that the colour alone does not say it. */
+function drawNewDitch(v: View, t: Town, { line, planks, wet, marsh, bad }: NonNullable<Hints['ditch']>) {
+  const { lines, top } = v.layers;
+  const dries = new Set(marsh);
+  drawWet(
+    v,
+    t,
+    wet.filter((tile) => !dries.has(tile)),
+  );
+  for (const tile of marsh) {
+    markTile(v, lines, t, tile, COLOURS.newStreet, 0.5);
+    const [x, y] = middleOf(v, t, tile);
+    lines.moveTo(x - 9, y + 4).lineTo(x + 9, y - 4);
+  }
+  lines.stroke({ width: 2, color: COLOURS.cartStreet, alpha: 0.8 });
+  if (bad) for (const tile of line.tiles) markTile(v, top, t, tile, COLOURS.bad, 0.55);
+  v.layers.ghost.addChild(ghostOfDitch(v, t, line));
+  for (const tile of planks) markTile(v, top, t, tile, COLOURS.newStreet, 1, 0.72);
+}
+/** What each field would gain, above it. */
+function drawGains(v: View, t: Town, labels: Label[]) {
+  for (const { id, words } of v.hints.gains ?? []) {
+    const b = t.bld(id);
+    if (!b) continue;
+    const half = BUILDINGS[b.kind].size / 2;
+    const [x, y] = project(v, t, b.x + half, b.y + half, groundAt(t, b.x, b.y) + tallness(v, t, b) + 18);
+    labels.push({ x, y, words, colour: COLOURS.good });
+  }
+}
+
+/** The circle in which the water tower gives water. */
+function drawTowerReach(v: View, t: Town, tower: { x: number; y: number }) {
+  const { waterReach } = t.map;
+  const points: number[] = [];
+  for (let i = 0; i < 72; i++) {
+    const angle = (i / 36) * Math.PI;
+    const x = tower.x + Math.cos(angle) * waterReach;
+    const y = tower.y + Math.sin(angle) * waterReach;
+    points.push(...project(v, t, x, y));
+  }
+  v.layers.lines
+    .poly(points)
+    .fill({ color: COLOURS.waterReach, alpha: 0.1 })
+    .stroke({ width: 2, color: COLOURS.reach });
+}
+
+/** The land around a new tower. What lies too high for its water is crossed out with short lines. */
+function drawNewReach(v: View, t: Town, { x, y, level }: NonNullable<Hints['tower']>) {
+  drawTowerReach(v, t, { x, y });
+  const { waterReach, size, height, terrain } = t.map;
+  const { lines } = v.layers;
+  for (let b = Math.max(0, y - waterReach); b <= Math.min(size - 1, y + waterReach); b++)
+    for (let a = Math.max(0, x - waterReach); a <= Math.min(size - 1, x + waterReach); a++) {
+      const tile = b * size + a;
+      if (height[tile] <= level || (a - x) ** 2 + (b - y) ** 2 > waterReach ** 2) continue;
+      if (!BUILDABLE.includes(terrain[tile])) continue;
+      const [px, py] = middleOf(v, t, tile);
+      lines.moveTo(px - 9, py + 4).lineTo(px + 9, py - 4);
+    }
+  lines.stroke({ width: 2, color: COLOURS.bad, alpha: 0.6 });
+}
+/** Each spring has a ring and its name, so that the player finds it from far. */
+function drawSprings(v: View, t: Town, labels: Label[]) {
+  for (const { tile, name, isChosen } of v.hints.springs ?? []) {
+    const [x, y] = middleOf(v, t, tile);
+    v.layers.top
+      .ellipse(x, y, 30, 15)
+      .stroke({ width: 6, color: COLOURS.white })
+      .ellipse(x, y, 30, 15)
+      .stroke({ width: 3, color: COLOURS.reach });
+    labels.push({ x, y: y - 40, words: name, colour: isChosen ? COLOURS.reach : COLOURS.ink });
+  }
+}
+
+// The ring is on the first tile of the footprint. A click there picks that exact site.
+function drawSites(v: View, t: Town, kind: Kind, labels: Label[]) {
+  const { width, height } = v.app.screen;
+  const { world } = v;
+  const near = buildSites(t, kind)
+    .map((tile) => {
+      const [x, y] = middleOf(v, t, tile);
+      const dx = (world.x + x * world.scale.x) / width - 0.5;
+      const dy = (world.y + y * world.scale.y) / height - 0.5;
+      return { tile, x, y, far: dx * dx + dy * dy };
+    })
+    .filter(({ far }) => far < 0.24)
+    .sort((a, b) => a.far - b.far);
+  drawNearPlaces(
+    v,
+    t,
+    wantedOf(t, kind),
+    labels,
+    near.map(({ tile }) => tile),
+  );
+  // Beside a street every tile is good. Rings that touch would say no more than one.
+  const rings: typeof near = [];
+  for (const one of near) {
+    if (rings.length === 8) break;
+    if (rings.every(({ x, y }) => Math.hypot(one.x - x, (one.y - y) * 2) > RING * 2.4)) rings.push(one);
+  }
+  for (const { x, y } of rings) drawRing(v, x, y, 0.95);
+}
+/** Half of its width. */
+const RING = 29;
+function drawRing(v: View, x: number, y: number, alpha: number) {
+  v.layers.top
+    .ellipse(x, y, RING, RING / 2)
+    .stroke({ width: 6, color: COLOURS.ink, alpha: alpha * 0.5 })
+    .ellipse(x, y, RING, RING / 2)
+    .stroke({ width: 3, color: COLOURS.white, alpha });
+}
+/** So many tiles does the map move before the nearest places are looked for again. */
+const LOOKS_AGAIN = 6;
+/** Pale rings where only a street is missing, with a dot on each tile of that street, and its price. */
+function drawNearPlaces(v: View, t: Town, wanted: Wanted, labels: Label[], taken: number[]) {
+  const { width, height } = v.app.screen;
+  const { x, y } = pointUnder(v, t, width / 2, height / 2);
+  const [atX, atY] = [x, y].map((n) =>
+    Math.max(0, Math.min(t.map.size - 1, Math.round(n / LOOKS_AGAIN) * LOOKS_AGAIN)),
+  );
+  v.nearPlaces = nearPlaces(t, tileAt(t, atX, atY), wanted, taken);
+  const { top } = v.layers;
+  // Two streets that begin together have their dots once.
+  for (const tile of new Set(v.nearPlaces.flatMap(({ street }) => street)))
+    top
+      .circle(...middleOf(v, t, tile), 5)
+      .fill({ color: COLOURS.white, alpha: 0.75 })
+      .stroke({ width: 1.5, color: COLOURS.ink, alpha: 0.5 });
+  for (const { tile, coins } of v.nearPlaces) {
+    const [ringX, ringY] = middleOf(v, t, tile);
+    drawRing(v, ringX, ringY, 0.55);
+    labels.push({ x: ringX, y: ringY - 34, words: SIGNS.street(coins), colour: COLOURS.ink });
+  }
+}
+
+/** A ring round each rock that can be cut, as round a spring. */
+function drawFaces(v: View, t: Town) {
+  // Where stone lies in the land its own shape shows, and a ring would say less.
+  if (v.hints.rock) return;
+  for (const tile of v.hints.faces ?? []) {
+    const [x, y] = middleOf(v, t, tile);
+    v.layers.top
+      .ellipse(x, y, 44, 22)
+      .stroke({ width: 8, color: COLOURS.ink, alpha: 0.55 })
+      .ellipse(x, y, 44, 22)
+      .stroke({ width: 4, color: COLOURS.white });
+  }
+}
+
+/** A green tick above a home that this service or place would reach. */
+function drawTick(v: View, t: Town, id: number, isLoss = false) {
+  const b = t.bld(id);
+  if (!b) return;
+  const half = BUILDINGS[b.kind].size / 2;
+  const [x, y] = project(v, t, b.x + half, b.y + half, groundAt(t, b.x, b.y) + tallness(v, t, b) + 14);
+  const { top } = v.layers;
+  top.circle(x, y, 11).fill(isLoss ? COLOURS.bad : COLOURS.good);
+  if (isLoss)
+    top
+      .moveTo(x - 4, y - 4)
+      .lineTo(x + 4, y + 4)
+      .moveTo(x + 4, y - 4)
+      .lineTo(x - 4, y + 4);
+  else
+    top
+      .moveTo(x - 5, y)
+      .lineTo(x - 1, y + 4)
+      .lineTo(x + 5, y - 5);
+  top.stroke({ width: 3, color: COLOURS.white });
+}
+
+/** A sign above a home that would stand there and miss something. It lies over the pictures of the block. */
+function drawLack(v: View, t: Town, { kind, x, y }: { kind: Kind; x: number; y: number }) {
+  const half = BUILDINGS[kind].size / 2;
+  const [px, py] = project(v, t, x + half, y + half, groundAt(t, x, y) + 62);
+  v.layers.ghost
+    .addChild(new Graphics())
+    .circle(px, py, 11)
+    .fill(COLOURS.bad)
+    .moveTo(px, py - 5)
+    .lineTo(px, py + 1)
+    .stroke({ width: 3, color: COLOURS.white, cap: 'round' })
+    .circle(px, py + 5, 1.8)
+    .fill(COLOURS.white);
+}
+
+/** Much quieter than a tick: it is good to know, and no harm. */
+function drawHears(v: View, t: Town, id: number) {
+  const b = t.bld(id);
+  if (!b) return;
+  const half = BUILDINGS[b.kind].size / 2;
+  const [x, y] = project(v, t, b.x + half, b.y + half, groundAt(t, b.x, b.y) + tallness(v, t, b) + 8);
+  v.layers.top
+    .circle(x, y, 5)
+    .fill({ color: COLOURS.signPaper, alpha: 0.95 })
+    .stroke({ width: 1.5, color: COLOURS.sign, alpha: 0.7 });
+}
+
+/** A minus above a shop that a new hall makes needless. */
+function drawSpare(v: View, t: Town, id: number) {
+  const b = t.bld(id);
+  if (!b) return;
+  const half = BUILDINGS[b.kind].size / 2;
+  const [x, y] = project(v, t, b.x + half, b.y + half, groundAt(t, b.x, b.y) + tallness(v, t, b) + 14);
+  v.layers.top
+    .circle(x, y, 11)
+    .fill(COLOURS.ink)
+    .moveTo(x - 5, y)
+    .lineTo(x + 5, y)
+    .stroke({ width: 3, color: COLOURS.white });
+}
+
+/** The building that you hold: its ground, its picture, and a cross if it cannot stand here. */
+function drawGhost(v: View, t: Town, ghost: Ghost) {
+  const { line } = v.hints;
+  if (ghost.kind === 'aqueduct' && line) {
+    // The whole way of the water, before anybody pays.
+    const whole = ghostOfAqueduct(v, t, { line, x: ghost.x, y: ghost.y });
+    whole.alpha = 0.85;
+    v.layers.ghost.addChild(whole);
+    return;
+  }
+  const [x, y] = footOf(v, t, ghost);
+  v.layers.lines
+    .poly(outline(ghost.kind, [x, y]))
+    .fill({ color: ghost.bad ? COLOURS.bad : COLOURS.good, alpha: 0.55 });
+  const wall = ghost.bad ? undefined : wallUnder(v, t, ghost);
+  if (wall) v.layers.ghost.addChild(wall);
+  const name = spriteName(v, t, { kind: ghost.kind, x: ghost.x, y: ghost.y, live: true });
+  const picture = emptyHall(name) ?? sprite(name);
+  picture.position.set(x, y);
+  picture.alpha = ghost.bad ? 0.55 : 0.9;
+  v.layers.ghost.addChild(picture);
+  if (!ghost.bad) return;
+  picture.tint = COLOURS.badTint;
+  const cross = new Graphics()
+    .moveTo(x - 12, y - 12)
+    .lineTo(x + 12, y + 12)
+    .moveTo(x - 12, y + 12)
+    .lineTo(x + 12, y - 12)
+    .stroke({ width: 5, color: COLOURS.bad });
+  v.layers.ghost.addChild(cross);
+}
+
+// ---------- rounds and errands ----------
+/** All rounds in the plan of the rounds, else only the chosen one and those that are cut. */
+function drawRounds(v: View, t: Town, labels: Label[]) {
+  const all = v.lens === 'rounds' || v.drawing;
+  t.state.beats.forEach((beat, i) => {
+    const isChosen = v.chosen.beat === beat.id;
+    if (!showsRounds(v) && !beat.broken) return;
+    if (v.chosen.beat !== undefined && !isChosen && !all) return;
+    const colour = beat.broken ? COLOURS.ink : colourOfBeat(t, beat.id);
+    drawRoute(v, t, beat.tiles, { colour, width: isChosen ? 7 : 4, lane: i % 3, dashed: beat.broken });
+    const [x, y] = middleOf(v, t, beat.tiles[Math.floor(beat.tiles.length / 8)]);
+    labels.push({ x, y, words: beat.broken ? SIGNS.cut : String(i + 1), colour });
+  });
+}
+
+function drawChosenPiece(v: View, t: Town, p: PieceSite) {
+  const { lines } = v.layers;
+  if (p.across !== undefined) return markPiece(v, lines, t, p, COLOURS.ink, 0.6);
+  const { size } = PIECES[p.kind];
+  const [x, y] = xyOf(t, p.tile);
+  const [px, py] = project(v, t, x + size / 2, y + size / 2, t.map.height[p.tile] * LEVEL);
+  const [w, h] = [size * TILE_X * 1.03, size * TILE_Y * 1.03];
+  const line = [px, py - h, px + w, py, px, py + h, px - w, py];
+  lines.poly(line).stroke({ width: 5, color: COLOURS.white, join: 'round' });
+  lines.poly(line).stroke({ width: 2.5, color: COLOURS.ink, join: 'round' });
+}
+/** An outline round the chosen building, and the ways from it to the places or homes that belong to it. */
+function drawChosen(v: View, t: Town, labels: Label[]) {
+  const crossing = crossingsOf(t).find(({ id }) => id === v.chosen.crossing);
+  if (crossing) outlineCrossing(v, t, crossing, COLOURS.ink);
+  const piece = piecesOf(t).find(({ id }) => id === v.chosen.piece);
+  if (piece) drawChosenPiece(v, t, piece);
+  const b = t.bld(v.chosen.bld);
+  const stands = b ?? ruinsOf(t).find(({ id }) => id === (v.chosen.ruin ?? v.chosen.bld));
+  if (!stands) return;
+  // On the ground, so that the building stands in it. In the plans the blocks have no walls to hide it.
+  const layer = isFlat(v) ? v.layers.top : v.layers.lines;
+  const line = outline(stands.kind, footOf(v, t, stands), 1.03);
+  layer
+    .poly(line)
+    .stroke({ width: 5, color: COLOURS.white, join: 'round' })
+    .poly(line)
+    .stroke({ width: 2.5, color: COLOURS.ink, join: 'round' });
+  if (!b) return;
+  if (isPoetRoom(t, b)) {
+    const { way } = poetRoad(t);
+    if (way) drawRoute(v, t, way, { colour: COLOURS.reach, width: 6, lane: 0, open: true });
+    return;
+  }
+  const trip = foodRoad(t, b);
+  if (trip) {
+    const { way, stop, short } = trip;
+    const style = { width: 6, lane: 0, open: true };
+    drawRoute(v, t, way.slice(0, stop + 1), { ...style, colour: COLOURS.reach });
+    if (short) {
+      drawRoute(v, t, way.slice(stop), { ...style, colour: COLOURS.ink, dashed: true });
+      const [x, y] = middleOf(v, t, way[stop]);
+      labels.push({ x, y: y - 25, words: CART_END, colour: COLOURS.ink });
+    }
+  }
+  // The rock that is left for this yard.
+  if (b.kind === 'quarry' && hasPits(t)) drawRock(v, t, { near: [], far: rockLeft(t, b) });
+  // In the plan of the carts: the way that its own cart takes.
+  if (v.lens === 'busy') {
+    markBand(v, t, t.carts.get(b.id) ?? []);
+    return;
+  }
+  const placesOf = (home: Bld) => [home.at.water, home.at.shrine, home.at.baths];
+  const others =
+    b.kind === 'plot'
+      ? placesOf(b).map((id) => t.bld(id))
+      : t.state.blds.filter((home) => home.kind === 'plot' && placesOf(home).includes(b.id));
+  const ways = others.map((other) => (other && pathBetween(t, doorsOf(t, b), doorsOf(t, other))) ?? []);
+  markBand(v, t, ways.flat());
+}
+
+/** Four points of the way from land to land: the foot of a ramp, the water, the other bank, the foot. "aside" is the part
+ * of the tile across it. */
+function wayOver(v: View, t: Town, c: Crossing, aside: number): Point[] {
+  const { line, alongX, row, low, high, rises, water } = spanOf(t, c);
+  const deck = c.kind === 'ferry' ? water : line.deck;
+  const [first, last] = [Math.min(c.from, c.to), Math.max(c.from, c.to)].map((tile) => t.map.height[tile]);
+  const at = (q: number, up: number) =>
+    project(v, t, ...((alongX ? [q, row + aside] : [row + aside, q]) as Point), up * LEVEL);
+  return [
+    at(low - Math.max(1, rises[0]), first),
+    at(low, deck),
+    at(high, deck),
+    at(high + Math.max(1, rises[1]), last),
+  ];
+}
+/** A line round the whole of it, as high as it lies there. */
+function outlineCrossing(v: View, t: Town, c: Crossing, color: number) {
+  const ring = [...wayOver(v, t, c, 0), ...wayOver(v, t, c, 1).reverse()].flat();
+  v.layers.top
+    .poly(ring)
+    .stroke({ width: 5, color: COLOURS.white, join: 'round' })
+    .poly(ring)
+    .stroke({ width: 2.5, color, join: 'round' });
+}
+
+/** Half the width of a cart, as a part of a tile, as on the streets: see tiles.ts. */
+const TRACK = 0.17;
+/** In the plan of the carts the wheel tracks go on over the decks, and each crossing says how many carts came. */
+function drawCartsOver(v: View, t: Town, labels: Label[]) {
+  const { top } = v.layers;
+  for (const c of crossingsOf(t)) {
+    if (c.kind === 'planks') continue;
+    const [near, far] = [-TRACK, TRACK].map((aside) => wayOver(v, t, c, 0.5 + aside));
+    if (crossingLine(t.map, c.from, c.to, c.kind)!.water.some((tile) => t.busy[tile]))
+      for (const points of [near, far]) {
+        points.forEach((point, i) => {
+          if (i) top.lineTo(...point);
+          else top.moveTo(...point);
+        });
+        top.stroke({ width: 3, color: COLOURS.cartStreet, alpha: 0.9 });
+      }
+    const middle = (i: 0 | 1) => (near[1][i] + near[2][i]) / 2;
+    const { carts } = crossingTraffic(t, c);
+    const isBroken = c.damagedBay !== undefined;
+    labels.push({
+      x: middle(0),
+      y: middle(1) - 34,
+      words: isBroken ? NO_CARTS_OVER : CARTS_OVER(carts),
+      colour: isBroken ? COLOURS.bad : COLOURS.ink,
+    });
+  }
+}
+
+/** The streets near wells, fountains and shrines. Baths reach so far that they would colour the whole town. */
+function drawErrandReach(v: View, t: Town) {
+  const tiles = t.state.blds.flatMap((b) => {
+    const { reach } = BUILDINGS[b.kind];
+    return b.kind === 'baths' || !reach
+      ? []
+      : [...stepsAround(t, doorsOf(t, b), reach + walkSteps(b)).keys()];
+  });
+  markBand(v, t, tiles);
+}
+
+// ---------- signs above buildings ----------
+/** Higher than somebody who stands, in pixels. */
+const OVER_GRASS = 70;
+const LEAVES = ['leaf1', 'leaf2', 'leaf3'];
+function findSigns(v: View, t: Town) {
+  const signs: Sign[] = [];
+  const best = bestQuality(t);
+  const asked = new Set(askedNow(v, t));
+  const add = (b: Bld, icon: string, isBad: boolean, home?: number) => {
+    const [x, y] = footOf(v, t, b);
+    const isLoud = b.id === v.chosen.bld || b.id === v.hints.over;
+    signs.push({ x, y: y - tallness(v, t, b) - 8, icon, isBad, isLoud, home });
+  };
+  // In the plan of the carts the bridge has a label that says it.
+  if (v.lens !== 'busy')
+    for (const c of crossingsOf(t)) {
+      const isBroken = c.damagedBay !== undefined && !c.ticksLeft;
+      if (!isBroken && !isWorn(t, c)) continue;
+      const [, [ax, ay], [bx, by]] = wayOver(v, t, c, 0.5);
+      signs.push({
+        x: (ax + bx) / 2,
+        y: (ay + by) / 2 - 10,
+        icon: 'repair',
+        isBad: isBroken,
+        isLoud: v.chosen.crossing === c.id,
+      });
+    }
+  // From the day on which the players come until they leave.
+  const stage = theatreOf(t);
+  const phase = stage && showPhase(t, stage);
+  if (stage && phase && ['rehearsing', 'playing', 'leaving'].includes(phase)) {
+    add(stage, 'theatre', false);
+    // On the grass no wall carries the sign, and it would hang before the faces of the players.
+    if (stage.work!.done === 1) signs.at(-1)!.y -= OVER_GRASS;
+  }
+  for (const b of t.state.blds) {
+    // A warm roof goes before everything else, in each plan.
+    const stage = fireStage(t, b);
+    if (stage) {
+      add(b, stage === 'burning' ? 'burns' : 'smoke', stage !== 'smell');
+      continue;
+    }
+    if (v.lens === 'safety') {
+      const sign = safetySign(t, b);
+      if (sign) add(b, sign, false);
+      continue;
+    }
+    const lack = lackOfWork(t, b);
+    if (lack) {
+      add(b, lack, false);
+      continue;
+    }
+    const lacks = lackOfWater(t, b);
+    if (lacks) {
+      add(b, lacks, lacks === 'fountain');
+      continue;
+    }
+    if (isStuck(t, b)) {
+      add(b, 'alert', true);
+      continue;
+    }
+    if (b.kind !== 'plot' || !b.live) continue;
+    if (v.asked) {
+      if (asked.has(b.id)) add(b, v.asked.need, false, b.id);
+      continue;
+    }
+    if (v.lens === 'busy') {
+      if (wantsQuiet(t, b, best)) add(b, 'quiet', false, b.id);
+      continue;
+    }
+    if (v.lens === 'beauty') {
+      const leaves = leavesOf(t, b);
+      if (leaves) add(b, LEAVES[leaves - 1], false);
+      continue;
+    }
+    const lost = missingNeeds(t, b, b.q);
+    if (lost.length && b.bad) add(b, lost[0], true);
+    else if (v.lens === 'missing') {
+      const wanted = wantedBy(t, b, best);
+      if (wanted) add(b, wanted, false, b.id);
+    }
+  }
+  return signs;
+}
+
+/** Baths and fountains without water, and baths without wood: the water is cold, but nothing is broken. */
+function lackOfWater(t: Town, b: Bld) {
+  if (!t.rules.bigTown || !BUILDINGS[b.kind].water || b.site || b.paused) return;
+  if (dryPlaces(t).has(b.id)) return 'fountain';
+  return b.staffed && isCold(t, b) ? GOOD_ICONS.wood : undefined;
+}
+/** What a great work waits for, as the name of a drawing: the first of its goods, or hands. Hands come only when
+ * all goods are there. */
+function lackOfWork(t: Town, b: Bld) {
+  if (!b.work?.running || b.paused || b.site || !doorsOf(t, b).length) return;
+  const [lack] = lackingGoods(b);
+  if (lack) return GOOD_ICONS[lack[0]];
+  return trouble(t, b) ? 'hands' : undefined;
+}
+
+/** Half of a sign in pixels. It is small and has the colour of paper, so that the workshops and the people under it come
+ * first. Trouble is a square and a wish is a round, so the colour alone never says it. */
+const SIGN = 12;
+/** From its point on the roof to its lower edge. */
+const TAIL = 6;
+function showSigns(v: View, signs: Sign[]) {
+  const key = JSON.stringify(signs);
+  if (key === v.marks.signs) return;
+  v.marks.signs = key;
+  const layer = v.layers.signs;
+  for (const old of layer.removeChildren()) old.destroy({ children: true });
+  for (const { x, y, icon, isBad, isLoud, count } of signs) {
+    const color = isBad ? COLOURS.bad : COLOURS.sign;
+    const sign = new Container();
+    const plate = new Graphics().poly([-4, -TAIL - 1, 4, -TAIL - 1, 0, 0]).fill(color);
+    const middle = -TAIL - SIGN;
+    if (isBad) plate.roundRect(-SIGN, middle - SIGN, 2 * SIGN, 2 * SIGN, 2);
+    else plate.circle(0, middle, SIGN);
+    plate.fill(COLOURS.signPaper).stroke({ width: isLoud ? 4 : 2, color });
+    if (!isBad) plate.circle(0, middle, SIGN - 1.5).stroke({ width: 1, color: COLOURS.bronze });
+    const picture = new Sprite(iconOf(v, icon));
+    picture.anchor.set(0.5);
+    picture.scale.set(20 / 48);
+    picture.position.set(0, middle);
+    if (count) {
+      const text = new Text({ text: String(count), style: LABEL_STYLE });
+      text.anchor.set(0.5);
+      text.position.set(SIGN + 4 + text.width / 2, middle);
+      const badge = new Graphics().roundRect(1, middle - 11, SIGN + text.width + 9, 22, 3).fill(COLOURS.ink);
+      sign.addChild(badge, text);
+    }
+    sign.addChild(plate, picture);
+    sign.position.set(x, y);
+    layer.addChild(sign);
+  }
+  fitSigns(v);
+}
+/** Signs keep their size on the screen when the map comes nearer. Far away they get only a little smaller. */
+const FAR_SIGN = 0.8;
+function fitSigns(v: View) {
+  const zoom = v.world.scale.x;
+  const size = Math.min(1, Math.max(FAR_SIGN, zoom)) / zoom;
+  for (const sign of v.layers.signs.children) if (sign.scale.x !== size) sign.scale.set(size);
+}
+
+function showLabels(v: View, labels: Label[]) {
+  const key = JSON.stringify(labels);
+  if (key === v.marks.labels) return;
+  v.marks.labels = key;
+  const layer = v.layers.labels;
+  for (const old of layer.removeChildren()) old.destroy({ children: true });
+  for (const { x, y, words, colour } of labels) {
+    const label = new Container();
+    const text = new Text({ text: words, style: LABEL_STYLE });
+    text.anchor.set(0.5);
+    // Words look like the note beside the pointer, the number of a round like the number in its panel.
+    const isNumber = words.length < 3;
+    const width = isNumber ? 26 : text.width + 20;
+    label.addChild(
+      new Graphics()
+        .roundRect(-width / 2, -13, width, 26, isNumber ? 13 : 2)
+        .fill(colour)
+        .stroke({ width: 1, color: COLOURS.bronze }),
+      text,
+    );
+    label.position.set(x, y);
+    layer.addChild(label);
+  }
+}
+
+// ---------- shapes ----------
+/** The ground of a building. */
+function outline(kind: Kind, [x, y]: Point, larger = 1) {
+  const { size } = BUILDINGS[kind];
+  const [w, h] = [size * TILE_X * larger, size * TILE_Y * larger];
+  return [x, y - h, x + w, y, x, y + h, x - w, y];
+}
+
+/** One calm band over these street tiles. A tile that is there twice is marked once. */
+function markBand(v: View, t: Town, tiles: number[]) {
+  // Without a line of its own the pen would draw round the last thing that somebody filled.
+  if (!tiles.length) return;
+  const { lines } = v.layers;
+  const band = new Set(tiles);
+  for (const tile of band) markTile(v, lines, t, tile, COLOURS.reach, 0.2);
+  // A line round the band keeps it blue on every kind of street.
+  for (const [from, to] of edgesOf(v, t, band)) lines.moveTo(...from).lineTo(...to);
+  lines.stroke({ width: 2, color: COLOURS.reach, alpha: 0.75, cap: 'round' });
+}
+/** The sides of these tiles where the band ends, on the ground, also where a street climbs. */
+export function edgesOf(v: View, t: Town, band: ReadonlySet<number>): [Point, Point][] {
+  return [...band].flatMap((tile) => {
+    const [x, y] = xyOf(t, tile);
+    const corners = cornersOf(v, t, tile);
+    return CORNER_SIDES.flatMap(([dx, dy], k): [Point, Point][] => {
+      const goesOn = inside(t, x + dx, y + dy) && band.has(tileAt(t, x + dx, y + dy));
+      return goesOn ? [] : [[corners[k], corners[(k + 1) % 4]]];
+    });
+  });
+}
+/** Behind which side of a tile lies the next one? Side k goes from corner k of cornersOf() to the next corner. */
+const CORNER_SIDES = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+];
+/** The corners of a tile in the picture. A street that climbs has them at different heights. */
+export function cornersOf(v: View, t: Town, tile: number, size = 1): Point[] {
+  const shape = shapeOf(t);
+  const [x, y] = xyOf(t, tile);
+  const half = size / 2;
+  return [
+    [-half, -half],
+    [half, -half],
+    [half, half],
+    [-half, half],
+  ].map(([a, b]) => {
+    const level = shape.climbs[tile] ? streetAt(shape, tile, a, b) : t.map.height[tile];
+    return project(v, t, x + 0.5 + a, y + 0.5 + b, level * LEVEL);
+  });
+}
+function markTile(v: View, g: Graphics, t: Town, tile: number, color: number, alpha: number, size = 1) {
+  g.poly(cornersOf(v, t, tile, size).flat()).fill({ color, alpha });
+}
+
+interface RouteStyle {
+  colour: number;
+  width: number;
+  /** Rounds on the same street lie side by side. */
+  lane: number;
+  dashed?: boolean;
+  open?: boolean;
+}
+
+/** A round closes on itself. A cart stops at the supplier. */
+function drawRoute(v: View, t: Town, tiles: number[], { colour, width, lane, dashed, open }: RouteStyle) {
+  if (tiles.length < 2) return;
+  const g = v.layers.lines;
+  const aside = 0.13 + lane * 0.09;
+  // Two points for each step, a little to the right of the middle of the street.
+  const points: Point[] = [];
+  tiles.forEach((from, i) => {
+    if (open && i === tiles.length - 1) return;
+    const to = tiles[(i + 1) % tiles.length];
+    const [ax, ay] = xyOf(t, from);
+    const [bx, by] = xyOf(t, to);
+    const [dx, dy] = [bx - ax, by - ay];
+    for (const part of [0.2, 0.8]) {
+      const x = ax + 0.5 + dx * part - dy * aside;
+      const y = ay + 0.5 + dy * part + dx * aside;
+      points.push(project(v, t, x, y, surfaceAt(t, x, y)));
+    }
+  });
+  if (dashed) {
+    for (let i = 0; i + 1 < points.length; i += 2) g.moveTo(...points[i]).lineTo(...points[i + 1]);
+  } else {
+    g.moveTo(...points[0]);
+    for (const point of points.slice(1)) g.lineTo(...point);
+    if (!open) g.closePath();
+  }
+  g.stroke({ width, color: colour, join: 'round', cap: 'round' });
+  for (let i = 4; i * 2 < points.length; i += 6) drawArrow(g, points[i * 2], points[i * 2 + 1], colour);
+}
+
+/** An arrow halfway between two points. */
+function drawArrow(g: Graphics, from: Point, to: Point, colour: number) {
+  const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
+  const x = (from[0] + to[0]) / 2;
+  const y = (from[1] + to[1]) / 2;
+  const corner = (turn: number, far: number) => [
+    x + Math.cos(angle + turn) * far,
+    y + Math.sin(angle + turn) * far,
+  ];
+  g.poly([...corner(0, 9), ...corner(2.4, 8), ...corner(-2.4, 8)]).fill(colour);
+}

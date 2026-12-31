@@ -1,0 +1,331 @@
+// The ox carts and the barge of the partners in free play. A visit is planned when it comes onto the map: from then on its
+// goods, its room and its part of the yearly limit are promised. What a visit cannot do is free again at once.
+import { CONTRACT } from '../data/contracts';
+import { ALL_GOODS, LOAD, SMALLEST_TRIP } from '../data/goods';
+import { BARGE, exportRoom, exportSpace, OX_CART, PARTNER_DEFS, partnersOf } from '../data/trade';
+import { SCHEDULE } from '../data/year';
+import { today } from './calendar';
+import { note } from './coins';
+import { grainReceived, winterFor } from './contracts';
+import { isOnRaft, streetStillOpen } from './crossingTraffic';
+import { bargeDocks, isRoadShut, spareTown } from './events';
+import { add, countMade, countUsed } from './goods';
+import { doorsOf, pathBetween } from './ground';
+import { bargeSails } from './harbour';
+import { send, setOff } from './people';
+import { giveBack, nearest, placesFor, storeWithRoom } from './places';
+import { forgetPromises } from './promises';
+import { roomBehind } from './quay';
+import { countByBoat, countFoodSent } from './scenario';
+import { availableAt, has, isOpenStore, roomFor, spaceIn } from './stores';
+import { merchantComes } from './story/merchant';
+import type { Town } from './town';
+import { checkDeliveryDay, countSent, heldForOrder, takenOrder } from './townOrder';
+import {
+  canPay,
+  countTrade,
+  goodsToTrade,
+  isWorkingQuay,
+  leftThisYear,
+  mayLeave,
+  mayLeaveForOrder,
+  openYear,
+  paidUnits,
+  priceOf,
+  priceWith,
+  underOrder,
+} from './trade';
+import type { Bld, Good, Partner, Stock, TradeStop, TradeTrip, Walker } from './types';
+import { wayToEdge } from './water';
+import { canSail } from './ways';
+
+export function stepTrade(t: Town, tickOfMonth: number) {
+  if (t.rules.trade === 'merchant' && tickOfMonth === SCHEDULE.merchant) merchantComes(t);
+  if (t.rules.trade !== 'partners') return;
+  if (!tickOfMonth) checkDeliveryDay(t);
+  if (tickOfMonth === SCHEDULE.taxes) openYear(t, today(t).year);
+  for (const partner of partnersOf(t.map))
+    if (tickOfMonth === PARTNER_DEFS[partner].comes) partnerComes(t, partner);
+}
+
+// ---------- who comes ----------
+/** The barge moors at the oldest quay that works. */
+export const quayOfBarge = (t: Town) =>
+  t.listOf('quay', ['quay']).find((b) => isWorkingQuay(b) && wayToEdge(t, b));
+
+function partnerComes(t: Town, partner: Partner) {
+  spareTown(t);
+  const quay = PARTNER_DEFS[partner].hasBarge && bargeSails(t) ? quayOfBarge(t) : undefined;
+  // The road is closed: no new cart. Who is in the town already goes home.
+  if (!quay && (t.rules.partners[partner].onlyBoat || isRoadShut(t, partner))) return;
+  const trip: TradeTrip = { partner, year: today(t).year, stops: [], load: {} };
+  const start = quay ? [...wayToEdge(t, quay)!].reverse() : [t.map.gate];
+  // The trip is on the map before it is planned, so that each stop is a promise for the next one.
+  const trader = send(t, quay ? 'barge' : 'merchant', quay?.id ?? 0, start, { trip, units: 0 });
+  planBuying(t, trip, quay);
+  planSelling(t, trip, quay);
+  if (!trip.stops.length || !goOn(t, trader)) removeTrader(t, trader);
+  else trader.wait = 0;
+}
+
+// ---------- the plan ----------
+/** Where he is after his last stop. */
+function endOf(t: Town, { stops }: TradeTrip) {
+  const last = t.bld(stops.at(-1)?.place);
+  return last ? doorsOf(t, last) : [t.map.gate];
+}
+/** The order of the year stands outside the limits. */
+function countStop(t: Town, trip: TradeTrip, { good, way, forOrder }: TradeStop, units: number) {
+  if (!forOrder) countTrade(t, trip, way === 'in' ? 'buy' : 'sell', good, units);
+}
+function addStop(t: Town, trip: TradeTrip, stop: TradeStop) {
+  trip.stops.push(stop);
+  countStop(t, trip, stop, stop.units);
+  forgetPromises(t);
+}
+const sizeOf = (quay?: Bld) => (quay ? BARGE : OX_CART);
+
+/** The town buys. The dearest goods go last here: food comes first, and that is the cheapest. */
+function planBuying(t: Town, trip: TradeTrip, quay?: Bld) {
+  let free = sizeOf(quay);
+  let coins = 0;
+  const behind = quay && roomBehind(t, quay);
+  const buy = (good: Good, winter?: number) => {
+    const asked = winter !== undefined ? CONTRACT.price : priceWith(t, trip.partner, good, 'buy');
+    const price = asked / LOAD;
+    const paid = Math.floor(coins / price);
+    let units = Math.min(
+      free,
+      winter !== undefined ? CONTRACT.perVisit : underOrder(t, trip.partner, good),
+      leftThisYear(t, trip.partner, 'buy', good),
+      canPay(t, good, asked) - paid,
+      behind?.room(good) ?? Number.POSITIVE_INFINITY,
+    );
+    while (units >= SMALLEST_TRIP) {
+      const place = quay ?? storeWithRoom(t, endOf(t, trip), good, SMALLEST_TRIP)?.place;
+      const some = place ? Math.min(units, roomFor(t, place, good)) : 0;
+      if (!place || some < SMALLEST_TRIP) break;
+      // He keeps his word: this is the price when he unloads.
+      const other = asked !== priceOf(t, good, 'buy') && { price: asked };
+      addStop(t, trip, {
+        place: place.id,
+        good,
+        units: some,
+        way: 'in',
+        ...other,
+        ...(winter !== undefined && { winter }),
+      });
+      behind?.take(good, some);
+      units -= some;
+      free -= some;
+      coins += some * price;
+    }
+  };
+  const winter = winterFor(t, trip.partner, t.month());
+  if (winter !== undefined) buy('grain', winter);
+  for (const good of goodsToTrade(t, trip.partner, 'buy').reverse()) buy(good);
+}
+
+/** The town sells: first for the order of the year, then the dearest goods. A barge takes only what its quay has ready. */
+function planSelling(t: Town, trip: TradeTrip, quay?: Bld) {
+  let free = sizeOf(quay);
+  const load = (good: Good, most: number, forOrder?: true) => {
+    let units = Math.min(
+      exportRoom(good, free),
+      most,
+      quay ? availableAt(t, quay, good) : Number.POSITIVE_INFINITY,
+    );
+    // The last few units of an order are worth a stop too.
+    const least =
+      good === 'stone'
+        ? LOAD
+        : forOrder
+          ? Math.min(SMALLEST_TRIP, Math.max(1, heldForOrder(t, good)))
+          : SMALLEST_TRIP;
+    if (units < least) return;
+    // The minimum is for the trip. A promised load may be spread over several small shelves.
+    const gather = forOrder && !quay && t.state.freePlay?.visits;
+    while (gather ? units > 0 : units >= least) {
+      const sources = quay ? [quay] : placesFor(t, good).filter(isOpenStore);
+      const full = sources.filter((b) => availableAt(t, b, good) >= least);
+      const from = endOf(t, trip);
+      let place = quay ?? nearest(t, from, full)?.place;
+      if (!place && gather) {
+        const small = sources.filter((b) => availableAt(t, b, good) > 0);
+        place = nearest(t, from, small)?.place;
+      }
+      if (!place) break;
+      const some = Math.min(units, availableAt(t, place, good));
+      addStop(t, trip, { place: place.id, good, units: some, way: 'out', ...(forOrder && { forOrder }) });
+      units -= some;
+      free -= exportSpace(good, some);
+    }
+  };
+  const order = takenOrder(t, trip.partner);
+  if (order) load(order.good, mayLeaveForOrder(t, order.good, quay), true);
+  for (const good of goodsToTrade(t, trip.partner, 'sell'))
+    load(good, Math.min(mayLeave(t, trip.partner, good, quay), leftThisYear(t, trip.partner, 'sell', good)));
+}
+
+// ---------- on the way ----------
+const loadOf = (load: Stock) => Object.values(load).reduce((sum, units) => sum + units, 0);
+/** What the picture shows on his cart: what he brings to the next place, or else what he took. */
+function showLoad(w: Walker) {
+  const { stops, load, ordered } = w.trip!;
+  const brings = stops.filter((stop) => stop.way === 'in');
+  const took = ALL_GOODS.filter((good) => load[good]).sort((a, b) => load[b]! - load[a]!);
+  // Everybody may see that the order of the year leaves the town.
+  w.carry = brings[0]?.good ?? ordered?.good ?? took[0];
+  w.units = brings.length ? brings.reduce((sum, { units }) => sum + units, 0) : loadOf(load);
+}
+
+/** He gives a stop up, and what it was promised is free for others. */
+function dropStop(t: Town, trip: TradeTrip, stop: TradeStop) {
+  trip.stops = trip.stops.filter((one) => one !== stop);
+  countStop(t, trip, stop, -stop.units);
+  forgetPromises(t);
+}
+
+/** To the next stop, or home. False if no way leads out of the town. */
+function goOn(t: Town, w: Walker): boolean {
+  const { stops } = w.trip!;
+  const here = [w.path[w.i]];
+  if (w.job === 'barge') {
+    // Its only stop is the quay. A new bridge can cut the return trip too.
+    if (!stops.length) setOff(w, w.path.slice(0, w.i + 1).reverse(), SCHEDULE.loading);
+    w.place = stops[0]?.place;
+    showLoad(w);
+    return true;
+  }
+  while (stops.length && w.trip!.stops.length) {
+    const [next] = w.trip!.stops;
+    const place = t.bld(next.place);
+    const way = place && pathBetween(t, here, doorsOf(t, place), true);
+    if (way) {
+      setOff(w, way, SCHEDULE.loading);
+      Object.assign(w, { place: next.place, bld: next.place });
+      showLoad(w);
+      return true;
+    }
+    dropStop(t, w.trip!, next);
+  }
+  const way = pathBetween(t, here, [t.map.gate], true);
+  if (!way) return false;
+  setOff(w, way, SCHEDULE.loading);
+  w.place = undefined;
+  showLoad(w);
+  return true;
+}
+
+/** He is at a store, at the quay or at the end of the map. True if he leaves. */
+export function traderArrives(t: Town, w: Walker): boolean {
+  const trip = w.trip!;
+  if (w.place === undefined) {
+    payForLoad(t, w);
+    return true;
+  }
+  const place = t.bld(w.place);
+  // Only as far as the next place: first he unloads everywhere, so that his cart never carries more than it can.
+  for (let [stop] = trip.stops; stop?.place === w.place; [stop] = trip.stops)
+    if (place) trade(t, trip, stop, place);
+    else dropStop(t, trip, stop);
+  if (w.job === 'barge' && place) bargeDocks(t, place);
+  if (goOn(t, w)) return false;
+  loseLoad(t, w);
+  return true;
+}
+
+function trade(t: Town, trip: TradeTrip, stop: TradeStop, place: Bld) {
+  const { good, units, way, price = priceOf(t, good, 'buy') } = stop;
+  const some =
+    way === 'in'
+      ? Math.min(units, spaceIn(t, place, good), canPay(t, good, price))
+      : Math.min(units, has(place, good));
+  if (way === 'in') {
+    add(place, good, some);
+    countMade(t, good, some);
+    if (stop.winter !== undefined) grainReceived(t, stop, some);
+    const coins = (some * price) / LOAD;
+    t.state.money -= coins;
+    note(t, 'bought', -coins);
+  } else {
+    add(place, good, -some);
+    trip.load[good] = (trip.load[good] ?? 0) + some;
+    trip.from = [...new Set([...(trip.from ?? []), place.id])];
+    if (stop.forOrder) trip.ordered = { good, units: (trip.ordered?.units ?? 0) + some };
+  }
+  trip.stops = trip.stops.filter((one) => one !== stop);
+  countStop(t, trip, stop, some - units);
+  forgetPromises(t);
+}
+
+/** At the edge of the map he pays for what he took. */
+function payForLoad(t: Town, w: Walker) {
+  const { load, ordered } = w.trip!;
+  const { trade } = t.state.freePlay!;
+  const units = loadOf(load);
+  if (units) trade.paid = paidUnits(t) + units;
+  let coins = 0;
+  for (const [good, units] of Object.entries(load) as [Good, number][]) {
+    coins += (units * priceOf(t, good, 'sell')) / LOAD;
+    countUsed(t, good, units);
+    countFoodSent(t, good, units);
+    if (w.job === 'barge') countByBoat(t, good, units);
+  }
+  w.trip!.load = {};
+  delete w.trip!.ordered;
+  if (!coins) return;
+  t.state.money += coins;
+  note(t, 'sold', coins);
+  t.news.push({ what: 'coin', id: w.bld });
+  if (ordered) countSent(t, w.trip!, ordered);
+}
+
+// ---------- when the town changes under him ----------
+/** What he took goes back to where it was, or to other stores with room, and the limits are free again. */
+function loseLoad(t: Town, w: Walker) {
+  const trip = w.trip!;
+  for (const stop of trip.stops) dropStop(t, trip, stop);
+  const from = (trip.from ?? []).flatMap((id) => t.bld(id) ?? []);
+  for (const [good, units] of Object.entries(trip.load) as [Good, number][]) {
+    countUsed(t, good, giveBack(t, good, units, undefined, from));
+    const forOrder = trip.ordered?.good === good ? trip.ordered.units : 0;
+    countTrade(t, trip, 'sell', good, forOrder - units);
+  }
+  trip.load = {};
+  delete trip.ordered;
+}
+function removeTrader(t: Town, w: Walker) {
+  loseLoad(t, w);
+  t.state.walkers = t.state.walkers.filter((one) => one !== w);
+  forgetPromises(t);
+}
+
+/** After a change of the layout. False if he cannot go on, and is gone. */
+export function helpTrader(t: Town, w: Walker): boolean {
+  const trip = w.trip!;
+  for (const stop of trip.stops) if (!t.bld(stop.place)) dropStop(t, trip, stop);
+  if (w.job === 'barge') {
+    if (!w.path.every((tile) => canSail(t, tile))) {
+      loseLoad(t, w);
+      return false;
+    }
+    if (w.place !== undefined && !trip.stops.length) goOn(t, w);
+    return true;
+  }
+  if (isOnRaft(t, w)) {
+    // Release a lost stop now, even if the player saves before the ferry lands.
+    // The path must still carry him to the far bank before he can turn round.
+    w.place = trip.stops[0]?.place;
+    if (w.place !== undefined || !t.bld(w.bld)) w.bld = w.place ?? 0;
+    showLoad(w);
+    return true;
+  }
+  const place = t.bld(w.place);
+  const end = w.path.at(-1)!;
+  const reaches = w.place === undefined ? end === t.map.gate : place && doorsOf(t, place).includes(end);
+  if (reaches && streetStillOpen(t, w)) return true;
+  if (t.state.roads[w.path[w.i]] && goOn(t, w)) return true;
+  loseLoad(t, w);
+  return false;
+}

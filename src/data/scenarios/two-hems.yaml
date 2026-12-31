@@ -1,0 +1,183 @@
+# The theatre, the seam and the two families are invented.
+id: two-hems
+name: Two hems
+line: Two families paid for one curtain. Both want the front.
+minutes: 25 to 35
+map: arretium-open
+features: [theatre, stone]
+starts: March 26 BCE
+ends: March 23 BCE
+coins: 1650
+stock: { grain: 22, pottery: 2, clay: 2, wood: 3 }
+fire: no
+counts: on the last day
+
+cards:
+  - You keep the theatre at Arretium. Give 8 shows before 1 March 23 BCE. Polla has put a new hem on the old curtain, and the two families who paid for it each sent her a name for the front.
+  - On that day I also count 12 settled homes and 3 months of food. The ten homes by the well have a good start.
+  - Open the Theatre above the houses. Book a show for June, September and December, and the dates come round each year. A reading costs least. A date that you leave to the street may stay empty.
+
+people:
+  polla: { name: Polla, who: sews for the theatre, face: polla }
+  maro: { name: Maro, who: keeps the theatre door, face: maro }
+
+town:
+  - street 3,24 to 31,24
+  - street 13,29 to 31,29
+  - street 13,24 to 13,29
+  - street 31,24 to 31,35
+  - street 5,19 to 5,24
+  - street 12,15 to 12,24
+  - street 12,15 to 14,15
+  - street 14,14 to 14,15
+  - street 14,14 to 19,14
+  - street 19,13 to 19,14
+  - street 19,13 to 20,13
+  - street 20,12 to 20,13
+  - street 20,12 to 26,12
+  - street 22,18 to 22,24
+  - street 30,35 to 30,45
+  - home 15,22 Plain 2
+  - home 17,22 Plain 2
+  - home 19,22 Plain 2
+  - home 26,22 Plain 2
+  - home 28,22 Plain 2
+  - home 30,22 Plain 2
+  - home 19,25 Plain 2
+  - home 21,25 Plain 2
+  - home 23,25 Plain 2
+  - home 29,25 Plain 2
+  - well 16,25
+  - well 26,25
+  - well 26,28
+  - food 32,30
+  - store 9,25
+  - granary 28,32
+  - farm 27,45
+  - claypit 6,18
+  - forester 12,13
+  - kiln 2,25
+  - theatre 22,13
+
+goals:
+  - { id: dates, main: true, text: Shows in this theatre, at least: { shows: 8 } }
+  - { id: homes, main: true, text: Settled homes, at least: { settled homes: 12 } }
+  - { id: meals, main: true, text: Months of food, at least: { months of food: 3 } }
+  - { id: crowd, text: Bring 24 neighbours to one show, at least: { last local audience: 24 } }
+  - { id: extra, text: Give a tenth show, at least: { shows: 10 } }
+
+guide:
+  - say: A June show takes one day from the fields. The fields have never complained about the play.
+    task: Open the Theatre. Book three dates. Start with June.
+    until: { at least: { shows: 1 } }
+  - say: Twelve homes must settle. A new one needs 4 quiet months at Plain or better.
+    task: Add House plots near a well on the Food shop’s round.
+    tool: plot
+    until: { at least: { settled homes: 12 } }
+  - say: We need food for 3 months when I count. The potters can pay for grain.
+    task: Sell pottery and buy grain from Pisae under Goods and trade.
+    until: { at least: { months of food: 3 } }
+  - say: "Shows given, {shows} of 8. The players need a street from the gate. A reading reaches the furthest doors."
+    task: Check the Theatre. Leave at least 3 dates each year.
+    until: { at least: { shows: 8 } }
+  - say: "The curtain has held. Months until the count, {monthsLeft}."
+    task: Keep 12 homes settled and 3 months of food.
+    until: { date: March 23 BCE }
+
+moments:
+  - id: hem
+    when: { date: May 26 BCE }
+    from: polla
+    says: The dyers offer 150 coins for the front. The weavers offer 240 next March if I leave it blank until then. I need to know today. Once I put a needle through this cloth the hole stays.
+    answers:
+      - {
+          id: dye,
+          button: Take the dyers’ coins,
+          does: { coins: 150 },
+          then: Polla picked out a thread the colour of the dyers’ thumbs.,
+        }
+      - {
+          id: weave,
+          button: Wait for the weavers,
+          then: Polla rolled the thread round a finger and put it away.,
+        }
+  - id: seats
+    when: { date: September 26 BCE }
+    says: Two dates are left this year, and the fields want nobody for them. The players need a month on the road.
+  - id: first
+    when: { at least: { shows: 1 } }
+    says: "Neighbours at the last show, {audience}. Maro brought a cushion. He keeps offering it to people."
+  - id: winter
+    when: { date: October 26 BCE }
+    from: maro
+    says: A family at the far end asks if it is worth the walk. I said yes. They asked if I had seen it. I have seen the door. A reading reaches further than a play, if you want them to come.
+  - id: front
+    when: { date: March 25 BCE, chosen: hem/dye }
+    from: polla
+    says: The dyers came to see their name. I held the cloth up to the light. The weavers looked at the seams.
+  - id: back
+    when: { date: March 25 BCE, chosen: hem/weave }
+    from: polla
+    does: { coins: 240 }
+    says: The weavers paid 240 coins. I sewed their name on the front. They asked to see the back as well.
+  - id: pie
+    when: { date: July 25 BCE }
+    from: maro
+    says: I have to leave the door to fetch supper for the players. Can you spare 2 loads of food from the granary? I can pay 65 coins. Otherwise I shall shut the door while I go.
+    answers:
+      - {
+          id: send,
+          button: Send 2 loads,
+          does: { food: -2, coins: 65 },
+          then: Maro set the baskets under his stool.,
+        }
+      - { id: keep, button: Keep our food, then: I painted the hour of Maro’s return on the door. }
+  - id: stool
+    when: { date: November 25 BCE, chosen: pie/send }
+    from: maro
+    says: I sit a little higher now. I kept one basket for my feet.
+  - id: hour
+    when: { date: November 25 BCE, chosen: pie/keep }
+    from: maro
+    says: Somebody has painted a second hour below the first. It is nearer the truth.
+  - id: behind
+    when: { date: December 25 BCE, at most: { shows: 4 } }
+    says: "Shows given, {shows}. Open the Theatre and fill the empty dates. Leave time for the players to come."
+  - id: seam
+    when: { date: March 24 BCE }
+    from: polla
+    says: The other family wants its name inside the hem. Pay 30 coins now and I can buy the thread here. If you need the coins for grain, I can order it on credit. The bill comes to 50 coins in December.
+    answers:
+      - { id: now, button: Pay 30 now, does: { coins: -30 }, then: Polla asked for a chair by the open door. }
+      - { id: later, button: Pay 50 in December, then: Maro wrote the bill on the back of the programme. }
+  - id: needle
+    when: { date: August 24 BCE, chosen: seam/now }
+    from: polla
+    says: The second name lies inside the hem. I left the last stitch loose so the children can look.
+  - id: loan
+    when: { date: August 24 BCE, chosen: seam/later }
+    from: polla
+    says: I have the thread. Keep 50 coins for the bill in December.
+  - id: fold
+    when: { date: December 24 BCE, chosen: seam/later }
+    does: { coins: -50 }
+    says: Polla tucked the last thread into the hem. We paid the bill of 50 coins.
+  - id: count
+    when: { date: January 23 BCE }
+    from: maro
+    says: "They count on 1 March. Shows, {shows} of 8. Settled homes, {settledHomes} of 12. Check Food before the last winter sale."
+
+won:
+  title: The inside of the hem
+  say: "We gave {shows} shows. After the last one two families stayed to help Polla fold the curtain."
+  you:
+    - when: { chosen: hem/dye }
+      say: The dyers took the front. The weavers brought a lamp to read the inside.
+    - when: {}
+      say: The weavers took the front. The dyers found their name by touch.
+  thanks:
+    who: Polla, by the door
+    line: The short name took longer. They kept coming in to see if I had spelt it right.
+lost:
+  title: A pin in the cloth
+  say: Polla pinned the hem and left it for next year. Both families came to ask which half is theirs.

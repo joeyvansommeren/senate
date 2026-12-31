@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "bun install --frozen-lockfile",
+  "buildCommand": "bun run build && bun web/build.ts /senate/",
+  "outputDirectory": "dist/web",
+  "cleanUrls": true,
+  "redirects": [{ "source": "/", "destination": "/senate", "permanent": false }],
+  "headers": [
+    {
+      "source": "/senate/media/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=2592000" }
+      ]
+    }
+  ]
+}

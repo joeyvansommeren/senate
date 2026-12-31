@@ -1,0 +1,265 @@
+# Episode 3: The mark, 23 to 21 BCE. All words for the player, in the form of a scenario, so that the check and the scripted players
+# can read it today: bun tools/scenario.ts check src/data/scenarios/the-mark.yaml
+# See docs/plan/23-the-great-things.md, part B. A missed count comes again each November.
+# Salvius, Rufa, Gaius, Caesennius and both Vibii are invented: see docs/voice/people.md.
+id: the-mark
+after: 2
+name: The mark
+line: Your lamp goes to sea on a plate. Who runs the place?
+minutes: 25 to 40
+map: river-mouth
+starts: March 23 BCE
+ends: November 21 BCE
+coins: 1500
+stock: { grain: 16, clay: 1, wood: 2, pottery: 1 }
+fire: no
+# Only the count travels. Without it, including with an old save, the ordinary letter and gift stand.
+
+cards:
+  - You are Vibius Figulus. Your plates go to Pisae by cart, and some arrive as pieces. Salvius buys them. He writes that boats are kinder.
+  - Hilarus runs our kiln at the river mouth. The old master owned him until autumn. We paid, and nobody owns him now.
+  - Send 12 loads by boat in one season, March to October. I count 300 people in Plain homes or better on 1 November 21 BCE.
+
+people:
+  hilarus: { name: Vibius Hilarus, who: runs the kiln, face: hilarus }
+  salvius: { name: Salvius, who: buys for Pisae, face: salvius }
+  gaius: { name: Gaius, who: bakes at home in Arretium, face: baker }
+  caesennius: { name: Caesennius, who: the old master, face: lender }
+  rufa: { name: Rufa, who: weaves linen in Pisae, face: potter }
+
+partners:
+  pisae:
+    comes: only by boat
+    buys: { pottery: 24, wool: 8, fish: 8 }
+    sells: { grain: 24, wood: 6 }
+  cortona:
+    buys: { pottery: 4, cloth: 3 }
+    sells: { beans: 12, wood: 12 }
+may sell: 36
+
+town:
+  - street 39,33 to 62,33
+  - street 39,38 to 52,38
+  - street 57,24 to 57,33
+  - street 38,26 to 38,33
+  - street 38,26 to 40,26
+  - street 39,33 to 39,46
+  - street 38,46 to 39,46
+  - street 38,46 to 38,47
+  - street 36,47 to 38,47
+  - home 41,31 Plain 2
+  - home 43,31 Plain 2
+  - home 45,31 Plain 2
+  - home 40,34 Plain 2
+  - home 45,34 Plain 2
+  - home 47,34 Plain 2
+  - home 40,36 Plain 2
+  - home 45,36 Plain 2
+  - home 47,36 Plain 2
+  - home 49,34 Plain 1
+  - home 52,31 Plain 1
+  - home 54,31 Plain 1
+  - well 42,34
+  - well 42,37
+  - well 51,34
+  - food 38,37
+  - store 59,34
+  - food 49,37
+  - granary 36,39
+  - farm 41,24
+
+goals:
+  - { id: season, main: true, text: Loads by boat in one season, at least: { loads by boat: 12 } }
+  - { id: doors, main: true, text: People in Plain homes or better, at least: { people in Plain homes: 300 } }
+  - { id: lamps, text: Send 16 loads in one season, at least: { loads by boat: 16 } }
+  - { id: settled, text: Settled homes, at least: { settled homes: 14 } }
+  - { id: bread, text: Food for Rufa’s street, chosen: dear/send }
+  - { id: thin, text: No thin plate under our lamp, chosen: thin/break }
+counts: on the last day
+
+guide:
+  - say: We began with one load of clay. Hilarus has swept a place for the next one.
+    task: Place a Clay pit on the clay in the south.
+    tool: claypit
+    until: { at least: { clay pits: 1 } }
+  - say: Hilarus has found a flat place at the water. He stood on it for a while, to see if it would let him.
+    task: Place a Quay at the river. Sell pottery to Pisae.
+    tool: quay
+    until: { at least: { quays: 1 } }
+  - say: Clay on the left and wood on the right. On the right I can see the floor.
+    task: Place a Forester near trees.
+    tool: forester
+    until: { at least: { foresters: 1 } }
+  - say: One kiln needs eight months to fill a boat. Hilarus did the sum on the wall, and then he drew the boat.
+    task: Place a second Kiln.
+    tool: kiln
+    until: { at least: { kilns: 1 } }
+  - say: The new kiln wants ten people. Hilarus has asked everybody he knows. There are {people} of us, and he knows most of them.
+    task: Place 4 House plots near water and a Food shop.
+    tool: plot
+    until: { at least: { people in Plain homes: 260 } }
+  - say: Winter is for making and summer for sending. I have drawn a boat on the store, so that nobody forgets.
+    task: Place one more Kiln. Fill the store before March.
+    tool: kiln
+    until: { at least: { kilns: 2 } }
+  - say: "People in Plain homes or better, {plainPeople} of 300. I have ruled the lines for the rest. Empty lines look like a fence."
+    task: Place 4 House plots. Check their water and food.
+    tool: plot
+    until: { at least: { people in Plain homes: 300 } }
+  - say: "Our best season, {byBoat} of 12 loads. A boat takes what stands on the quay, and does not ask what is still in the store."
+    task: "Sell to Pisae until October. I count on {lastDay}."
+    until: { date: November 21 BCE }
+
+moments:
+  - id: firstBoat
+    when: { date: June 23 BCE, at least: { pottery by boat: 1 } }
+    says: A boat has taken plates with our lamp. I waved. The man at the oar thought that I wanted something, and came back.
+
+  # He writes, although he works here, because he has just learnt it. The days are real: a freed person could be made to swear days of
+  # work to the house that freed him (Digest 38.1). It was no rule for everybody.
+  - id: days
+    when: { date: May 23 BCE }
+    from: hilarus
+    says: >-
+      I can write now, so I am writing. Some houses make a freed man swear so many days of work a year.
+      Nobody has asked me to swear. I would like to know before I plan a wall.
+    answers:
+      - id: none
+        button: None. They are yours
+        then: Hilarus read the answer twice. Then he went out and measured something with his feet.
+      - id: some
+        button: Twelve days a year
+        then: Hilarus wrote twelve short lines on the inside of the door. He crosses them out himself.
+  - id: wall
+    when: { after: days + 4 months, chosen: days/none }
+    says: Hilarus has built a wall. It belongs to a house that is not there yet. He has hung a coat on it.
+  - id: lines
+    when: { after: days + 4 months, chosen: days/some }
+    says: Seven lines are crossed out on Hilarus’s door. On those days he does what we ask, and he stops when the sun does.
+
+  - id: thin
+    when: { date: September 23 BCE, at least: { pottery by boat: 1 } }
+    from: salvius
+    says: >-
+      Two crates stand in my yard. Every plate has a lamp on it. In your crate the lamp stands up.
+      In the other it leans, and the plates are thin. Nobody here looks as closely as I do.
+      Shall I break the thin ones? They cost me 60 coins.
+    answers:
+      - id: break
+        button: Pay 60 and break them
+        does: { coins: -60 }
+        then: Salvius broke them behind the harbour. He sent one half back, so that we know what we paid for.
+      - id: leave
+        button: Let them sell
+        then: The thin plates are on tables in Pisae now. From the other side of the room you cannot tell.
+  - id: lastBoat
+    when: { date: October 23 BCE }
+    # Saved notices keep their first wording. See WALL_WORDS in text/notices.ts.
+    says: The last boat goes in October. After it we have the ox cart and our own company until March.
+
+  - id: tables
+    when: { date: December 23 BCE }
+    says: The families would like some of our plates, and a fountain to wash them in. A plate on our own table goes on no boat. I have two.
+
+  # Gaius uses the count of episode 2. A final count brings 4 loads of grain. Without it he sends 2.
+  - id: home
+    when: { date: January 22 BCE }
+    from: gaius
+    says: >-
+      You are not missed. I say it so that you do not worry. The town grew a little, and nobody asked you.
+      I hear that people eat fish there on purpose. Two loads of grain are on the road.
+      Bake something. It helps against the wind.
+    does: { food: 2 }
+    carried:
+      temple: We opened the temple of Ceres.
+      counted: You taught us to count, so I counted.
+      # The people are those of the count, not of today. All three together have 55 words.
+      says: You are not missed. I say it so that you do not worry. The {homePeople} people of your count still want bread every day. Four loads of grain are on the road. Bake something. It helps against the wind.
+      food: 4
+
+  - id: lamp
+    when: { date: May 22 BCE }
+    from: caesennius
+    says: >-
+      How is your health? The air at the coast is hard on the chest. You drew that lamp on my floor, with my clay, on my time.
+      My shop puts it on plates now. For 200 coins I will find another picture. I do not like lamps.
+    answers:
+      - id: pay
+        button: Pay 200 coins
+        does: { coins: -200 }
+        then: The old master uses a goose now. Salvius says that the goose is thin too.
+      - id: keep
+        button: Keep the lamp
+        then: There are two lamps on the sea. I painted ours by the gate, standing up, as large as the wall allows.
+
+  # In 22 BCE there was hunger in Italy: Cassius Dio 54.1.
+  - id: dearSoon
+    when: { date: June 22 BCE }
+    says: Bread is dear in Pisae. The fields of Italy were not ploughed this year. In autumn somebody will ask us. Look at the granary first.
+  - id: dear
+    when: { date: September 22 BCE }
+    from: rufa
+    says: >-
+      A loaf costs three times what it cost at my wedding. I have plates with your lamp. There is less on them now.
+      Can you send my street 3 loads of food at the old price? No bread, it does not travel. A trader here would give you more. He asked me for your name.
+    answers:
+      - id: send
+        button: Send 3 loads for 60
+        does: { food: -3, coins: 60 }
+        then: Three loads went to Rufa’s street. The men who took them came home with a pile of our own plates. They were lent, and washed.
+      - id: trader
+        button: Sell them for 180
+        does: { food: -3, coins: 180 }
+        then: The trader paid 180 coins and did not haggle. I noticed that I had hoped he would.
+      - id: keep
+        button: We keep our food
+        then: I wrote to Rufa that our granary is ours this winter. It is a true sentence. I wrote it slowly.
+  - id: linen
+    when: { after: dear + 5 months, chosen: dear/send }
+    from: rufa
+    says: >-
+      My street has eaten and I have counted. Nobody is missing. We have no coins, but I have a loom and eleven neighbours.
+      Here is linen for packing. A plate that travels in linen arrives as a plate. Two families ask if there is room by the water.
+    does: { families: 2 }
+  - id: straw
+    when: { after: dear + 5 months, chosen: dear/trader }
+    says: Bread is cheaper in Pisae again. Two doors in Rufa’s street stay shut. Salvius told me.
+  - id: quiet
+    when: { after: dear + 5 months, chosen: dear/keep }
+    says: No letter from Rufa this winter. A man who sells linen says that he hears her loom. I asked him twice. He had nothing to add.
+
+  # The question of the episode. No answer is the right one, and none costs coins today.
+  - id: whose
+    when: { date: June 21 BCE }
+    from: hilarus
+    says: >-
+      I have run this place for two years. The boatmen call it Hilarus’s. I tell them no. Then I go in and pay the wages.
+      I would like to know what to say to the boatmen. I can live with each answer. I shall not live here with each of them.
+    answers:
+      - id: his
+        button: Say that it is yours
+        then: Hilarus said nothing for so long that I began to clean my brush. Then he asked if he could keep the lamp.
+      - id: both
+        button: Say that it is ours
+        then: Two names over the gate, and one lamp between them. We argued about which name goes first. The gate has two sides.
+      - id: ours
+        button: Say that it is mine
+        then: Hilarus thanked us for a clear answer. He will stay for the count. He is teaching the girl from the third house to fire the kiln.
+
+won:
+  title: The lamp at sea
+  say: Far from here somebody turns a plate over and sees a lamp. The plate was full, and now it is not.
+  you:
+    - when: { chosen: whose/his }
+      say: The river mouth is Hilarus’s. He sends us two loads of fish each year. Nobody asked for them.
+    - when: { chosen: whose/both }
+      say: The river mouth has two names and one lamp. Four loads come home each year, and a letter in which each corrects the other.
+    - when: { chosen: whose/ours }
+      say: The river mouth is ours. Six loads come home each year. Hilarus took his wheel to Luna on the last boat.
+  thanks:
+    who: Salvius, buyer in Pisae
+    line: Your loads came before the date. I had already written the complaint. I have kept it for somebody else.
+lost:
+  # A missed count costs a year, and this stands on the wall. {lastDay} is the next count.
+  title: The boats have left
+  say: "I rubbed out the date. Our best season, {byBoat} of 12 loads. In Plain homes, {plainPeople} of 300 people. I count again on {lastDay}."

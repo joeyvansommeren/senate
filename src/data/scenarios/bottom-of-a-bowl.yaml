@@ -1,0 +1,220 @@
+# Fausta and the girl in Pisae are invented. The family kiln does not count as a separate kiln.
+id: bottom-of-a-bowl
+name: The bottom of a bowl
+line: A customer turns the bowl over. Who made it?
+minutes: 25 to 35
+map: arretium-open
+starts: March 26 BCE
+ends: March 23 BCE
+coins: 1400
+stock: { grain: 14, pottery: 2, clay: 2, wood: 3 }
+fire: no
+
+cards:
+  - You keep the accounts for a yard of potters near Arretium. Fausta has finished the rims here since she could reach the bench. Her mother died this winter. The stamp still bears her name.
+  - Two more potters want a kiln each. On 1 March 23 BCE we need 3 kilns besides the one at your house and 12 settled homes. A third hungry month closes the yard.
+  - One kiln stands by the gate. Put the next beside it or nearer the wood. Open Pottery under Goods and trade. Choose Sell to Pisae to pay for the work.
+
+people:
+  fausta: { name: Fausta, who: finishes the rims, face: potter }
+
+town:
+  - street 3,24 to 31,24
+  - street 13,29 to 31,29
+  - street 13,24 to 13,29
+  - street 31,24 to 31,35
+  - street 5,19 to 5,24
+  - street 12,15 to 12,24
+  - street 12,15 to 14,15
+  - street 14,14 to 14,15
+  - street 14,14 to 19,14
+  - street 19,13 to 19,14
+  - street 19,13 to 20,13
+  - street 20,12 to 20,13
+  - street 20,12 to 35,12
+  - street 30,35 to 30,45
+  - home 15,22 Plain 2
+  - home 17,22 Plain 2
+  - home 19,22 Plain 2
+  - home 26,22 Plain 2
+  - home 28,22 Plain 2
+  - home 30,22 Plain 2
+  - home 19,25 Plain 2
+  - home 21,25 Plain 2
+  - home 23,25 Plain 2
+  - home 29,25 Plain 2
+  - well 16,25
+  - well 26,25
+  - well 26,28
+  - food 32,30
+  - store 9,25
+  - granary 28,32
+  - farm 27,45
+  - claypit 6,18
+  - forester 12,13
+  - kiln 2,25
+
+goals:
+  - { id: yard, main: true, text: Kilns apart from your house, at least: { kilns: 3 } }
+  - { id: doors, main: true, text: Settled homes, at least: { settled homes: 12 } }
+  - { id: meals, main: true, text: At most 2 hungry months, never more than: { hungry months: 2 } }
+  - { id: sign, text: Fausta signs from June, chosen: stamp/new }
+  - { id: benches, text: Settle 16 homes, at least: { settled homes: 16 } }
+
+guide:
+  - say: The wheel turns faster than the cart. Look how far the clay has to come.
+    task: Place a second Kiln near the store or the clay pit.
+    tool: kiln
+    until: { at least: { kilns: 2 } }
+  - say: The new potters ask where they can live. I have ten doors on my old list.
+    task: Place 2 House plots near water and a Food shop.
+    tool: plot
+    until: { at least: { settled homes: 12 } }
+  - say: Two potters are sharing a bench. One of them works with her left hand.
+    task: Sell pottery to Pisae. Place the third Kiln.
+    tool: kiln
+    until: { at least: { kilns: 3 } }
+  - say: "Kilns in the yard, {kilns}. Settled homes, {settledHomes}. I count again on 1 March 23 BCE."
+    task: Check Food in the Ledger. Keep 12 homes settled.
+    until: { date: March 23 BCE }
+
+moments:
+  - id: stamp
+    when: { date: June 26 BCE }
+    from: fausta
+    says: A buyer in Pisae offers 450 coins if I use Mother's stamp for one more year. It would pay for the work. If we go without his coins I can sign my own bowls today. He pays the same for the bowls either way.
+    answers:
+      - {
+          id: old,
+          button: Keep her stamp until June,
+          does: { coins: 450 },
+          then: Fausta pressed the old stamp into a lump of clay to see if the corners still took.,
+        }
+      - {
+          id: new,
+          button: Sign now. Leave the coins,
+          then: Fausta tried her name on the bench first. The last letter went over the edge.,
+        }
+  - id: jars
+    when: { date: October 26 BCE }
+    from: fausta
+    says: A grower offers 90 coins for 2 loads of food for his pickers. He takes anything except bread. He has a cart here today. He can buy elsewhere if we need the food.
+    answers:
+      - {
+          id: sell,
+          button: Sell 2 loads,
+          does: { food: -2, coins: 90 },
+          then: The grower tied his purse shut with a piece of vine.,
+        }
+      - { id: keep, button: Keep our food, then: I wiped the price off the gate. }
+  - id: winter
+    when: { date: December 26 BCE }
+    says: "Settled homes, {settledHomes} of 12. Check water and food under Missing. A Plain home usually needs 4 good months to settle."
+  - id: shelves
+    when: { date: February 25 BCE }
+    from: fausta
+    says: We have room for one more shelf. The buyer offers 120 coins for it. Or I can give it to the children who come here to learn. Their bowls all lean the same way. I have looked at the bench.
+    answers:
+      - { id: paid, button: Rent out the shelf, does: { coins: 120 } }
+      - { id: school, button: Leave it for the children }
+  - id: shelfUp
+    when: { after: shelves + 2 months }
+    says: Fausta put a bowl on the new shelf. It rolled to the left. I have lent her a wedge.
+  - id: mother
+    when: { after: stamp + 12 months, chosen: stamp/old }
+    from: fausta
+    says: A girl who washes the dishes in Pisae sent a letter to the name under a bowl. It begins “Dear Mother”. The year is up. I can put my own name there now. Will you leave me alone with this for a little while?
+  - id: tracing
+    when: { after: stamp + 12 months, chosen: stamp/new }
+    from: fausta
+    says: A girl in Pisae writes that she washes dishes. After supper she runs a wet finger round the letters under each bowl. She can write my name now. I have written back to ask hers.
+  - id: crooked
+    when: { date: September 25 BCE, chosen: shelves/school }
+    says: The children turned the bench round. The bowls lean the other way now. Check the Store. Keep the clay close to the kilns.
+  - id: rent
+    when: { date: September 25 BCE, chosen: shelves/paid }
+    says: "The buyer measured his shelf. He measured the space above it too. Check the Pottery shop before selling more pottery."
+  - id: aunt
+    when: { date: October 25 BCE, until: October 25 BCE, at least: { kilns: 3 } }
+    from: fausta
+    says: >-
+      I sent my aunt a bowl to show her my name. She ran a finger round the rim.
+      “Still a little thick.” Now that we have {kilns} kilns she would like to teach here.
+      Shall I invite her family to live here or ask her for one afternoon?
+    answers:
+      - id: stay
+        button: Invite her family
+        does: { families: 1 }
+        then: I wrote one family in the gate book. They need a free plot on a street from the gate.
+      - id: visit
+        button: Ask for a lesson
+        then: I left the gate book shut. Fausta put the thickest bowl at the back.
+  - id: auntStay
+    when: { after: aunt + 4 months, chosen: aunt/stay, at most: { invited families: 0 } }
+    says: Fausta showed me her aunt's answer. She has drawn a little house. The door is the shape of a kiln.
+  - id: auntHome
+    when: { chosen: aunt/stay, at least: { invited families: 1 } }
+    says: Fausta's aunt has a door here now. She turned my cup over before she drank from it.
+  - id: auntVisit
+    when: { after: aunt + 4 months, chosen: aunt/visit }
+    says: I swept the yard after the lesson. There was a thin curl of clay beside every seat.
+
+  - id: winterWood
+    when: { date: December 25 BCE }
+    says: The forester asks how far he must walk next year. Check his trees. A second Forester can work another wood.
+  - id: copy
+    when: { date: March 24 BCE }
+    from: fausta
+    says: The girl in Pisae wrote her name on a scrap of broken pot. May I have 60 coins to send her a box of wet clay? If we keep the coins I shall write on the back of her piece.
+    answers:
+      - { id: clay, button: Send the clay, does: { coins: -60 } }
+      - { id: shard, button: Write on the back }
+  - id: seal
+    when: { date: June 24 BCE, chosen: copy/clay }
+    says: A little clay seal came back from Pisae. It fits my smallest finger. If you need hands for the harvest, will you pause a kiln?
+  - id: fragment
+    when: { date: June 24 BCE, chosen: copy/shard }
+    says: "A third letter on the same piece of pot. We need a smaller brush. Check Food before taking hands from the fields."
+  - id: dozen
+    when: { date: August 24 BCE, until: August 24 BCE, at least: { settled homes: 12 } }
+    from: fausta
+    says: >-
+      I can take a bowl to each of 12 doors here and ask for it back after supper.
+      I want to see where the spoons catch. A man from Pisae offers 65 coins for the dozen.
+      Which way shall I go?
+    answers:
+      - id: doors
+        button: Try the twelve doors
+        then: I carried the bowls. Fausta took a little ball of clay to mend the rims.
+      - id: buyer
+        button: Take 65 coins
+        does: { coins: 65 }
+        then: I counted 65 coins. Fausta tucked a question in among the bowls.
+  - id: spoon
+    when: { after: dozen + 3 months, chosen: dozen/doors }
+    says: Eleven spoons caught in the same place. I went back to the last house. They drink from the bowl.
+  - id: answerFromPisae
+    when: { after: dozen + 3 months, chosen: dozen/buyer }
+    says: A spoon came back from Pisae. Fausta dips it into every bowl before she sets the clay aside.
+
+  - id: autumn
+    when: { date: September 24 BCE }
+    says: "Six months to the count. We have {settledHomes} settled homes. Open Missing to find the doors that still need water or food."
+  - id: count
+    when: { date: December 24 BCE }
+    says: "Three months left. I have marked {kilns} kilns and {settledHomes} settled homes. Keep the town fed before selling any food."
+
+won:
+  title: The name underneath
+  say: I held a bowl up to read the name. The woman across the street held hers up too.
+  you:
+    - when: { chosen: stamp/new }
+      say: Fausta keeps the girl’s letter in a box of stamps. One corner has gone red from the clay.
+    - when: {}
+      say: Fausta put the two stamps side by side. There is a little of her mother’s name on the handle of her own.
+  thanks:
+    who: Fausta, at the wheel
+    line: I know her name now. I put it inside the bowl. She will find it when she has finished her soup.
+lost:
+  title: The drawer
+  say: "Kilns, {kilns}. Settled homes, {settledHomes}. Hungry months, {hungryMonths}. Fausta wrapped the stamp in wool. “The corners wear away even in a drawer.”"

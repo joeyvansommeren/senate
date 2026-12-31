@@ -1,0 +1,206 @@
+# Sura returns from The white oar. Both people, the mint and the dispute are invented.
+# Only Clavenna buys here, and only wool. The count uses paid loads, never promises.
+id: the-weight-of-a-knot
+name: The weight of a knot
+line: Ten bags of bronze came back. Each was one coin light.
+minutes: 12 to 20
+map: comum
+features: [gold, coin]
+starts: May 20 BCE
+ends: December 19 BCE
+coins: 580
+stock: { grain: 6, beans: 1 }
+fire: no
+counts: on the last day
+early count: 2
+
+cards:
+  - You keep the chest at Comum. Vettia of Clavenna paid for bronze by weight. She bit one coin and sent all 10 bags back. Each weighed one coin less than Sura wrote. His name is on our scales.
+  - Settle all 10 bags by 1 December 19 BCE. Keep 200 people in town and 4 months of food. Each full load of wool sold to Clavenna settles 1 bag. A public weighing in November settles 2 more.
+  - Place two Sheepfolds by the meadow now. Or open Ledger, then Town, then A coin of our own. Choose Strike our own. Place the Mint and Gold washers before November. Keep 120 coins from gold for 8 bags in April.
+
+people:
+  sura: { name: Sura, who: keeps the scales at Comum, face: salvius }
+  vettia: { name: Vettia, who: buys wool at Clavenna, face: neria }
+
+partners:
+  mediolanum:
+    buys: {}
+    sells: { grain: 36, pork: 8 }
+  clavenna:
+    buys: { wool: 14 }
+    sells: { beans: 12, wood: 12 }
+may sell: 14
+
+town:
+  - street 101,72 to 124,72
+  - street 101,56 to 101,72
+  - street 101,67 to 114,67
+  - street 114,67 to 114,72
+  - home 103,70 Plain 2
+  - home 105,70 Plain 2
+  - home 108,70 Plain 2
+  - home 110,70 Plain 2
+  - home 112,70 Plain 2
+  - home 103,73 Plain 2
+  - home 105,73 Plain 2
+  - home 108,73 Plain 2
+  - home 110,73 Plain 2
+  - home 112,73 Plain 2
+  - well 107,71
+  - well 107,73
+  - well 114,73
+  - food 102,71
+  - granary 115,73
+  - store 102,62
+  - landing 99,62
+
+goals:
+  - { id: bags, main: true, text: Bags settled with Clavenna, at least: { bags settled: 10 } }
+  - { id: winter, main: true, text: Months of food, at least: { months of food: 4 } }
+  - { id: neighbours, main: true, text: People in town, at least: { people: 200 } }
+  - { id: die, text: Strike our own bronze, at least: { bronze struck: 1 } }
+  - { id: clear, text: Leave the stream clear, never more than: { washed gold: 0 } }
+  - { id: wool, text: Sell 10 loads of wool, at least: { wool paid for: 10 } }
+
+guide:
+  - say: "People in town, {people} of 200 needed. A Plain home has room for 20 people."
+    task: Check water and food. Add a House plot by a Street if you need room.
+    until: { at least: { people: 200 } }
+  - say: Extend the Street past the Store to the meadow. For bronze, open Ledger, then Town, then A coin of our own.
+    task: Place two Sheepfolds under Work or choose Strike our own.
+    until: { date: November 20 BCE }
+  - say: Gold washers work from November to February. Brown water halves the catch below. Bronze needs 60 coins for 4 bags or 120 for 8.
+    task: Check Money. Keep the coins from gold until April.
+    until: { date: April 19 BCE }
+  - say: "Bags settled, {bags} of 10. Only full loads paid for count. The last cart comes in November."
+    task: Watch Bags settled with Clavenna.
+    until: { at least: { bags settled: 10 } }
+  - say: "All 10 bags settled. The last count is on {lastDay}."
+    task: Keep 200 people in town and 4 months of food.
+    until: { date: December 19 BCE }
+
+moments:
+  - id: scales
+    when: { date: July 20 BCE }
+    from: sura
+    says: >-
+      Yesterday a man asked me to turn the pans round. I always do.
+      Vettia will lend us her scales. The driver asks 70 coins now or 90 in January.
+      Will you pay him today? Leave my name on ours until we have tried both.
+    answers:
+      - id: pay
+        button: Pay 70 now
+        does: { coins: -70 }
+        then: The driver gave me the box. It had a handle at each end.
+      - id: wait
+        button: Pay 90 in January
+        then: The driver wrote January on the lid.
+  - id: handles
+    when: { after: scales + 2 months, chosen: scales/pay }
+    says: Sura took one handle and I took the other. He asked me to keep my end level.
+  - id: bill
+    when: { date: January 19 BCE, chosen: scales/wait }
+    does: { coins: -90 }
+    says: We paid the driver 90 coins. He rubbed January off the lid with his thumb.
+
+  - id: doors
+    when: { date: November 20 BCE }
+    from: vettia
+    says: >-
+      Let the neighbours watch us weigh and visit any mint you build. My partners will take 2 bags.
+      Feed the neighbours with 2 loads. Or let Sura and me weigh alone.
+      Without wool you need those 2 bags. In April, bronze and 120 coins from gold cover only 8.
+    answers:
+      - id: open
+        button: Open the doors
+        does: { food: -2 }
+        then: I set out two benches. Vettia took 2 bags.
+      - id: shut
+        button: Just you and Sura
+        then: I shut the door. Nobody outside could see which pan went down.
+  - id: seats
+    when: { after: doors + 2 months, chosen: doors/open }
+    says: Everyone on the first bench could see both pans. Everyone on the second could see the back of Sura.
+  - id: key
+    when: { after: doors + 2 months, chosen: doors/shut }
+    says: Vettia put the key on the scales while she worked. Sura asked her to take it off.
+
+  - id: pledge
+    when: { date: April 19 BCE, until: April 19 BCE, at least: { backing: 60 } }
+    from: vettia
+    says: >-
+      Sura weighed the bags tied. I took the cords off.
+      On both scales each cord balanced {sampleCoin}. No coin was missing.
+      You have {backing} coins from gold. How much will you leave with me?
+      Only wool can settle the rest.
+    answers:
+      - id: full
+        button: Back 8 bags
+        does: { coins: -120 }
+        then: Vettia put 120 coins aside and drew eight knots on the receipt.
+      - id: half
+        button: Back 4 bags
+        does: { coins: -60 }
+        then: Vettia drew four knots. I left room on the receipt for the wool.
+      - id: keep
+        button: Keep our coins
+        then: Vettia left the purse with me. She went to look at the wool.
+  - id: road
+    when: { date: April 19 BCE, until: April 19 BCE, at most: { backing: 59 } }
+    from: vettia
+    says: >-
+      Sura weighed the bags tied. I took the cords off.
+      On both scales each cord balanced {sampleCoin}. No coin was missing.
+      A pledge needs new bronze and 60 coins from gold.
+      Send both scales north for 80 coins to settle 2 bags or wait for wool?
+    answers:
+      - id: send
+        button: Send both scales
+        does: { coins: -80 }
+        then: I paid the driver. Vettia signed for 2 more bags.
+      - id: wool
+        button: Wait for wool
+        then: Sura hung the scales up side by side.
+  - id: eight
+    when: { after: pledge + 1 month, chosen: pledge/full }
+    says: The eight knots on our receipt have little loops. Vettia draws them as she ties them.
+  - id: four
+    when: { after: pledge + 1 month, chosen: pledge/half }
+    says: Vettia put her thumb over the four knots and asked me to read out the rest.
+  - id: fleece
+    when: { after: pledge + 1 month, chosen: pledge/keep }
+    says: "Loads of wool paid for, {woolPaid}. Vettia keeps the cord from each load."
+
+  - id: pass
+    when: { after: road + 2 months, chosen: road/send }
+    says: Both sets of scales came back in one box. The driver asked Sura what it weighed.
+  - id: yarn
+    when: { after: road + 2 months, chosen: road/wool }
+    says: "Loads of wool paid for, {woolPaid}. Sura still turns the pans round before he writes the weight."
+  - id: sheep
+    when: { at least: { wool paid for: 1 } }
+    says: The first wool receipt came tied to a cord. On the back Vettia had written, “One bronze coin.”
+  - id: receipt
+    when: { date: August 19 BCE }
+    from: sura
+    says: >-
+      Vettia asked for my name on the receipt. She wants a space for the weight of the cord too.
+      Bags settled, {bags} of 10. The November cart is the last before the count. We need 200 people in town and 4 months of food.
+
+won:
+  title: Two weights
+  say: All ten bags went north. On the last one I wrote the weight twice. Once tied and once open.
+  you:
+    - when: { chosen: pledge/full }
+      say: Vettia kept one of your new coins. She had a little pocket sewn for it beside the cord.
+    - when: { chosen: pledge/half }
+      say: Sura tied the receipt for the bronze to the receipt for the wool. He weighed them first.
+    - when: {}
+      say: Vettia sent a cord back with the wool receipt. Sura keeps it with the weights.
+  thanks:
+    who: Sura, by the scales
+    line: You left my name on the beam. I have put hers at the other end.
+lost:
+  title: The last cart
+  say: "Bags settled, {bags} of 10. Months of food, {foodMonths} of 4. People in town, {people} of 200. Sura shut the box."

@@ -1,0 +1,309 @@
+// Goods: how many there are, who makes them, and how long the food lasts. Where they lie is in stores.ts and places.ts.
+// Every unit that comes into the town is counted as made and every unit that leaves it as used. So the goods in
+// buildings and on the way are always "made" minus "used". A test holds us to that.
+
+import { BUILDINGS } from '../data/buildings';
+import { EPISODES } from '../data/episodes';
+import {
+  BUSY_KILNS,
+  FARM,
+  FIRED,
+  FIRING,
+  FIRING_NEEDS,
+  FIRST_FIRING,
+  GOOD_DEFS,
+  LOAD,
+  SPOILS,
+} from '../data/goods';
+import { MADE } from '../data/making';
+import { TROUBLE, WAITING } from '../data/text';
+import { PATRON_WORDS } from '../data/text/patron';
+import { MONTH, SCHEDULE } from '../data/year';
+import { heatBaths, isCold } from './baths';
+import { brewWait, stepBrew } from './brewer';
+import { today } from './calendar';
+import { stepCarts } from './carts';
+import { stepMint } from './coin';
+import { countEffort, DAILY_WORK, isCutOff, unitIsMade, unitsNow } from './effort';
+import { isBusySeason } from './farms';
+import { ageVegetables } from './fresh';
+import { goldWait, stepGold } from './gold';
+import { doorsOf, isJoined } from './ground';
+import { hasBreadEnough, plateFloors } from './hawkers';
+import { countFloors } from './homes';
+import { landWaiting } from './land';
+import { flourOf, stepLoaf } from './loaf';
+import { sellsFood } from './market';
+import { marketDay } from './marketDay';
+import { FOODS } from './meals';
+import { patronOf } from './patronHouse';
+import { placesFor, storeWithRoom } from './places';
+import { cutStone } from './quarry';
+import { trouble } from './staff';
+import { availableAt, has, refuserOf, spaceIn } from './stores';
+import { newFlow, type Town } from './town';
+import { winterKiln, workShift } from './trust';
+import type { Bld, Good, Kind, Walker } from './types';
+import { savedByClay } from './visits';
+import { buildersOf, lackingGoods, runningStage, templeStage, templeStageCalled } from './works';
+
+// ---------- counting ----------
+export function add(b: Bld, good: Good, units: number) {
+  b.stock[good] = has(b, good) + units;
+}
+const count = (t: Town, good: Good, what: 'made' | 'used', units: number) => {
+  t.state.flows[good] ??= newFlow();
+  const list = t.state.flows[good][what];
+  list[list.length - 1] += units;
+};
+/** Goods that come into the town: made here, or bought. */
+export const countMade = (t: Town, good: Good, units: number) => count(t, good, 'made', units);
+/** Goods that are gone: eaten, burned, built in, sold or spoiled. */
+export const countUsed = (t: Town, good: Good, units: number) => count(t, good, 'used', units);
+
+export const stockOf = (t: Town, good: Good) => t.state.blds.reduce((sum, b) => sum + has(b, good), 0);
+
+/** Units of ours that this walker carries. What a merchant still wants to sell is not ours yet. */
+function carriedBy(w: Walker, good: Good) {
+  if (w.trip) return w.trip.load[good] ?? 0;
+  const isHis = w.job === 'merchant' && !!GOOD_DEFS[good].family;
+  return w.carry === good && !isHis ? (w.units ?? 0) : 0;
+}
+/** Goods on carts and backs. */
+export const onTheWay = (t: Town, good: Good) =>
+  t.state.walkers.reduce((sum, w) => sum + carriedBy(w, good), 0);
+
+const FOOD_PLACES: Kind[] = ['granary', 'family', 'food', 'marketHall'];
+/** Units of this food in stores, shops and carts. */
+export const unitsOfFood = (t: Town, good: Good) =>
+  t.listOf('food places', FOOD_PLACES).reduce((sum, b) => sum + has(b, good), onTheWay(t, good));
+/** All of it. The homes ask this often, so it looks at each walker only once. */
+export function foodUnits(t: Town): number {
+  let units = 0;
+  for (const w of t.state.walkers)
+    if (w.trip || (w.carry && GOOD_DEFS[w.carry].family))
+      for (const good of FOODS) units += carriedBy(w, good);
+  for (const b of t.listOf('food places', FOOD_PLACES)) for (const good of FOODS) units += has(b, good);
+  return units;
+}
+/** Months until that food is eaten. 99 if nobody eats, or if goods never run out. */
+export function foodMonths(t: Town): number {
+  const floors = countFloors(t);
+  return t.isTest || !floors ? 99 : Math.min(99, foodUnits(t) / floors);
+}
+
+/** Units in the last 12 months. */
+export function flow(t: Town, good: Good) {
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  const flow = t.state.flows[good];
+  return flow ? { made: sum(flow.made), used: sum(flow.used) } : { made: 0, used: 0 };
+}
+
+// ---------- making ----------
+export const isKiln = (b: Bld) => b.kind === 'kiln' || b.kind === 'family';
+
+const WORKPLACES = (Object.keys(BUILDINGS) as Kind[]).filter((kind) => kind !== 'plot');
+const cartDue = (tick: number, b: Bld) => (tick + b.id * 7) % SCHEDULE.cartEvery === 0;
+const schedules = new WeakMap<Bld[], Bld[][]>();
+// Most places only send a cart. Keep the original order between carts and workshops. A rebuild
+// or a fire replaces the workplace list. Staffing, pauses and construction are read on the day.
+function workplaces(t: Town) {
+  const all = t.listOf('workplaces', WORKPLACES);
+  let days = schedules.get(all);
+  if (!days) {
+    days = [];
+    schedules.set(all, days);
+  }
+  const day = t.state.tick % SCHEDULE.cartEvery;
+  days[day] ??= all.filter((b) => DAILY_WORK.has(b.kind) || cartDue(day, b));
+  return days[day];
+}
+
+export function stepGoods(t: Town, tickOfMonth: number) {
+  if (t.isTest) return;
+  if (!tickOfMonth && t.rules.water) ageVegetables(t);
+  if (tickOfMonth === SCHEDULE.taxes) {
+    beginMonth(t);
+    spoilFood(t);
+  }
+  if (tickOfMonth % SCHEDULE.fieldEvery === SCHEDULE.fieldAt) stepLoaf(t);
+  if (t.rules.bigTown) marketDay(t, tickOfMonth);
+  const tick = tickOfMonth || MONTH;
+  countEffort(t);
+  const extra = winterKiln(t, true);
+  for (const b of workplaces(t)) {
+    if (b.site) continue;
+    if (b.kind === 'goldWasher') {
+      if (b.helpers && !b.paused) stepGold(t, b);
+      continue;
+    }
+    if (b.staffed && !isCutOff(t, b)) {
+      if (b.kind === 'baths' || b.kind === 'largeBaths') heatBaths(t, b);
+      else if (b.kind === 'quarry') cutStone(t, b);
+      else if (b.kind === 'mint') stepMint(t, b);
+      else if (isKiln(b)) stepKiln(t, b, b === extra);
+      else if (b.kind === 'brewhouse') stepBrew(t, b);
+      else makeGoods(t, b, tick);
+    }
+    if (cartDue(t.state.tick, b)) stepCarts(t, b);
+  }
+}
+
+function beginMonth(t: Town) {
+  for (const flow of Object.values(t.state.flows))
+    for (const list of Object.values(flow)) {
+      list.shift();
+      list.push(0);
+    }
+}
+
+/** Units that go bad in this place at the start of a month. */
+export const spoilsAt = (t: Town, b: Bld, good: Good) =>
+  Math.floor(availableAt(t, b, good) * (SPOILS[good] ?? 0));
+
+/** Mice and damp. Under the roof of Ceres nothing spoils, and neither does what a cart comes for. */
+function spoilFood(t: Town) {
+  if (templeStage(t) >= templeStageCalled('roof')) return;
+  for (const good of FOODS) {
+    if (!SPOILS[good]) continue;
+    for (const b of placesFor(t, good)) {
+      const all = spoilsAt(t, b, good);
+      const lost = all - savedByClay(t, b, all);
+      if (!lost) continue;
+      add(b, good, -lost);
+      countUsed(t, good, lost);
+    }
+  }
+}
+
+function makeGoods(t: Town, b: Bld, tick: number) {
+  const made = MADE[b.kind];
+  // In free play a woodman brings the wood: see trees.ts.
+  if (!made || (b.kind === 'forester' && t.rules.treesFall)) return;
+  const { good, perMonth } = made;
+  const from = b.kind === 'bakery' ? flourOf(t, b) : made.from;
+  const units = unitsNow(t, b, tick, perMonth);
+  if (!units || spaceIn(t, b, good) < units || (from && has(b, from) < units)) return;
+  // Also when the bakery rests: the question is slow, so it is asked once for each unit.
+  unitIsMade(t, b);
+  if (made.stopsWhenEnough && hasBreadEnough(t)) return;
+  if (from) {
+    add(b, from, -units);
+    countUsed(t, from, units);
+  }
+  add(b, good, units);
+  countMade(t, good, units);
+}
+
+const FUEL = Object.entries(FIRING_NEEDS) as [Good, number][];
+const canFire = (t: Town, b: Bld) =>
+  FUEL.every(([good, units]) => has(b, good) >= units) && spaceIn(t, b, FIRED) >= FIRING.pottery;
+
+/** A firing without hands waits. It is not lost. */
+function stepKiln(t: Town, b: Bld, extra: boolean) {
+  if (b.fire) {
+    b.fire.ticksLeft -= isBusySeason(t) ? BUSY_KILNS : 1;
+    if (extra && b.fire.ticksLeft > 0) b.fire.ticksLeft -= workShift(t);
+    if (b.fire.ticksLeft <= 0) openKiln(t, b);
+    return;
+  }
+  if (!canFire(t, b)) return;
+  for (const [good, units] of FUEL) {
+    add(b, good, -units);
+    countUsed(t, good, units);
+  }
+  b.fire = { ticksLeft: FIRING.months * MONTH };
+}
+
+function openKiln(t: Town, b: Bld) {
+  delete b.fire;
+  const { story } = t.state;
+  // A later episode goes on in a town that has fired for years.
+  const isFirst = !!story && EPISODES[story.episode].cracks && !story.cracked;
+  const units = Math.round(FIRING.pottery * (isFirst ? FIRST_FIRING : 1));
+  add(b, FIRED, units);
+  countMade(t, FIRED, units);
+  if (!story || !isFirst) return;
+  story.cracked = true;
+  t.news.push({ what: 'crack', id: b.id });
+}
+
+// ---------- why something waits ----------
+/** Why these goods find no place, and why these do not come. */
+export function noRoom(t: Town, good: Good) {
+  const refuser = refuserOf(t, good);
+  return refuser ? WAITING.refuses(refuser.kind, good) : WAITING.full(good);
+}
+export function noGoods(t: Town, good: Good) {
+  const refuser = refuserOf(t, good);
+  return refuser && !has(refuser, good) ? WAITING.refuses(refuser.kind, good) : WAITING.goods(good);
+}
+
+/** What stands in the way of the work. trouble: see trouble() in staff.ts. gate: no street leads to the
+ * gate. goods: something does not come. land: the wood, the meadow or the water gives nothing. room: what is made finds
+ * no place. enough: the town needs no more of it. rest: it is not the time of the year. */
+export type Why = 'works' | 'trouble' | 'gate' | 'goods' | 'land' | 'room' | 'enough' | 'rest';
+export interface Wait {
+  why: Why;
+  /** In words. Empty if it works. */
+  text: string;
+}
+const WORKS: Wait = { why: 'works', text: '' };
+const wait = (why: Why, text: string): Wait => (text ? { why, text } : WORKS);
+
+/** The first reason why this building does nothing now, in words. Empty if it works. */
+export const waiting = (t: Town, b: Bld): string => waitOf(t, b).text;
+export function waitOf(t: Town, b: Bld): Wait {
+  if (b.kind === 'plot' || b.site) return WORKS;
+  const problem = trouble(t, b);
+  if (problem || t.isTest) return wait('trouble', problem);
+  // A street beside it is not enough: "waits for wood" would send the player the wrong way.
+  if (!isJoined(t, [t.map.gate], doorsOf(t, b))) return wait('gate', TROUBLE.gate);
+  if (runningStage(b)) {
+    const lacking = lackingGoods(b);
+    if (lacking.length) return wait('goods', WAITING.stage(lacking));
+    return b.kind === 'marketHall' && !b.work!.crew ? wait('trouble', TROUBLE.workers(buildersOf(b))) : WORKS;
+  }
+  if (isKiln(b)) {
+    if (b.fire) return WORKS;
+    if (spaceIn(t, b, FIRED) < FIRING.pottery) return wait('room', noRoom(t, FIRED));
+    const lacking = FUEL.find(([good, units]) => has(b, good) < units);
+    return lacking ? wait('goods', noGoods(t, lacking[0])) : WORKS;
+  }
+  if (b.kind === 'patron') {
+    if ((patronOf(t)?.suppliedUntil ?? 0) > t.month()) return WORKS;
+    const wine = has(b, 'wine') < LOAD;
+    const oil = has(b, 'oil') < LOAD;
+    if (wine && oil) return wait('goods', PATRON_WORDS.waiting);
+    if (wine || oil) return wait('goods', wine ? PATRON_WORDS.wine : PATRON_WORDS.oil);
+    return WORKS;
+  }
+  if (b.kind === 'brewhouse') return brewWait(t, b) ?? WORKS;
+  if (b.kind === 'goldWasher') return goldWait(t, b) ?? WORKS;
+  const land = landWaiting(t, b);
+  if (land) return land;
+  const made = MADE[b.kind];
+  if (made) {
+    if (!spaceIn(t, b, made.good)) return wait('room', noRoom(t, made.good));
+    if (made.stopsWhenEnough && hasBreadEnough(t)) return wait('enough', WAITING.bread);
+    return made.from && !has(b, made.from) ? wait('goods', noGoods(t, made.from)) : WORKS;
+  }
+  if (isCold(t, b)) return wait('goods', noGoods(t, 'wood'));
+  if (sellsFood(b))
+    return FOODS.some((good) => has(b, good))
+      ? WORKS
+      : wait('goods', t.rules.meals ? WAITING.anyFood : WAITING.food);
+  if (b.kind === 'goods') {
+    if (has(b, FIRED)) return WORKS;
+    return t.rules.meals && !plateFloors(t, b)
+      ? wait('enough', WAITING.noHome)
+      : wait('goods', noGoods(t, FIRED));
+  }
+  if (b.kind === 'farm') {
+    if (has(b, FARM.good) && !storeWithRoom(t, doorsOf(t, b), FARM.good, 1))
+      return wait('room', noRoom(t, FARM.good));
+    const { month } = today(t);
+    return month < FARM.grows[0] || month > FARM.cutIn[1] ? wait('rest', WAITING.field) : WORKS;
+  }
+  return WORKS;
+}

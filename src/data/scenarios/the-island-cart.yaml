@@ -1,0 +1,210 @@
+# The carter, the widow, the loan and the road to the island are invented.
+id: the-island-cart
+name: The island cart
+line: He built his mother a cart. On an island.
+minutes: 16 to 30
+map: river-mouth
+starts: March 23 BCE
+ends: March 20 BCE
+cart to: 24,33
+coins: 1950
+stock: { grain: 21, beans: 3, clay: 3, wood: 5 }
+fire: no
+counts: on the last day
+early count: 3
+
+cards:
+  - You have the roads at the river mouth. Build one that takes a cart from the gate to the well on the island. Ofella made a cart out there to bring his mother home, and it cannot leave.
+  - Sabina lent 1,200 coins for it. Repay her by 1 March 20 BCE, settle two homes by the island well and keep 4 months of food. Send Pisae 8 loads by boat in one season, March to October.
+  - Follow the street from the gate to the water and draw it on to the island road. A High bridge takes wood. A Ferry takes hands. The ford takes neither, but it is a long way round.
+
+people:
+  sabina: { name: Sabina, who: lent the town the coins, face: sabina }
+  ofella: { name: Ofella, who: makes wheels on the island, face: ofella }
+
+loan: { from: sabina, coins: 1200, part: 200 }
+partners:
+  pisae:
+    comes: only by boat
+    buys: { pottery: 16, wool: 12, grain: 12, fish: 12, cloth: 6 }
+    sells: {}
+  cortona:
+    buys: { pottery: 4, cloth: 4 }
+    sells: { grain: 36, beans: 12, wood: 12 }
+may sell: 24
+
+town:
+  - street 32,33 to 62,33
+  - street 24,33 to 28,33
+  - street 39,38 to 57,38
+  - street 57,24 to 57,38
+  - street 39,33 to 39,41
+  - street 38,26 to 38,33
+  - street 38,26 to 40,26
+  - home 41,31 Plain 2
+  - home 43,31 Plain 2
+  - home 45,31 Plain 2
+  - home 40,34 Plain 2
+  - home 40,36 Plain 2
+  - home 45,34 Plain 2
+  - home 47,34 Plain 2
+  - home 45,36 Plain 2
+  - home 47,36 Plain 2
+  - home 49,34 Plain 2
+  - home 52,31 Plain 2
+  - home 54,31 Plain 2
+  - home 55,34 Plain 2
+  - home 55,36 Plain 2
+  - well 24,32
+  - well 42,34
+  - well 42,37
+  - well 51,34
+  - well 52,37
+  - food 38,37
+  - store 59,34
+  - granary 36,39
+  - farm 41,24
+  - quay 37,24
+
+goals:
+  - { id: road, main: true, text: Cart road to the island well, at least: { cart road: 1 } }
+  - { id: loan, main: true, text: Repay Sabina, at least: { loan paid: 1200 } }
+  - { id: season, main: true, text: Loads by boat in one season, at least: { loads by boat: 8 } }
+  - {
+      id: island,
+      main: true,
+      text: Settled homes at the island well,
+      at least: { settled homes by the well: 2 },
+    }
+  - { id: supper, main: true, text: Months of food, at least: { months of food: 4 } }
+  - { id: goods, text: Send 12 loads in one season, at least: { loads by boat: 12 } }
+  - { id: clean, text: No hungry months, never more than: { hungry months: 0 } }
+
+guide:
+  - say: The street from the gate stops opposite the island road. A low bridge can block boats. Check the warning before you pay.
+    task: Join the two streets. A Ferry needs a crew.
+    tool: street
+    until: { at least: { cart road: 1 } }
+  - say: Send 8 loads from March to October. Pisae takes grain, wool, fish, cloth or pottery. Sell what you can spare.
+    task: Sell to Pisae under Goods and trade. For grain, set Keep at home to 2.
+    until: { at least: { loads by boat: 8 } }
+  - say: "That season counts. Buy grain from Cortona when under 10 loads. We still owe Sabina {debt} coins."
+    task: Open Money. Pay Sabina up to 200 coins at a time.
+    until: { at most: { loan left: 0 } }
+  - say: Put a Food shop south of the island street. Buy grain from Cortona when under 10 loads. The shop cart needs the crossing.
+    task: Settle two House plots north of the street beside the island well.
+    tool: plot
+    until: { at least: { settled homes by the well: 2 } }
+  - say: "Months to the count, {monthsLeft}. Buy grain from Cortona when under 10 loads. A Ferry needs a crew."
+    task: Keep the road open and 4 months of food.
+    until: { date: March 20 BCE }
+
+moments:
+  - id: wheel
+    when: { date: May 23 BCE, until: May 23 BCE, at least: { loan left: 150 } }
+    from: ofella
+    says: My mother has tried the seat, and she wants a step. Sabina wants two wheels first. If you feed my yard with 3 loads I can make them, and she takes 150 coins off your loan. Or I begin with the step.
+    answers:
+      - {
+          id: wheels,
+          button: Send 3 loads,
+          does: { food: -3, loan: -150 },
+          then: Sabina marked the wheels with her thumb in red paint.,
+        }
+      - { id: step, button: Make the step first, then: Ofella drew round his mother’s shoe. }
+  - id: firstStep
+    when: { date: May 23 BCE, until: May 23 BCE, at most: { loan left: 149 } }
+    from: ofella
+    says: My mother has tried the seat. The cart wants a step. She says her new neighbours will want one too.
+  - id: season
+    when: { date: August 23 BCE }
+    says: Pisae sends no winter cart. Keep the quay clear for the last boats. Cortona can bring grain all year.
+  - id: rims
+    when: { date: November 23 BCE, chosen: wheel/wheels }
+    from: sabina
+    says: The two wheels are here. One has a little red mark. The other has a very large one. I shall have to stand further back when I mark the next pair.
+  - id: shoe
+    when: { date: November 23 BCE, chosen: wheel/step }
+    from: ofella
+    says: My mother can climb in without a hand now. She had me turn the step round so that she can get out as well.
+  - id: step
+    when: { date: November 23 BCE, not chosen: [wheel/wheels, wheel/step] }
+    from: ofella
+    says: I made the step to fit my mother’s shoe. She tried it with her winter boots. I have made it again.
+  - id: open
+    when: { at least: { cart road: 1 } }
+    says: A cart can get from the gate to the island well. Ofella walked the whole way behind an empty one, to listen to it.
+  - id: firstWinter
+    when: { date: January 22 BCE }
+    says: "Best season so far, {byBoat} loads. The boats start again in March. Store goods now. Cortona buys pottery and cloth."
+  - id: bill
+    when: { date: March 22 BCE, until: March 22 BCE, at least: { loan left: 400 } }
+    from: sabina
+    says: My sister needs 300 coins to buy the yard next door. Give me 300 today and I shall take 400 off the loan. Or keep the coins for this season. I can sell my share in the yard instead.
+    answers:
+      - {
+          id: pay,
+          button: Give her 300,
+          does: { coins: -300, loan: -400 },
+          then: The new gate between the two yards is just wide enough for a cart.,
+        }
+      - {
+          id: wait,
+          button: Keep our coins,
+          then: Sabina has put her share up for sale. The loan stays as it was.,
+        }
+  - id: neighbours
+    when: { date: March 22 BCE, until: March 22 BCE, at most: { loan left: 399 } }
+    from: ofella
+    says: My mother says that a road is only half of it. She wants somebody to wave to. She asks for two families by the island well, and a Food shop across the street.
+  - id: latch
+    when: { date: August 22 BCE, chosen: bill/pay }
+    from: sabina
+    says: My sister tried the new gate. She sent us the latch from the old one.
+  - id: share
+    when: { date: August 22 BCE, chosen: bill/wait }
+    from: sabina
+    says: The buyer wants me to stay and teach him the accounts. I have named my price.
+  - id: well
+    when: { date: August 22 BCE, not chosen: [bill/pay, bill/wait] }
+    from: ofella
+    says: "Settled homes by our well, {islandHomes} of 2. It takes four quiet months to settle. Check the water and the food at each door."
+  - id: year
+    when: { date: November 22 BCE }
+    says: "Best season, {byBoat} loads. Coins still owed, {debt}. One good season counts even if the next one is poor."
+  - id: axle
+    when: { date: January 21 BCE, until: January 21 BCE, at least: { cart road: 1 } }
+    from: ofella
+    says: I took the cart over the road you joined. The boy at the well made a mark on the axle where the bucket touched it. A hand’s breadth further out next time, he says.
+  - id: wait
+    when: { date: January 21 BCE, until: January 21 BCE, at most: { cart road: 0 } }
+    from: ofella
+    says: My cart still stands by the well. Can you draw a street across the water from the road by the gate? A ferry can take a cart if you have the hands for it.
+  - id: lastSpring
+    when: { date: June 21 BCE }
+    from: sabina
+    says: "I count by 1 March. We still need the road for the cart. Best season, {byBoat} loads of 8. Coins left to pay, {debt}."
+  - id: sail
+    when: { date: July 21 BCE, at most: { loads by boat: 7 } }
+    says: Four sailing months left, including July. Check the quay for a blocked route and the stores for goods to sell.
+  - id: last
+    when: { date: November 21 BCE }
+    from: ofella
+    says: "The sailing season is over. Check the road from the gate and the food by the well. We need 4 months of food for the town."
+
+won:
+  title: The first passenger
+  say: "Two families at the well came out to watch. Sabina has her account. Our best season carried {byBoat} loads. Ofella offered his mother the reins."
+  you:
+    - when: { chosen: wheel/wheels }
+      say: She stopped by Sabina’s yard to look at the wheels her son had made.
+    - when: { chosen: wheel/step }
+      say: She climbed down at the gate and back up again to show me the step.
+    - when: {}
+      say: Sabina had her money so early that she came to the gate to see them off.
+  thanks:
+    who: Ofella, at the gate
+    line: She has driven this road once. Already she knows a better way.
+lost:
+  title: The cart by the well
+  say: Ofella put a cover over the seat. His mother sits there in the evening, with her face towards the gate.

@@ -1,0 +1,117 @@
+// Who trades with a town in free play. Prices of the goods are in goods.ts, the merchant of the episodes in episodes/.
+import type { Good, MapDef, Partner, TradeOrder } from '../sim/types';
+import { LOAD } from './goods';
+import { PARTNER_NAMES } from './text/rules';
+
+export interface PartnerDef {
+  /** The most loads a year that he buys from the town, and that he sells to it. */
+  buys: Partial<Record<Good, number>>;
+  sells: Partial<Record<Good, number>>;
+  /** The day of the month on which his cart comes through the gate, in ticks. */
+  comes: number;
+  /** He sends a barge when there is a quay. */
+  hasBarge: boolean;
+  /** No road leads from him to this town: without a quay, and in winter, he does not come at all. */
+  onlyBoat?: true;
+}
+/** On a map that names nobody else. */
+const PARTNERS: Partner[] = ['pisae', 'cortona'];
+/** The partners of a map, in the order of the trade page. */
+export const partnersOf = ({ partners = PARTNERS }: Pick<MapDef, 'partners'>) => partners;
+export const PARTNER_DEFS: Record<Partner, PartnerDef> = {
+  pisae: {
+    buys: { pottery: 4, cloth: 3, wool: 6, wine: 2 },
+    sells: { grain: 36, fish: 12 },
+    comes: 3,
+    hasBarge: true,
+  },
+  cortona: {
+    buys: { pottery: 4, cloth: 3, pork: 6, fish: 12, grain: 12, oil: 2 },
+    sells: { beans: 12, wood: 12 },
+    comes: 423,
+    hasBarge: false,
+  },
+  // For a town on the lake below the Alps. The plain has wheat and pigs, the mountain valleys have wood and beans, and
+  // never enough bread.
+  mediolanum: {
+    buys: { pottery: 5, cloth: 3, wool: 6, fish: 12, oil: 2 },
+    sells: { grain: 36, pork: 12 },
+    comes: 3,
+    hasBarge: false,
+  },
+  clavenna: {
+    buys: { pottery: 3, cloth: 3, pork: 6, grain: 12, wine: 2 },
+    sells: { beans: 12, wood: 12 },
+    comes: 423,
+    hasBarge: true,
+  },
+};
+/** A farmhouse with three crops can have more beans than its town eats. Then one partner of each map buys some of them, and
+ * not the one who sells beans. An older town, a scenario and the story keep the partners that they know. */
+const BEANS = { buyers: ['pisae', 'mediolanum'] as Partner[], loads: 6 };
+export const FIELD_PARTNERS = Object.fromEntries(
+  (Object.entries(PARTNER_DEFS) as [Partner, PartnerDef][]).map(([partner, def]) => [
+    partner,
+    BEANS.buyers.includes(partner) ? { ...def, buys: { ...def.buys, beans: BEANS.loads } } : def,
+  ]),
+) as Record<Partner, PartnerDef>;
+
+/** Where the brewer stays, Clavenna takes his beer on over the pass. */
+export const BEER_PARTNERS: Record<Partner, PartnerDef> = {
+  ...FIELD_PARTNERS,
+  clavenna: { ...FIELD_PARTNERS.clavenna, buys: { ...FIELD_PARTNERS.clavenna.buys, beer: 2 } },
+};
+
+/** Who sells grain on this map. */
+export const grainSellerOf = (map: Pick<MapDef, 'partners'>) =>
+  partnersOf(map).find((one) => PARTNER_DEFS[one].sells.grain) ?? partnersOf(map)[0];
+/** Puts the partners of a map into a line: {first}, {second}, {grain} for who sells grain, {barge} for who has one. */
+export function withPartners(map: Pick<MapDef, 'partners'>, line: string): string {
+  const partners = partnersOf(map);
+  const who: Record<string, Partner | undefined> = {
+    first: partners[0],
+    second: partners[1],
+    grain: grainSellerOf(map),
+    barge: partners.find((one) => PARTNER_DEFS[one].hasBarge),
+  };
+  return line.replace(
+    /\{(first|second|grain|barge)\}/g,
+    (_, name) => PARTNER_NAMES[who[name] ?? partners[0]],
+  );
+}
+/** Loads a year that the town may sell to all partners together. A larger town draws more merchants. */
+export const EXPORT_STEPS = [
+  { people: 0, loads: 6 },
+  { people: 350, loads: 12 },
+  { people: 600, loads: 18 },
+  { people: 900, loads: 24 },
+];
+
+/** Units that come and that go with one visit. */
+export const OX_CART = 2 * LOAD;
+export const BARGE = 4 * LOAD;
+/** The barge takes the place of the ox cart in these months. */
+export const BARGE_MONTHS = [3, 10];
+
+/** Food for so many months of all homes stays in the town, whatever the orders say. */
+export const FOOD_KEPT_MONTHS = 3;
+
+/** Before the player says anything. */
+export const NO_TRADE: TradeOrder = { kind: 'none', loads: 0 };
+/** The most loads that the player can write in an order. */
+export const MOST_IN_ORDER = 60;
+
+/** Who buys stone: on each map one of its partners. One block fills his whole cart, and a small town gets four visits. */
+export const STONE_TRADE = {
+  partners: ['cortona', 'mediolanum'] as Partner[],
+  people: 600,
+  small: 4,
+  loads: 8,
+};
+export const exportRoom = (good: Good, free: number) =>
+  good === 'stone' ? (free === OX_CART ? LOAD : 0) : free;
+export const exportSpace = (good: Good, units: number) => (good === 'stone' ? OX_CART : units);
+
+/** Wine, oil and beer go in places of their own on the barge and the cart, two loads each for a partner. They do not count for the
+ * loads that a town of this size may sell: else a town that sells all its pottery could never sell a jar. */
+export const JARS: Good[] = ['wine', 'oil', 'beer'];

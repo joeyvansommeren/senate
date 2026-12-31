@@ -1,0 +1,198 @@
+# The people, their service in Gaul and the supper are invented. See docs/plan/the-empty-chair.md.
+id: the-empty-chair
+name: The empty chair
+line: The baker and the brewer want the same field.
+minutes: 9 to 18
+map: comum
+features: [beer]
+starts: March 25 BCE
+ends: May 23 BCE
+coins: 250
+stock: { grain: 4, pottery: 6, wood: 5 }
+partners:
+  mediolanum:
+    sells: { grain: 5, pork: 12 }
+fire: no
+counts: on the last day
+early count: 3
+
+cards:
+  - You have the keys to the granary at Comum. The men who served together in Gaul are home in one street. For one evening they want beer and a place to sing.
+  - Keep 10 families on the old side of the gate road. Keep bread in 4 homes and food for 4 months. Give 4 settled homes beer within 3 street steps of a Wooden bench.
+  - The wine sellers will pay for a street apart. Open the Farmhouse by the lake. In March sow 18 tiles of Barley for a new street or 12 for the old one. Leave the rest for Millet.
+
+people:
+  crispus: { name: Crispus, who: mends chairs, face: ofella }
+  rufina: { name: Rufina, who: sells wine, face: neria }
+
+town:
+  - street 101,72 to 124,72
+  - street 101,67 to 119,67
+  - street 119,67 to 119,72
+  - street 101,67 to 101,78
+  - conduit stage 2
+  - home 103,65 Decent 2
+  - home 105,65 Decent 2
+  - home 108,65 Decent 2
+  - home 110,65 Decent 2
+  - home 114,65 Plain 2
+  - home 116,65 Plain 2
+  - home 102,68 Decent 2
+  - home 108,68 Decent 2
+  - home 111,68 Plain 2
+  - home 115,68 Plain 2
+  - well 104,68
+  - fountain 105,68
+  - shrine 106,68
+  - well 114,68
+  - food 101,66
+  - goods 119,66
+  - bakery 102,70
+  - store 115,73
+  - granary 98,73
+  - farmhouse 98,76
+
+goals:
+  - { id: supper, main: true, text: Homes with beer by a bench, at least: { beer tables: 4 } }
+  - { id: neighbours, main: true, text: Families on the old side, at least: { old homes: 10 } }
+  - { id: loaves, main: true, text: Homes eating bread, at least: { bread homes: 4 } }
+  - { id: food, main: true, text: Months of food, at least: { months of food: 4 } }
+  - { id: full, text: Six homes at supper, at least: { beer tables: 6 } }
+  - { id: meals, text: Nobody misses a meal, never more than: { hungry months: 0 } }
+
+guide:
+  - say: "Families on the old side of the gate road, {oldHomes} of 10. The baker wants his customers to stay."
+    task: Check the House plots there for water and food.
+    until: { at least: { old homes: 10 } }
+  - say: "Farm side only for supper. Run a Street from the farm and give it a Well. House plots there, {supperPlots} of 4."
+    task: Make room for 4 House plots beside that Street.
+    tool: plot
+    until: { at least: { supper plots: 4 } }
+  - say: A Food shop brings beer on its round. Open the shop to check which doors it reaches.
+    task: Give 4 supper plots a Food shop round.
+    tool: food
+    until: { at least: { served plots: 4 } }
+  - say: The brewer needs water, wood and a load of barley. He can start a kettle from October to March.
+    task: Put a Brewhouse near a Well or by the lake.
+    tool: brewhouse
+    until: { at least: { brewhouses: 1 } }
+  - say: "Open a home to check its place. One bench can serve several doors within 3 street steps."
+    task: Put a Wooden bench within reach of 4 doors.
+    tool: bench
+    until: { at least: { bench plots: 4 } }
+  - say: "Four doors are close enough. Allow 4 steady months at Plain or better to settle. Ready for beer, {benchHomes} of 4."
+    task: Check water and the Food shop round at each door.
+    until: { at least: { bench homes: 4 } }
+  - say: "Homes eating bread, {breadHomes} of 4. I look for bread in 2 of the last 3 meals."
+    task: Check the Bakery, grain and Food shop rounds.
+    until: { at least: { bread homes: 4 } }
+  - say: "Months of food, {foodMonths} of 4. Check what the carts can still bring this year."
+    task: Open Goods and trade. Check Grain and Beans.
+    until: { at least: { months of food: 4 } }
+  - say: "Beer at {beerTables} doors. The Food shop brings it to Plain and Decent homes without wine. Brewing runs from October to March."
+    task: Check the Brewhouse and the Food shop round by each bench.
+    until: { at least: { beer tables: 4 } }
+  - say: "The last count is on {lastDay}. I look at all 4 main goals together."
+    task: Keep the families fed and the benches supplied.
+    until: { date: May 23 BCE }
+
+moments:
+  - id: street
+    when: { date: May 25 BCE }
+    from: rufina
+    says: >-
+      My brother Crispus says beer belongs in our street. The other wine sellers ask which street.
+      They offer 400 coins for quiet. Take it and only homes on the farm side of the gate road count for supper.
+      Otherwise we shall hear every verse.
+    answers:
+      - id: edge
+        button: Take 400 for quiet
+        does: { coins: 400 }
+        then: I drew a new street beside the farm on my board. Crispus measured it in benches.
+      - id: old
+        button: Keep the old doors
+        then: Rufina shut both shutters. She opened one to ask how many verses.
+  - id: south
+    when: { after: street + 2 months, chosen: street/edge }
+    says: Only the farm side counts for supper. Check the Food shop round. Keep coins for beans from Clavenna next spring.
+  - id: verses
+    when: { after: street + 2 months, chosen: street/old }
+    says: I told the wine sellers there were two verses. I had forgotten that each man has his own second verse.
+  - id: wool
+    when: { date: September 25 BCE }
+    from: crispus
+    says: >-
+      In Gaul the woman who brewed for us put wool under the feet of each bench. She slept upstairs.
+      The weavers here will cut the strips for 2 loads of food today, or 90 coins in January.
+    answers:
+      - id: feed
+        button: Send 2 loads
+        does: { food: -2 }
+        then: I took the baskets round. The weavers kept one for the wool.
+      - id: later
+        button: Pay 90 in January
+        then: I wrote the bill on the back of the song. Crispus knows that side by heart.
+  - id: basket
+    when: { after: wool + 2 months, chosen: wool/feed }
+    says: The basket came back full of strips. One has been cut to fit a chair.
+  - id: bill
+    when: { date: January 24 BCE, chosen: wool/later }
+    does: { coins: -90 }
+    says: We paid the weavers 90 coins. They sent a strip for the chair as well.
+  - id: chalk
+    when: { at least: { beer tables: 4 } }
+    says: "Rufina borrowed my chalk to mark the doors where she heard singing. She came back with {beerTables} marks. Below them she wrote, ‘One more place, please.’"
+  - id: chair
+    when: { date: January 24 BCE }
+    from: crispus
+    says: >-
+      In Gaul even the brewer sat down. My sister always stands behind her counter.
+      A neighbour will mind the shop and bring 2 loads of grain for 40 coins.
+      Shall I pay him or invite her last customer too?
+    answers:
+      - id: mind
+        button: Pay the neighbour 40
+        does: { coins: -40, food: 2 }
+        then: Rufina gave him the key. Then she showed him how to listen to a jar.
+      - id: guest
+        button: Invite the last customer
+        then: Crispus wrote the invitation. He left a space for the name.
+  - id: key
+    when: { after: chair + 1 month, chosen: chair/mind }
+    says: The neighbour can tell a full jar by ear now. Rufina still goes round to check.
+  - id: name
+    when: { after: chair + 1 month, chosen: chair/guest }
+    says: The last customer usually comes for a cup after the council sits. He wants to know if he should bring his own.
+  - id: spring
+    when: { date: May 24 BCE }
+    from: rufina
+    says: >-
+      I took my chair out this morning. It rocks a little. Crispus says it is the street.
+      Check the barley before June. The kettle needs a whole load, and the shop can take some for porridge.
+  - id: autumn
+    when: { date: October 24 BCE }
+    from: crispus
+    says: >-
+      The cold months are here. A kettle takes a month and a half, a little wood and a load of barley.
+      The council asked which end of the bench was the head of the table.
+  - id: last
+    when: { date: February 23 BCE }
+    from: rufina
+    says: >-
+      Three months left. I count {beerTables} homes with beer by the benches and {breadHomes} eating bread.
+      We need 4 of each, food for 4 months and 10 families on the old side. My brother has taken my chair apart again.
+
+won:
+  title: The empty chair
+  say: Rufina sat down. We heard one long scrape. Crispus felt under her chair. He had put wool on three feet.
+  you:
+    - when: { chosen: street/edge }
+      say: You kept the singing down by the fields. From the old street we heard the wine sellers coming to join in.
+    - when: {}
+      say: You turned down the 400 coins. The woman upstairs sang the second verse before the men had finished the first.
+  thanks:
+    who: Crispus, beside his sister
+    line: She held out her cup. All these years I thought she liked to pour.
+lost:
+  title: The chair goes back
+  say: "At supper, {beerTables}. Eating bread, {breadHomes}. Old neighbours, {oldHomes}. Months of food, {foodMonths}. Rufina took her chair back to the shop."

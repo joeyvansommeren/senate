@@ -1,0 +1,252 @@
+# The invitations belong to Paulla. Only a family for which a plot is free can move in.
+id: long-table
+name: The long table
+line: Eight families want to winter ashore. How many places shall I set?
+minutes: 34 to 45
+map: river-mouth
+starts: March 24 BCE
+ends: March 20 BCE
+coins: 2050
+stock: { grain: 11, clay: 3, wood: 3 }
+fire: no
+
+cards:
+  - You look after the houses by the river mouth. Paulla cooks for the boats. She can tell which boat has come in by how much vinegar to put out.
+  - Eight families want to spend winter on land. In May she will ask how many to invite. They need a place to live. A third hungry month ends the dinners.
+  - On 1 March 20 BCE we need 400 people and 8 Decent homes or better. Add house plots to the Food shop’s round or start another street inland. Leave room for water.
+
+people:
+  paulla: { name: Paulla, who: cooks for the boats, face: baker }
+
+town:
+  - street 38,36 to 37,36
+  - street 37,36 to 37,38
+  - street 35,38 to 37,38
+  - street 35,38 to 35,43
+  - street 35,43 to 38,43
+  - street 38,43 to 38,47
+  - street 37,47 to 38,47
+  - street 37,47 to 37,48
+  - street 36,48 to 37,48
+  - street 36,48 to 36,51
+  - street 28,51 to 36,51
+  - street 28,50 to 28,51
+  - street 26,50 to 28,50
+  - street 26,49 to 26,50
+  - street 25,49 to 26,49
+  - street 25,46 to 25,49
+  - street 39,33 to 62,33
+  - street 39,38 to 57,38
+  - street 57,24 to 57,38
+  - street 39,33 to 39,41
+  - street 38,26 to 38,33
+  - street 38,26 to 40,26
+  - home 41,31 Plain 2
+  - home 43,31 Plain 2
+  - home 45,31 Plain 2
+  - home 40,34 Plain 2
+  - home 40,36 Plain 2
+  - home 45,34 Plain 2
+  - home 47,34 Plain 2
+  - home 45,36 Plain 2
+  - home 47,36 Plain 1
+  - home 49,34 Plain 1
+  - home 52,31 Plain 2
+  - home 54,31 Plain 2
+  - home 55,34 Plain 1
+  - home 55,36 Plain 1
+  - well 42,34
+  - well 42,37
+  - well 51,34
+  - well 52,37
+  - food 38,37
+  - store 59,34
+  - granary 36,39
+  - farm 41,24
+  - landing 23,45
+
+goals:
+  - { id: guests, main: true, text: People in town, at least: { people: 400 } }
+  - { id: doors, main: true, text: Decent homes or better, at least: { Decent homes: 8 } }
+  - { id: supper, main: true, text: No more than 2 hungry months, never more than: { hungry months: 2 } }
+  - { id: all, text: Invite all eight families, chosen: places/eight }
+  - { id: room, text: Reach 500 people, at least: { people: 500 } }
+
+guide:
+  - say: I have a list of the boat families. Nobody thought to leave a space for the names of their streets.
+    task: Place 4 House plots near a well and a Food shop’s round.
+    tool: plot
+    until: { date: September 24 BCE }
+  - say: A Decent home needs a fountain, a shrine, pottery and bread. The Old conduit needs wood and clay before the water will run.
+    task: Check the Forester and Clay pit. Mend the conduit. Open Missing.
+    until: { at least: { Decent homes: 8 } }
+  - say: "There are {people} of us. Paulla can feed more if we give her a little warning."
+    task: Buy grain from Pisae. Let homes grow or add House plots.
+    until: { at least: { people: 400 } }
+  - say: "I count {people} people and {decentHomes} Decent homes or better. The last dinner is on 1 March 20 BCE."
+    task: Check Missing. Keep the Food shops’ rounds going until March.
+    until: { date: March 20 BCE }
+
+moments:
+  - id: places
+    when: { date: May 24 BCE }
+    from: paulla
+    says: How many families shall I invite for September? Each needs an empty plot and supper. Eight places cost 160 coins in boards. Four cost 80. For nothing I can carry supper down to the boats. Then nobody comes ashore with me.
+    answers:
+      - {
+          id: eight,
+          button: Invite all eight,
+          does: { coins: -160 },
+          then: Paulla put a bowl at each end of the boards. She had to go outside to check the second one.,
+        }
+      - {
+          id: four,
+          button: Invite four,
+          does: { coins: -80 },
+          then: Paulla wrote four names on each side of the list. She took it down to the boats herself.,
+        }
+      - {
+          id: none,
+          button: Take supper to the boats,
+          then: Paulla tried lifting the pan with one hand. She asked me what I did after dark.,
+        }
+  - id: flour
+    when: { date: July 24 BCE }
+    says: The boats stop fishing in winter. To buy grain, open Grain under Goods and trade and choose Buy from Pisae.
+  - id: eightCome
+    when: { date: September 24 BCE, chosen: places/eight }
+    from: paulla
+    says: All eight families are at the gate. They can wait for empty plots on a street from there. I counted the children twice. One had changed his tunic.
+    does: { families: 8 }
+  - id: fourCome
+    when: { date: September 24 BCE, chosen: places/four }
+    from: paulla
+    says: Four families are at the gate. Give them empty plots on a street from there. The others have sent a jar of vinegar. They know what the four are like.
+    does: { families: 4 }
+  - id: noneCome
+    when: { date: September 24 BCE, chosen: places/none }
+    from: paulla
+    says: I took supper down to the boats. We have kept the boards and the coins. If you want more neighbours now, put out plots for the families who come by road.
+  - id: eightElbows
+    when: { date: January 23 BCE, chosen: places/eight }
+    from: paulla
+    says: I allowed two elbows to a place. The table goes right through the kitchen door. Would you put the next houses on this street or give them a food shop of their own?
+  - id: fourElbows
+    when: { date: January 23 BCE, chosen: places/four }
+    from: paulla
+    says: I measured the table in elbows. Four families fit if the two at this end eat first. Check the Food shop’s round before you give us any more doors.
+  - id: noElbows
+    when: { date: January 23 BCE, chosen: places/none }
+    from: paulla
+    says: I measured the way to the boats in changes of hand. Seven, with a full pan. The next food shop wants to be close to the houses.
+  - id: oven
+    when: { date: March 23 BCE }
+    says: "A Decent home needs bread twice in its last 3 meals. Check the Bakery for grain and a street to the granary."
+  - id: cups
+    when: { date: June 23 BCE }
+    from: paulla
+    says: A potter will pay 110 coins to put his name on all my cups. I had meant to put a different fish on each one. The little ones know their fish. They have never met the potter.
+    answers:
+      - { id: name, button: Take the potter’s coins, does: { coins: 110 } }
+      - { id: fish, button: Keep the fish }
+  - id: names
+    when: { date: September 23 BCE, chosen: cups/name }
+    says: The children now call every fish by the potter’s name. Before you sell pottery, check what the Pottery shop has for the homes.
+  - id: fish
+    when: { date: September 23 BCE, chosen: cups/fish }
+    says: A girl came back with a drawing. Her fish had one fin too many. Before you sell fish, check how long our food will last.
+  - id: bothHands
+    when:
+      {
+        date: November 23 BCE,
+        until: November 23 BCE,
+        at most: { Decent homes: 7 },
+        at least: { settled homes: 8 },
+      }
+    from: paulla
+    says: >-
+      Yesterday I reached the last door with the pan in one hand and a loaf under my arm.
+      Today I had both hands on the pan.
+      Could you look at the last three meals in a house that is still Plain?
+      Count how often the bread came.
+
+  - id: water
+    when: { date: December 23 BCE }
+    says: "Decent homes or better, {decentHomes}. Check a fountain before you add plots. A full fountain has no water for another floor."
+  - id: spring
+    when: { date: March 22 BCE }
+    says: The fishermen are out again. Will you keep the catch for this street or sell some to Cortona? The order is under Goods and trade.
+  - id: shade
+    when: { date: June 22 BCE }
+    from: paulla
+    says: For 75 coins I can have an awning over the table. Or I can take dinner in under my roof, in two sittings. The second lot will get cold beans.
+    answers:
+      - { id: cover, button: Pay for the awning, does: { coins: -75 } }
+      - { id: inside, button: Keep the coins. Eat inside }
+  - id: cloth
+    when: { date: September 22 BCE, chosen: shade/cover }
+    says: Paulla has taken down the awning. It bears an exact map of the mulberry tree. Before winter, choose how much grain to buy from Pisae.
+  - id: sittings
+    when: { date: September 22 BCE, chosen: shade/inside }
+    says: The second sitting came early and helped shell the beans. Check the granary before winter. Will the boats have to pay for grain?
+  - id: crossing
+    when: { date: December 22 BCE }
+    says: "A girl showed me the door that gets the last loaf. Check Rounds before you extend her street."
+  - id: elbow
+    when:
+      { date: January 21 BCE, until: January 21 BCE, after: shade + 7 months, at least: { Decent homes: 8 } }
+    from: paulla
+    says: >-
+      We have {decentHomes} good doors and every one has offered me a place at supper.
+      I should like to sit down with the last family for once.
+      Will you lend me the sign writer to carry the pan, or shall I put it in the middle and let them serve themselves?
+    answers:
+      - id: carry
+        button: Lend a hand
+        then: I washed the paint off my hands. Paulla looked at them and sent me back.
+      - id: middle
+        button: Pass the pan
+        then: I marked the middle for her. I had to move three elbows to do it.
+  - id: helper
+    when: { after: elbow + 3 months, chosen: elbow/carry }
+    says: I know the way to the last place now. Paulla sat there long enough for me to bring her seconds.
+  - id: pass
+    when: { after: elbow + 3 months, chosen: elbow/middle }
+    says: The pan came back to Paulla with one helping in it. Someone had put a lid on it to keep it warm.
+
+  - id: year
+    when: { date: March 21 BCE }
+    says: "One year to the count. We have {people} people. A Decent home can take a third floor. Or give the next family a plot."
+  - id: stool
+    when: { date: June 21 BCE }
+    from: paulla
+    says: A carpenter offers 50 coins for the short bench. I promised the children they could sit with us this year. If I sell it, they can have my seat and I shall stand.
+    answers:
+      - { id: sell, button: Sell the bench, does: { coins: 50 } }
+      - { id: keep, button: Leave Paulla her seat }
+  - id: standing
+    when: { date: September 21 BCE, chosen: stool/sell }
+    says: A boy carried a stool in from home. Paulla ate sitting down. Look at Food before you sell the last of the summer catch.
+  - id: sitting
+    when: { date: September 21 BCE, chosen: stool/keep }
+    says: They put the short bench next to Paulla. She knows a great deal about frogs now. Open Missing before you spend the winter coins.
+  - id: count
+    when: { date: December 21 BCE }
+    says: "Three months left. We need 400 people and 8 Decent homes or better. I count {people} and {decentHomes}. Check bread and pottery at the doors."
+
+won:
+  title: The far end
+  say: Paulla asked me to paint a mark on the wall for the length of the table. I asked how long.
+  you:
+    - when: { chosen: places/eight }
+      say: She showed me the kitchen door. There is a little hollow in the wood where the boards have rubbed.
+    - when: { chosen: places/four }
+      say: The four families who got the first invitations sent four of their own.
+    - when: {}
+      say: The boat families came up for supper. Each brought a pan. Paulla put her feet up.
+  thanks:
+    who: Paulla, from her seat
+    line: Long enough for the far end to be telling a different story.
+lost:
+  title: The table comes apart
+  say: "People, {people}. Decent homes or better, {decentHomes}. Hungry months, {hungryMonths}. Paulla set a place for me on the step. We ate from the pan."

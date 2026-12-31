@@ -1,0 +1,253 @@
+# The Creditor: a town that works, a loan, and a best street that pays its taxes to somebody else.
+# How to write a file like this one: docs/guide/write-a-story.md
+id: creditor
+name: The Creditor
+line: Your best street pays its taxes to somebody else.
+minutes: 55 to 75
+map: arretium-open
+starts: March 27 BCE
+ends: March 21 BCE
+coins: 1600
+stock: { grain: 14, pottery: 2, clay: 2, wood: 3 }
+# The first roof would smoke in the summer of the two ships, just when Cominius wants 500 coins.
+fire: no
+
+cards:
+  - The last owner left in the night. Nearly four hundred people stayed. When the council asked who would take his place, you were looking out of the window.
+  - Cominius lent the town 3,500 coins without interest. Six homes pay their taxes to him. Repay 1,500 to get the street back. Or buy it for 1,000. That leaves the loan as it was.
+  - Sell pottery. Pay 500 coins at a time, or the rest if you owe less. Finish before 1 March 21 BCE. I paint what we still owe on his door. I would like to paint a nought.
+
+people:
+  cominius: { name: Cominius, who: lends money, face: lender }
+  nike: { name: Nike, who: paints the bowls, face: potter }
+  cluvii: { name: The Cluvius brothers, who: buy debts, face: brothers }
+
+loan:
+  from: cominius
+  coins: 3500
+  part: 500
+  street: 13,21 to 30,23
+  street costs: 1000
+  street back at: 1500
+
+town:
+  - street 3,24 to 31,24
+  - street 13,29 to 31,29
+  - street 13,24 to 13,29
+  - street 31,24 to 31,35
+  - street 5,19 to 5,24
+  - street 12,15 to 12,24
+  - street 12,15 to 14,15
+  - street 14,14 to 14,15
+  - street 14,14 to 19,14
+  - street 19,13 to 19,14
+  - street 19,13 to 20,13
+  - street 20,12 to 20,13
+  - street 20,12 to 35,12
+  - street 30,35 to 30,45
+  - conduit stage 2
+  # The sunny side: these pay Cominius
+  - home 15,22 Decent 3
+  - home 17,22 Decent 3
+  - home 19,22 Decent 3
+  - home 26,22 Decent 3
+  - home 28,22 Decent 3
+  - home 30,22 Decent 3
+  # The other side
+  - home 19,25 Decent 3
+  - home 21,25 Decent 3
+  - home 23,25 Decent 3
+  - home 29,25 Decent 3
+  # Behind it
+  - home 19,27 Plain 2
+  - home 21,27 Plain 2
+  - home 23,27 Plain 2
+  - home 29,27 Plain 2
+  - home 28,30 Plain 1
+  - well 16,25
+  - fountain 17,25
+  - shrine 18,25
+  - well 26,25
+  - fountain 27,25
+  - shrine 28,25
+  - well 26,28
+  - food 32,30
+  - goods 12,25
+  - store 9,25
+  - granary 28,32
+  - farm 27,45
+  - bakery 32,34
+  - claypit 6,18
+  - forester 12,13
+  - kiln 2,25
+
+goals:
+  - { id: loan, main: true, text: Pay back the loan, at least: { loan paid: 3500 } }
+  - { id: names, text: Two names off the list, chosen: list/strike }
+  - { id: bread, text: At most one hungry month, never more than: { hungry months: 1 } }
+
+guide:
+  - say: The first thing I painted here was a number. Cominius came to check the last two noughts.
+    task: "Sell pottery. Under Money, buy the street or repay 1,500 in all."
+    until: { at most: { street is his: 0 } }
+  - say: The sunny side is ours again. Somebody asked if the tax is any less now. I had to say no.
+    task: Sell pottery. Pay 500 coins at a time under Money.
+    until: { at least: { loan paid: 2000 } }
+  - say: "I have {debt} on the door. I keep a little white paint for the last figure."
+    task: "Pay the rest before {lastDay}."
+    until: { at least: { loan paid: 3500 } }
+
+moments:
+  - id: list
+    when: { date: June 27 BCE }
+    from: nike
+    says: I paint the bowls, and Hilarus digs the clay. Cominius has a list of what he takes if you do not pay. The mule is on it, and the second cart. We come after the cart. He forgot that I can read.
+    again after: 12 months
+    answers:
+      - id: strike
+        button: Pay for both names
+        does: { coins: -400 }
+        then: Hilarus and Nike are off the list, and they are free. The next morning they came to work. They looked at the gate first, for quite some time.
+      - id: wait
+        button: Not this year
+        then: Nike said that she understood. She painted forty bowls that day and broke none. I would have slept better if she had.
+
+  - id: door
+    when: { date: February 26 BCE }
+    from: cominius
+    says: I remember the street before the paving and the fountain. I was born behind the fourth door, when it was a shed with a goat. You will understand that I am in no hurry to be paid.
+
+  - id: empty
+    when: { at most: { homes in his street: 2 }, at least: { street is his: 1 } }
+    from: cominius
+    says: "My street is very quiet. Doors with people behind them, {streetHomes}. I still own the shade. My father would have laughed. I am not my father. I want the balance by {lastDay}."
+    does: { ends: March 22 BCE }
+
+  - id: smallPayment
+    when:
+      { date: November 26 BCE, until: November 26 BCE, at least: { loan left: 1000, homes in his street: 4 } }
+    from: cominius
+    says: >-
+      The rain comes in over the door I was born behind. The man who can mend it asks 250 coins.
+      If you pay me 250 today I shall take 300 off your loan.
+      Otherwise I shall find the coins elsewhere. He has his ladder up already.
+    answers:
+      - id: pay
+        button: Pay 250 coins
+        does: { coins: -250, loan: -300 }
+        then: I took 300 off the wall. We owe {debt} coins.
+      - id: wait
+        button: Keep our coins
+        then: I left the sum alone. We owe {debt} coins.
+  - id: ladderPaid
+    when: { after: smallPayment + 3 months, chosen: smallPayment/pay }
+    says: Cominius sent a receipt for 300. Underneath he wrote 250 in smaller letters. I have kept both sums.
+  - id: ladderKept
+    when: { after: smallPayment + 3 months, chosen: smallPayment/wait }
+    says: The man took his ladder away. Cominius went up first to try the tiles with a jug of water.
+
+  - id: half
+    when: { at least: { loan paid: 1500 } }
+    says: At least 1,500 coins off the loan. The sunny side is ours. Cominius watched me paint the balance. He asked me to go slowly.
+
+  - id: painters
+    when:
+      {
+        date: July 25 BCE,
+        until: July 25 BCE,
+        after: list + 4 months,
+        chosen: list/strike,
+        at least: { loan left: 1 },
+      }
+    from: nike
+    says: >-
+      The buyer sent a list this morning. First the number of bowls. Then the price. Then a space for the painter.
+      I have written my name there. Will you ask the sign writer for a little room on the wall?
+      I want to put up my own prices.
+    answers:
+      - id: gate
+        button: Beside the gate
+        then: I moved the sum we owe a hand to the left. Nike brought her own brush.
+      - id: yard
+        button: By the potters
+        then: I washed a little wall by the yard. Nike measured it with the handle of her brush.
+  - id: priceGate
+    when: { after: painters + 3 months, chosen: painters/gate }
+    says: A buyer copied the whole wall. I had to tell him which sum was ours.
+  - id: priceYard
+    when: { after: painters + 3 months, chosen: painters/yard }
+    says: Nike has painted a bowl beside each price. I saw a potter measure one against the wall.
+
+  - id: doorstep
+    when:
+      {
+        date: March 24 BCE,
+        until: March 24 BCE,
+        at most: { street is his: 0 },
+        at least: { loan left: 1, homes in his street: 4 },
+      }
+    from: cominius
+    says: >-
+      I walked along your street yesterday. I nearly wrote mine.
+      They let me sit by the fourth door where my father did his sums.
+      You owe me {debt} coins. I owed them a story for the use of the seat.
+      They wanted the one about the goat.
+
+  - id: late
+    when: { date: July 24 BCE, at least: { loan left: 1 } }
+    says: Two ships of Cominius are late. He says that ships are always late. He said it three times.
+
+  - id: offer
+    when: { date: November 24 BCE, at least: { loan left: 1000 } }
+    from: cominius
+    says: Both ships are gone, with other people's grain in them. I need coins before January, and you are the only one who owes me any. Give me 500 now, and I strike 1,000 from the loan. I would not take it, in your place. I would let me wait.
+    answers:
+      - id: pay
+        button: Give him 500
+        does: { coins: -500, loan: -1000 }
+        then: He did not count it. He put the coins in a bag and walked back through the rain. He sold the mule in October.
+      - id: wait
+        button: Let him wait
+        then: He nodded. He has said no to many people in just that way.
+
+  - id: sold
+    when: { after: offer + 4 months, chosen: offer/wait, at least: { loan left: 1 } }
+    from: cluvii
+    says: We have bought your debt from Cominius. There are three of us, and none of us was born in your street. The last day is {lastDay}. We hope that this is no trouble. It is no trouble for us.
+    does: { ends: September 22 BCE, lender: cluvii }
+
+  - id: knock
+    when: { after: offer + 4 months, chosen: offer/pay }
+    from: cominius
+    says: I have sold the house in Pisae. My creditors were polite, but they brought a cart. Is there a plot free in your town? I ask for nothing special. Behind the fourth door, perhaps, if anybody ever leaves it.
+    answers:
+      - id: welcome
+        button: Give him a plot
+        does: { families: 1 }
+        then: Cominius reached the gate with one chest and a chair. He asked about the tax. He counted it twice, then counted it for his neighbour.
+      - id: refuse
+        button: Not in this town
+        then: He thanked me for bringing the answer. On his way out he walked through the whole street, on the left side, and then back on the right side.
+
+  - id: soon
+    when: { date: March 22 BCE, at least: { loan left: 1 } }
+    says: "We still owe {debt} coins. Months left, {monthsLeft}. I have mixed the white."
+
+won:
+  title: The door is ours
+  say: I painted the nought. It is the best nought that I ever made, and people came to look at it. Nobody asked what it cost.
+  you:
+    - when: { chosen: knock/welcome }
+      say: You offered a plot to the man who owned your best street. He asked if the carts still went past the fourth door.
+    - when: { chosen: offer/wait }
+      say: You made Cominius wait, and you cleared the loan. I doubt I could have done either.
+    - when: { chosen: list/strike }
+      say: Nike and Hilarus are free. Nike read the whole list again, right to the end.
+    - when: {}
+      say: You paid for a town that nobody wanted. They want it now.
+  thanks:
+    who: Gavia, behind the fourth door
+    line: For years we paid him. Now we pay you. The roof is the same, but you may come in.
+lost:
+  title: The door is his
+  say: "On the last day you still owed {debt} coins. A man came with a key. I knew which door before he crossed the street."

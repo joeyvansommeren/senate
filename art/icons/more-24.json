@@ -1,0 +1,106 @@
+{
+ "rockField": [
+  0,
+  0
+ ],
+ "greatBlock": [
+  24,
+  0
+ ],
+ "wedge": [
+  48,
+  0
+ ],
+ "oxCart": [
+  72,
+  0
+ ],
+ "crane": [
+  96,
+  0
+ ],
+ "ladder": [
+  120,
+  0
+ ],
+ "crackedWall": [
+  144,
+  0
+ ],
+ "vine": [
+  0,
+  24
+ ],
+ "oliveTree": [
+  24,
+  24
+ ],
+ "winePress": [
+  48,
+  24
+ ],
+ "olivePress": [
+  72,
+  24
+ ],
+ "coinBlank": [
+  96,
+  24
+ ],
+ "die": [
+  120,
+  24
+ ],
+ "mint": [
+  144,
+  24
+ ],
+ "snakeSkin": [
+  0,
+  48
+ ],
+ "lamp": [
+  24,
+  48
+ ],
+ "wolf": [
+  48,
+  48
+ ],
+ "beerBarrel": [
+  72,
+  48
+ ],
+ "kettle": [
+  96,
+  48
+ ],
+ "goldPan": [
+  120,
+  48
+ ],
+ "letterClosed": [
+  0,
+  72
+ ],
+ "letterOpen": [
+  24,
+  72
+ ],
+ "letterWon": [
+  48,
+  72
+ ],
+ "stake": [
+  72,
+  72
+ ],
+ "gateBoard": [
+  96,
+  72
+ ],
+ "townHouse": [
+  120,
+  72
+ ]
+}

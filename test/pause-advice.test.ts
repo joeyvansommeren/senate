@@ -1,0 +1,44 @@
+import { expect, test } from 'bun:test';
+import { LOAD } from '../src/data/goods';
+import { WAGE } from '../src/data/rules';
+import { tileAt } from '../src/sim/ground';
+import { pauseAdvice } from '../src/sim/pauseAdvice';
+import { jobsOf } from '../src/sim/staff';
+import { familyOf, put, settlers, valley } from './small-valley';
+
+test('a pause names paid work with spare stock, never an unpaid or promised batch', () => {
+  const t = valley('freePlay');
+  settlers(t, 8, 2);
+  const store = put(t, 'store', 10, 17);
+  store.site = 0;
+  t.rebuild();
+  const family = familyOf(t);
+  family.stock.clay = 20;
+  family.stock.wood = 20;
+  expect(pauseAdvice(t)).toBeUndefined();
+  store.stock.pottery = LOAD;
+  const offer = pauseAdvice(t)!;
+  expect(offer.place).toBe(tileAt(t, family.x, family.y));
+  expect(offer.task).toContain(`${jobsOf(t, family) * WAGE} coins`);
+  expect(offer.task.split(/\s+/).length).toBeLessThanOrEqual(12);
+  family.stock.clay = 0;
+  expect(pauseAdvice(t)).toBeUndefined();
+  family.stock.clay = 20;
+  t.state.freePlay!.trade.orders.pisae = { pottery: { kind: 'sell', loads: 1 } };
+  expect(pauseAdvice(t)).toBeUndefined();
+  t.state.freePlay!.trade.orders.pisae = {};
+  family.paused = true;
+  expect(pauseAdvice(t)).toBeUndefined();
+});
+test('spare clay covers the kilns before the guide suggests the pit', () => {
+  const t = valley('freePlay');
+  settlers(t, 8, 2);
+  const store = put(t, 'store', 10, 17);
+  const pit = put(t, 'claypit', 5, 21);
+  store.site = pit.site = 0;
+  t.rebuild();
+  store.stock.clay = 80;
+  expect(pauseAdvice(t)?.place).toBe(tileAt(t, pit.x, pit.y));
+  store.stock.clay = 1;
+  expect(pauseAdvice(t)).toBeUndefined();
+});

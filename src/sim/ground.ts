@@ -1,0 +1,511 @@
+// Tiles, streets and distances, and where a building may stand.
+
+import { LARGE_BUILDINGS } from '../data/bigTown';
+import { BUILDINGS } from '../data/buildings';
+import { FORESTER } from '../data/goods';
+import { BUILDABLE, DEEP, PAVABLE, TERRAIN } from '../data/terrain';
+import { GROUND_REASON, PLACE_PROBLEMS } from '../data/text';
+import { theatreStages } from '../data/theatre';
+import { PRESSES } from '../data/vines';
+import {
+  aqueductLine,
+  goesUnderOne,
+  isAlongArches,
+  newTowerReaches,
+  waterFor,
+  waterLandOn,
+} from './aqueduct';
+import { care, publicWater } from './beautyCare';
+import { crossesWall, overStreet, pieceAt } from './beautyLayout';
+import { hasBrewWater } from './brewer';
+import { wantsMint } from './coin';
+import { crossingAt, onFerry, streetHeight, streetStep } from './crossingLine';
+import { soilAt } from './ditches';
+import { cutAt, dug } from './ditchLine';
+import { hasFields, isField } from './fieldLand';
+import { drinksBelow, hasGold, stretchOf, washerOf } from './gold';
+import { landProblem } from './land';
+import { landRequest } from './patronHouse';
+import { pitBank } from './pit';
+import { hasPits, PIT_IN_LAND } from './pitLand';
+import { bankAt } from './stoneLand';
+import { Distances, netOf } from './streetNet';
+import { theatreBack } from './theatreLand';
+import type { Town } from './town';
+import type { Bld, Kind } from './types';
+import { conduitRuns, waterSupply } from './works';
+
+// ---------- tiles ----------
+export const tileAt = (t: Pick<Town, 'map'>, x: number, y: number) => y * t.map.size + x;
+export const xyOf = (t: Pick<Town, 'map'>, tile: number): [number, number] => [
+  tile % t.map.size,
+  Math.floor(tile / t.map.size),
+];
+export const inside = (t: Town, x: number, y: number) => x >= 0 && y >= 0 && x < t.map.size && y < t.map.size;
+
+/** The tiles on the four sides. A search can reuse its own list for each turn. */
+export function neighbours(t: Pick<Town, 'map'>, tile: number, tiles: number[] = []): number[] {
+  const size = t.map.size;
+  const x = tile % size;
+  const y = Math.floor(tile / size);
+  tiles.length = 0;
+  if (y > 0) tiles.push(tile - size);
+  if (x < size - 1) tiles.push(tile + 1);
+  if (y < size - 1) tiles.push(tile + size);
+  if (x > 0) tiles.push(tile - 1);
+  return tiles;
+}
+
+export function tilesIn(t: Pick<Town, 'map'>, x: number, y: number, size: number): number[] {
+  const tiles: number[] = [];
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) tiles.push(tileAt(t, x + i, y + j));
+  return tiles;
+}
+export const tilesOf = (t: Town, b: { kind: Kind; x: number; y: number }) =>
+  tilesIn(t, b.x, b.y, BUILDINGS[b.kind].size);
+
+/** Would a street on this tile lead to a door at this level? Nobody steps off a deck, and a ramp lies higher than the land. */
+export const isBesideDoor = (t: Town, tile: number, level: number) =>
+  !cutAt(t, tile) && !crossingAt(t, tile)?.water && Math.abs(streetHeight(t, tile) - level) <= 1;
+
+/** Street tiles beside a place, not more than one level higher or lower. */
+export function doorsAt(
+  t: Town,
+  x: number,
+  y: number,
+  size: number,
+  streets?: ReadonlySet<number>,
+): number[] {
+  const doors: number[] = [];
+  const level = t.map.height[tileAt(t, x, y)];
+  const add = (a: number, b: number) => {
+    if (!inside(t, a, b)) return;
+    const tile = tileAt(t, a, b);
+    if ((t.state.roads[tile] || streets?.has(tile)) && isBesideDoor(t, tile, level)) doors.push(tile);
+  };
+  for (let k = 0; k < size; k++) {
+    add(x + k, y - 1);
+    add(x + size, y + k);
+    add(x + k, y + size);
+    add(x - 1, y + k);
+  }
+  return doors;
+}
+/** The doors of a building. The town keeps them until the layout changes. */
+export function doorsOf(t: Town, b: Bld): number[] {
+  const corner = tileAt(t, b.x, b.y);
+  const known = t.doors.get(b.id);
+  if (known?.corner === corner) return known.tiles;
+  const tiles = doorsAt(t, b.x, b.y, BUILDINGS[b.kind].size);
+  t.doors.set(b.id, { corner, tiles });
+  return tiles;
+}
+
+// ---------- ways along the streets ----------
+/** Can you walk from one tile to the next one? */
+export const linked = (t: Town, a: number, b: number) =>
+  !!t.state.roads[a] && !!t.state.roads[b] && streetStep(t, a, b) > 0;
+
+/** For somebody who is on this way already, so it is never a wall. A closed raft brings its last people over at its own pace. */
+export const stepCost = (t: Town, a: number, b: number) => streetStep(t, a, b) || (onFerry(t, a) ? 2 : 1);
+
+/** Distances from the nearest of these tiles. Uphill counts double. */
+export const distancesFromAll = (t: Town, sources: number[]) => new Distances(netOf(t), sources);
+
+/** Distances from one tile. The town keeps them until a street changes. */
+export function distancesFrom(t: Town, tile: number, cart = false): Distances {
+  const net = netOf(t);
+  // Carts keep the ordinary distances. Only a footbridge calls for a second set, for people.
+  const key = !cart && net.onFoot ? ~tile : tile;
+  let known = t.distances.get(key);
+  if (!known) {
+    known = new Distances(net, [tile], cart);
+    t.distances.set(key, known);
+  }
+  return known;
+}
+
+/** The way back to where the distances start. Tiles after the start, up to and including "to". */
+export function wayTo(from: Distances, to: number): number[] | null {
+  if (from.stepsTo(to) < 0) return null;
+  const tiles: number[] = [];
+  for (let tile = to, before = from.tileBefore(to); before >= 0; before = from.tileBefore(tile)) {
+    tiles.push(tile);
+    tile = before;
+  }
+  return tiles.reverse();
+}
+
+/** Tiles after a, up to and including b. Empty if a = b, null if there is no way. */
+export const path = (t: Town, a: number, b: number) => wayTo(distancesFrom(t, a), b);
+
+/** The two doors that lie nearest to each other, one of each group. */
+function nearestDoors(t: Town, from: number[], to: number[], cart = false) {
+  let best: { start: number; end: number; distances: Distances } | undefined;
+  let shortest = Number.POSITIVE_INFINITY;
+  for (const start of from) {
+    const distances = distancesFrom(t, start, cart);
+    for (const end of to) {
+      const steps = distances.stepsTo(end);
+      if (steps < 0 || steps >= shortest) continue;
+      shortest = steps;
+      best = { start, end, distances };
+    }
+  }
+  return best;
+}
+/** Shortest way from one group of doors to another. */
+export function pathBetween(t: Town, from: number[], to: number[], cart = false): number[] | null {
+  const best = nearestDoors(t, from, to, cart);
+  return best ? [best.start, ...wayTo(best.distances, best.end)!] : null;
+}
+/** Tiles of that way after the first one, Infinity if there is no way. Much quicker than the way itself. */
+export function tilesBetween(t: Town, from: number[], to: number[], cart = false): number {
+  const best = nearestDoors(t, from, to, cart);
+  return best ? best.distances.tilesTo(best.end) : Number.POSITIVE_INFINITY;
+}
+/** Does a street join these two? */
+export function isJoined(t: Town, from: number[], to: number[], cart = false) {
+  for (const start of from) {
+    const distances = distancesFrom(t, start, cart);
+    for (const end of to) if (distances.stepsTo(end) >= 0) return true;
+  }
+  return false;
+}
+
+/** Steps to each tile within reach, for errands. Hills do not count here. */
+export function stepsAround(t: Town, sources: number[], max: number): Map<number, number> {
+  const { tiles, numberOf, next, ferry } = netOf(t);
+  if (ferry) {
+    // All four ways off one tile cost the same. A ring is visited only after shorter ways have had their turn.
+    const near = new Map<number, number>();
+    const rings: number[][] = [sources];
+    for (let n = 0; n < rings.length; n++)
+      for (const tile of rings[n] ?? []) {
+        if (near.has(tile)) continue;
+        near.set(tile, n);
+        const at = numberOf[tile];
+        const after = n + 1 + ferry[at];
+        if (at < 0 || after > max) continue;
+        rings[after] ??= [];
+        for (let edge = at * 4; edge < at * 4 + 4; edge++)
+          if (next[edge] >= 0) rings[after].push(tiles[next[edge]]);
+      }
+    return near;
+  }
+  const steps = new Map<number, number>(sources.map((tile) => [tile, 0]));
+  // A Map also visits what joins it on the way.
+  for (const [tile, here] of steps) {
+    const at = numberOf[tile];
+    if (at < 0 || here >= max) continue;
+    for (let link = at * 4; link < at * 4 + 4; link++)
+      if (next[link] >= 0 && !steps.has(tiles[next[link]])) steps.set(tiles[next[link]], here + 1);
+  }
+  return steps;
+}
+
+// ---------- where things may stand ----------
+export function canPave(t: Town, tile: number) {
+  if (t.state.roads[tile] || t.buildingAt[tile] || dug(t, tile) || !PAVABLE.includes(soilAt(t, tile)))
+    return false;
+  const piece = pieceAt(t, tile);
+  return (!piece || overStreet(piece.kind)) && goesUnderOne(t, tile);
+}
+
+/** The places in a line of tiles where the next tile lies more than one level higher or lower: no street goes on there. */
+export const cliffsOn = (t: Town, tiles: number[]) =>
+  tiles.flatMap((tile, i) => (i && !streetStep(t, tiles[i - 1], tile) ? [i] : []));
+
+const waterOf = (t: Town, { kind, x, y }: Bld) => waterFor(t, kind, x, y);
+// A dry place keeps its claim for repairs, but draws no water in the meantime.
+export function waterUsed(t: Town) {
+  let used = publicWater(t);
+  if (t.rules.bigTown) for (const id of dryPlaces(t)) used -= waterOf(t, t.bld(id)!);
+  return used + (t.state.freePlay ? care(t).used : 0);
+}
+
+/** Water flows down: the tower does not reach higher ground. */
+export function towerReaches(t: Town, x: number, y: number) {
+  const { tower, waterReach, height } = t.map;
+  const near = (x - tower.x) ** 2 + (y - tower.y) ** 2 <= waterReach ** 2;
+  if (near && height[tileAt(t, x, y)] <= height[tileAt(t, tower.x, tower.y)]) return true;
+  return newTowerReaches(t, x, y);
+}
+/** Many homes and roofs ask this. It changes only with the buildings and with the water. */
+const DRY = new WeakMap<Bld[], { supply: number; dry: Set<number> }>();
+/** A lost channel can leave too little water. Fountains come before the baths, oldest first within each group. */
+export function dryPlaces(t: Town): ReadonlySet<number> {
+  const supply = waterSupply(t);
+  const fountains = t.listOf('fountain', ['fountain']);
+  const known = DRY.get(fountains);
+  if (known?.supply === supply) return known.dry;
+  const dry = new Set<number>();
+  DRY.set(fountains, { supply, dry });
+  let left = supply;
+  for (const places of [fountains, t.listOf('all baths', ['baths', 'largeBaths'])]) {
+    for (const b of places) {
+      const units = waterOf(t, b);
+      if (units > left || !towerReaches(t, b.x, b.y)) dry.add(b.id);
+      else left -= units;
+    }
+  }
+  return dry;
+}
+
+/** Does this ground lie against one of the sides? */
+const touches = (t: Town, tiles: number[], ground: number[]) =>
+  tiles.some((tile) => neighbours(t, tile).some((next) => ground.includes(t.map.terrain[next])));
+
+/** Deep water beside these tiles, at most one level lower: nobody moors under a high rock. */
+const isAtWater = (t: Town, tiles: number[]) =>
+  tiles.some((tile) =>
+    neighbours(t, tile).some(
+      (next) => DEEP.includes(t.map.terrain[next]) && t.map.height[tile] - t.map.height[next] <= 1,
+    ),
+  );
+
+/** Tiles of wood around a building, for the forester. */
+export function treesNear(t: Town, x: number, y: number, size: number) {
+  let trees = 0;
+  for (let b = y - FORESTER.within; b < y + size + FORESTER.within; b++)
+    for (let a = x - FORESTER.within; a < x + size + FORESTER.within; a++)
+      if (inside(t, a, b) && t.map.terrain[tileAt(t, a, b)] === TERRAIN.wood) trees++;
+  return trees;
+}
+
+export type PlaceProblem =
+  | 'closed'
+  | 'noChannel'
+  | 'well'
+  | 'oldTower'
+  | 'spring'
+  | 'arches'
+  | 'outside'
+  | 'taken'
+  | 'terrain'
+  | 'rock'
+  | 'noRock'
+  | 'pit'
+  | 'spent'
+  | 'onClay'
+  | 'slope'
+  | 'street'
+  | 'clay'
+  | 'bank'
+  | 'trees'
+  | 'oaks'
+  | 'meadow'
+  | 'fish'
+  | 'noExit'
+  | 'oneTheatre'
+  | 'oneMint'
+  | 'oneWasher'
+  | 'noSand'
+  | 'drinksBelow'
+  | 'bankForSeats'
+  | 'one'
+  | 'dry'
+  | 'tower'
+  | 'water'
+  | 'money';
+
+const ON_FARMLAND: Kind[] = ['farm', 'beans'];
+const OLD_FARMS: Kind[] = ['farm', 'beans'];
+const NEW_FARMS: Kind[] = ['farmhouse', 'pump', ...PRESSES];
+const ON_THE_BANK: Kind[] = ['landing', 'quay'];
+
+/** The ground on which this kind may stand. Whoever asks later if a building or its ruin can lie there asks here too, so that a
+ * new kind of building has one answer. */
+export const groundFor = (kind: Kind): readonly number[] =>
+  ON_FARMLAND.includes(kind)
+    ? [TERRAIN.farmland]
+    : kind === 'farmhouse' || PRESSES.includes(kind)
+      ? [...BUILDABLE, TERRAIN.farmland]
+      : BUILDABLE;
+
+/** The first reason why this building cannot stand here. Undefined means that the place is good. */
+export function placeProblem(
+  t: Town,
+  kind: Kind,
+  x: number,
+  y: number,
+  spring?: number,
+  streets?: ReadonlySet<number>,
+): PlaceProblem | undefined {
+  if (kind === 'patron' && !landRequest(t)) return 'closed';
+  if (kind === 'mint') {
+    if (t.listOf('mint', ['mint']).length) return 'oneMint';
+    if (!wantsMint(t)) return 'closed';
+  }
+  // A town has farms of the old kind or farmhouses, never both.
+  if (hasFields(t) ? OLD_FARMS.includes(kind) : NEW_FARMS.includes(kind)) return 'closed';
+  if (kind === 'goldWasher') {
+    if (!hasGold(t)) return 'closed';
+    if (washerOf(t)) return 'oneWasher';
+  }
+  if (PRESSES.includes(kind) && !t.rules.vines) return 'closed';
+  if (kind === 'brewhouse' && !t.rules.beer) return 'closed';
+  if (kind === 'theatre') {
+    if (!t.rules.theatre || !t.state.freePlay) return 'closed';
+    if (t.listOf('theatre', ['theatre']).length) return 'oneTheatre';
+  }
+  if (kind === 'quarry' && !t.rules.stone) return 'closed';
+  if (!t.rules.bigTown && LARGE_BUILDINGS.includes(kind)) return 'closed';
+  const { size } = BUILDINGS[kind];
+  if (!inside(t, x, y) || !inside(t, x + size - 1, y + size - 1)) return 'outside';
+  const tiles = tilesIn(t, x, y, size);
+  if (tiles.some((tile) => t.buildingAt[tile] === PIT_IN_LAND)) return 'pit';
+  if (
+    tiles.some(
+      (tile) =>
+        t.buildingAt[tile] ||
+        t.state.roads[tile] ||
+        streets?.has(tile) ||
+        pieceAt(t, tile) ||
+        dug(t, tile) ||
+        isField(t, tile),
+    ) ||
+    crossesWall(t, tiles)
+  )
+    return 'taken';
+  const wet = waterLandOn(t, tiles);
+  if (wet) return wet;
+  const ground = groundFor(kind);
+  if (kind === 'quarry' && !hasPits(t)) {
+    const bank = bankAt(t.map, x, y);
+    if (!bank) return 'rock';
+    if (t.state.freePlay?.cut?.[bank.tile] === bank.loads) return 'spent';
+  } else if (tiles.some((tile) => !ground.includes(soilAt(t, tile))))
+    return kind === 'claypit' && tiles.some((tile) => t.map.terrain[tile] === TERRAIN.clay)
+      ? 'onClay'
+      : 'terrain';
+  if (kind === 'theatre') {
+    if (!theatreBack(t.map, x, y)) return 'bankForSeats';
+  } else if (tiles.some((tile) => t.map.height[tile] !== t.map.height[tiles[0]])) return 'slope';
+  if (kind === 'quarry' && hasPits(t)) {
+    const bank = pitBank(t, { x, y });
+    if (!bank) return 'noRock';
+    if (!bank.left) return 'spent';
+  }
+  // The clay is the harder one to find, so it goes before the street.
+  if (kind === 'claypit' && !touches(t, tiles, [TERRAIN.clay])) return 'clay';
+  if (ON_THE_BANK.includes(kind) && !isAtWater(t, tiles)) return 'bank';
+  if (kind === 'pump' && !touches(t, tiles, [TERRAIN.water])) return 'bank';
+  if (kind === 'goldWasher') {
+    const stretch = stretchOf(t, { x, y });
+    if (stretch === undefined) return 'noSand';
+    if (drinksBelow(t, stretch)) return 'drinksBelow';
+  }
+  if (!doorsAt(t, x, y, size, streets).length) return 'street';
+  if (kind === 'forester' && treesNear(t, x, y, size) < FORESTER.trees) return 'trees';
+  if (kind === 'brewhouse' && !hasBrewWater(t, x, y, doorsAt(t, x, y, size, streets))) return 'well';
+  const barren = landProblem(t, kind, x, y);
+  if (barren) return barren;
+  if (kind === 'temple' && t.state.blds.some((b) => b.kind === kind)) return 'one';
+  if (kind === 'aqueduct') {
+    // The old channel is short, and its pipes are the school of the builders.
+    if (t.listOf('conduit', ['conduit']).length && !conduitRuns(t)) return 'oldTower';
+    if (!aqueductLine(t, x, y, spring)) return 'noChannel';
+  }
+  const water = waterFor(t, kind, x, y);
+  if (water && !waterSupply(t)) return 'dry';
+  if (water && !towerReaches(t, x, y)) return 'tower';
+  if (water && publicWater(t) + water > waterSupply(t)) return 'water';
+  const price = priceAt(t, kind, x, y);
+  if (price && t.state.money - price < t.creditLimit) return 'money';
+  return undefined;
+}
+
+/** What he pays when he puts it here. A theatre asks for its first stage at once: that is one click, and people sit there. */
+export function priceAt(t: Town, kind: Kind, x: number, y: number): number {
+  const back = kind === 'theatre' && theatreBack(t.map, x, y);
+  return BUILDINGS[kind].cost + (back ? theatreStages(back)[0].coins : 0);
+}
+
+/** "field": it wants farmland and nothing else. "soft": farmland is good for it too. */
+export function wrongGround(t: Town, tiles: number[], field = false, soft = false) {
+  // Who fells the tree has grass, and still no field.
+  if (field) return PLACE_PROBLEMS.field;
+  const tile = tiles.find((i) => {
+    const ground = soilAt(t, i);
+    return !BUILDABLE.includes(ground) && !(soft && ground === TERRAIN.farmland);
+  });
+  return GROUND_REASON[t.map.terrain[tile!]] ?? PLACE_PROBLEMS.field;
+}
+
+/** For a rejected street tile, including the streets of a copied block. */
+export function streetReason(t: Town, tile: number) {
+  if (t.buildingAt[tile] || pieceAt(t, tile) || dug(t, tile)) return PLACE_PROBLEMS.taken;
+  if (isField(t, tile)) return PLACE_PROBLEMS.crop;
+  if (!PAVABLE.includes(t.map.terrain[tile]))
+    return GROUND_REASON[t.map.terrain[tile]] ?? PLACE_PROBLEMS.outside;
+  return waterLandOn(t, [tile]) === 'spring' ? PLACE_PROBLEMS.spring : PLACE_PROBLEMS.arches;
+}
+
+/** The same reason in words. Empty text means that the place is good. */
+export function whyNot(t: Town, kind: Kind, x: number, y: number): string {
+  const problem = placeProblem(t, kind, x, y);
+  if (!problem) return '';
+  const { size } = BUILDINGS[kind];
+  if (problem === 'terrain')
+    return wrongGround(t, tilesIn(t, x, y, size), ON_FARMLAND.includes(kind), kind === 'farmhouse');
+  if (problem === 'taken') {
+    const tiles = tilesIn(t, x, y, size);
+    if (tiles.some((i) => t.bld(t.buildingAt[i]))) return PLACE_PROBLEMS.occupied;
+    if (tiles.some((i) => t.state.roads[i])) return PLACE_PROBLEMS.road;
+    if (tiles.some((i) => isField(t, i))) return PLACE_PROBLEMS.crop;
+  }
+  if (problem === 'water')
+    return PLACE_PROBLEMS.water(waterFor(t, kind, x, y), waterSupply(t) - publicWater(t));
+  if (problem === 'trees') return PLACE_PROBLEMS.trees(FORESTER.trees, FORESTER.within);
+  if (problem === 'money') return PLACE_PROBLEMS.money(priceAt(t, kind, x, y), Math.floor(t.state.money));
+  return PLACE_PROBLEMS[problem];
+}
+
+/** The tiles without a street on the way from the gate to one of these tiles, the first one from the gate first. Streets
+ * that are there already cost nothing, so this is the gap in them. A new one goes round what is "spared". Null = no street
+ * can go there. */
+export function gapTo(
+  t: Town,
+  goal: ReadonlySet<number>,
+  spared: ReadonlySet<number> = new Set(),
+): number[] | null {
+  const before = new Map([[t.map.gate, t.map.gate]]);
+  let now = [t.map.gate];
+  while (now.length) {
+    const later: [tile: number, from: number][] = [];
+    // The list grows while we walk along streets that are there already.
+    for (const tile of now)
+      for (const next of neighbours(t, tile)) {
+        if (before.has(next) || !streetStep(t, tile, next)) continue;
+        if (goal.has(next)) return newTiles(t, before, tile);
+        if (t.state.roads[next]) {
+          before.set(next, tile);
+          now.push(next);
+        } else if (
+          !spared.has(next) &&
+          canPave(t, next) &&
+          !isField(t, next) &&
+          !isAlongArches(t, tile, next)
+        )
+          later.push([next, tile]);
+      }
+    now = [];
+    for (const [tile, from] of later) {
+      if (before.has(tile)) continue;
+      before.set(tile, from);
+      now.push(tile);
+    }
+  }
+  return null;
+}
+function newTiles(t: Town, before: Map<number, number>, end: number) {
+  const tiles: number[] = [];
+  for (let tile = end; tile !== t.map.gate; tile = before.get(tile)!)
+    if (!t.state.roads[tile]) tiles.push(tile);
+  return tiles.reverse();
+}
+
+/** How many new street tiles join this building to the gate. 0 = they are joined, Infinity = no street can do it. */
+export const missingStreet = (t: Town, b: Bld): number =>
+  gapTo(t, new Set(tilesOf(t, b)))?.length ?? Number.POSITIVE_INFINITY;

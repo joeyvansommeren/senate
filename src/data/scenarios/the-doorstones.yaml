@@ -1,0 +1,219 @@
+# The burnt row and the lost doorstep are inventions. This is a street after a fire.
+id: the-doorstones
+name: The doorstones
+line: A fire took the doors. The steps are still here.
+minutes: 14 to 23
+map: arretium-open
+features: [stone]
+starts: March 25 BCE
+ends: March 23 BCE
+coins: 1050
+stock: { grain: 17, clay: 2, wood: 3 }
+fire: no
+counts: on the last day
+
+cards:
+  - You have the care of a burnt street in Arretium. Settle 14 homes there and lay Quiet stone before 10 of them. Eight houses still stand. Neria has found her own front step in a heap by the quarry.
+  - I count on 1 March 23 BCE, with 4 months of food in the town. One piece of stone in the street serves the doors on both sides. There will be no more fires here.
+  - The Quarry needs hands, so put House plots near the wells first. When a load of stone reaches the Store, choose Quiet stone under Street. Lay it where two doors face each other.
+
+people:
+  neria: { name: Neria, who: keeps the keys of the row, face: neria }
+  rutilus: { name: Rutilus, who: cuts stone at the yard, face: rutilus }
+
+town:
+  - street 3,24 to 31,24
+  - street 13,29 to 31,29
+  - street 13,24 to 13,29
+  - street 31,24 to 31,35
+  - street 5,19 to 5,24
+  - street 12,15 to 12,24
+  - street 12,15 to 14,15
+  - street 14,14 to 14,15
+  - street 14,14 to 19,14
+  - street 19,13 to 19,14
+  - street 19,13 to 20,13
+  - street 20,12 to 20,13
+  - street 20,12 to 26,12
+  - street 30,35 to 30,45
+  - home 15,22 Plain 2
+  - home 17,22 Plain 2
+  - home 19,22 Plain 2
+  - home 26,22 Plain 2
+  - home 28,22 Plain 2
+  - home 30,22 Plain 2
+  - home 23,25 Plain 2
+  - home 29,25 Plain 2
+  - well 16,25
+  - well 26,25
+  - well 26,28
+  - food 32,30
+  - store 9,25
+  - granary 28,32
+  - farm 27,45
+  - claypit 6,18
+  - forester 12,13
+  - kiln 2,25
+  - quarry 32,22
+
+goals:
+  - { id: row, main: true, text: Settled homes, at least: { settled homes: 14 } }
+  - { id: steps, main: true, text: Settled homes on Quiet stone, at least: { settled homes on stone: 10 } }
+  - { id: food, main: true, text: Months of food, at least: { months of food: 4 } }
+  - { id: extra, text: Give 14 homes a stone, at least: { settled homes on stone: 14 } }
+  - { id: names, text: Keep the names on the steps, chosen: marks/leave }
+
+guide:
+  - say: The Quarry needs hands. Leave a street between two rows, so the Food shop can reach both.
+    task: Put House plots along a street near a well.
+    tool: plot
+    until: { at least: { settled homes: 9 } }
+  - say: One load covers two pieces of street, and both rows can use the same stone.
+    task: Choose Quiet stone under Street. Drag along the doors.
+    tool: street
+    until: { at least: { settled homes on stone: 2 } }
+  - say: "Settled homes, {settledHomes} of 14. Four quiet months can take us past the count if we wait."
+    task: Add House plots. Buy grain from Pisae when under 10 loads.
+    tool: plot
+    until: { at least: { settled homes: 14 } }
+  - say: "Settled homes on stone, {pavedHomes} of 10. A house counts after 4 quiet months at Plain or better."
+    task: Lay stone at more doors. Check each home for food and water.
+    tool: street
+    until: { at least: { settled homes on stone: 10 } }
+  - say: "Months to the count, {monthsLeft}. Keep 4 months of food. Cortona buys spare stone. The potters can sell to Pisae."
+    task: Buy grain from Pisae when under 10 loads.
+    until: { date: March 23 BCE }
+
+moments:
+  - id: marks
+    when: { date: May 25 BCE }
+    from: neria
+    says: We wrote our names on the steps so we could find them again. A buyer offers 160 coins for the lot. Rutilus can cut new ones next year for 240. Or send two carts for the old ones today. They cost 40 coins.
+    answers:
+      - {
+          id: leave,
+          button: Fetch the steps for 40,
+          does: { coins: -40 },
+          then: Neria took the first cart to the heap.,
+        }
+      - {
+          id: sell,
+          button: Take 160 now,
+          does: { coins: 160 },
+          then: The buyer paid. We owe Rutilus 240 next May.,
+        }
+  - id: stone
+    when: { at least: { settled homes on stone: 1 } }
+    says: The first door has stone before it. Neria ran a hand along the edge.
+  - id: keys
+    when: { date: August 25 BCE, chosen: marks/leave }
+    says: Each family came for its step. Neria had to read one name from the other end.
+  - id: list
+    when: { date: August 25 BCE, chosen: marks/sell }
+    says: Neria wrote down the names before the steps went. She left room at the bottom of the list.
+  - id: winter
+    when: { date: November 25 BCE }
+    says: The yard can use more hands when the fields rest. Leave room in the Store for stone. Sell some to Cortona if you need coins. Keep a load for the next pair of doors.
+  - id: due
+    when: { date: March 24 BCE, chosen: marks/sell }
+    says: Keep 240 coins for the new steps in May. The cutter has the list of names.
+  - id: cut
+    when: { date: May 24 BCE, chosen: marks/sell }
+    does: { coins: -240 }
+    says: We paid 240 coins. Rutilus cut the last step a little wider. Neria asked him to leave room for a pot.
+  - id: shared
+    when: { date: September 25 BCE }
+    from: neria
+    says: My neighbours have lent me their oven while I wait for mine. I can bake for the yard. Send 3 loads of food and Rutilus will pay 90 coins. Or I can take my turn at the oven another day.
+    answers:
+      - {
+          id: bake,
+          button: Send 3 loads,
+          does: { food: -3, coins: 90 },
+          then: Neria lit the oven before dawn.,
+        }
+      - { id: wait, button: Keep the food, then: Neria put her name down for next week. }
+  - id: bowl
+    when: { after: shared + 3 months, chosen: shared/bake }
+    says: Neria sent the bread up in a basket. The basket came back with a little stone bowl in it.
+  - id: turnAtTheOven
+    when: { after: shared + 3 months, chosen: shared/wait }
+    says: Neria took her turn at the oven. Her neighbour came round to see how she gets the loaves out in one piece.
+  - id: keysBack
+    when: { date: February 24 BCE }
+    from: neria
+    says: The carriers want the shed where we fit new doors. They offer 220 coins today if we give it back four months early. That gives us until 1 November 24 BCE to finish the street. Shall I take it? We have {pavedHomes} homes on stone so far.
+    answers:
+      - {
+          id: early,
+          button: Take 220. Finish early,
+          does: { coins: 220, ends: November 24 BCE },
+          then: The carriers paid. We must finish by 1 November 24 BCE.,
+        }
+      - {
+          id: stay,
+          button: Keep all four months,
+          then: Neria hung the shed key back on its hook. The count stays on 1 March 23 BCE.,
+        }
+  - id: yard
+    when: { date: April 24 BCE, until: April 24 BCE, at most: { settled homes on stone: 6 } }
+    says: Check the Quarry and the Store. The ox cart brings a great block to the yard. Smaller pieces go to the Store.
+  - id: work
+    when: { date: June 24 BCE }
+    from: rutilus
+    says: We need a new lid for the well. My sister asks 70 coins or 2 loads of food. If we wait until October she wants 95 coins. What shall I take her today?
+    answers:
+      - {
+          id: pay,
+          button: Pay 70 coins,
+          does: { coins: -70 },
+          then: Rutilus counted the coins into his sister’s apron.,
+        }
+      - {
+          id: food,
+          button: Give 2 loads,
+          does: { food: -2 },
+          then: Two sacks went up the street on the empty cart.,
+        }
+      - { id: later, button: Pay 95 in October, then: Rutilus wrote down 95 coins for October. }
+  - id: carriers
+    when: { date: August 24 BCE, chosen: keysBack/early }
+    says: "The carriers want the key in November. Settled homes, {settledHomes} of 14. Homes on stone, {pavedHomes} of 10. Keep 4 months of food."
+  - id: lidPaid
+    when: { date: October 24 BCE, chosen: work/pay }
+    from: rutilus
+    says: I found the bill for the lid in my coat. My sister had written “Paid in June” across it.
+  - id: lidFood
+    when: { date: October 24 BCE, chosen: work/food }
+    from: rutilus
+    says: The two empty sacks came back with the lid. Neria put one over the handle to keep it dry.
+  - id: lid
+    when: { date: October 24 BCE, chosen: work/later }
+    from: rutilus
+    does: { coins: -95 }
+    says: We paid 95 coins for the lid. Neria took the old one home for a table.
+  - id: shed
+    when: { date: November 24 BCE, chosen: keysBack/stay }
+    says: The carriers have taken the shed across the road. Our doors have four more months under cover.
+  - id: turn
+    when:
+      { date: December 24 BCE, until: December 24 BCE, chosen: keysBack/stay, at most: { settled homes: 13 } }
+    says: "Settled homes, {settledHomes} of 14. Check food and water at each new door. Allow 4 quiet months."
+  - id: food
+    when: { date: January 23 BCE, chosen: keysBack/stay }
+    says: "The count comes in March. Settled homes, {settledHomes} of 14. Leave food for 4 months."
+
+won:
+  title: The last key
+  say: "Of {settledHomes} settled homes, {pavedHomes} have stone at the door. Neria gave the last key back."
+  you:
+    - when: { chosen: marks/leave }
+      say: The names have worn away where people step. Neria still knows which belongs to whom.
+    - when: {}
+      say: A new name stands at the foot of the list. Neria carried the pot over herself.
+  thanks:
+    who: Neria, at her own door
+    line: I still turn the key twice. This lock only needs one turn.
+lost:
+  title: Keys on a ring
+  say: Neria keeps the other keys for now. She knows each one in the dark, and she has oiled them all.

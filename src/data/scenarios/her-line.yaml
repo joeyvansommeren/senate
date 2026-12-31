@@ -1,0 +1,172 @@
+# Labeo, Vara, the post and the two winters are invented. See docs/plan/her-line.md.
+id: her-line
+name: Her line
+line: The boatman’s old water line is above your granary door.
+minutes: 16 to 24
+map: river-mouth
+features: [flood]
+starts: March 24 BCE
+ends: May 22 BCE
+coins: 325
+stock: { grain: 16 }
+counts: on the last day
+early count: 2
+
+cards:
+  - You keep the grain just outside Pisae. Old Labeo cut a line in the post beside the granary. He says the water stood there when he was a boy. The men had to look up to laugh.
+  - The river comes this November. Each low granary may lose 1 load of grain. I count after next winter. Keep 10 homes settled and 5 loads of grain in dry granaries by 1 May 22 BCE.
+  - Open Fire risk. Little waves mark low ground. Build a Granary beyond them. Keep the short road from the wheat and carry the grain out each autumn, or send the harvest straight up the slope.
+
+people:
+  labeo: { name: Labeo, who: rows the grain boat, face: salvius }
+  laeta: { name: Laeta, who: keeps the granary key, face: neria }
+
+town:
+  - street 32,33 to 62,33
+  - street 39,27 to 39,33
+  - street 35,27 to 44,27
+  - street 35,32 to 39,32
+  - street 45,27 to 45,33
+  - street 44,27 to 45,27
+  - street 57,28 to 57,33
+  - street 59,33 to 59,45
+  - home 37,28 Plain 2
+  - home 37,30 Plain 2
+  - home 40,31 Plain 2
+  - home 42,31 Plain 2
+  - home 40,34 Plain 2
+  - home 42,34 Plain 2
+  - well 40,30
+  - well 44,32
+  - well 38,34
+  - food 39,34
+  - granary 37,24
+  - farm 41,24
+
+goals:
+  - { id: winter, main: true, text: Winters by the river, at least: { floods past: 2 } }
+  - { id: doors, main: true, text: Settled homes, at least: { settled homes: 10 } }
+  - { id: grain, main: true, text: Loads of grain in dry granaries, at least: { dry grain: 5 } }
+  - { id: full, text: Store 10 loads on dry ground, at least: { dry grain: 10 } }
+  - { id: meals, text: Miss no meals, never more than: { hungry months: 0 } }
+
+guide:
+  - say: Open Fire risk. Waves mark low ground. Choose a dry spot beside a street where carts can reach the gate.
+    task: Build a Granary up the hill road near the gate.
+    tool: granary
+    place: gate
+    until: { at least: { dry granaries: 1 } }
+  - say: Open the dry Granary. I count whole loads there, less the grain already promised to carts.
+    task: Open Grain. Choose Fetches and set Up to 12.
+    until: { at least: { dry grain: 5 } }
+  - say: A Well and a Food shop can serve several homes near the gate. Open Missing to check what each family needs.
+    task: Choose House plot. Build by the gate road until the town has 10 homes.
+    tool: plot
+    until: { at least: { settled homes: 10 } }
+  - say: The river takes up to 1 load of loose grain from each low granary in the middle of November.
+    task: Open the low Granary. Set Grain to Clears out.
+    until: { at least: { floods past: 1 } }
+  - say: For a reserve between harvests, open Grain in Goods and trade. Pisae sells us grain.
+    task: Choose Buy from Pisae. Set Buy when under to 14.
+    until: { date: August 23 BCE }
+  - say: "All loose grain below will spoil in the middle of November. Extra hands for the beds, {handsShort}."
+    task: Open Fire risk. In each low Granary set Grain to Clears out.
+    until: { at least: { floods past: 2 } }
+  - say: "Grain on dry ground, {dryGrain} loads. I count on {lastDay} if you need the time."
+    task: Keep 10 homes settled and 5 loads dry.
+    until: { date: May 22 BCE }
+
+moments:
+  - id: sacks
+    when: { date: July 24 BCE }
+    from: laeta
+    says: >-
+      The river will come in November. At most 1 load of grain in each low granary will get wet.
+      A carter offers 160 coins for 4 loads of food. That buys a granary with 10 coins left. Shall I open the door?
+    answers:
+      - id: sell
+        button: Sell 4 loads
+        does: { food: -4, coins: 160 }
+        then: Laeta kept the key in the lock until the last wheel turned.
+      - id: keep
+        button: Keep the food
+        then: The carter asked if the key was for sale.
+  - id: wheel
+    when: { date: October 24 BCE, chosen: sacks/sell }
+    says: The carter brought our sacks back. He had patched one with a corner of his sail.
+  - id: key
+    when: { date: October 24 BCE, chosen: sacks/keep }
+    says: Laeta has put the key on a longer string. She can turn it now without bending down.
+
+  - id: boy
+    when: { date: December 24 BCE }
+    from: labeo
+    says: >-
+      The river barely covered my feet. They want to know how tall I was as a boy.
+      My mother held the boat against this post. I cut where she put her thumb. Her name was Vara.
+  - id: boat
+    when: { date: April 23 BCE }
+    from: labeo
+    says: >-
+      The miller offers 120 coins for my boat until next spring. If we keep her here, I can clear 2 low homes in November.
+      Each other low door takes 8 free hands to carry the beds. Shall I give him the oars?
+    answers:
+      - id: lend
+        button: Lend the boat
+        does: { coins: 120 }
+        then: The miller counted out the coins. Labeo counted the oars.
+      - id: stay
+        button: Keep her here
+        then: Labeo took out the middle seat. A bed will fit across the boat.
+  - id: miller
+    when: { date: June 23 BCE, chosen: boat/lend }
+    says: The miller sent a boy to ask which end went first. Labeo went with him.
+  - id: seat
+    when: { date: June 23 BCE, chosen: boat/stay }
+    says: The middle seat is outside Laeta’s door. She makes the carters wait there while she counts.
+
+  - id: name
+    when: { date: August 23 BCE }
+    from: labeo
+    says: >-
+      Hill reeds in my rope. My mother knew that sign.
+      In the middle of November all loose grain in low granaries will spoil.
+      Open Fire risk. Set Grain to Clears out below. Leave 8 free hands for each low home I cannot clear by boat.
+      Where will you write Vara’s name?
+    answers:
+      - id: post
+        button: On the post
+        then: I wrote Vara above the cut. Labeo asked me to go a hand higher.
+      - id: oar
+        button: On an oar
+        then: I painted Vara on the blade of his spare oar. He turned it over for me.
+  - id: warning
+    when: { date: September 23 BCE }
+    says: "Open Fire risk. Look for waves above the roofs. A home with wet beds can take 4 months to settle again."
+  - id: post
+    when: { date: December 23 BCE, chosen: name/post }
+    from: labeo
+    says: >-
+      The water stopped at the cut. I went out to see if the paint had held.
+      A girl was there before me. She read my mother’s name to me. Then she asked if I could read.
+  - id: oar
+    when: { date: December 23 BCE, chosen: name/oar }
+    from: labeo
+    says: >-
+      The water stopped at the cut. They passed my oar from door to door.
+      Coming back, it had a name on the other side. Somebody had asked my sister how to spell our father’s.
+
+won:
+  title: The next cut
+  say: "Doors settled, {settledHomes}. Loads of grain kept dry, {dryGrain}. Labeo put my brush away with his knife."
+  you:
+    - when: { at least: { low doors: 4 } }
+      say: The neighbours took the beds back down your street. One came back with a better blanket.
+    - when: {}
+      say: From the new doors above the water you can see the cut. Labeo went up to make sure.
+  thanks:
+    who: Labeo, at the post
+    line: They call it Vara’s line now. I can leave the telling to them.
+lost:
+  title: The key stays with Laeta
+  say: "I counted {settledHomes} settled homes and {dryGrain} dry loads. We needed 10 and 5. Labeo left Vara’s name for next winter."

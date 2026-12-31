@@ -1,0 +1,196 @@
+# The boathouse, the bargain and this stream of gold are inventions.
+id: the-white-oar
+name: The white oar
+line: Fish pays slowly. Gold makes the water brown.
+minutes: 34 to 45
+map: comum
+features: [gold]
+starts: March 24 BCE
+ends: March 20 BCE
+coins: 1800
+stock: { grain: 22, beans: 3, clay: 2, wood: 3 }
+fire: no
+counts: on the last day
+early count: 3
+
+cards:
+  - You keep the boats at Comum. Bassa needs a new roof over her shed, and 30 loads of fish are to pay for it. A white oar hung above that door. Her father could see it from the water.
+  - Send the 30 loads and put 2,950 coins aside before 1 March 20 BCE. Keep 4 months of food for the count. A third hungry month ends the agreement.
+  - Open Fish under Goods and trade and sell to Mediolanum. Buy grain there too. Gold washers earn coins in winter. But then the stream runs brown, and the boats near its mouth bring home half.
+
+people:
+  bassa: { name: Bassa, who: mends the lake boats, face: bassa }
+  sura: { name: Sura, who: weighs dust at the stream, face: salvius }
+
+partners:
+  mediolanum:
+    buys: { fish: 16, pottery: 5, cloth: 3, wool: 6 }
+    sells: { grain: 36, pork: 12 }
+  clavenna:
+    buys: { pottery: 4, grain: 8 }
+    sells: { beans: 12, wood: 12 }
+may sell: 24
+
+town:
+  - street 101,72 to 124,72
+  - street 101,67 to 119,67
+  - street 119,67 to 119,75
+  - street 101,56 to 101,81
+  - street 99,56 to 101,56
+  - street 98,71 to 101,71
+  - street 100,81 to 101,81
+  - street 100,81 to 100,84
+  - street 98,84 to 100,84
+  - street 98,84 to 98,89
+  - street 97,89 to 98,89
+  - street 97,89 to 97,91
+  - home 103,65 Plain 2
+  - home 105,65 Plain 2
+  - home 107,65 Plain 2
+  - home 114,65 Plain 2
+  - home 116,65 Plain 2
+  - home 102,68 Plain 2
+  - home 107,68 Plain 2
+  - home 109,68 Plain 2
+  - home 111,68 Plain 2
+  - home 117,68 Plain 2
+  - home 107,70 Plain 2
+  - home 109,70 Plain 2
+  - well 104,68
+  - well 114,68
+  - well 114,71
+  - food 100,73
+  - store 122,73
+  - granary 98,74
+  - farm 95,92
+  - landing 99,62
+  - landing 99,69
+
+goals:
+  - { id: fish, main: true, text: Loads of fish sent, at least: { fish sent: 30 } }
+  - { id: roof, main: true, text: Coins for the roof, at least: { coins: 2950 } }
+  - { id: winter, main: true, text: Months of food, at least: { months of food: 4 } }
+  - { id: hunger, main: true, text: At most 2 hungry months, never more than: { hungry months: 2 } }
+  - { id: more, text: Send 38 loads of fish, at least: { fish sent: 38 } }
+  - { id: spare, text: "Reach 3,300 coins", at least: { coins: 3300 } }
+
+guide:
+  - say: Buy grain from Mediolanum when under 6 loads. The fish cart leaves us at least 3 months of food.
+    task: Sell fish to Mediolanum. Set Keep at home to 0.
+    until: { at least: { fish sent: 1 } }
+  - say: "Fish sent, {fishSent} loads of 30. Washing gold halves the catch below. A Landing further along the lake can help."
+    task: Check the catch at each Landing. Keep grain coming.
+    tool: landing
+    until: { at least: { fish sent: 30 } }
+  - say: The boats have done their share. Sand runs thin where we wash each winter. The fish keep their price.
+    task: Keep selling or place Gold washers beside the stream.
+    tool: goldWasher
+    until: { at least: { coins: 2950 } }
+  - say: "Bassa needs 2,950 coins for the roof. Months until the count, {monthsLeft}."
+    task: Keep 4 months of food. Stop selling fish if needed.
+    until: { date: March 20 BCE }
+
+moments:
+  - id: beam
+    when: { date: June 24 BCE }
+    from: bassa
+    says: We took the roof down this morning. The long beam is sound. A man from the pass offers 180 coins today. A new one will cost 240 next June. I can keep this one dry under my boat. Shall I?
+    answers:
+      - {
+          id: sell,
+          button: Sell the beam,
+          does: { coins: 180 },
+          then: We have 180 coins now. A new beam costs 240 next June.,
+        }
+      - {
+          id: keep,
+          button: Keep it dry,
+          then: Bassa slid the beam under her boat. The oar went in beside it.,
+        }
+  - id: sand
+    when: { date: October 24 BCE }
+    from: sura
+    says: I found dust where the street ends by the stream. Put a hut there, and up to 8 free hands can wash from November to February. The water below stays brown through October. Bassa will tell you what that means. She will not need many words.
+  - id: wash
+    when: { at least: { washed gold: 1 } }
+    says: The stream has turned brown. Bassa held a cup of it up to the light and handed it to me. Look at the catch below.
+  - id: clear
+    when: { date: March 23 BCE, until: March 23 BCE, at most: { washed gold: 0 } }
+    from: bassa
+    says: I can see the white blade under water. The boats are out again. Check how much fish goes on the cart.
+  - id: spring
+    when: { date: March 23 BCE, until: March 23 BCE, at least: { washed gold: 1 } }
+    from: bassa
+    says: Sura had his winter. Now it is our turn. Check the catch at each Landing. The boats further along the lake can fish in clear water.
+  - id: timber
+    when: { date: March 23 BCE, chosen: beam/sell }
+    says: Our beam has gone over the pass. Keep 240 coins for the new one in June.
+  - id: bill
+    when: { date: June 23 BCE, chosen: beam/sell }
+    does: { coins: -240 }
+    says: The new beam cost 240 coins. It still smells of the hillside.
+  - id: old
+    when: { date: June 23 BCE, chosen: beam/keep }
+    says: We turned the old beam over. Underneath were the heights of Bassa and her brothers, each beside a cut.
+  - id: thin
+    when: { date: August 23 BCE }
+    from: bassa
+    says: "Fish sent, {fishSent} loads of 30. In November the boats come out of the water, and we eat what we kept. Mediolanum sends grain all winter."
+  - id: scales
+    when: { date: December 23 BCE, until: December 23 BCE, at least: { washed gold: 1 } }
+    from: sura
+    says: I used to weigh the dust in the pan from the grain shop. Now a small bowl will do. If we wash again, ask what the sand will bring before you pay the crew.
+  - id: scalesDry
+    when: { date: December 23 BCE, until: December 23 BCE, at most: { washed gold: 0 } }
+    from: sura
+    says: Nobody has asked for my scales. I have lent them to Bassa. She weighs the catch twice. Once with the basket and once without.
+  - id: share
+    when: { date: April 22 BCE }
+    from: bassa
+    says: The carpenters can eat with us. Give them 3 loads of food from the granary and they will return 110 coins of our advance. Any fish they take counts towards the 30. Or keep the food and let them buy supper up the road.
+    answers:
+      - {
+          id: feed,
+          button: Send 3 loads,
+          does: { food: -3, coins: 110 },
+          then: Bassa took the cart to the carpenters.,
+        }
+      - { id: save, button: Keep the food, then: The carpenters took their bowls up the road. }
+  - id: bowl
+    when: { date: August 22 BCE, chosen: share/feed }
+    from: bassa
+    says: One of the carpenters has made a bowl to fit between his knees. It leaves his hands free to mend nets.
+  - id: climb
+    when: { date: August 22 BCE, chosen: share/save }
+    from: bassa
+    says: On their way back the carpenters found a shorter path. Now they leave for supper a little later.
+  - id: autumn
+    when: { date: October 22 BCE }
+    says: If you wash gold, check how much sand is left before November. You can pause the hut for a winter.
+  - id: tally
+    when: { date: January 21 BCE }
+    from: bassa
+    says: "Loads of fish sent, {fishSent} of 30. I need 2,950 coins by 1 March 20 BCE. If we have both, keep the last catch here. The first meal under that roof is ours."
+  - id: endOfFish
+    when: { date: June 21 BCE }
+    from: bassa
+    says: "Five fishing months left, including June. Loads sent, {fishSent} of 30. Check the order for fish and the food kept at home."
+  - id: roof
+    when: { date: November 21 BCE }
+    from: bassa
+    says: "Fishing has stopped. The cart can still take fish from the granary. Keep 4 months of food and 2,950 coins for March."
+
+won:
+  title: The oar goes up
+  say: "We sent {fishSent} loads of fish and put aside 2,950 coins. Bassa climbed the ladder with the white oar."
+  you:
+    - when: { at least: { washed gold: 1 } }
+      say: Sura brought his scales down to the shore. Bassa made him weigh the first fish under the new roof.
+    - when: {}
+      say: Sura washed no gold. Bassa gave him his scales back with a little silver skin on the pan.
+  thanks:
+    who: Bassa, at the shed
+    line: Go out a little further. Tell me when you lose sight of it.
+lost:
+  title: The shed stands open
+  say: Bassa carried the oar home. It is longer than her room, so the white end looks out of the window.

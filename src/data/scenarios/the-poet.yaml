@@ -1,0 +1,235 @@
+# The visit, Ruso and the family letters are invented. See docs/plan/29-episode-5.md.
+id: the-poet
+after: 4
+name: The poet does not like noise
+line: The shortest road to his bed goes past your kiln.
+minutes: 16 to 25
+map: arretium-open
+features: [theatre, stone]
+starts: March 12 BCE
+ends: April 10 BCE
+counts: on the last day
+coins: 380
+stock: { grain: 7, pottery: 1, clay: 4, wood: 4 }
+fire: no
+
+cards:
+  - You are Vibius Figulus, potter of Arretium. A friend in Rome sends you a poet. Ruso comes in August to read at the theatre.
+  - He walks the shortest road from the gate to the last house opposite the shrine. He wants quiet. The kiln pays for our bread.
+  - Open his house to see the walk. Rebuild the kiln by the clay or join the lower street and cut the short road.
+
+people:
+  ruso: { name: Ruso, who: writes verse in Rome, face: salvius }
+  tertia: { name: Tertia, who: lends Ruso a room, face: potter }
+  maro: { name: Maro, who: keeps the theatre door, face: maro }
+  daughter: { name: Caesennia, who: daughter of Caesennius, face: polla }
+
+town:
+  - street 3,24 to 31,24
+  - street 13,24 to 13,29
+  - street 19,29 to 31,29
+  - street 22,18 to 22,29
+  - street 31,24 to 31,35
+  - street 5,19 to 5,24
+  - street 12,15 to 12,24
+  - street 12,15 to 14,15
+  - street 14,14 to 14,15
+  - street 14,14 to 19,14
+  - street 19,13 to 19,14
+  - street 19,13 to 20,13
+  - street 20,12 to 20,13
+  - street 20,12 to 35,12
+  - street 30,35 to 30,45
+  - street 24,44 to 30,44
+  - food 14,23
+  - home 16,22 Plain 2
+  - home 18,22 Plain 2
+  - home 20,22 Plain 2
+  - home 23,22 Plain 2
+  - home 26,22 Plain 2
+  - home 28,22 Plain 2
+  - home 30,22 Plain 2
+  - home 19,25 Plain 2
+  - home 23,25 Plain 2
+  - home 27,25 Plain 2
+  - home 19,27 Plain 2
+  - home 23,30 Plain 2
+  - home 25,30 Plain 2
+  - home 27,30 Plain 2
+  - well 17,25
+  - well 26,25
+  - well 26,28
+  - food 32,30
+  - store 9,25
+  - granary 28,32
+  - farm 27,45
+  - claypit 6,18
+  - forester 12,13
+  - kiln 15,25
+  - conduit stage 2
+  - fountain 21,28
+  - shrine 30,25
+  - theatre 22,13
+
+goals:
+  - { id: guest, main: true, text: Bring Ruso to a quiet house, at least: { poet at home: 1 } }
+  - { id: listeners, main: true, text: Neighbours at one reading by Ruso, at least: { poet audience: 16 } }
+  - { id: pots, main: true, text: Loads of pottery sold, at least: { pottery sold: 14 } }
+  - { id: neighbours, main: true, text: People in town at the count, at least: { people: 160 } }
+  - { id: bread, main: true, text: Months of food for at least 280 people, at least: { months of food: 4 } }
+  - { id: back, text: Bring 28 neighbours to one reading, at least: { poet audience: 28 } }
+  - { id: yardFund, text: Save 850 coins for the yard, at least: { coins: 850 } }
+  - { id: meals, text: Miss no meals, never more than: { hungry months: 0 } }
+
+guide:
+  - say: Build a Kiln by the Clay pit and use Remove on the old kiln. Or join the lower street and cut the short road.
+    task: Open the home opposite the Shrine to see Ruso’s road.
+    tool: kiln
+    until: { at least: { quiet road: 1 } }
+  - say: A reading counts after Ruso arrives. More neighbours come if you leave a year between readings.
+    task: Open the Theatre. Choose Dec, then A reading.
+    until: { at least: { reading booked: 1 } }
+  - say: "Open Goods and trade. For Grain, choose Buy from Pisae. Set Buy when under to 10."
+    task: Sell pottery to Pisae and Cortona. Set Keep at home to 0.
+    until: { at least: { pottery sold: 1 } }
+  - say: "We need 160 people here at the count. Each occupied floor can send one neighbour to a reading."
+    task: Give House plots water and a Food shop round.
+    tool: plot
+    until: { at least: { people: 160 } }
+  - say: "Food for {foodMonths} months. Keep 4 months for everyone here, or for 280 people if fewer remain."
+    task: For grain from Pisae, set Buy when under to 10.
+    until: { at least: { months of food: 4 } }
+  - say: Ruso sets out in August. If he misses his room he tries again at the start of another month.
+    task: Keep the road to Ruso’s house open.
+    until: { at least: { poet at home: 1 } }
+  - say: "Ruso needs 16 neighbours at a reading. His best so far, {poetAudience}. Keep a street to the Theatre."
+    task: Open the Theatre. Leave a year between readings.
+    until: { at least: { poet audience: 16 } }
+  - say: "The merchants have paid for {potsSold} of 14 loads. A cart still in town does not count."
+    task: Keep selling pottery to Pisae and Cortona. Check clay and wood.
+    until: { at least: { pottery sold: 14 } }
+  - say: "The town counts on {lastDay}. Ruso still takes the shortest road home."
+    task: Keep the street quiet and food for 4 months.
+    until: { date: April 10 BCE }
+
+moments:
+  - id: yard
+    when: { date: June 12 BCE }
+    from: tertia
+    says: >-
+      The roofers want tiles. They offer 180 coins in October if a kiln stands in the old yard then.
+      Or take 120 today towards a kiln by the clay. They will carry the tiles themselves.
+    answers:
+      - {
+          id: carry,
+          button: Take 120 today,
+          does: { coins: 120 },
+          then: One roofer asked how far. The other had already said yes.,
+        }
+      - {
+          id: stay,
+          button: Keep the old yard,
+          then: I marked the place. In October the roofers look for a kiln there.,
+        }
+  - id: tiles
+    when: { date: September 12 BCE, chosen: yard/carry }
+    says: The roofers took the tiles away. The one who asked how far counted every step.
+  - id: fired
+    when: { date: October 12 BCE, until: October 12 BCE, chosen: yard/stay, at least: { old kiln: 1 } }
+    does: { coins: 180 }
+    says: The kiln stands in the old yard. The roofers paid 180 coins. One of them brought a broken tile to match.
+  - id: gone
+    when: { date: October 12 BCE, until: October 12 BCE, chosen: yard/stay, at most: { old kiln: 0 } }
+    says: No kiln stood ready in the old yard. The roofers took their 180 coins to another potter.
+  - id: lines
+    when: { date: October 12 BCE }
+    from: ruso
+    says: "{walkHome} I count on my fingers. At ten I put the book down."
+  - id: cup
+    when: { date: February 11 BCE }
+    from: tertia
+    says: "{riverName} {cup} I keep the cup on the sill. It leaves a ring there. I put it back in the same ring."
+  - id: supper
+    when: { date: June 11 BCE }
+    from: maro
+    says: >-
+      Ruso wants the children at the back to call out the last word of each line.
+      For their supper I can take 3 loads of food or pay the baker 90 coins. Or they can go home at dusk.
+    answers:
+      - {
+          id: feed,
+          button: Send 3 loads,
+          does: { food: -3 },
+          then: Maro brought back three baskets. In one I found a list of words.,
+        }
+      - {
+          id: pay,
+          button: Pay 90 coins,
+          does: { coins: -90 },
+          then: The baker set a loaf on every seat in the last row.,
+        }
+      - { id: home, button: Send them home at dusk, then: The children took the short verses home. }
+  - id: baskets
+    when: { date: August 11 BCE, chosen: supper/feed }
+    says: On the bottom of Maro’s list a child had written the last word of a line Ruso has yet to finish.
+  - id: loaves
+    when: { date: August 11 BCE, chosen: supper/pay }
+    says: The baker’s little boy knows the last word of every line. He makes us guess the first.
+  - id: dusk
+    when: { date: August 11 BCE, chosen: supper/home }
+    says: All the way home the children called the last word to each other. I knew half the poem by dusk.
+  - id: death
+    when: { date: October 11 BCE }
+    from: tertia
+    says: >-
+      Caesennius died this morning. He kept you in his house when you were not free.
+      His daughter came to ask where you work now. I said I would bring you her letter.
+  - id: plate
+    when: { date: February 10 BCE }
+    from: daughter
+    says: >-
+      Will you make a plate for my father’s tomb? He kept one of yours by his chair for years.
+      It has a little lamp underneath. I used to turn it over to see who made it.
+    answers:
+      - {
+          id: lamp,
+          button: Put the lamp underneath,
+          then: You pressed the little lamp into the clay. Caesennia knew where to look.,
+        }
+      - {
+          id: name,
+          button: Write my name above,
+          then: You wrote Vibius Figulus across the face. The clay was still soft.,
+        }
+      - {
+          id: noPlate,
+          button: Decline,
+          then: I took your answer to Caesennia. She folded it and put it away.,
+        }
+
+  - id: wick
+    when: { date: March 10 BCE, chosen: plate/lamp }
+    says: Caesennia sent back the drawing of the lamp. There is a thumb mark beside yours.
+  - id: letters
+    when: { date: March 10 BCE, chosen: plate/name }
+    says: The plate came out of the kiln this morning. All the letters came out clean.
+  - id: putAway
+    when: { date: March 10 BCE, chosen: plate/noPlate }
+    says: Caesennia took the old plate from beside the chair.
+
+won:
+  title: The last plate
+  say: I have come to the last page for Vibius Figulus. There is a little clay in the fold.
+  you:
+    - when: { chosen: plate/lamp }
+      say: At the tomb Caesennia turned the plate over. She left it that way.
+    - when: { chosen: plate/name }
+      say: At the tomb I saw your name. For once I could read it without lifting the plate.
+    - when: { chosen: plate/noPlate }
+      say: You kept the clay. A child came for a cup small enough to hold in one hand.
+  thanks:
+    who: Vibius Figulus, potter
+    line: Leave the wheel where it is. My daughter has it at the right height.
+lost:
+  title: Another sheet
+  say: "Listeners, {poetAudience} of 16. Pottery sold, {potsSold} of 14. Check the road, people and food. Next count on {lastDay}."

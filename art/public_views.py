@@ -1,0 +1,58 @@
+"""Public jobs for make.sh. Ground draws the flat squares and pools separately."""
+from nature_finish import GARDENS
+
+
+STREET = """
+well wellfine fountain fountainfine shrine shrinefine crossroads offering godfigure trophy
+gate gatepier gatearch poolrim poolcorner
+baths baths_burns largeBaths bathdry bathfire bathers largeBaths_burns
+domus domus_open domussite walk
+""".split()
+WORKS = """
+site1 site2 site3 conduit temple templew templebay
+hallcentre
+thseats thshade thmoss thsite tharches thstage thscreen thwall thstatue thplank thchair propdoor
+ruin1 ruin2 ruin3 ruin5 ruin1_weeds ruin2_weeds ruin3_weeds ruin5_weeds ash1 ash2 ash3 ash5
+""".split()
+WATER = """
+aqtop aqlow aqpier aqfoot aqbend aqground aqgroundbend aqtwin aqtwinbend aqwater aqwaterbend
+aqleak aqrubble aqpeg aqscaf aqcrane aqyard aqspring aqtower aqbasin aqlink
+saqtop saqlow saqpier saqfoot saqbend
+decklow deckhigh raillow railhigh pierlow pierhigh pierhead pierfoam plank plankrail ferrystage
+ramp deckworn bank bankrail bar stonelow stonehigh stonepier stonepierlow stonedeck stonewall
+stoneramp stonerampwall centrehigh
+""".split()
+NAMES = tuple(STREET + WORKS + WATER)
+LAYERS = set('bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn'.split())
+SHADE_ONLY = {'thshade'}
+FIGURES = ('raft',)
+
+# Some assemblies span more than one finishing pipeline. Keep their original
+# owners (and light masks), but give every part the same roof and sky.
+FROM_WORKS = frozenset("""
+hall hallsite hallcourt hallyard hallwing hallupper hallround hallsign hallraw hallstall hallcloth
+watch watch_top watchfine watchfine_top watch_burns troupecart
+""".split())
+GARDEN = frozenset(GARDENS) | {'garden', 'bench'}
+DEPTH = (frozenset(NAMES) - {'domus', 'domus_open'}) | FROM_WORKS | GARDEN | {'fieldplanks'}
+
+
+def body(name):
+    return (name in NAMES and name not in LAYERS | SHADE_ONLY
+            and not name.endswith(('_burns', '_weeds')))
+
+
+def prepare(m):
+    # The roof has its own stream. A sign, a flame and a door must see
+    # exactly the same clay, even when their animation seeds differ.
+    from detail_street import prepare_tiles
+    from kit import S
+    prepare_tiles(m, 0)
+    # Keep the new lip out of the sunlight sample for the timber doors.
+    m.gutter = ('woodGutterD', 'woodGutterL')
+    S['woodGutterD'], S['woodGutterL'] = S['woodD'], S['woodL']
+    m.public = True
+
+
+if __name__ == '__main__':
+    print(*NAMES, *FIGURES, sep='\n')

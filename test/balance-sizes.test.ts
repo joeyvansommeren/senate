@@ -1,0 +1,38 @@
+// Free play: what towns of 300 and of 1,000 people earn and what pottery alone earns.
+import { expect, test } from 'bun:test';
+import { FREE_MAPS } from '../src/data/maps';
+import type { MapDef } from '../src/sim/types';
+import type { PlanName } from './players/fivePlans';
+import { liveFree, usualIncome } from './players/freeYears';
+import { mixedTown } from './players/mixedTown';
+import { Steward, TRADES, type Ways } from './players/steward';
+
+function live(map: MapDef, plan: PlanName, ways: Partial<Ways>) {
+  const years = liveFree(new Steward(map, TRADES[plan], ways), 10);
+  return { years, income: usualIncome(years), last: years.at(-1)! };
+}
+
+for (const map of FREE_MAPS) {
+  test(`${map.key}: 300 people bring a little more than they cost`, () => {
+    const { income, last } = live(map, 'wheat', { people: 300 });
+    expect(last.people).toBe(300);
+    expect(income).toBeGreaterThan(0);
+    // The order of the year brings a part of it: it leaves outside the limit of what a small town may sell. It was 500 with
+    // the old farms. One farmhouse feeds 300 people, so nobody buys the 200 coins of grain any more: 555 to 663 now.
+    expect(income).toBeLessThan(700);
+  }, 60000);
+
+  test(`${map.key}: a town that grows as far as its streets go earns 400 to 1,500`, () => {
+    const { years } = mixedTown(map);
+    const last = years.at(-1)!;
+    const income = usualIncome(years);
+    expect(last.people).toBeGreaterThanOrEqual(750);
+    expect(income).toBeGreaterThan(400);
+    expect(income).toBeLessThan(1500);
+  }, 60000);
+
+  test(`${map.key}: pottery alone never earns 1,300 in a year`, () => {
+    const { years } = live(map, 'pottery', { people: 1000 });
+    expect(Math.max(...years.map(({ income }) => income))).toBeLessThan(1300);
+  }, 60000);
+}

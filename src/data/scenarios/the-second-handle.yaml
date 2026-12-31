@@ -1,0 +1,227 @@
+# Episode 4. The council visit and the cups are invented. See docs/plan/27-episode-4.md.
+id: the-second-handle
+after: 3
+name: The second handle
+line: How far would you carry a full jar?
+minutes: 20 to 35
+map: arretium-open
+starts: January 18 BCE
+ends: December 16 BCE
+coins: 650
+stock: { grain: 22, pottery: 2, clay: 4, wood: 4 }
+fire: no
+counts: on the last day
+
+cards:
+  - You are Vibius Figulus, home in Arretium. Tertia brings you a jar. She wants a second handle, because the first one cuts into her fingers.
+  - The council wants 12 settled homes within 3 steps of a fountain, 6 Decent homes and 4 months of food by 1 December 16 BCE.
+  - Only one pipe runs. Put a Fountain opposite a row of doors. When one home has a short walk, we mend the next.
+
+people:
+  tertia: { name: Tertia, who: lives near the gate, face: potter }
+  caesennius: { name: Caesennius, who: the old master, face: lender }
+  hilarus: { name: Vibius Hilarus, who: makes pots, face: hilarus }
+  gaius: { name: Gaius, who: bakes in Arretium, face: baker }
+
+town:
+  - street 3,24 to 31,24
+  - street 13,29 to 31,29
+  - street 13,24 to 13,29
+  - street 31,24 to 31,35
+  - street 5,19 to 5,24
+  - street 12,15 to 12,24
+  - street 12,15 to 14,15
+  - street 14,14 to 14,15
+  - street 14,14 to 19,14
+  - street 19,13 to 19,14
+  - street 19,13 to 20,13
+  - street 20,12 to 20,13
+  - street 20,12 to 35,12
+  - street 30,35 to 30,45
+  - street 24,44 to 30,44
+  - home 14,22 Plain 2
+  - home 16,22 Plain 2
+  - home 18,22 Plain 2
+  - home 20,22 Plain 2
+  - home 24,22 Plain 2
+  - home 26,22 Plain 2
+  - home 28,22 Plain 2
+  - home 30,22 Plain 2
+  - home 19,25 Plain 2
+  - home 21,25 Plain 2
+  - home 23,25 Plain 2
+  - home 29,25 Plain 2
+  - home 17,27 Plain 2
+  - home 19,27 Plain 2
+  - home 25,30 Plain 2
+  - home 27,30 Plain 2
+  - well 16,25
+  - well 26,25
+  - well 16,28
+  - well 26,28
+  - food 32,30
+  - food 14,28
+  - store 9,25
+  - granary 28,32
+  - farm 27,45
+  - farm 24,45
+  - claypit 6,18
+  - forester 12,13
+  - kiln 2,25
+  - conduit stage 2
+  - bakery 21,30
+  - goods 13,22
+  - shrine 22,23
+
+goals:
+  - { id: walk, main: true, text: Short walks to a fountain, at least: { short walks: 12 } }
+  - { id: doors, main: true, text: Decent homes, at least: { Decent homes: 6 } }
+  - { id: winter, main: true, text: Months of food, at least: { months of food: 4 } }
+  - { id: near, text: Give 16 homes a short walk, at least: { short walks: 16 } }
+  - { id: own, text: Wait for the December count, chosen: offer/wait }
+
+guide:
+  - say: Tertia counts 3 steps with a full jar. Both sides of a street can share a fountain.
+    task: Place a Fountain between two rows.
+    tool: fountain
+    until: { at least: { short walks: 1 } }
+  - say: "Short walks, {shortWalks} of 12. Open a home to see if it counts. A well alone will not do."
+    task: Place a Fountain by another row of doors.
+    tool: fountain
+    until: { at least: { short walks: 7 } }
+  - say: "Short walks, {shortWalks} of 12. The marks show the homes that each place adds."
+    task: Place a Fountain near the doors still waiting.
+    tool: fountain
+    until: { at least: { short walks: 12 } }
+  - say: The council wants 6 Decent homes. They need a shrine, a fountain, pottery and bread. A new roof takes time.
+    task: Check Missing. Sell pottery to Pisae. Keep 2 loads.
+    until: { at least: { Decent homes: 6 } }
+  - say: "Food for {foodMonths} months. The count takes 4. Check the Granary before you agree to give any away."
+    task: Buy grain from Pisae under Goods and trade.
+    until: { at least: { months of food: 4 } }
+  - say: "I count on {lastDay}. From March 16 BCE I can come sooner, if all 3 goals stand for 3 months."
+    task: Try for 16 short walks. Keep 4 months of food.
+    until: { date: December 16 BCE }
+
+moments:
+  - id: offer
+    when: { date: May 18 BCE }
+    from: caesennius
+    says: >-
+      How is your back? Jars are heavy at any age. Put my name on the notice for 400 coins.
+      After one short walk I open the second pipe at once. I show the council your work on 1 June 16 BCE.
+      Without me the pipe waits until September, and you have until December.
+    answers:
+      - id: early
+        button: Take 400 for June
+        does: { coins: 400, ends: June 16 BCE }
+        then: I wrote June under his name. He asked me to make the name larger. June is large enough.
+      - id: wait
+        button: Keep December
+        then: I left his name off. That gave me room to write December in full.
+  - id: heard
+    when: { date: September 18 BCE, river: his }
+    from: hilarus
+    says: >-
+      The council asked if your jars hold up. I spoke for you. I took the one I used when I built my wall.
+      It still holds water. The wall has a house behind it now. I have put the wheel by the window.
+  - id: ink
+    when: { date: September 18 BCE, river: both }
+    from: hilarus
+    says: >-
+      You wrote that we mark each jar on the left. I stood under our two names at the gate and tried it.
+      Left as you go in or left as you come out? I have put the lamp between the handles. Correct me in your next letter.
+  - id: wheel
+    when: { date: September 18 BCE, river: ours }
+    from: hilarus
+    says: >-
+      I brought my wheel to Luna. The room above the yard is mine. My first customer wanted a cup with two handles.
+      I asked which hand she used. She picked up the cup and showed me.
+  - id: loaves
+    when: { date: September 18 BCE, river: unknown }
+    from: gaius
+    says: >-
+      I saw Tertia come up the street with a jar in each hand. She pushed my door open with her back.
+      There is a place on the flour chest where she can put one down now.
+  - id: first
+    when: { at least: { short walks: 1 } }
+    says: Tertia counted the steps with an empty jar. She went back and did it again with a full one.
+  - id: terms
+    when: { date: January 17 BCE }
+    from: gaius
+    says: >-
+      The road menders offer 160 coins for 4 loads of food. The bread stays, I told them.
+      But Tertia will want cups for the third pipe, and the potters make them for coins or for supper.
+      Their supper is these same 4 loads. Shall I sell?
+    answers:
+      - id: sell
+        button: Sell for 160 coins
+        does: { food: -4, coins: 160 }
+        then: Four loads left the granaries. Gaius weighed the coins on his flour scales.
+      - id: pass
+        button: Send them on
+        then: Gaius gave them the name of the other baker. He drew them a map in the flour.
+  - id: list
+    when: { date: May 17 BCE, chosen: offer/early }
+    says: "Short walks, {shortWalks} of 12. Caesennius comes on {lastDay}. Look for a door the next pipe could serve."
+  - id: chalk
+    when: { date: May 17 BCE, chosen: offer/wait }
+    says: "Short walks, {shortWalks} of 12. Tertia has my chalk. She wants to mark the longest walks before we put out cups."
+  - id: cups
+    when: { date: September 17 BCE }
+    from: tertia
+    says: >-
+      A girl took my jar by its new handle. She could hardly lift it.
+      The third pipe needs cups that hang there for everybody. Pay the potters 180 coins, or give Gaius 4 loads and he feeds them.
+      Or we each bring our own, and the pipe waits until January. A second channel needs none.
+    answers:
+      - id: yard
+        button: Pay the potters
+        does: { coins: -180 }
+        then: The potter added one cup for the girl. I signed for the third pipe.
+      - id: oven
+        button: Feed the potters
+        does: { food: -4 }
+        then: Gaius sent the cups back with the bread. I signed for the third pipe.
+      - id: home
+        button: Bring our own
+        then: Tertia hung her cup from her belt. I wrote January beside the third pipe.
+  - id: share
+    when: { date: January 16 BCE, chosen: cups/yard }
+    says: A potter sent a cup with a hole in the foot. The string goes through it. The cup stays by the water.
+  - id: bench
+    when: { date: January 16 BCE, chosen: cups/oven }
+    says: The potters still come to the oven at noon. Gaius has brought out the long bench again.
+  - id: string
+    when: { date: January 16 BCE, chosen: cups/home }
+    says: I signed for the third pipe. Tertia has tied a second cup to her belt. The girl often forgets hers.
+
+  - id: baskets
+    when: { date: April 16 BCE, chosen: terms/sell }
+    says: The road menders brought back the baskets. Gaius says they came by the new road. They say it still needs work.
+  - id: map
+    when: { date: April 16 BCE, chosen: terms/pass }
+    says: One of the road menders came back for a loaf. He drew Gaius a better map in the flour.
+  - id: before
+    when: { date: September 16 BCE, chosen: offer/wait }
+    from: tertia
+    says: >-
+      Three months to December. I took the long way home today. My neighbour was at her door.
+      She asked if I had lost my way. I said I had come to see her.
+
+won:
+  title: The second handle
+  say: Tertia came to collect her jar. I asked how many steps it took. She said she had stopped counting.
+  you:
+    - when: { chosen: cups/yard }
+      say: The girl put the potters’ cup back on its hook. She had to stand on the jar. We shall lower the hook.
+    - when: { chosen: cups/oven }
+      say: Gaius says the cups cost him a bench. Every noon somebody takes it down to the fountain. He goes too.
+    - when: { chosen: cups/home }
+      say: Tertia lent the girl her second cup. On the way home I heard the two cups knocking together again.
+  thanks:
+    who: Tertia, near the gate
+    line: The handles fit. Can you make a little one for the girl? She wants to carry her own.
+lost:
+  title: One more year
+  say: "The council found {shortWalks} short walks, {decentHomes} Decent homes and food for {foodMonths} months. It wants 12, 6 and 4. I count again on {lastDay}."

@@ -1,0 +1,285 @@
+// What is different in the story, in free play and on the test maps. The rules ask for one of these lines and never for
+// the name of the mode, so that a rule can move from one mode to another without a change of the code.
+import type { Good, Kind, Mode, Partner, Stock, TownStart } from '../sim/types';
+import { ALL_GOODS, LOAD } from './goods';
+import { FREE_TAX_PER_FLOOR, TAX_PER_FLOOR } from './homes';
+import { BEER_PARTNERS, EXPORT_STEPS, FIELD_PARTNERS, PARTNER_DEFS, type PartnerDef } from './trade';
+
+export interface ModeRules {
+  /** The goods that this town knows, in the order of the panels. */
+  goods: Good[];
+  /** Places where all goods share this many units of room, and where the player gives orders. In other places each good has
+   * its own shelf: see ROOM in goods.ts. */
+  sharedRoom: Partial<Record<Kind, number>>;
+  /** Goods and room are promised to a cart when it leaves, so that two carts never go for the same load. */
+  promises: boolean;
+  /** Who comes to trade: the one merchant of the episodes, or partners with yearly limits. */
+  trade: 'merchant' | 'partners' | 'nobody';
+  /** The player puts the groups of workers in order. */
+  staffGroups: boolean;
+  /** Workers are paid for the time that they worked, or for a whole month if they are there on pay day. */
+  wages: 'worked' | 'payDay';
+  /** Trees that a forester cuts are gone for some years. */
+  treesFall: boolean;
+  /** Homes remember their last meals, and the best ones want food of another family and cloth. */
+  meals: boolean;
+  /** Beauty changes something: the best homes of new towns want Pleasant surroundings, and beautiful streets are paved. This is
+   * the one switch. */
+  beauty: boolean;
+  /** A Comfortable home can become a Handsome house. Nobody has to: no rank and no home asks for it. */
+  handsome: boolean;
+  /** A street over deep water offers bridges and ferries. The episodes have their ford. */
+  crossings: boolean;
+  /** Quarry, dressed stone and the works that can use it. Free towns only. */
+  stone: boolean;
+  /** Rome can send paving stone when a new free town opens its first baths. */
+  bathGrant: boolean;
+  /** New free towns cut their stone tile by tile from the land, and a felled tree lies until an ox comes. A town keeps the
+   * rule of its first day. */
+  pit: boolean;
+  /** Four afternoons for the town. Free play only. */
+  theatre: boolean;
+  /** Small coins run short once in a town of 1,000, and it can strike its own. */
+  coin: boolean;
+  /** Free people can wash gold from the stream in winter, on a map that has some. New open towns only. */
+  gold: boolean;
+  /** Roofs get hot in dry summers, and the watch keeps them cool. The episodes know no fire. */
+  fire: boolean;
+  /** The aqueduct, the market hall and the large baths, and wood for all baths. The episodes stay small. */
+  bigTown: boolean;
+  /** Ditches for crops and sheep. Only in an open town. */
+  water: boolean;
+  /** New open towns have farmhouses with fields that the player lays. It needs "water" too. */
+  fields: boolean;
+  /** New open towns sow barley, and their bakers can put it in the bread. It needs "fields". */
+  barley: boolean;
+  /** The brewer from over the pass may stay: he has a house, and his beer is a good. Only a town that said yes has it. */
+  beer: boolean;
+  /** In new open towns the rain stays away in some springs. It needs "fields". */
+  drought: boolean;
+  /** In some autumns the river comes over the low ground. */
+  flood: boolean;
+  /** Some days of wind in some Octobers. */
+  storm: boolean;
+  /** Some winters bring snow. Only the picture and the talk change. */
+  snow: boolean;
+  /** Presses with vines and olive trees, wine and oil. Only in a town with farmhouses. */
+  vines: boolean;
+  /** Copy takes a whole block, and parts of the town have names. */
+  blocks: boolean;
+  /** A small load shows as a man who carries it. For all rules he is a cart. */
+  porters: boolean;
+  /** Other towns send news, and remember how we dealt with them: data/events.ts. New open towns only. */
+  news: boolean;
+  /** The boatman at the quay and the wolf at the gate: data/visits.ts. New open towns only, and it needs "news". */
+  visits: boolean;
+  /** Calm and Stern have rules of their own, and not only other coins: data/levels.ts. New open towns only. */
+  levels: boolean;
+  /** Somebody of the town asks a favour now and then: data/favours.ts. New open towns only. */
+  favours: boolean;
+  /** A family may pay for a covered walk. New free towns with both presses only. */
+  patron: boolean;
+  /** One year of paid work and a winter shift in a new free town. */
+  trust: boolean;
+  /** In new free towns two streets can share one council meeting. */
+  twoStreets: boolean;
+  /** The grain seller may take the next two yearly orders in new open towns. */
+  contracts: boolean;
+  /** A great work may have twice the hands. A scenario keeps its own pace. */
+  manyHands: boolean;
+  /** The old conduit has a third stage. */
+  secondChannel: boolean;
+  /** What each partner buys and sells, and how many loads a year the town may sell to all of them. */
+  partners: Record<Partner, PartnerDef>;
+  exports: { people: number; loads: number }[];
+  /** Coins for a load, where it is not the usual price of goods.ts. */
+  pays: Stock;
+  /** Tax in coins a year for each floor, by quality. */
+  taxPerFloor: number[];
+}
+
+const FIVE_GOODS: Good[] = ['grain', 'bread', 'clay', 'wood', 'pottery'];
+
+/** What an open town knows: the ten old goods, stone where it may be cut, vegetables where there are ditches, barley where
+ * somebody may sow it, and wine and oil where he may plant. The same list each time, so that nobody makes a new one in each
+ * month. */
+const lists = new Map<string, Good[]>();
+export function goodsWith(
+  rules: Pick<ModeRules, 'barley' | 'beer' | 'fields' | 'stone' | 'water' | 'vines'>,
+): Good[] {
+  const { stone, water, vines, beer } = rules;
+  const barley = rules.barley && rules.fields && water;
+  const key = [stone, water, vines, barley, beer].join();
+  const known = lists.get(key);
+  if (known) return known;
+  const has: Partial<Record<Good, boolean>> = {
+    stone,
+    vegetables: water,
+    barley,
+    wine: vines,
+    oil: vines,
+    beer,
+  };
+  const list = ALL_GOODS.filter((good) => has[good] ?? true);
+  lists.set(key, list);
+  return list;
+}
+
+export const MODES: Record<Mode, ModeRules> = {
+  story: {
+    goods: FIVE_GOODS,
+    sharedRoom: {},
+    promises: false,
+    trade: 'merchant',
+    staffGroups: false,
+    wages: 'payDay',
+    treesFall: false,
+    meals: false,
+    beauty: false,
+    handsome: false,
+    stone: false,
+    bathGrant: false,
+    pit: false,
+    theatre: false,
+    coin: false,
+    gold: false,
+    crossings: false,
+    fire: false,
+    bigTown: false,
+    water: false,
+    fields: false,
+    barley: false,
+    beer: false,
+    drought: false,
+    snow: false,
+    flood: false,
+    storm: false,
+    vines: false,
+    blocks: false,
+    porters: false,
+    news: false,
+    visits: false,
+    levels: false,
+    favours: false,
+    patron: false,
+    trust: false,
+    twoStreets: false,
+    contracts: false,
+    manyHands: false,
+    secondChannel: false,
+    partners: PARTNER_DEFS,
+    exports: EXPORT_STEPS,
+    pays: {},
+    taxPerFloor: TAX_PER_FLOOR,
+  },
+  freePlay: {
+    get goods() {
+      return goodsWith(this);
+    },
+    sharedRoom: { store: 24 * LOAD, granary: 30 * LOAD },
+    promises: true,
+    trade: 'partners',
+    staffGroups: true,
+    wages: 'worked',
+    treesFall: true,
+    meals: true,
+    beauty: true,
+    handsome: true,
+    stone: true,
+    bathGrant: true,
+    pit: true,
+    theatre: true,
+    coin: true,
+    gold: true,
+    crossings: true,
+    fire: true,
+    bigTown: true,
+    water: true,
+    fields: true,
+    barley: true,
+    beer: false,
+    // Built and measured, and not open yet: see docs/plan/19-barley.md.
+    drought: false,
+    snow: true,
+    flood: true,
+    storm: true,
+    vines: true,
+    blocks: true,
+    porters: true,
+    news: true,
+    visits: true,
+    levels: true,
+    favours: true,
+    patron: true,
+    trust: true,
+    twoStreets: true,
+    contracts: true,
+    manyHands: true,
+    secondChannel: true,
+    get partners() {
+      return this.beer ? BEER_PARTNERS : this.fields ? FIELD_PARTNERS : PARTNER_DEFS;
+    },
+    exports: EXPORT_STEPS,
+    pays: {},
+    taxPerFloor: FREE_TAX_PER_FLOOR,
+  },
+  test: {
+    goods: FIVE_GOODS,
+    sharedRoom: {},
+    promises: false,
+    trade: 'nobody',
+    staffGroups: false,
+    wages: 'payDay',
+    treesFall: false,
+    meals: false,
+    beauty: false,
+    handsome: false,
+    stone: false,
+    bathGrant: false,
+    pit: false,
+    theatre: false,
+    coin: false,
+    gold: false,
+    crossings: false,
+    fire: false,
+    bigTown: false,
+    water: false,
+    fields: false,
+    barley: false,
+    beer: false,
+    drought: false,
+    snow: false,
+    flood: false,
+    storm: false,
+    vines: false,
+    blocks: false,
+    porters: false,
+    news: false,
+    visits: false,
+    levels: false,
+    favours: false,
+    patron: false,
+    trust: false,
+    twoStreets: false,
+    contracts: false,
+    manyHands: false,
+    secondChannel: false,
+    partners: PARTNER_DEFS,
+    exports: EXPORT_STEPS,
+    pays: {},
+    taxPerFloor: TAX_PER_FLOOR,
+  },
+};
+
+/** An open town that began before there were farmhouses. It keeps the farms and the dry land that it was built with. */
+export const OLD_FREE_PLAY: ModeRules = Object.create(MODES.freePlay, {
+  water: { value: false },
+  fields: { value: false },
+  vines: { value: false },
+});
+/** A town in which the brewer may stay. */
+export const WITH_BEER: ModeRules = Object.create(MODES.freePlay, { beer: { value: true } });
+/** One with farmhouses from before the barley. */
+export const NO_BARLEY: ModeRules = Object.create(MODES.freePlay, { barley: { value: false } });
+
+export const FREE_PLAY_START: TownStart = { month: 3, year: -27, coins: 2400, grainLoads: 12, dry: false };

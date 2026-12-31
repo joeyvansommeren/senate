@@ -1,0 +1,253 @@
+// The goals on the panel of the sign writer. They fold to one line: the goal that comes first. The whole list opens
+// with a click, and for a moment by itself when an episode begins or when a goal is reached, missed or new.
+
+import { EPISODES } from '../data/episodes';
+import { GUIDE_WORDS, MONTH_NAMES, RANK_CARDS, RANK_PAGE, SHORT_GOALS, WALL } from '../data/text';
+import { GOAL_DETAILS } from '../data/text/story';
+import { BARGE_MONTHS } from '../data/trade';
+import { today } from '../sim/calendar';
+import { favourAsked, favourIsWaiting } from '../sim/favours';
+import { foldGrowth, growthFolded } from '../sim/guideFold';
+import { countPeople } from '../sim/homes';
+import { nextRank } from '../sim/rank';
+import { openSteps } from '../sim/rankActs';
+import { bookOf, playOf } from '../sim/scenario';
+import { orderOfYear } from '../sim/townOrder';
+import type { Goal } from '../sim/types';
+import { ask } from './ask';
+import { nearestGoal } from './conclusions';
+import { $, asText, html, onAction } from './dom';
+import { commands, game } from './game';
+import { mark, svg } from './icons';
+
+/** Milliseconds that the list stays open by itself: at the start of an episode, and after a change. */
+const FIRST_LOOK = 25000;
+const CHANGE_LOOK = 9000;
+
+/** The player opened it. */
+let isOpen = false;
+let reading = '';
+/** Milliseconds that it stays open by itself. */
+let look = 0;
+/** The goals and their states, to see a change. */
+let known = '';
+let lastTime = 0;
+let isHeld = false;
+
+/** Another town opens. */
+export function beginGoals() {
+  $('guide').classList.remove('expanded');
+  const { story, freePlay } = game.town.state;
+  isOpen = false;
+  reading = '';
+  const isNew = story ? game.town.month() === story.began : !!freePlay?.scenario && !game.town.month();
+  look = isNew ? FIRST_LOOK : 0;
+  known = '';
+}
+
+/** Once in each refresh. Time stands still while a screen covers the list, or while the pointer is on it. */
+export function ageGoals(time: number, isCovered: boolean) {
+  const passed = Math.min(1000, time - lastTime);
+  lastTime = time;
+  if (look > 0 && !isCovered && !isHeld) look = Math.max(0, look - passed);
+}
+
+/** Folds the list, if nobody opened it but the list itself. True if that changed something. */
+export function closeList() {
+  const wasOpen = look > 0 && !isOpen;
+  if (wasOpen) look = 0;
+  return wasOpen;
+}
+
+/** Months until the date of a goal. Undefined if it has none. */
+function dueOf({ id, main }: Goal): number | undefined {
+  const { town } = game;
+  const { story } = town.state;
+  const book = bookOf(town);
+  if (book) return main ? book.ends - town.month() : undefined;
+  if (!story) return undefined;
+  const { goals, counts } = EPISODES[story.episode];
+  const until = goals.find((goal) => goal.id === id)?.until;
+  if (until) return story[until] ? story[until].due - town.month() : undefined;
+  return counts && main ? (counts.month - today(town).month + 12) % 12 : undefined;
+}
+
+// ---------- the next rank ----------
+/** Somebody waits for an answer. One request at a time is enough, so the rank is one line until then. */
+const isAsked = () =>
+  orderOfYear(game.town)?.state === 'asked' || (!!favourAsked(game.town) && !favourIsWaiting(game.town));
+export const showsAct = () => !growthFolded(game.town) && !isAsked();
+/** What the next rank asks, once the first steps are over. Empty at the top. */
+export function rankHtml(growth: boolean): string {
+  const { town } = game;
+  const next = town.state.freePlay?.corner && nextRank(town);
+  if (!next) {
+    const folded = growthFolded(town);
+    if (!growth && !folded) return '';
+    return `<section class="goals rank"><button class="fold" data-do="fold-rank" aria-expanded="${!folded}"><span>${RANK_PAGE.growth}</span>${svg(folded ? 'down' : 'up', 16)}</button></section>`;
+  }
+  const { roman, plain } = RANK_CARDS[next.def.id];
+  const goals = next.steps.map(
+    ({ what, now, wants, isDone }): Goal => ({
+      id: what,
+      main: true,
+      text: RANK_PAGE.steps[what],
+      now: Math.min(now, wants),
+      of: wants,
+      state: isDone ? 'done' : 'open',
+    }),
+  );
+  const [nearest] = openSteps(town);
+  const count = nearest && GUIDE_WORDS.countOf(nearest.now, nearest.wants);
+  const isFolded = !showsAct();
+  return html(
+    `<section class="goals rank"><button class="fold" data-do="fold-rank" aria-expanded="${!isFolded}"${isAsked() ? ' disabled' : ''}>`,
+    isFolded
+      ? `<span>${roman}</span><small>${nearest ? `${RANK_PAGE.short[nearest.what]} ${count}` : ''}</small>`
+      : `<h2>${RANK_PAGE.nextShort(roman)}</h2><small>${plain}</small>`,
+    `${isAsked() ? '' : svg(isFolded ? 'down' : 'up', 16)}</button>`,
+    !isFolded && `<ul class="marks">${goalRows(goals)}</ul>`,
+    '</section>',
+  );
+}
+
+export function goalsHtml(goals: Goal[]) {
+  const states = goals.map(({ id, state }) => `${id}-${state}`).join();
+  if (known && known !== states) look = CHANGE_LOOK;
+  known = states;
+  const isWide = isOpen || look > 0;
+  // A ceiling is nothing to work for, so it never stands in the folded line.
+  const nearest = nearestGoal(goals.filter((g) => !g.atMost).map((goal) => ({ ...goal, due: dueOf(goal) })));
+  const done = goals.filter(({ state }) => state === 'done').length;
+  const line = isWide
+    ? `<h2>${GUIDE_WORDS.goals}</h2>`
+    : nearest
+      ? shortLine(nearest)
+      : `<h2>${GUIDE_WORDS.goals}</h2><small>${GUIDE_WORDS.countOf(done, goals.length)}</small>`;
+  return html(
+    `<section class="goals"><button class="fold" data-do="goals" data-nearest="${!isWide && nearest ? nearest.id : ''}" aria-expanded="${isWide}">${line}${svg(isWide ? 'up' : 'down', 16)}</button>`,
+    isWide && `<ul class="marks">${goalRows(goals)}</ul>`,
+    isWide &&
+      `<button class="link" data-do="wall" aria-keyshortcuts="d" title="${WALL.title} (D)">${WALL.title} <kbd>D</kbd></button>`,
+    '</section>',
+  );
+}
+
+/** The sign writer counts these on 1 December. Until then there is a number and no tick, because a tick means done. */
+const COUNTED: Record<string, () => number> = {
+  people: () => countPeople(game.town),
+  food: () => Math.floor(ask.foodMonths(game.town)),
+};
+/** First the goals that end the episode, then the small ones. */
+function goalRows(goals: Goal[]) {
+  const main = goals.filter((goal) => goal.main);
+  const small = goals.filter((goal) => !goal.main);
+  return html(
+    ...main.map(goalRow),
+    main.length > 0 && small.length > 0 && `<li class="also" data-key="also">${GUIDE_WORDS.also}</li>`,
+    ...small.map(goalRow),
+  );
+}
+const isCounted = ({ id }: Goal) => {
+  const { story } = game.town.state;
+  return !!story && !story.ended && id in COUNTED;
+};
+const goalRow = (goal: Goal) =>
+  `<li class="${isCounted(goal) ? 'open' : goal.state}${goal.main ? ' first' : ''}" data-key="${goal.id}">${cellsOf(goal)}</li>`;
+
+/** The folded list. */
+function shortLine(goal: Goal) {
+  const { id, text, of } = goal;
+  const now = isCounted(goal) ? COUNTED[id]() : goal.now;
+  const count = of > 1 && GUIDE_WORDS.countOf(now, of);
+  const label = game.town.state.story ? (SHORT_GOALS[id] ?? text) : text;
+  return `<span>${label}</span><small>${count ? (now >= of ? `<b>${count}</b>` : count) : ''}</small>`;
+}
+/** One notch for each month of sailing. In winter the river is empty. */
+function sailingMonths(goal: Goal) {
+  if (!goal.main || goal.state !== 'open') return '';
+  const { town } = game;
+  const rule = playOf(town)?.def.goals.find(({ id }) => id === goal.id);
+  if (rule?.measure !== 'byBoat') return '';
+  const [first, last] = BARGE_MONTHS;
+  const { month } = today(town);
+  const x = (n: number) => 7 + (n - first) * 10;
+  const notches = MONTH_NAMES.slice(first - 1, last).map((_, i) => `M${x(first + i)} 13v2`);
+  const boat = month >= first && month <= last ? `M${x(month) - 6} 8h12l-3 3h-7z m5-1v-6l5 6z` : '';
+  return `<small>${MONTH_NAMES[first - 1]} to ${MONTH_NAMES[last - 1]}<br><svg width="${x(last) + 7}" height="16" aria-hidden="true"><path stroke="currentColor" d="${notches.join('')}"/><path fill="currentColor" d="${boat}"/></svg></small>`;
+}
+
+/** The mark, the words and the number. */
+function cellsOf(goal: Goal) {
+  const { text, now, of, state, expected } = goal;
+  if (isCounted(goal)) {
+    const counted = COUNTED[goal.id]();
+    const count = GUIDE_WORDS.countOf(counted, of);
+    const later = typeof expected === 'number' ? Math.floor(expected) : undefined;
+    // Bold means that it is enough, so far as anybody knows now.
+    const isEnough = Math.min(counted, later ?? counted) >= of;
+    return html(
+      `${mark('open')}<span>${text}`,
+      later !== undefined && `<small>${GUIDE_WORDS.expected(later)}</small>`,
+      `</span><small>${isEnough ? `<b>${count}</b>` : count}</small>`,
+    );
+  }
+  // A goal that is only done or not done needs no numbers.
+  const count =
+    goal.atMost && state === 'open'
+      ? of > 0
+        ? GUIDE_WORDS.most(now, of)
+        : ''
+      : state === 'lost'
+        ? GUIDE_WORDS.lost
+        : state === 'done' || of <= 1
+          ? ''
+          : GUIDE_WORDS.countOf(now, of);
+  const { id } = goal;
+  if (game.town.state.story && (id === 'wedding' || id === 'order')) {
+    const open = reading === id;
+    const message = ask
+      .wall(game.town)
+      .filter((n) => n.key.startsWith(id) && n.key !== id)
+      .at(-1);
+    const detail = open ? `<p>${GOAL_DETAILS[id]}${message ? ` ${asText(message.text)}` : ''}</p>` : '';
+    return `${mark(state)}<div><button class="read-goal" data-do="read-goal" data-goal="${id}" aria-expanded="${open}">${text}</button>${detail}</div><small>${count}</small>`;
+  }
+  return `${mark(state)}<span>${text}${sailingMonths(goal)}</span><small>${count}</small>`;
+}
+
+export function wireGoals() {
+  // Free the map before the action centres a place or puts a tool in the hand.
+  const guide = $('guide');
+  guide.addEventListener('click', (event) => {
+    if (!guide.classList.contains('expanded')) return;
+    if (!(event.target as Element).closest('[data-do=show-place],[data-do=take],[data-do=offer]')) return;
+    guide.classList.remove('expanded');
+    commands.refresh();
+  });
+  const isOnGoals = (e: Event) => !!(e.target as Element).closest('.goals');
+  guide.addEventListener('pointerover', (e) => {
+    isHeld = isOnGoals(e);
+  });
+  guide.addEventListener('pointerleave', () => {
+    isHeld = false;
+  });
+}
+
+onAction({
+  'fold-rank': () => {
+    foldGrowth(game.town, !growthFolded(game.town));
+    commands.refresh();
+  },
+  'read-goal': ({ dataset }) => {
+    reading = reading === dataset.goal ? '' : dataset.goal!;
+    isOpen = true;
+    commands.refresh();
+  },
+  goals: ({ dataset }) => {
+    reading = dataset.nearest ?? '';
+    isOpen = !(isOpen || look > 0);
+    look = 0;
+    commands.refresh();
+  },
+});

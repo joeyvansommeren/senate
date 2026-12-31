@@ -1,0 +1,68 @@
+import { CLEAR_COST } from '../data/rules';
+import { TERRAIN, TREE } from '../data/terrain';
+import { treeChanged } from './beauty';
+import { note } from './coins';
+import { rockAt } from './stoneLand';
+import type { Town } from './town';
+import type { MapDef, State } from './types';
+
+// A preview can start with another town's map. Always apply the list to the original ground.
+const original = new WeakMap<MapDef, MapDef>();
+export function groundOf(map: MapDef, cleared?: number[]): MapDef {
+  const base = original.get(map) ?? map;
+  if (!cleared?.length) return base;
+  const terrain = base.terrain.slice();
+  const trees = base.trees?.slice();
+  for (const tile of cleared) {
+    terrain[tile] = TERRAIN.grass;
+    if (trees) trees[tile] = TREE.none;
+  }
+  const own = { ...base, terrain, trees };
+  original.set(own, base);
+  return own;
+}
+
+export function canClear(map: MapDef, tile: number) {
+  const land = map.terrain[tile];
+  return land === TERRAIN.wood || (land === TERRAIN.rock && !rockAt(map, tile));
+}
+
+export function validClearings({ cleared, freePlay }: State, map: MapDef) {
+  if (cleared === undefined) return true;
+  map = original.get(map) ?? map;
+  return (
+    Array.isArray(cleared) &&
+    cleared.length <= map.terrain.length &&
+    new Set(cleared).size === cleared.length &&
+    cleared.every(
+      (tile) => Number.isInteger(tile) && canClear(map, tile) && freePlay?.felled?.[tile] === undefined,
+    )
+  );
+}
+
+export function clearGround(t: Town, tile: number) {
+  if (!canClear(t.map, tile) || t.state.money - CLEAR_COST < t.creditLimit) return false;
+  const tree = t.map.terrain[tile] === TERRAIN.wood;
+  const felled = t.state.freePlay?.felled;
+  const cut = felled?.[tile];
+  if (felled) delete felled[tile];
+  if (tree && cut === undefined) treeChanged(t, tile, -1);
+  t.state.cleared ??= [];
+  t.state.cleared.push(tile);
+  t.map = groundOf(t.map, t.state.cleared);
+  t.state.money -= CLEAR_COST;
+  note(t, 'building', -CLEAR_COST);
+  t.remember(() => {
+    const list = t.state.cleared!;
+    list.splice(list.indexOf(tile), 1);
+    if (!list.length) delete t.state.cleared;
+    t.map = groundOf(t.map, list);
+    if (felled && cut !== undefined) felled[tile] = cut;
+    if (tree && cut === undefined) treeChanged(t, tile, 1);
+    t.state.money += CLEAR_COST;
+    note(t, 'building', CLEAR_COST);
+    t.rebuild();
+  });
+  t.rebuild();
+  return true;
+}

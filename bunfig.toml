@@ -1,0 +1,3 @@
+[test]
+# Fails when a test file leaves a shared table changed.
+preload = ["./test/guard.ts"]

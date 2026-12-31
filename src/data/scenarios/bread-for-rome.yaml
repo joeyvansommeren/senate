@@ -1,0 +1,252 @@
+# Bread for Rome: after the flood and the fever of 22 BCE a small town feeds a city that it has never seen.
+# How to write a file like this one: docs/guide/write-a-story.md
+id: bread-for-rome
+name: Bread for Rome
+line: One field and a city with nothing to eat.
+minutes: 45 to 60
+map: river-mouth
+starts: March 22 BCE
+ends: March 18 BCE
+coins: 1200
+stock: { grain: 16, clay: 3, wood: 3 }
+
+cards:
+  - The Tiber rose into the streets of Rome. After the water came the fever. Now the clerks write to every town with a field. We have one. I went out to see where another would fit.
+  - Sell grain to Pisae for Rome. The pay is poor. The ox cart can come all year. From March to October a working quay brings a barge instead. It takes up to 4 loads a month.
+  - Send 55 loads of food before March 18 BCE. A fourth hungry month here ends the work. I paint two numbers on the wall. What we send and what we keep.
+
+people:
+  vibia: { name: Vibia Procula, who: three ovens by the Tiber, face: baker }
+
+partners:
+  pisae:
+    buys: { grain: 40, beans: 24, pork: 12, fish: 24, pottery: 4, cloth: 3, wool: 6 }
+    sells: {}
+  cortona:
+    buys: { pottery: 4, cloth: 3 }
+    sells: { grain: 12, beans: 12, wood: 12 }
+may sell: 60
+pays: { grain: 14, beans: 18, pork: 24, fish: 20 }
+
+town:
+  - street 39,33 to 62,33
+  - street 39,38 to 57,38
+  - street 57,24 to 57,38
+  - street 39,33 to 39,41
+  - street 38,26 to 38,33
+  - street 38,26 to 40,26
+  - home 41,31 Plain 2
+  - home 43,31 Plain 2
+  - home 45,31 Plain 2
+  - home 40,34 Plain 2
+  - home 40,36 Plain 2
+  - home 45,34 Plain 2
+  - home 47,34 Plain 2
+  - home 45,36 Plain 2
+  - home 47,36 Plain 1
+  - home 49,34 Plain 1
+  - home 52,31 Plain 2
+  - home 54,31 Plain 2
+  - home 55,34 Plain 1
+  - home 55,36 Plain 1
+  - well 42,34
+  - well 42,37
+  - well 51,34
+  - well 52,37
+  - food 38,37
+  - store 59,34
+  - granary 36,39
+  - farm 41,24
+
+goals:
+  - { id: rome, main: true, text: Loads of food for Rome, at least: { food sent: 55 } }
+  # Because of this one the count is on the last day, after the winter letter has had its answer.
+  - { id: home, main: true, text: Few hungry months at home, never more than: { hungry months: 3 } }
+  - { id: soft, text: "Beans, fish or pork", at least: { other food sent: 20 } }
+
+guide:
+  - say: Pisae buys our grain for Rome. The clerk has his pen ready.
+    task: In the Ledger, open Goods and trade. Under Grain, switch on Sell to Pisae.
+    until: { at least: { food sold: 1 } }
+  - say: We cut wheat once a year. The boats can bring in fish long after the last sheaf is in.
+    task: "Sell spare grain, fish, beans or pork to Pisae."
+    until: { at least: { food sent: 20 } }
+  - say: "{sent} loads have left for Rome. I mark each one on the wall in groups of five."
+    task: "Send 55 loads in all before {lastDay}."
+    until: { at least: { food sent: 55 } }
+  - say: All 55 marks are on the wall. Until {lastDay} I count what we have here.
+    task: "Keep our own town fed. Months left: {monthsLeft}."
+    until: { date: March 18 BCE }
+
+moments:
+  - id: ovens
+    when: { date: May 22 BCE }
+    from: vibia
+    says: I have three ovens by the Tiber, and four hundred people at the door before it is light. Send grain if you can. If you are kind, send beans or fish too. The little ones cannot chew what I bake from this flour.
+
+  - id: loom
+    when:
+      { date: October 22 BCE, until: October 22 BCE, at least: { food sent: 1 }, at most: { food sent: 53 } }
+    from: vibia
+    says: >-
+      My sister offers 32 coins to hire your cart. Her loom will fill it.
+      I have four hundred people at the first firing. Could you send 2 loads towards the 55 instead?
+      The driver takes anything except bread, even food you put aside.
+    answers:
+      - id: food
+        button: Send 2 loads
+        does: { food: -2 }
+        then: I painted two more marks for Rome. The loom went back indoors.
+      - id: hire
+        button: Take 32 coins
+        does: { coins: 32 }
+        then: I counted 32 coins. Vibia's sister rode on the cart with one foot through the loom.
+  - id: doorway
+    when: { after: loom + 24 months, chosen: loom/food }
+    says: Vibia sent a strip of cloth. Her sister wove it in the doorway. She still has to climb over the loom.
+  - id: room
+    when: { after: loom + 24 months, chosen: loom/hire }
+    says: Vibia sent a strip of cloth. The loom has a room of its own now. Her sister sleeps in the kitchen.
+
+  - id: count1
+    when: { date: January 21 BCE }
+    says: "First winter. Rome has {sent} of 55 loads. We have {foodMonths} months of food. I look at the second number more often."
+
+  - id: walkers
+    when: { date: April 21 BCE }
+    from: vibia
+    says: Six families from my street are walking north. They have hands, and nothing in them. I told them that there is a town at the river mouth that sends its own bread away. Was that wrong?
+    answers:
+      - id: come
+        button: Let them come
+        does: { families: 6 }
+        then: Six families need six plots by a street. A boy asked where the bread was. I pointed towards Rome.
+      - id: no
+        button: We have no room
+        then: They walked on towards Luna. One of the children waved. I do not know at whom.
+
+  - id: heights
+    when:
+      { date: November 21 BCE, until: November 21 BCE, chosen: walkers/come, at most: { settled homes: 19 } }
+    from: vibia
+    says: >-
+      I took down the list of the six families you invited. Behind it are the marks where I measured the children.
+      One boy stood on a brick. Will you look at the gate for me?
+      If anyone is still waiting, can they reach an empty plot by street?
+
+  - id: count2
+    when: { date: January 20 BCE }
+    says: "Second winter. We have sent {sent} of 55 loads. Our name is on the list in Rome. One letter is wrong."
+
+  - id: watchGift
+    when:
+      { date: July 20 BCE, until: July 20 BCE, at least: { food sent: 2 }, at most: { months of food: 3 } }
+    from: vibia
+    says: >-
+      The night watch left 28 coins at my third oven.
+      They want to buy supper for the people who feed us.
+      Shall I send you the coins, or shall I feed the drivers?
+      They are usually on the road again before I get to them.
+    answers:
+      - id: home
+        button: Take 28 coins
+        does: { coins: 28 }
+        then: I counted 28 coins. Each man had wrapped his own.
+      - id: bake
+        button: Feed the drivers
+        then: I wrote back to Vibia. She will need to start before light.
+  - id: watchThanks
+    when: { after: watchGift + 2 months, chosen: watchGift/home }
+    says: The watch sent their names. I wrote them where the sun goes down. They will be at work by then.
+  - id: watchBread
+    when: { after: watchGift + 2 months, chosen: watchGift/bake }
+    says: A driver brought his bowl back from Rome. There is a place in the rim for his thumb.
+
+  # In 20 BCE Parthia gave back the standards and the captives of 53 BCE. Secunda and her brother are invented.
+  - id: standards
+    when: { date: July 20 BCE, until: November 20 BCE }
+    from: vibia
+    says: >-
+      The Parthians have given back the standards we lost at Carrhae, and some of the men.
+      Secunda lives over my second oven. She last saw her brother nearly thirty-five years ago.
+      A seat to Brundisium costs 40 coins. Will you pay for hers, or shall she wait where he knows the door?
+    answers:
+      - id: go
+        button: Pay for her seat
+        does: { coins: -40 }
+        then: I counted out 40 coins. The driver asked what her brother looks like. Nobody here could tell him.
+      - id: wait
+        button: Let her wait
+        then: I wrote that we are keeping our coins. I asked for his name. I can paint it by our gate.
+  - id: harbour
+    when: { after: standards + 4 months, chosen: standards/go }
+    says: Secunda is back from Brundisium. A man there had marched with her brother. He told her where her brother died.
+  - id: nameByGate
+    when: { after: standards + 4 months, chosen: standards/wait }
+    says: Vibia sent his name. I painted it by our gate, as high as a man's eyes. Nobody has stopped at it yet.
+
+  - id: fleet
+    when: { date: August 19 BCE }
+    says: Word from Rome. The ships from Egypt are late. The clerks are counting the sacks again. I went to look at ours.
+
+  - id: count3
+    when: { date: January 19 BCE }
+    says: "Third winter. We have sent {sent} of 55 loads. The clerk has learnt to spell our name."
+
+  - id: firstName
+    when: { date: March 19 BCE, until: March 19 BCE, at least: { food sent: 20 }, at most: { food sent: 54 } }
+    from: vibia
+    says: >-
+      The clerk read your name aloud at the first firing. A woman near the back asked him to read it again.
+      She came from your town. She wants to know what grows there now.
+      Could you send her something besides grain on the next trip?
+
+  - id: night
+    when: { date: October 19 BCE }
+    from: vibia
+    says: The ships from Egypt did not come. We bake until the middle of December, and then my ovens are cold. I know that you have a winter as well. Eight loads would feed four hundred people for four months. I have counted every sack twice.
+    answers:
+      - id: all
+        button: Send eight loads
+        does: { food: -8 }
+        then: The granary echoes. I went in and said a word, to hear it. The word was February.
+      - id: half
+        button: Send four loads
+        does: { food: -4 }
+        then: Four loads went and the rest stayed. Everybody agrees that this was wise. Nobody has said it twice.
+      - id: none
+        button: We need it here
+        then: I rubbed out the eight I had written by her name. You can still see it.
+
+  - id: cups
+    when: { after: night + 4 months, chosen: night/all }
+    from: vibia
+    says: The ships came in January. These carts are not from the clerks. Each street by the Tiber took one cup from its own ration, for the town that sent its winter to us. I counted the cups myself. There were more cups than we have streets.
+    does: { food: 12 }
+
+  - id: thin
+    when: { after: night + 4 months, chosen: night/half }
+    from: vibia
+    says: The ships came in January. In my street we baked thin and we all came through. In the next street not everybody did. I write it because you are the only one who asked.
+
+  - id: cold
+    when: { after: night + 4 months, chosen: night/none }
+    from: vibia
+    says: The ovens were cold for five weeks. I do not write this to ask for anything. Tomorrow we light them again, and I thought that you would want to know.
+
+won:
+  title: Rome eats
+  say: I painted {sent} on the town gate. I wrote it small at first. Then I thought of all the trips.
+  you:
+    - when: { chosen: night/all }
+      say: One winter you gave them ours, and they sent it back in cups. I have kept one. It is chipped.
+    - when: { chosen: walkers/come, at least: { invited families: 6 } }
+      say: Six families from Rome live here now. The boy knows where we keep the bread.
+    - when: {}
+      say: Hardly anybody in Rome knows where this town is. They know that the bread came.
+  thanks:
+    who: Vibia Procula, three ovens by the Tiber
+    line: There is a list of towns on my wall. Yours is the smallest one on it. I wrote it first.
+lost:
+  title: Rome did not wait
+  say: "Rome received {sent} of 55 loads. Hungry months here, {hungryMonths}. I left both numbers where the next clerk could see them."

@@ -1,0 +1,194 @@
+# The road crew and their tablet are invented. Only Pisae buys food here.
+id: cook-at-the-far-end
+name: The cook at the far end
+line: The sacks are full. The cook asks us to stop.
+minutes: 22 to 30
+map: river-mouth
+starts: March 21 BCE
+ends: March 18 BCE
+coins: 1600
+stock: { grain: 16, clay: 3, wood: 3, beans: 3, fish: 3, pork: 3 }
+fire: no
+
+cards:
+  - You run the quay near Pisae. Chreste cooks for the people laying the road at the far end. The first boats brought grain. So did the next six.
+  - By 1 March 18 BCE send Pisae 30 loads of food. At least 18 must be fish, beans or pork together. Keep 4 months of food at home for the count. A third hungry month ends the work.
+  - Start with a Landing or a Bean field. Open the food you want to sell under Goods and trade. Choose Sell to Pisae. The granary holds 3 loads each of fish, beans and pork.
+
+people:
+  chreste: { name: Chreste, who: cooks at the road camp, face: baker }
+
+partners:
+  pisae:
+    buys: { grain: 36, beans: 36, pork: 36, fish: 36, pottery: 8 }
+    sells: {}
+  cortona:
+    buys: { pottery: 4, cloth: 3 }
+    sells: { grain: 36, wood: 12 }
+may sell: 60
+
+town:
+  - street 39,33 to 62,33
+  - street 39,38 to 57,38
+  - street 57,24 to 57,38
+  - street 39,33 to 39,41
+  - street 38,26 to 38,33
+  - street 38,26 to 40,26
+  - home 41,31 Plain 2
+  - home 43,31 Plain 2
+  - home 45,31 Plain 2
+  - home 40,34 Plain 2
+  - home 40,36 Plain 2
+  - home 45,34 Plain 2
+  - home 47,34 Plain 2
+  - home 45,36 Plain 2
+  - home 47,36 Plain 1
+  - home 49,34 Plain 1
+  - home 52,31 Plain 2
+  - home 54,31 Plain 2
+  - home 55,34 Plain 1
+  - home 55,36 Plain 1
+  - well 42,34
+  - well 42,37
+  - well 51,34
+  - well 52,37
+  - food 38,37
+  - store 59,34
+  - granary 36,39
+  - farm 41,24
+  - quay 37,24
+
+goals:
+  - { id: camp, main: true, text: Loads of food for Pisae, at least: { food sent: 30 } }
+  - { id: dish, main: true, text: "Of those, fish, beans or pork", at least: { other food sent: 18 } }
+  - { id: winter, main: true, text: Months of food left at home, at least: { months of food: 4 } }
+  - { id: missed, main: true, text: At most 2 months of hunger, never more than: { hungry months: 2 } }
+  - { id: early, text: Take the shorter term, chosen: term/early }
+  - { id: more, text: "Send 24 loads of fish, beans or pork", at least: { other food sent: 24 } }
+
+guide:
+  - say: The cook has plenty of grain. Open Goods and trade. If we have grain to eat, set Keep at home for fish to 0.
+    task: Place a Landing. Under Fish, choose Sell to Pisae.
+    tool: landing
+    until: { at least: { food sent: 1 } }
+  - say: "Fish, beans and pork for the road, {sentOther} loads so far. We need 18. The cook will take any mix."
+    task: Add another Landing or grow beans. Sell the extra food to Pisae.
+    tool: landing
+    until: { at least: { other food sent: 18 } }
+  - say: "Chreste has enough to go with the bread. We have sent {sent} of 30 loads. Grain counts too."
+    task: Keep selling to Pisae. Check Food before selling grain.
+    until: { at least: { food sent: 30 } }
+  - say: "The camp has its share. I need 4 months of food here at the count. Months left, {monthsLeft}."
+    task: Stop food sales. Grow food or buy grain from Cortona.
+    until: { at least: { months of food: 4 } }
+  - say: "There is enough today. The cook counts again on {lastDay}."
+    task: Stop food sales. Keep 4 months of food for the count.
+    until: { date: March 18 BCE }
+
+moments:
+  - id: wax
+    when: { date: April 21 BCE }
+    from: chreste
+    says: I passed a wax tablet round the fire. Put down what you want with your bread, I said. A man who cannot write has pressed a fish bone into the wax. I should like you to see how carefully he did it.
+  - id: term
+    when: { date: August 21 BCE }
+    from: chreste
+    says: I have 350 coins to spend before winter. Take them now and finish by 1 November 19 BCE, four months early. Or keep 1 March 18 BCE and I shall spend the coins in the next town. I need the same 30 loads either way.
+    answers:
+      - {
+          id: early,
+          button: Finish by November 19 BCE,
+          does: { coins: 350, ends: November 19 BCE },
+          then: I rubbed March off the board. The new date is 1 November 19 BCE.,
+        }
+      - {
+          id: late,
+          button: Keep March 18 BCE,
+          then: Chreste took her purse up the road. Our last day stays 1 March 18 BCE.,
+        }
+  - id: autumn
+    when: { date: October 21 BCE }
+    says: "The last barge leaves in October. Winter carts take up to 2 loads a month. Will you keep the last catch or send it?"
+  - id: advance
+    when: { date: January 20 BCE, chosen: term/early }
+    from: chreste
+    says: I have a receipt for 350 coins in my pot of salt. I am keeping it dry. We count on 1 November 19 BCE. Can you spare pork this winter or must I wait for the boats?
+  - id: other
+    when: { date: January 20 BCE, chosen: term/late }
+    from: chreste
+    says: I spent the 350 coins on onions up the road. You can have until 1 March 18 BCE. Will you send pork by cart or wait for the fishing?
+  - id: spring
+    when: { date: March 20 BCE }
+    says: "The barge can take up to 4 loads a month again. Open Goods and trade. Check Keep at home before you sell the first catch."
+  - id: supper
+    when: { date: June 20 BCE }
+    from: chreste
+    says: The road now runs past a house with a little oven. I can pay 80 coins for 3 loads of food today, except bread. They count towards the 30. The cart takes even what you meant to keep. Shall I send it back empty?
+    answers:
+      - { id: send, button: Send 3 loads now, does: { food: -3, coins: 80 } }
+      - { id: wait, button: Keep the food here }
+  - id: crust
+    when: { date: September 20 BCE, chosen: supper/send }
+    says: Chreste sent us the heel of a loaf from the little oven. It took a knife to divide it. Check Food before selling more.
+  - id: flour
+    when: { date: September 20 BCE, chosen: supper/wait }
+    says: Chreste returned the empty sacks folded into one. Open Goods and trade. Will you save the October beans for winter?
+  - id: lastBowl
+    when:
+      {
+        date: October 20 BCE,
+        until: October 20 BCE,
+        at least: { food sent: 1 },
+        at most: { other food sent: 17 },
+      }
+    from: chreste
+    says: >-
+      I put the last bowl beside the salt and watched what went into it.
+      The first man had a choice of two things. The last took what was left.
+      Before winter, will you look at what you sell to Pisae?
+      I can do with beans, pork or fish.
+
+  - id: winter
+    when: { date: December 20 BCE }
+    says: "Loads sent, {sent}. Fish, beans and pork, {sentOther}. Keep a Pig hut near free oaks for next winter or put the coins into boats."
+  - id: chalk
+    when: { date: March 19 BCE }
+    from: chreste
+    says: The man who pressed a bone into the wax wants a tablet. Will you pay 45 coins for a second tablet? He can share mine for nothing if he waits until I have finished the accounts each night.
+    answers:
+      - { id: own, button: Buy him a tablet, does: { coins: -45 } }
+      - { id: share, button: Share the cook’s tablet }
+  - id: own
+    when: { date: June 19 BCE, chosen: chalk/own }
+    says: The new tablet has a cord to hang it from his belt. Check the harvest in Food before you promise more grain.
+  - id: shared
+    when: { date: June 19 BCE, chosen: chalk/share }
+    says: Two hands on the same tablet now. Chreste puts a line between them. Check the fields before you sell the harvest.
+  - id: earlyCount
+    when: { date: September 19 BCE, chosen: term/early }
+    says: "Two months left. Loads sent, {sent}. Fish, beans and pork, {sentOther}. Check Food. We need 4 months here on 1 November."
+  - id: lateCount
+    when: { date: September 19 BCE, chosen: term/late }
+    says: "The last barge leaves next month. Loads sent, {sent}. Fish, beans and pork, {sentOther}. What can wait for the ox cart?"
+  - id: last
+    when: { date: December 19 BCE, chosen: term/late }
+    says: "Three months left. The cart takes up to 2 loads a month. Stop sales in time to keep 4 months of food here."
+  - id: bone
+    when: { after: chalk + 4 months, at least: { other food sent: 18 } }
+    from: chreste
+    says: We have had our 18 loads to go with the bread. Look at this piece of wax. The bone is gone. In the space it left he has written the word for fish. He is working on vinegar now.
+
+won:
+  title: The cook at the far end
+  say: "We sent {sent} loads. I asked what came back in the last basket. A dish, wiped clean with a piece of bread."
+  you:
+    - when: { chosen: term/early }
+      say: The cook took my receipt out of the salt. It crackled when I opened it.
+    - when: {}
+      say: Chreste put one of the onions aside for us. By March it had a green shoot as long as my hand.
+  thanks:
+    who: Chreste, at the end of the road
+    line: The last man to eat was the one who laid the last stone. He came back for the pan.
+lost:
+  title: Room in the wax
+  say: "Loads sent, {sent} of 30. Fish, beans and pork, {sentOther} of 18. Hungry months, {hungryMonths}. Chreste left space for another name."

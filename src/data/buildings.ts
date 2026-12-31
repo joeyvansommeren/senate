@@ -1,0 +1,125 @@
+// Every building: what it costs, who works there and how far it helps. Names are in text.ts.
+
+import type { Kind, StaffGroup } from '../sim/types';
+import { THEATRE } from './theatre';
+
+export interface BuildingDef {
+  /** Tiles along one side. */
+  size: number;
+  /** Coins. */
+  cost: number;
+  /** Workers it needs before it does anything. */
+  jobs: number;
+  /** For places that people walk to: the longest walk from a home, in steps. */
+  reach?: number;
+  /** For places that people walk to: how many floors of homes it can serve. */
+  maxFloors?: number;
+  /** Units of water it takes from the water tower. */
+  water?: number;
+  /** For services that come to the door: how many rounds it can walk. */
+  rounds?: number;
+  /** How many months one visit lasts: the time until the next one, plus two months of pantry. */
+  visitMonths?: number;
+  /** The longest way from a store that still brings it goods, in steps. */
+  fetch?: number;
+  /** Coins for each cart that reaches the gate, one a month. */
+  income?: number;
+  /** Homes within this many tiles have bad air. */
+  smoke?: number;
+}
+
+export const BUILDINGS: Record<Kind, BuildingDef> = {
+  plot: { size: 2, cost: 10, jobs: 0 },
+  patron: { size: 4, cost: 0, jobs: 0 },
+  // People go to these.
+  well: { size: 1, cost: 20, jobs: 0, reach: 6, maxFloors: 10 },
+  fountain: { size: 1, cost: 60, jobs: 0, reach: 6, maxFloors: 90, water: 4 },
+  shrine: { size: 1, cost: 50, jobs: 1, reach: 6, maxFloors: 120 },
+  baths: { size: 3, cost: 400, jobs: 12, reach: 16, maxFloors: 120, water: 12 },
+  // These come to the door.
+  food: { size: 1, cost: 30, jobs: 3, rounds: 1, visitMonths: 3, fetch: 40 },
+  goods: { size: 1, cost: 30, jobs: 3, rounds: 1, visitMonths: 3, fetch: 32 },
+  yard: { size: 2, cost: 80, jobs: 6, rounds: 3, visitMonths: 5 },
+  watch: { size: 2, cost: 80, jobs: 8, rounds: 2, visitMonths: 4 },
+  // Work.
+  store: { size: 3, cost: 120, jobs: 4 },
+  kiln: { size: 2, cost: 120, jobs: 10, income: 30, smoke: 3 },
+  family: { size: 3, cost: 0, jobs: 10, smoke: 3 },
+  quarry: { size: 3, cost: 560, jobs: 4, smoke: 3 },
+  claypit: { size: 2, cost: 60, jobs: 8 },
+  forester: { size: 2, cost: 60, jobs: 8 },
+  granary: { size: 3, cost: 150, jobs: 4 },
+  farm: { size: 3, cost: 120, jobs: 10 },
+  bakery: { size: 2, cost: 100, jobs: 12 },
+  farmhouse: { size: 3, cost: 60, jobs: 10 },
+  pump: { size: 2, cost: 40, jobs: 2 },
+  winePress: { size: 3, cost: 40, jobs: 5 },
+  olivePress: { size: 3, cost: 40, jobs: 5 },
+  beans: { size: 3, cost: 90, jobs: 5 },
+  pigs: { size: 2, cost: 80, jobs: 4 },
+  sheep: { size: 2, cost: 80, jobs: 4 },
+  landing: { size: 2, cost: 100, jobs: 5 },
+  quay: { size: 2, cost: 150, jobs: 6 },
+  weaver: { size: 2, cost: 120, jobs: 10 },
+  brewhouse: { size: 2, cost: 60, jobs: 2 },
+  // Great works. Their stages are in works.ts.
+  conduit: { size: 2, cost: 0, jobs: 0 },
+  temple: { size: 4, cost: 0, jobs: 0 },
+  aqueduct: { size: 2, cost: 0, jobs: 0 },
+  marketHall: { size: 5, cost: 0, jobs: 8, rounds: 2, visitMonths: 3, fetch: 56 },
+  theatre: { size: THEATRE.side, cost: 0, jobs: 0 },
+  /** Its crew works only while a coin is struck. */
+  mint: { size: 3, cost: 240, jobs: 6 },
+  /** It has no crew. Free people come in winter: see gold.ts. */
+  goldWasher: { size: 2, cost: 80, jobs: 0, smoke: 3 },
+  largeBaths: { size: 5, cost: 1200, jobs: 20, reach: 30, maxFloors: 300, water: 24 },
+};
+
+/** Free play: the order of the groups in a new town. */
+export const FIRST_STAFF_ORDER: StaffGroup[] = ['food', 'stores', 'works', 'workshops', 'services'];
+/** Who goes first in each group. */
+export const STAFF_GROUPS: Record<StaffGroup, Kind[]> = {
+  food: ['food', 'marketHall', 'farm', 'beans', 'landing', 'pigs', 'granary', 'bakery', 'farmhouse', 'pump'],
+  stores: ['store', 'quay'],
+  // A stage takes a few months, and only when its goods are there. The workshops wait for that.
+  works: ['aqueduct', 'conduit', 'temple', 'theatre', 'mint'],
+  workshops: [
+    'claypit',
+    'forester',
+    'sheep',
+    'winePress',
+    'olivePress',
+    'family',
+    'kiln',
+    'weaver',
+    'brewhouse',
+    'quarry',
+  ],
+  services: ['shrine', 'goods', 'yard', 'watch', 'baths', 'largeBaths'],
+};
+/** The episodes: who gets workers first when there are not enough. */
+export const STAFF_ORDER: Kind[] = [
+  'food',
+  'farm',
+  'granary',
+  'bakery',
+  'store',
+  'claypit',
+  'forester',
+  // A stage takes a few months, and only when its goods are there. The kilns wait for that.
+  'conduit',
+  'temple',
+  'family',
+  'kiln',
+  'shrine',
+  'goods',
+  'yard',
+  'watch',
+  'baths',
+];
+
+/** The services that walk a round, in the order in which the panels name them. */
+export const ROUND_SERVICES = ['food', 'goods', 'yard', 'watch'] as const;
+
+/** Ticks of a building site, by the size of the building in tiles. */
+export const SITE_TICKS = [0, 80, 160, 240, 80, 320];

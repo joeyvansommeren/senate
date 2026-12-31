@@ -1,0 +1,9 @@
+node_modules/
+.worktrees/
+.claude/worktrees/
+.DS_Store
+__pycache__/
+*.blend1
+.env*
+/shots/
+dist/

@@ -1,0 +1,871 @@
+// The town: its state, the indexes that follow from it, and everything that a player can do.
+// The rules are in the other files of this folder, as functions that take the town first.
+// No graphics, no clock and no Math.random here: the same map and the same commands always give the same town.
+
+import { BUILDINGS } from '../data/buildings';
+import { EPISODES } from '../data/episodes';
+import { FIELDS } from '../data/fields';
+import { GOODS, LOAD } from '../data/goods';
+import { LEVELS, type Level } from '../data/levels';
+import { FREE_PLAY_START, MODES, type ModeRules, NO_BARLEY, OLD_FREE_PLAY, WITH_BEER } from '../data/modes';
+import { CREDIT, REFUND, ROUND_MAX_STEPS, START_MONEY, STREET_COST, UNDO_STEPS } from '../data/rules';
+import { FIRST_PROGRAMME, theatreStages } from '../data/theatre';
+import { WEATHER_AT } from '../data/weather';
+import { MONTH, SCHEDULE } from '../data/year';
+import { aqueductLine, outsideArches } from './aqueduct';
+import { newBathGrant } from './bathStone';
+import { removePieceAt } from './beautyBuildings';
+import { hasBrewer } from './brewer';
+import { clearGround, groundOf } from './clearing';
+import { note } from './coins';
+import { currentDeal } from './contracts';
+import { crossingAt, syncDecks } from './crossingLine';
+import { removeCrossing } from './crossingSites';
+import { removeDitch } from './ditches';
+import { layCartWays, shareErrands } from './errands';
+import { rememberOrders } from './events';
+import { stepFarms } from './farms';
+import { hasFields, isGroveGone, shareFields } from './fieldLand';
+import { clearField } from './fields';
+import { passMonths, stepFields } from './fieldWork';
+import { stepFire } from './fire';
+import { stepFlood } from './flood';
+import { newFreePlay } from './freePlay';
+import { ageBasket } from './fresh';
+import { setStoneFirst } from './gold';
+import { stepGoods } from './goods';
+import { canPave, doorsOf, placeProblem, priceAt, tilesOf } from './ground';
+import { isPress, shareGroves } from './groveLand';
+import { clearGrove, passPress, stepGroves } from './groves';
+import { comfortablePeople, stepHome } from './homes';
+import { shareLand, stepLand } from './land';
+import { setDouble } from './manyHands';
+import { closeMonth, countWork } from './money';
+import { grantLand } from './patronHouse';
+import {
+  inviteFamily,
+  sendCart,
+  sendErrand,
+  sendFeast,
+  sendHomeLostWalkers,
+  sendRound,
+  stepWalkers,
+} from './people';
+import { forgetOldTile, leaveBlock, rollBlocks, takeBlockBack } from './pit';
+import { hasLostGround, landAt, PIT_IN_LAND } from './pitLand';
+import { emptyBuilding, findStock, loseStock, type Trip } from './places';
+import { forgetPromises, type Promises } from './promises';
+import { stepRank } from './rank';
+import { checkRounds, improveRounds, planRounds, roundSteps, shareRounds, turnsOnFerry } from './rounds';
+import { afterFire, clearRuin, ruinsOf } from './ruins';
+import { answerLetter, buyStreet, payLoan, rulesOfScenario } from './scenario';
+import { siteTicks, stepSites } from './sites';
+import { isUnneeded, setStaffOrder, shareWorkers, trouble } from './staff';
+import { setOrder } from './stores';
+import { stepStorm } from './storm';
+import { countNow, newStory, nextCard, payDebt, startEpisode, stepStory, takePaving } from './story';
+import { type Distances, followStreets, type StreetNet } from './streetNet';
+import { improveStreets } from './streets';
+import { theatreBack } from './theatreLand';
+import { setTrade } from './trade';
+import { stepTrade } from './traders';
+import type {
+  Beat,
+  Bld,
+  Field,
+  Good,
+  Grove,
+  Kind,
+  MapDef,
+  Mode,
+  News,
+  Partner,
+  PavingWay,
+  Policy,
+  Ruin,
+  StaffGroup,
+  State,
+  StoreOrder,
+  Trade,
+  TradeOrder,
+} from './types';
+import { startStage, stepWorks } from './works';
+
+/** What the player built or removed. */
+interface Layout {
+  tick: number;
+  roads: number[];
+  blds: string;
+  beats: string;
+  /** The fields round the farmhouses. */
+  fields?: string;
+  /** The vines and the olive trees. */
+  groves?: string;
+  /** Coins that the action cost. */
+  spent: number;
+  reverse?: (priorRuins: readonly Ruin[]) => void;
+  ruins?: number[];
+  /** A house or ruin that Undo can put back keeps its name. */
+  family?: number;
+  /** Buildings that this action placed. */
+  added: Bld[];
+  removed?: Bld;
+  /** Time has made it final: see landAt() in pitLand.ts. */
+  isFinal?: () => boolean;
+}
+/** What the player ordered: stores, trade, workers and what rests. */
+interface Orders {
+  /** By the id of the building. */
+  stores: Record<number, Bld['orders']>;
+  paused: number[];
+  /** Great works for which the player asked twice the hands. */
+  double: number[];
+  policy: Policy;
+  trade?: Trade['orders'];
+  staffOrder?: StaffGroup[];
+  /** Who gets the free hands of the winter: see gold.ts. */
+  stoneFirst?: true;
+}
+
+/** How to take one thing back. */
+type Undo = Layout | { orders: string } | (() => unknown);
+
+export class Town {
+  state: State;
+
+  // These follow from the state. rebuild() makes them again after each change.
+  /** Building or ruin id for each tile, 0 = none. */
+  buildingAt: Int32Array;
+  /** Street tile -> homes with a door there. */
+  homesAt = new Map<number, number[]>();
+  /** Street tiles used by carts. */
+  busy: Uint8Array;
+  /** Building id -> the way of its cart. */
+  carts = new Map<number, number[]>();
+  /** Known distances for each tile, as long as no change of the streets touches them. Use distancesFrom() in ground.ts. */
+  distances = new Map<number, Distances>();
+  /** The streets that these distances follow. Use netOf() in streetNet.ts. */
+  net: StreetNet | null = null;
+  /** Building id -> street tiles at its sides, until the layout changes. Use doorsOf() in ground.ts. */
+  doors = new Map<number, { corner: number; tiles: number[] }>();
+  /** Building id -> where its carts usually go, until the layout changes or a site is finished. Use usualPartner() in
+   * places.ts. */
+  partners = new Map<number, Trip | undefined>();
+  /** Building id of a shop -> the homes on its rounds, until the layout changes. Use homesOf() in hawkers.ts. */
+  customers = new Map<number, Bld[]>();
+  /** What carts have promised, until one of them changes. Use the questions in promises.ts. */
+  promises: Promises | null = null;
+  /** Walker id of a cart -> the units that it set out for. Use isPorter() in porters.ts. */
+  loads = new Map<number, number>();
+  private byId = new Map<number, Bld>();
+  private lists = new Map<string, Bld[]>();
+
+  /** What happened since the picture last looked. */
+  news: News[] = [];
+  /** Grows with each change of the layout and of the orders. */
+  revision = 0;
+  private undoList: (Undo | Undo[])[] = [];
+  /** What one drag has done so far. */
+  private stroke: Undo[] | null = null;
+  /** One click of the player may give several orders. */
+  private isOrdering = false;
+
+  /** "start" is a saved town, or how a new town is played. */
+  constructor(map: MapDef, start?: State | Mode);
+  constructor(map: MapDef, start: 'freePlay', level: Level);
+  constructor(
+    public map: MapDef,
+    start: State | Mode = map.modes[0],
+    level: Level = 'roman',
+  ) {
+    const tiles = map.size * map.size;
+    const saved = typeof start === 'string' ? undefined : start;
+    this.state = typeof start === 'string' ? newState(map, start, level) : start;
+    if (saved?.cleared) this.map = groundOf(map, saved.cleared);
+    this.buildingAt = new Int32Array(tiles);
+    this.busy = new Uint8Array(tiles);
+    if (!saved) {
+      this.rebuild();
+      newBathGrant(this);
+    } else {
+      // A loaded town goes on exactly where it was: workers and errands are shared again only at their own time.
+      this.fillIndexes();
+      this.shareGroves();
+      layCartWays(this);
+    }
+  }
+
+  bld(id: number | undefined): Bld | undefined {
+    return id === undefined ? undefined : this.byId.get(id);
+  }
+  /** All buildings of some kinds, in the order in which they were built. "name" is the same for the same kinds. */
+  listOf(name: string, kinds: Kind[]): Bld[] {
+    let list = this.lists.get(name);
+    if (!list) {
+      list = this.state.blds.filter((b) => kinds.includes(b.kind));
+      this.lists.set(name, list);
+    }
+    return list;
+  }
+  /** What is different in this mode, or in this scenario. */
+  get rules(): ModeRules {
+    return rulesOf(this.state);
+  }
+  /** Goods never run out, and nothing takes time. */
+  get isTest() {
+    return this.state.mode === 'test';
+  }
+  /** Months since the start. */
+  month() {
+    return Math.floor(this.state.tick / MONTH);
+  }
+
+  // ---------- commands ----------
+  /** Makes streets of the tiles where that is possible, as long as there is money. */
+  pave(tiles: number[]): boolean {
+    const free = outsideArches(
+      this,
+      tiles.filter((tile) => canPave(this, tile)),
+    );
+    if (!free.length) return false;
+    this.act(() => {
+      for (const tile of free) {
+        if (this.state.money - STREET_COST < this.creditLimit) continue;
+        this.state.roads[tile] = 1;
+        this.state.money -= STREET_COST;
+      }
+    });
+    this.rebuild(true);
+    return true;
+  }
+
+  /** An aqueduct may name the tile of its spring. Without that it takes the nearest one. */
+  place(kind: Kind, x: number, y: number, spring?: number): Bld | null {
+    if (placeProblem(this, kind, x, y, spring)) return null;
+    const { rounds } = BUILDINGS[kind];
+    const cost = priceAt(this, kind, x, y);
+    const plan = rounds ? planRounds(this, kind, x, y) : null;
+    const b = newBuilding(this.state.next++, kind, x, y);
+    if (kind === 'theatre') {
+      const back = theatreBack(this.map, x, y)!;
+      b.theatre = { back, programme: [...FIRST_PROGRAMME] };
+      // It is paid with the place, asks nothing and needs no goods. The hands come when the ground is ready.
+      const [first] = theatreStages(back);
+      Object.assign(b.work!, { running: true, ticksLeft: first.months * MONTH });
+    }
+    if (kind === 'aqueduct') b.line = aqueductLine(this, x, y, spring)!;
+    b.site = siteTicks(this, kind);
+    if (kind === 'granary' && hasFields(this))
+      b.orders = { beans: { kind: 'takes', loads: FIELDS.beanShelf } };
+    this.act(
+      () => {
+        this.state.blds.push(b);
+        this.state.money -= cost;
+        if (plan?.fresh && plan.fresh.length > 1) this.newBeat(plan.fresh);
+      },
+      kind === 'patron' ? grantLand(this, b) : undefined,
+    );
+    this.rebuild();
+    return b;
+  }
+
+  /** Removes the building on this tile, or else the street. Part of the price comes back, and its goods go to
+   * stores with room. */
+  remove(tile: number): boolean {
+    const part = crossingAt(this, tile);
+    if (part) return removeCrossing(this, part.crossing);
+    if (this.rules.water && !this.state.roads[tile] && removeDitch(this, tile)) return true;
+    if (this.state.freePlay && removePieceAt(this, tile)) return true;
+    if (clearField(this, tile) || clearGrove(this, [tile])) return true;
+    const b = this.bld(this.buildingAt[tile]);
+    if (!b && this.buildingAt[tile]) return clearRuin(this, this.buildingAt[tile]);
+    if (b && this.isFixed(b)) return false;
+    if (!b && this.map.start.includes(tile)) return false;
+    if (!b && !this.state.roads[tile]) return clearGround(this, tile);
+    if (b) emptyBuilding(this, b);
+    const block = b?.dig && leaveBlock(this, b);
+    this.act(
+      () => {
+        if (!b) {
+          this.state.roads[tile] = 0;
+          return;
+        }
+        this.state.money += this.refundOf(b);
+        this.state.blds = this.state.blds.filter((o) => o.id !== b.id);
+        loseStock(this, b);
+      },
+      block === undefined ? undefined : () => this.takeBlockBack(b!.id, block),
+      b?.family,
+      () => (b ? hasLostGround(this, b) : landAt(this, tile) === 'opened'),
+      b,
+    );
+    this.rebuild(!b);
+    return true;
+  }
+
+  private refundOf({ kind, x, y, id }: Bld) {
+    const refund = Math.floor(priceAt(this, kind, x, y) * (isUnneeded(this, kind) ? 1 : REFUND));
+    return this.refundAfterRelief(id, refund);
+  }
+  /** The buildings and crossings that stood when an empty town got help have no resale value. */
+  refundAfterRelief(id: number, coins: number) {
+    return id < (this.state.freePlay?.restartGift?.next ?? 0) ? 0 : coins;
+  }
+  private takeBlockBack(id: number, place: number) {
+    const yard = this.state.blds.find((b) => b.id === id);
+    if (yard) takeBlockBack(this, yard, place);
+  }
+
+  /** The house of the family and the old conduit stay. */
+  isFixed(b: Bld) {
+    return this.map.fixed.some((f) => f.kind === b.kind && f.x === b.x && f.y === b.y);
+  }
+  /** The lowest that the money may go when you buy something. */
+  get creditLimit() {
+    return this.isTest ? 0 : CREDIT;
+  }
+
+  addBeat(tiles: number[]): Beat | null {
+    if (tiles.length < 2 || roundSteps(this, tiles) > ROUND_MAX_STEPS || turnsOnFerry(this, tiles))
+      return null;
+    const beat = this.act(() => this.newBeat(tiles));
+    this.rebuild();
+    return beat;
+  }
+  changeBeat(id: number, tiles: number[]): boolean {
+    const beat = this.state.beats.find((b) => b.id === id);
+    if (!beat || turnsOnFerry(this, tiles)) return false;
+    this.act(() => {
+      beat.tiles = tiles;
+    });
+    this.rebuild();
+    return true;
+  }
+  dropBeat(id: number) {
+    this.act(() => {
+      this.state.beats = this.state.beats.filter((b) => b.id !== id);
+    });
+    this.rebuild();
+  }
+  private newBeat(tiles: number[]): Beat {
+    const beat = { id: this.state.next++, tiles, broken: false };
+    this.state.beats.push(beat);
+    return beat;
+  }
+
+  /** Rounds improve by themselves, or not. */
+  setAuto(on: boolean) {
+    this.state.auto = on;
+    if (on) improveRounds(this);
+    this.rebuild();
+  }
+
+  // ---------- switches, works and the story ----------
+  /** Gives some orders as one thing that the player can take back. */
+  order<T>(give: () => T): T {
+    if (this.isOrdering) return give();
+    const before = this.ordersNow();
+    this.isOrdering = true;
+    const result = give();
+    this.isOrdering = false;
+    // The forecast looks at these numbers too, and an order changes what it finds.
+    this.revision++;
+    if (before === this.ordersNow()) return result;
+    this.remember({ orders: before });
+    rememberOrders(this, (JSON.parse(before) as Orders).trade);
+    return result;
+  }
+  private ordersNow(): string {
+    const { blds, policy, freePlay } = this.state;
+    const orders: Orders = {
+      stores: Object.fromEntries(blds.flatMap((b) => (b.orders ? [[b.id, b.orders]] : []))),
+      paused: blds.filter((b) => b.paused).map((b) => b.id),
+      double: blds.filter((b) => b.work?.double).map((b) => b.id),
+      policy,
+      trade: freePlay?.trade.orders,
+      staffOrder: freePlay?.staffOrder,
+      stoneFirst: freePlay?.gold?.stoneFirst,
+    };
+    return JSON.stringify(orders);
+  }
+  setPolicy(change: Partial<Policy>) {
+    this.order(() => Object.assign(this.state.policy, change));
+  }
+  /** Free play: what a store does with a good. */
+  setOrder(building: number, good: Good, order: StoreOrder) {
+    this.order(() => setOrder(this, building, good, order));
+  }
+  /** Free play: what a partner may take or bring. Gives the reason if that is not possible. */
+  setTrade(partner: Partner, good: Good, order: TradeOrder) {
+    return this.order(() => setTrade(this, partner, good, order));
+  }
+  /** Free play: which group gets workers first. */
+  setStaffOrder(groups: StaffGroup[]) {
+    this.order(() => setStaffOrder(this, groups));
+  }
+  /** Free play: in winter free people help in the quarry first, or wash gold first. */
+  setStoneFirst(on: boolean) {
+    this.order(() => setStoneFirst(this, on));
+  }
+  /** Twice the hands at a great work, or no longer. */
+  doubleHands(id: number, on: boolean) {
+    const b = this.bld(id);
+    if (!b?.work) return;
+    this.order(() => setDouble(this, b, on));
+    this.rebuild();
+  }
+  /** Stops or starts any building with workers, and any great work. */
+  pause(id: number, on: boolean) {
+    const b = this.bld(id);
+    if (!b) return;
+    this.order(() => {
+      b.paused = on;
+    });
+    this.rebuild();
+  }
+  /** Begins the next stage of a great work. Gives the reason if that is not possible. */
+  startStage(id: number, name?: string, answer?: string) {
+    return startStage(this, id, name, answer);
+  }
+  nextCard() {
+    nextCard(this);
+  }
+  /** The free offer of episode 1. False if it is not there now. */
+  takePaving(way: PavingWay) {
+    return takePaving(this, way);
+  }
+  payDebt() {
+    return payDebt(this);
+  }
+  /** A scenario: one part of the loan, the street of the lender, and an answer to the open letter. */
+  payLoan() {
+    return payLoan(this);
+  }
+  buyStreet() {
+    return buyStreet(this);
+  }
+  answerLetter(answer?: string) {
+    return answerLetter(this, answer);
+  }
+  countNow() {
+    return countNow(this);
+  }
+  startEpisode(episode: number) {
+    startEpisode(this, episode);
+    this.undoList = [];
+    this.rebuild(true);
+  }
+
+  // ---------- undo ----------
+  /** Relief closes the old account. A drag in progress can still continue from here. */
+  clearUndo() {
+    this.undoList.length = 0;
+    if (this.stroke) this.stroke.length = 0;
+  }
+  /** A small change can keep just its inverse, without copying every building and street. */
+  remember(undo: Undo | Undo[]) {
+    if (this.stroke && !Array.isArray(undo)) {
+      this.stroke.push(undo);
+      return;
+    }
+    this.undoList.push(undo);
+    if (this.undoList.length > UNDO_STEPS) this.undoList.shift();
+  }
+  /** All that follows until endStroke() is one thing for the player: a drag that places or removes one after the other. */
+  beginStroke() {
+    this.endStroke();
+    this.stroke = [];
+  }
+  endStroke() {
+    const { stroke } = this;
+    this.stroke = null;
+    if (stroke?.length) this.remember(stroke);
+  }
+  familiesInUndo(): number[] {
+    return [...this.undoList, ...(this.stroke ?? [])]
+      .flat()
+      .flatMap((step) =>
+        typeof step !== 'function' && 'family' in step && step.family !== undefined ? [step.family] : [],
+      );
+  }
+  /** Does one thing that the player can take back. */
+  act<T>(
+    change: () => T,
+    reverse?: Layout['reverse'],
+    family?: number,
+    isFinal?: () => boolean,
+    removed?: Bld,
+  ): T {
+    const { roads, blds, beats, money } = this.state;
+    const old = new Set(blds);
+    const undo = {
+      tick: this.state.tick,
+      roads: [...roads],
+      blds: JSON.stringify(blds),
+      ruins: this.state.freePlay?.ruins?.map((r) => r.id),
+      beats: JSON.stringify(beats),
+      fields: hasFields(this) ? JSON.stringify(this.state.freePlay!.fields) : undefined,
+      groves: this.state.freePlay?.groves && JSON.stringify(this.state.freePlay.groves),
+      spent: 0,
+      reverse,
+      family,
+      isFinal,
+      removed,
+      added: [] as Bld[],
+    };
+    this.remember(undo);
+    const result = change();
+    undo.spent = money - this.state.money;
+    undo.added = this.state.blds.filter((b) => !old.has(b));
+    note(this, 'building', -undo.spent);
+    return result;
+  }
+  get canUndo() {
+    return this.undoList.length > 0 || !!this.stroke?.length;
+  }
+  /** Takes back the last thing that the player did. True if that changed what stands on the map. Time does not go back:
+   * buildings that still exist keep their present state. */
+  undo(): boolean {
+    this.endStroke();
+    this.lastUndo = { skipped: 0, took: false };
+    return this.undoLast();
+  }
+  /** What the last Undo did: it skipped so many steps that time has made final, and then took one back, if there was one. Only
+   * the town knows what is final, so whoever keeps a list beside it asks here and does not guess. */
+  lastUndo = { skipped: 0, took: false };
+  /** What bought this building is spent for good, so nobody can go back behind the step that placed it. Steps after it can still be
+   * taken back. */
+  settle(b: Bld) {
+    this.settleThrough(
+      (one) => typeof one !== 'function' && 'added' in one && one.added.some(({ id }) => id === b.id),
+    );
+  }
+  /** A town event can make a removal final. Later orders and building work can still be undone. */
+  settleRemovals(affected: (b: Bld) => boolean) {
+    const isIt = (one: Undo) =>
+      typeof one !== 'function' && 'removed' in one && !!one.removed && affected(one.removed);
+    if (this.stroke?.some(isIt)) return this.clearUndo();
+    this.settleThrough(isIt);
+  }
+  private settleThrough(isIt: (one: Undo) => boolean) {
+    for (let at = this.undoList.length - 1; at >= 0; at--)
+      if ([this.undoList[at]].flat().some(isIt)) {
+        this.undoList.splice(0, at + 1);
+        return;
+      }
+  }
+  private undoLast(): boolean {
+    const last = this.undoList.pop();
+    if (!last) return false;
+    // The last piece of a stroke goes first.
+    const pieces = Array.isArray(last) ? last.reverse() : [last];
+    // What time has made final leaves nothing to take back. Only if that is all of it, the step before it is meant.
+    const back = pieces.map((one) =>
+      typeof one === 'function' ? one() !== false || 'final' : this.takeBack(one),
+    );
+    if (back.every((one) => one === 'final')) {
+      this.lastUndo.skipped++;
+      return this.undoLast();
+    }
+    this.lastUndo.took = true;
+    return back.includes(true);
+  }
+  private takeBack(last: Exclude<Undo, () => unknown>): boolean | 'final' {
+    if ('orders' in last) {
+      this.orderAgain(JSON.parse(last.orders));
+      return false;
+    }
+    if (last.isFinal?.()) return 'final';
+    // A street that became better stays better.
+    this.state.roads = last.roads.map((level, tile) => level && Math.max(level, this.state.roads[tile]));
+    // What he pulled down before the men cut there gave him some coins already.
+    const gone = last.added.filter((b) => !this.byId.has(b.id) && hasLostGround(this, b));
+    const spent = last.spent - gone.reduce((sum, b) => sum + this.refundOf(b), 0);
+    this.state.money += spent;
+    note(this, 'building', spent);
+    // A rebuilt store may have burnt again. Its remaining stone belongs to the old ruin.
+    const priorRuins = this.state.freePlay?.ruins;
+    const saved = afterFire(this, JSON.parse(last.blds) as Bld[], last.ruins).filter(
+      (b) => !hasLostGround(this, b),
+    );
+    // The street that lay on a tile of the pit stays away too.
+    for (const tile of Object.keys(this.state.freePlay?.pit?.floors ?? {}))
+      this.state.roads[Number(tile)] = 0;
+    for (const b of this.state.blds) {
+      if (saved.some((o) => o.id === b.id)) continue;
+      emptyBuilding(this, b);
+      leaveBlock(this, b);
+      loseStock(this, b);
+    }
+    for (const b of saved)
+      if (!this.byId.has(b.id)) {
+        if (this.rules.water) ageBasket(b, this.month() - Math.floor(last.tick / MONTH));
+        findStock(this, b);
+        passPress(this, b, last.tick);
+      }
+    this.state.blds = saved.map((b) => this.byId.get(b.id) ?? b);
+    for (const b of saved) if (!this.byId.has(b.id)) forgetOldTile(this, b);
+    this.state.beats = JSON.parse(last.beats);
+    if (last.fields) this.fieldsAgain(JSON.parse(last.fields), last.tick);
+    this.grovesAgain(last.groves, last.tick);
+    last.reverse?.(priorRuins ?? []);
+    this.rebuild(true);
+    return true;
+  }
+  /** The fields lie as before, each with its house. Those that are there still go on growing. */
+  private fieldsAgain(before: Record<number, Field>, since: number) {
+    const { freePlay } = this.state;
+    const now = freePlay!.fields!;
+    freePlay!.fields = Object.fromEntries(
+      Object.entries(before)
+        .filter(([tile]) => landAt(this, Number(tile)) !== 'opened')
+        .map(([tile, old]) => {
+          const field = now[Number(tile)];
+          return [
+            tile,
+            field?.crop === old.crop ? { ...field, farm: old.farm } : passMonths(this, old, since),
+          ];
+        }),
+    );
+  }
+  /** The plants stand as before. Those that are there still went on growing and being picked. One that was gone since this tick
+   * comes back as old as it was then. */
+  private grovesAgain(text: string | undefined, since: number) {
+    const { freePlay } = this.state;
+    if (!freePlay) return;
+    const now = freePlay.groves ?? {};
+    if (!text) {
+      delete freePlay.groves;
+      return;
+    }
+    const gone = this.month() - Math.floor(since / MONTH);
+    const before = JSON.parse(text) as Record<number, Grove>;
+    freePlay.groves = Object.fromEntries(
+      Object.entries(before).map(([tile, old]) => {
+        const grove = now[Number(tile)];
+        // Undo goes back one act at a time. So what stands here now is what stood here after that act: the same plant, also when an
+        // Undo before this one brought it back a few months younger.
+        if (grove?.plant === old.plant) return [tile, { ...grove, press: old.press }];
+        const back = { ...old, since: old.since + gone };
+        // It was picked in a season that is over now, or in one from before it was planted, so to say.
+        if (back.picked !== undefined && back.picked < back.since) delete back.picked;
+        return [tile, back];
+      }),
+    );
+  }
+  private orderAgain({ stores, paused, double, policy, trade, staffOrder, stoneFirst }: Orders) {
+    const { blds, freePlay } = this.state;
+    setStoneFirst(this, !!stoneFirst);
+    this.state.policy = policy;
+    for (const b of blds) {
+      b.paused = paused.includes(b.id);
+      if (b.work) setDouble(this, b, double.includes(b.id));
+      const orders = stores[b.id];
+      if (orders) b.orders = orders;
+      else delete b.orders;
+    }
+    if (freePlay && trade && staffOrder) {
+      const before = freePlay.trade.orders;
+      // Undo may go back past a bargain that has become final. It cannot reopen a grain sale.
+      if (currentDeal(this))
+        for (const orders of Object.values(trade)) if (orders.grain?.kind === 'sell') delete orders.grain;
+      freePlay.trade.orders = trade;
+      rememberOrders(this, before);
+      freePlay.staffOrder = staffOrder;
+    }
+    this.rebuild();
+  }
+
+  // ---------- what follows from the layout ----------
+  /** Call this after each change of the layout. "streets" = a street changed, so some distances are new. */
+  rebuild(streets = false) {
+    this.revision++;
+    if (streets) syncDecks(this);
+    if (streets) followStreets(this);
+    this.fillIndexes();
+    shareFields(this);
+    this.shareGroves();
+    shareLand(this);
+    checkRounds(this);
+    shareRounds(this);
+    layCartWays(this);
+    sendHomeLostWalkers(this);
+    rollBlocks(this);
+    this.share();
+  }
+  /** A building burnt. Its ruin keeps the tiles, so no street, distance or other door changed: this is much quicker than
+   * rebuild(), and gives the same town. */
+  forgetBuilding(b: Bld) {
+    this.revision++;
+    this.byId.delete(b.id);
+    this.lists.clear();
+    this.customers.clear();
+    forgetPromises(this);
+    for (const tile of doorsOf(this, b)) {
+      const homes = this.homesAt.get(tile);
+      if (!homes?.includes(b.id)) continue;
+      if (homes.length === 1) this.homesAt.delete(tile);
+      else homes.splice(homes.indexOf(b.id), 1);
+    }
+    this.doors.delete(b.id);
+    // Its plants look for another press.
+    if (isPress(b)) this.shareGroves();
+  }
+  private shareGroves() {
+    shareGroves(this, (tile) => isGroveGone(this, tile));
+  }
+  private fillIndexes() {
+    this.byId.clear();
+    this.lists.clear();
+    this.doors.clear();
+    this.partners.clear();
+    this.customers.clear();
+    forgetPromises(this);
+    this.buildingAt.fill(0);
+    for (const tile of Object.keys(this.state.freePlay?.pit?.floors ?? {}))
+      this.buildingAt[Number(tile)] = PIT_IN_LAND;
+    for (const r of ruinsOf(this)) for (const tile of tilesOf(this, r)) this.buildingAt[tile] = r.id;
+    this.homesAt.clear();
+    for (const b of this.state.blds) {
+      this.byId.set(b.id, b);
+      for (const tile of tilesOf(this, b)) this.buildingAt[tile] = b.id;
+    }
+    for (const b of this.state.blds) {
+      if (b.kind !== 'plot') continue;
+      for (const door of new Set(doorsOf(this, b))) {
+        const homes = this.homesAt.get(door);
+        if (homes) homes.push(b.id);
+        else this.homesAt.set(door, [b.id]);
+      }
+    }
+  }
+  /** Staff first, then who walks to which place. */
+  private share() {
+    shareWorkers(this);
+    shareErrands(this);
+  }
+
+  // ---------- time ----------
+  /** One tick. Nothing moves while an opening card is open. */
+  step() {
+    const state = this.state;
+    if ((state.story ?? state.freePlay ?? NO_CARDS).card >= 0) return;
+    // Somebody waits for an answer.
+    if (state.freePlay?.scenario?.letter) return;
+    const tick = ++state.tick % MONTH;
+    countWork(this);
+    if (tick === 0 && this.rules.fire) stepFire(this);
+    if (tick === SCHEDULE.taxes) {
+      stepRank(this);
+      closeMonth(this);
+      improveStreets(this);
+      if (state.auto && improveRounds(this)) this.rebuild();
+    }
+    stepSites(this);
+    if (tick % SCHEDULE.shareEvery === SCHEDULE.shareAt) this.share();
+    for (const b of state.blds) {
+      if (b.kind !== 'plot') this.stepBuilding(b, tick);
+      else if (b.live) stepHome(this, b, tick);
+      else inviteFamily(this, b, tick);
+    }
+    if (tick % SCHEDULE.errandEvery === 0) sendErrand(this);
+    if (tick === WEATHER_AT) stepFlood(this);
+    stepStorm(this, tick);
+    if (tick === SCHEDULE.feast) sendFeast(this);
+    stepGoods(this, tick);
+    stepFarms(this, tick);
+    stepLand(this, tick);
+    stepFields(this, tick);
+    stepGroves(this, tick);
+    stepTrade(this, tick);
+    stepWorks(this, tick);
+    stepWalkers(this);
+    stepStory(this, tick);
+    if (!state.won && comfortablePeople(this) >= this.map.comfortGoal) state.won = state.tick;
+  }
+  /** Twice a month a building may send people out. Each building has its own moment. */
+  private stepBuilding(b: Bld, tick: number) {
+    const { halfMonth, leaveAt, leaveSpread } = SCHEDULE;
+    if (tick % halfMonth !== leaveAt + ((b.id * 13) % leaveSpread) || trouble(this, b)) return;
+    const firstHalf = tick < halfMonth;
+    const { rounds, fetch } = BUILDINGS[b.kind];
+    if (rounds && firstHalf) sendRound(this, b, this.month());
+    if (fetch || firstHalf) sendCart(this, b);
+  }
+}
+
+export function rulesOf({ mode, freePlay }: Pick<State, 'mode' | 'freePlay'>): ModeRules {
+  if (freePlay?.scenario) return rulesOfScenario(freePlay.scenario.id);
+  // A town keeps the land that it was begun with: farmhouses and ditches come only with a new town.
+  if (!freePlay || !MODES.freePlay.fields) return MODES[mode];
+  if (!freePlay.fields) return OLD_FREE_PLAY;
+  if (!MODES.freePlay.barley) return MODES.freePlay;
+  if (!freePlay.barley) return NO_BARLEY;
+  return hasBrewer(freePlay) ? WITH_BEER : MODES.freePlay;
+}
+
+/** The test maps have none. */
+const NO_CARDS = { card: -1 };
+
+/** A finished building without goods, people or workers. */
+export function newBuilding(id: number, kind: Kind, x: number, y: number): Bld {
+  const b: Bld = {
+    id,
+    kind,
+    x,
+    y,
+    live: kind !== 'plot',
+    q: 0,
+    floors: 0,
+    bad: 0,
+    got: { food: 0, bread: 0, goods: 0, yard: 0, watch: 0 },
+    at: {},
+    staffed: false,
+    beats: [],
+    site: 0,
+    paused: false,
+    stock: {},
+    calm: 0,
+    hungry: 0,
+    change: 0,
+  };
+  if (kind === 'farm') b.crop = { grown: 0, cut: 0, hands: 0 };
+  if (
+    kind === 'conduit' ||
+    kind === 'temple' ||
+    kind === 'aqueduct' ||
+    kind === 'marketHall' ||
+    kind === 'theatre'
+  )
+    b.work = { done: 0, running: false, ticksLeft: 0, got: {} };
+  return b;
+}
+
+function newState(map: MapDef, mode: Mode, level: Level): State {
+  const roads = new Array(map.size * map.size).fill(0);
+  for (const tile of map.start) roads[tile] = 1;
+  const blds = map.fixed.map(({ kind, x, y }, i) => newBuilding(i + 1, kind, x, y));
+  const start = mode === 'freePlay' ? { ...FREE_PLAY_START, coins: LEVELS[level].coins } : EPISODES[1].start;
+  const family = blds.find((b) => b.kind === 'family');
+  if (family) family.stock.grain = start.grainLoads * LOAD;
+  return {
+    mode,
+    map: map.key,
+    tick: 0,
+    money: mode === 'test' ? START_MONEY : start.coins,
+    roads,
+    blds,
+    beats: [],
+    walkers: [],
+    next: blds.length + 1,
+    seed: 7,
+    won: 0,
+    auto: false,
+    policy: { ...EPISODES[1].start.policy },
+    flows: Object.fromEntries(GOODS.map((good) => [good, newFlow()])) as State['flows'],
+    story: mode === 'story' ? newStory(1, 0) : null,
+    freePlay: mode === 'freePlay' ? newFreePlay(map, level) : null,
+  };
+}
+/** Nothing made and nothing used in the last 12 months. */
+export const newFlow = () => ({ made: new Array(12).fill(0), used: new Array(12).fill(0) });

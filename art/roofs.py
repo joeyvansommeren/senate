@@ -1,0 +1,118 @@
+# Where snow can lie on a building: one small picture that holds the roofs of all sheets. No render and no new sheet is needed: the
+# models say themselves which face is a roof. Use, after art/make.sh or after a change of a model with a roof:
+#   Blender -b --factory-startup --python-exit-code 1 -P art/roofs.py -- WORK && python3 art/roofs.py WORK art/out
+# The picture has half the size of a sheet, and each sheet with a roof has a bit for them, and one for what is painted green: see src/view/snowRoofs.ts.
+import json, math, os, re, sys, zlib
+import numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); SIZE = 2048
+# Tiles, straw, reed and shingles. A garden wall has a tiled top too.
+ROOFS = {'under', 'tileA', 'tileB', 'tileC', 'tileD', 'thatch', 'thatchD', 'reed', 'reedD', 'shingle', 'shingleD', 'stampGlaze', 'stampClay'}
+# Green that is paint and no leaf: shutters and doors.
+PAINT = {'shutG', 'green', 'clothG', 'friezeG', 'teal', 'bronzeG', 'verdigris', 'lagoon', 'dyedWool', 'pigeonNeck'}
+# How far a face must look up.
+UP = .3
+def look(parts, size, side):
+    """The picture of one side: 1 where the nearest face is a roof that looks up, 2 where it is painted green."""
+    W, H, foot = size * 80 + 80, size * 40 + 190, size * 20 + 20; PX = 80 / math.sqrt(2); R2 = math.sqrt(.5); e = math.radians(30)
+    c, s = math.cos(-math.pi / 2 * side), math.sin(-math.pi / 2 * side); near = np.full((H, W), -1e9); kind = np.zeros((H, W), np.uint8)
+    for mat, (V, Q) in parts.items():
+        if not V: continue
+        v = np.array([tuple(p) for p in V], float); x, y, z = v[:, 0] * c - v[:, 1] * s, v[:, 0] * s + v[:, 1] * c, v[:, 2]
+        a = (x + y) * R2 * PX + W / 2; toward = (x - y) * R2; b = H - foot - (z * math.cos(e) - toward * math.sin(e)) * PX; d = toward * math.cos(e) + z * math.sin(e)
+        for face in Q:
+            for k in range(1, len(face) - 1):
+                i, j, l = face[0], face[k], face[k + 1]
+                u, w = v[j] - v[i], v[l] - v[i]; n = np.cross(u, w); long = np.linalg.norm(n)
+                if long < 1e-12: continue
+                area = (a[j] - a[i]) * (b[l] - b[i]) - (a[l] - a[i]) * (b[j] - b[i])
+                if abs(area) < 1e-6: continue
+                x0, x1 = max(0, math.ceil(min(a[i], a[j], a[l]) - .5)), min(W - 1, math.floor(max(a[i], a[j], a[l]) - .5)); y0, y1 = max(0, math.ceil(min(b[i], b[j], b[l]) - .5)), min(H - 1, math.floor(max(b[i], b[j], b[l]) - .5))
+                if x0 > x1 or y0 > y1: continue
+                p, q = np.meshgrid(np.arange(x0, x1 + 1) + .5, np.arange(y0, y1 + 1) + .5)
+                f = ((p - a[i]) * (b[l] - b[i]) - (a[l] - a[i]) * (q - b[i])) / area; g = ((a[j] - a[i]) * (q - b[i]) - (p - a[i]) * (b[j] - b[i])) / area
+                depth = d[i] + f * (d[j] - d[i]) + g * (d[l] - d[i]); at = np.s_[y0:y1 + 1, x0:x1 + 1]; on = (f >= -1e-6) & (g >= -1e-6) & (f + g <= 1 + 1e-6) & (depth > near[at])
+                near[at][on] = depth[on]; kind[at][on] = 2 if mat in PAINT else mat in ROOFS and abs(n[2]) / long > UP
+    return kind, W, H, foot
+if 'bpy' in sys.modules or '--python' in sys.argv or '-P' in sys.argv:
+    sys.path.insert(0, HERE)
+    import kit, models, detail_views
+    from detail_light import sunlight
+
+    def snow(key, point, normal, name):
+        if key in PAINT:
+            return 2
+        if name == 'largeBaths' and (key.startswith('vault') or key == 'rib'):
+            return normal.z > UP
+        # Reed also appears in doormats, spilt straw and the press baskets.
+        if detail_views.OWNER.get(name) == 'works' and key in ('thatch', 'thatchD', 'straw'):
+            return name == 'winepress' and point.z > 1.3 and abs(normal.z) > UP
+        if key in ('reed', 'reedD', 'reedTip', 'binding'):
+            return name in ('home0', 'landing', 'goldyard', 'fold', 'pighut', 'farm', 'family', 'wheat', 'beans') and point.z > .23 and abs(normal.z) > UP
+        if name == 'brewhouse' and key in ('larch', 'larchD', 'larchL'):
+            return point.z > .75 and abs(normal.z) > UP
+        return (key in ROOFS or key.startswith('tile') or key in ('mortar', 'mortarL')) and abs(normal.z) > UP
+
+    # The face below the tiles is enough, and the tiles on it take most of the time. Chance goes on as in the picture.
+    slope = kit.Model.slope
+    def plain(s, a, b, c, d, step=.09): p, s.p = s.p, {}; slope(s, a, b, c, d, step); s.p = p; s.add([a, b, c, d], [(0, 1, 2, 3)], 'under')
+    args = sys.argv[sys.argv.index('--') + 1:]
+    work = args[0]
+    os.makedirs(work, exist_ok=True)
+    # A partial CPU proof has its own sheet positions and crop sizes.
+    out = args[1] if len(args) > 1 else os.path.join(HERE, 'out')
+    with open(os.path.join(out, 'sprites.json')) as file:
+        table = json.load(file)
+    found = {}
+    for name, (fn, size, floors, variants) in models.ALL.items():
+        if name.endswith('_burns') or name.startswith('ruin'): continue
+        # The same pans and holdouts as the picture, including the garden wall caps.
+        detailed = name in detail_views.OWNER
+        kit.Model.slope = slope if detailed else plain
+        for f in floors:
+            for v in range(variants):
+                names = [(r, f'{name}_{f}_{v}_{r}') for r in models.sides(name)]
+                if not any(n in table for _, n in names): continue
+                M = kit.Model(100 * v + f + 7)
+                detail_views.build(M, name, fn, f, v)
+                # Mortar follows the roof beneath it. On a separate chimney layer it is only a collar.
+                if not (ROOFS | PAINT) & M.p.keys() and not (
+                        detailed and any(k.startswith(('tile', 'larch', 'vault')) or k == 'rib' for k in M.p)):
+                    continue
+                for r, n in names:
+                    if n not in table: continue
+                    if detailed:
+                        kind, _ = sunlight(M, size, name, r, snow, sun_only=False)
+                        H, W = kind.shape
+                        foot = size*20 + 20
+                    else:
+                        kind, W, H, foot = look(M.p, size, r)
+                    sheet, x, y, w, h, ax, ay = table[n]; left, top = W // 2 - ax, H - foot - ay
+                    if kind.any(): found[n] = kind[top:top + h, left:left + w]
+    np.savez_compressed(work + '/roofs.npz', **found); print(len(found), 'sprites with a roof')
+else:
+    from PIL import Image
+    work, out = sys.argv[1:3]; table = json.load(open(out + '/sprites.json')); found = np.load(work + '/roofs.npz')
+    def grooves(kind):
+        """The steep side of a cover tile is no roof by itself. Snow still fills the groove, or each row of tiles shows red dots."""
+        roof = kind == 1; wide = np.pad(roof, ((0, 0), (3, 3)))
+        near = lambda way: np.any([wide[:, 3 + way * i:wide.shape[1] - 3 + way * i] for i in (1, 2, 3)], 0)
+        return np.where((kind == 0) & near(1) & near(-1), 1, kind)
+    # What lies or works under a roof takes no snow: see WITHOUT in src/view/snow.ts.
+    names = [n for n in found.files if not re.search(r'_work_|^(winetread|winelids|store_cloth|bathers|hallstall|hewstage)_', n)]
+    found = {n: grooves(found[n].astype(np.uint8)) for n in names}
+    # Bits 0 to 15 are roofs. Only eight are left for green paint, so the sheets with most of it come first.
+    paint = {}; [paint.__setitem__(table[n][0], paint.get(table[n][0], 0) + int((found[n] == 2).sum())) for n in names]
+    sheets = sorted(paint, key=lambda s: (-paint[s], s)); assert len(sheets) <= 16, sheets
+    big = np.zeros((24, SIZE // 2, SIZE // 2), bool)
+    for n in names:
+        s, x, y, *_ = table[n]
+        for bit, which in ((0, 1), (16, 2)):
+            if bit and sheets.index(s) > 7: continue
+            a = found[n] == which; full = np.zeros((a.shape[0] + 3, a.shape[1] + 3), bool); full[y % 2:y % 2 + a.shape[0], x % 2:x % 2 + a.shape[1]] = a
+            full = full[:full.shape[0] // 2 * 2, :full.shape[1] // 2 * 2]; half = full.reshape(full.shape[0] // 2, 2, -1, 2).sum((1, 3)) >= 2 // which
+            at = big[bit + sheets.index(s), y // 2:y // 2 + half.shape[0], x // 2:x // 2 + half.shape[1]]; at |= half[:at.shape[0], :at.shape[1]]
+    image = np.zeros((SIZE // 2, SIZE // 2, 3), np.uint8)
+    for i, a in enumerate(big): image[..., i // 8] |= a.astype(np.uint8) << (i % 8)
+    path = out + '/roofs.webp'; Image.fromarray(image).save(path, 'WEBP', lossless=True, quality=100, method=6); assert (np.asarray(Image.open(path).convert('RGB')) == image).all()
+    # A test asks if the sheets are still those of this picture.
+    json.dump({'sheets': sheets, 'sprites': zlib.crc32(open(out + '/sprites.json', 'rb').read())}, open(out + '/roofs.json', 'w')); print(len(names), 'roofs on sheets', sheets, os.path.getsize(path) // 1024, 'KB')

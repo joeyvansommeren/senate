@@ -1,0 +1,191 @@
+# The people and the wedding are invented. See docs/plan/faesulae-ladder.md.
+id: the-wedding-ladder
+name: The wedding ladder
+line: The vines and the houses want the same strip of hill.
+minutes: 28 to 40
+map: faesulae
+features: [stone, vines]
+starts: March 24 BCE
+ends: March 20 BCE
+coins: 950
+stock: { grain: 14, bread: 4 }
+fire: no
+counts: on the last day
+early count: 3
+
+cards:
+  - You keep the stores at Faesulae. Silanus has cut the vine stakes for his daughter’s wedding in four years. He means to spend the evening up a ladder hanging lamps. Gellia wants him beside her at supper.
+  - Give 6 settled homes a vine or olive tree against a wall. Families can hang lamps through the window. Keep 2 loads each of wine and oil in stores and 4 months of food by 1 March 20 BCE.
+  - Put a Wine press below the Old conduit this March. Place an Olive press by May. Aim for 20 plants per press on dry hillside. The meadow has more room for houses, but the same plants give less.
+
+people:
+  gellia: { name: Gellia, who: makes clay lamps, face: potter }
+  silanus: { name: Silanus, who: grows grapes, face: maro }
+
+town:
+  - street 3,28 to 35,28
+  - street 24,10 to 24,28
+  - street 21,10 to 34,10
+  - street 24,17 to 40,17
+  - home 10,26 Plain 2
+  - home 12,26 Plain 2
+  - home 14,26 Plain 2
+  - home 10,29 Plain 2
+  - home 12,29 Plain 2
+  - home 14,29 Plain 2
+  - well 16,27
+  - well 16,29
+  - food 17,27
+  - store 3,29
+  - granary 18,29
+  - quarry 25,12
+
+goals:
+  - { id: lamps, main: true, text: Settled homes by vines or olives, at least: { lamp homes: 6 } }
+  - { id: wine, main: true, text: Loads of wine in stores, at least: { wine in stores: 2 } }
+  - { id: oil, main: true, text: Loads of oil in stores, at least: { oil in stores: 2 } }
+  - { id: food, main: true, text: Months of food, at least: { months of food: 4 } }
+  - { id: spare, text: Keep the lamp moulds, chosen: moulds/keep }
+  - { id: supper, text: Never miss a meal, never more than: { hungry months: 0 } }
+
+guide:
+  - say: Plant this March for grapes in September 23 BCE. A press comes with its plants. Look for 20 vines on the hill.
+    task: Put a Wine press below the Old conduit by the bend.
+    tool: winePress
+    until: { at least: { vines: 1 } }
+  - say: The trees need 30 months before November. Plant by May for two winters of oil. Keep ditches away from the trees.
+    task: Place an Olive press further along. Aim for 20 hillside trees.
+    tool: olivePress
+    until: { at least: { olive trees: 1 } }
+  - say: "Windows, {lampHomes} of 6. Use Street if needed. Leave 2 tiles for houses. A wall must touch a vine or olive tree with a press."
+    task: Use House plot. Give each row a Well and Food shop.
+    tool: plot
+    until: { at least: { lamp homes: 6 } }
+  - say: Check the Granary before you give away food. The neighbours leave us the bread.
+    task: Leave room for oil and wine in the Store.
+    until: { date: September 23 BCE }
+  - say: The pickers need a cart road. The wine stays shut until April. Keep the jars out of the trade orders.
+    task: Check the Wine press for the next harvest.
+    until: { at least: { wine in stores: 2 } }
+  - say: "Oil in stores, {oilStored} of 2 loads. Allow 5 hands per Olive press from November to January. Leave space in the Store."
+    task: Check the Olive press. Leave the oil at home.
+    until: { at least: { oil in stores: 2 } }
+  - say: "The jars are here. Food for {foodMonths} months. I need 4 months for the count."
+    task: Check Grain in Goods and trade. Pisae sells grain.
+    until: { at least: { months of food: 4 } }
+  - say: "I count on {lastDay}. Leave the jars in the Store until then."
+    task: Keep the jars in stores and the families fed.
+    until: { date: March 20 BCE }
+
+moments:
+  - id: lastSpring
+    when: { date: May 24 BCE, until: May 24 BCE, at most: { olive trees: 0 } }
+    says: Plant now for two pickings. Late trees in the meadow need help. Add a second Olive press uphill by May 23 BCE.
+  - id: rungs
+    when: { date: June 24 BCE }
+    from: silanus
+    says: The quarry offers 110 coins for the use of my ladder until winter. The olive pickers offer 5 loads of grain in November. They want the bottom rung lower. I had it right once.
+    answers:
+      - {
+          id: stone,
+          button: Take 110 coins,
+          does: { coins: 110 },
+          then: Two men took the ladder up the hill. Silanus went ahead to count the turns.,
+        }
+      - { id: grain, button: Wait for grain, then: Silanus fetched his saw and sat down to think. }
+  - id: chalk
+    when: { date: November 24 BCE, chosen: rungs/stone }
+    from: silanus
+    says: They brought the ladder back white. I set it against my wall. Now I know which of my neighbours borrows it.
+  - id: rung
+    when: { date: November 24 BCE, chosen: rungs/grain }
+    from: silanus
+    does: { food: 5 }
+    says: The pickers sent 5 loads of grain. I put in a rung below the first. I tried it on the way down and went back up to try it again.
+  - id: hook
+    when: { date: April 23 BCE }
+    from: gellia
+    says: Each lamp needs an iron hook to hang from a branch. The neighbours want 3 loads of food today, anything except bread. The smith will take 125 coins in September. Whom shall I ask?
+    answers:
+      - {
+          id: neighbours,
+          button: Give 3 loads now,
+          does: { food: -3 },
+          then: Gellia took a lamp to each of the neighbours.,
+        }
+      - {
+          id: smith,
+          button: Pay 125 in September,
+          then: I wrote the sum beside September. The smith put a hook through the page.,
+        }
+  - id: shapes
+    when: { date: September 23 BCE, chosen: hook/neighbours }
+    from: gellia
+    says: The hooks came back in a basket. I can tell who made each one. The tall man has made the shortest hook.
+  - id: iron
+    when: { date: September 23 BCE, chosen: hook/smith }
+    from: gellia
+    does: { coins: -125 }
+    says: We paid the smith 125 coins. He made every hook the same length. I shall have to speak to the trees.
+  - id: rehearsal
+    when: { date: February 22 BCE, until: February 22 BCE, at least: { lamp homes: 1 } }
+    from: silanus
+    says: "I put my foot on the first rung. A hand came through the shutter and took the lamp. Gellia had written a number on my ladder in chalk. Windows I need not climb to, {lampHomes}."
+  - id: blank
+    when: { date: February 22 BCE, until: February 22 BCE, at most: { lamp homes: 0 } }
+    from: gellia
+    says: Father took the ladder out today. He came back with all the lamps. Find a vine or olive tree beside a press. Leave two tiles between the plant and a street for a house. Give the family water and food.
+  - id: stopper
+    when: { at least: { wine in stores: 1 } }
+    says: The first wine reached the Store. Silanus brought the stopper home for Gellia to smell.
+  - id: moulds
+    when: { date: July 22 BCE }
+    from: gellia
+    says: A potter wants my spare moulds. He offers 4 loads of grain today. I had meant to make a second lamp for each window. One to hang outside and one to see who is there.
+    answers:
+      - {
+          id: sell,
+          button: Take 4 loads,
+          does: { food: 4 },
+          then: The potter carried the moulds away in his folded cloak.,
+        }
+      - {
+          id: keep,
+          button: Keep the moulds,
+          then: Gellia pushed her thumb into the clay. The lamp had a mouth.,
+        }
+  - id: single
+    when: { date: November 22 BCE, chosen: moulds/sell }
+    from: gellia
+    says: The potter sent me his first lamp. I knew the little hollow my thumb makes. I put my thumb there.
+  - id: pair
+    when: { date: November 22 BCE, chosen: moulds/keep }
+    from: gellia
+    says: I made the second lamps smaller. Father asked if the people indoors were smaller too.
+  - id: barrels
+    when: { date: April 21 BCE }
+    from: silanus
+    says: "I went to the stores myself. Whole loads of wine, {wineStored}. Oil, {oilStored}. If we need more oil, leave five hands per press in November. I can still carry a basket down."
+  - id: supper
+    when: { date: September 21 BCE }
+    from: gellia
+    says: "Windows, {lampHomes} of 6. I have put a bowl at Father’s place. Every time I come back there is a coil of rope in it."
+  - id: winter
+    when: { date: January 20 BCE }
+    from: silanus
+    says: "Whole loads of oil in the stores, {oilStored}. The last picking ends this month. Gellia has asked me to come early. She says she has something for me to sit on."
+
+won:
+  title: The place beside her
+  say: "Lamps hung outside {lampHomes} windows. Silanus sat beside his daughter. The long bench had six legs and twelve rungs."
+  you:
+    - when: { chosen: moulds/sell }
+      say: The potter brought a lamp of his own. Gellia tried her thumb in the hollow before she lit it.
+    - when: {}
+      say: Each family lit the smaller lamp inside. For once we could see who held the other one.
+  thanks:
+    who: Gellia, at supper
+    line: Father stayed to the end. He asked me twice who was going to take them down.
+lost:
+  title: The ladder against the wall
+  say: "Windows, {lampHomes}. Loads of wine, {wineStored}. Oil, {oilStored}. Gellia took her bowl outside and sat on the bottom rung beside her father."

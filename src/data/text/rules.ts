@@ -1,0 +1,248 @@
+// Names, and the words for why something does not work. The rules use these.
+
+import type { Good, Kind, Partner, StaffGroup } from '../../sim/types';
+import type { PieceKind } from '../beauty';
+import { LOAD } from '../goods';
+import { FISHING, HERDS } from '../land';
+import { TERRAIN } from '../terrain';
+import { FIELD_NAMES } from './fieldWater';
+import { plural } from './format';
+import { loadCount, loadsOf } from './ui';
+
+// ---------- names ----------
+export const BUILDING_NAMES: Record<Kind, string> = {
+  plot: 'House plot',
+  patron: 'Town house',
+  well: 'Well',
+  fountain: 'Fountain',
+  shrine: 'Shrine',
+  baths: 'Baths',
+  store: 'Store',
+  food: 'Food shop',
+  goods: 'Pottery shop',
+  yard: "Builders' yard",
+  watch: 'Watch post',
+  kiln: 'Kiln',
+  family: 'Your house',
+  claypit: 'Clay pit',
+  quarry: 'Quarry',
+  forester: 'Forester',
+  granary: 'Granary',
+  farm: 'Farm',
+  bakery: 'Bakery',
+  beans: 'Bean field',
+  farmhouse: 'Farmhouse',
+  pump: 'Water wheel',
+  winePress: 'Wine press',
+  olivePress: 'Olive press',
+  pigs: 'Pig hut',
+  sheep: 'Sheepfold',
+  landing: 'Landing',
+  quay: 'Quay',
+  weaver: 'Weaver',
+  brewhouse: 'Brewhouse',
+  conduit: 'Old conduit',
+  temple: 'Temple of Ceres',
+  aqueduct: 'Aqueduct',
+  marketHall: 'Market hall',
+  theatre: 'Theatre',
+  goldWasher: 'Gold washers',
+  mint: 'Mint',
+  largeBaths: 'Large baths',
+};
+export const QUALITY_NAMES = ['Bare', 'Plain', 'Decent', 'Comfortable', 'Handsome'];
+export const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+export const GOOD_NAMES: Record<Good, string> = {
+  grain: 'Grain',
+  bread: 'Bread',
+  beans: 'Beans',
+  vegetables: FIELD_NAMES.vegetables,
+  barley: 'Barley',
+  pork: 'Pork',
+  fish: 'Fish',
+  clay: 'Clay',
+  stone: 'Stone',
+  wood: 'Wood',
+  pottery: 'Pottery',
+  wool: 'Wool',
+  cloth: 'Cloth',
+  wine: 'Wine',
+  oil: 'Oil',
+  beer: 'Beer',
+};
+export const PARTNER_NAMES: Record<Partner, string> = {
+  pisae: 'Pisae',
+  cortona: 'Cortona',
+  mediolanum: 'Mediolanum',
+  clavenna: 'Clavenna',
+};
+export const STAFF_GROUP_NAMES: Record<StaffGroup, string> = {
+  food: 'Food',
+  stores: 'Stores',
+  works: 'Great works',
+  workshops: 'Workshops',
+  services: 'Services',
+};
+
+// ---------- why something is not possible ----------
+export const GROUND_REASON: Record<number, string> = {
+  [TERRAIN.wood]: 'A tree stands here',
+  [TERRAIN.rock]: 'A rock stands here',
+  [TERRAIN.mountain]: 'Mountain rock',
+  [TERRAIN.tower]: 'The tower stands here',
+  [TERRAIN.clay]: 'This is clay',
+  [TERRAIN.farmland]: 'This is farmland',
+  [TERRAIN.water]: 'Deep water',
+  [TERRAIN.fish]: 'Deep water',
+  [TERRAIN.sea]: 'Sea water',
+  [TERRAIN.ford]: 'A ford takes only streets',
+  [TERRAIN.marsh]: 'Marsh ground',
+};
+
+export const PLACE_PROBLEMS = {
+  unlinked: 'These streets do not meet',
+  field: 'Needs farmland under every corner',
+  rockFace: 'Quarry rock must stay here',
+  fixed: 'This must stay here',
+  nothing: 'Nothing here to remove',
+  occupied: 'A building stands here',
+  crop: 'A crop grows here',
+  road: 'A street runs through here',
+  district: 'Already in another district',
+
+  outside: 'Outside the map',
+  closed: 'This building is not available here',
+  noChannel: 'No channel from a free spring',
+  well: 'Needs a well or the lake near',
+  oldTower: 'Mend the Old conduit first',
+  spring: 'A spring rises here',
+  arches: 'An aqueduct stands here',
+  taken: 'This place is taken',
+  terrain: 'You cannot build here',
+  onClay: 'Beside clay, not on it',
+  slope: 'The ground is not flat',
+  street: 'Put it next to a street',
+  tower: 'No water reaches this place',
+  water: (needs: number, left: number) => `Needs ${needs} water. ${left} left`,
+  money: (cost: number, coins: number) => `Costs ${cost}. You have ${coins}`,
+  clay: 'It must touch the clay',
+  noRock: 'No rock field within reach',
+  pit: 'The rock is cut away here',
+  rock: 'Needs level ground with exposed rock',
+  spent: 'This rock face is empty',
+  trees: (needs: number, within: number) => `Needs ${needs} trees within ${within} tiles`,
+  oneMint: 'The town has a mint already',
+  oneWasher: 'The town has a hut for gold washers',
+  noSand: 'Needs a slow stretch of the stream',
+  drinksBelow: 'An aqueduct drinks this water below',
+  oneTheatre: 'The town has a theatre already',
+  bankForSeats: 'Needs level ground or one rise',
+  one: 'One temple is enough',
+  dry: 'No water. Mend the Old conduit',
+  bank: 'Needs a bank beside deep water',
+  noExit: 'No barge route out to sea',
+  fish: `No fish within ${FISHING.farSteps} steps`,
+  oaks: `No free oak within ${HERDS.pigs.within} tiles`,
+  meadow: `No free meadow within ${HERDS.sheep.within} tiles`,
+};
+export const TROUBLE = {
+  gate: 'No street leads to the gate',
+  street: 'No street touches it',
+  round: 'Touches no round',
+  workers: (jobs: number) => `Needs ${jobs} ${plural(jobs, 'worker', 'workers')}`,
+  store: (reach: number) => `No store within ${reach} tiles`,
+  granary: (reach: number) => `No Granary within ${reach} steps`,
+  site: 'The builders are at work',
+  dry: 'No water comes here',
+  paused: 'You stopped the work here',
+  fields: 'The workers are in the fields. The work waits',
+};
+
+/** 60 units -> 3 loads. */
+export const loads = (units: number) => {
+  const n = Math.ceil((units / LOAD) * 10) / 10;
+  return `${n} ${n === 1 ? 'load' : 'loads'}`;
+};
+/** What a building waits for when it has its workers. */
+export const WAITING = {
+  /** The pottery shop, when its homes still miss what has to be built. */
+  noHome: 'No home on its round is ready for pottery',
+  goods: (good: Good) => `Waits for ${GOOD_NAMES[good].toLowerCase()}`,
+  stage: (lacking: [good: Good, units: number][]) =>
+    `Waits for ${lacking.map(([good, units]) => `${loads(units)} of ${GOOD_NAMES[good].toLowerCase()}`).join(' and ')}`,
+  food: 'Waits for bread or grain',
+  /** In free play it sells more than these two. */
+  anyFood: 'Waits for food',
+  bread: 'The town has bread enough',
+  beer: 'The town has beer enough',
+  /** An order of the player stands in the way, so the sentence names the place. */
+  refuses: (keeper: Kind, good: Good) =>
+    `The ${BUILDING_NAMES[keeper].toLowerCase()} refuses ${GOOD_NAMES[good].toLowerCase()}`,
+  full: (good: Good) => `No store has room for the ${GOOD_NAMES[good].toLowerCase()}`,
+  field: 'The field rests until March',
+};
+/** A home that is ready to grow, in a town where the food would not last. */
+export const HOME_WAITS_FOOD = 'Ready for one more floor. But the food would not last for more people.';
+/** Why the next stage of a great work cannot begin. */
+export const STAGE_PROBLEMS = {
+  none: 'There is nothing to begin here',
+  running: 'This stage has begun already',
+  finished: 'It is finished',
+  site: 'The place is not ready yet',
+  answer: 'This stage waits for your answer',
+  money: (cost: number, coins: number) => `Costs ${cost}. You have ${coins}`,
+};
+
+export const PIECE_NAMES: Record<PieceKind, string> = {
+  herbs: 'Herb bed',
+  roses: 'Rose bed',
+  hedge: 'Box hedge',
+  clippedBird: 'Box bird',
+  fruitPot: 'Fruit tree in a pot',
+  flowerRing: 'Flower ring',
+  arbour: 'Vine arbour',
+  orchard: 'Orchard court',
+  trough: 'Water trough',
+  pool: 'Garden pool',
+  urn: 'Urn',
+  wall: 'Garden wall',
+  paintedWall: 'Painted wall',
+  bench: 'Wooden bench',
+  paving: 'Clay paving',
+  plane: 'Plane tree',
+  cypress: 'Cypress',
+  almond: 'Flowering almond',
+  kerb: 'Tree by the kerb',
+  pergola: 'Pergola walk',
+  crossroads: 'Crossroad shrine',
+  offering: 'Offering table',
+  figure: 'Clay figure of a god',
+  trophy: 'Memorial',
+};
+
+export const BEAUTY_PROBLEMS = {
+  honour: 'Needs a deed or finished work.',
+  border: 'Draw the wall between two tiles.',
+  empty: 'There is no room here.',
+  straight: 'Draw a straight line.',
+  free: 'Build this in free play.',
+  goods: (units: number, good: 'pottery' | 'wood') =>
+    `Short of ${loadsOf(Number(loadCount(units)))} of ${GOOD_NAMES[good].toLowerCase()}.`,
+};
+
+export const PLEASANT_REPORT = (n: number) =>
+  n === 1 ? '1 home becomes Pleasant.' : `${n} homes become Pleasant.`;
