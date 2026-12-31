@@ -214,9 +214,11 @@ def finish(m, name, f):
         for i in range(4):
             m.ball(-.42+.04*cos(i*2),-.78+.035*sin(i*2),.077,.018,'stripGold',.74,7)
     elif name == 'quarryyard':
+        import roof_families
         import works_roofs
         works_roofs.slope(m,(1.47,-1.43,.335),(1.47,-.85,.335),
-                          (.79,-.85,.465),(.79,-1.43,.465),'split')
+                          (.79,-.85,.465),(.79,-1.43,.465),
+                          roof_families.family_of(name))
     elif name == 'yard':
         m.lean(-.932,-.123,.386,.385,.391,.561,posts=False)
         for x in (-.813,.275):

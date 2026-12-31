@@ -3,6 +3,7 @@ from math import cos, sin, tau
 
 import detail_fittings as p
 import public_life as life
+from roof_families import loose
 import yard_tools as tools
 
 
@@ -43,7 +44,7 @@ def wing(m, f, outer):
         for i in range(6):
             x = -.836+i*.126
             m.rod((x, -1.792, .812), (x+.021, -1.364, .491), .051,
-                  None, 'stampClay' if i%3 else 'tileC', 7)
+                  None, 'stampClay' if i%3 else m.hip_cap, 7)
         tools.flag(m, -2, -outer-.15, .729, colour='dyedWool')
 
 
@@ -123,7 +124,7 @@ def theatre(m, stage, back, deep, floor):
         p.coil(m, 1.252, back+.284, floor, .067)
         life.broom(m, -1.409, deep-.32, .021)
         tools.canopy(m, 1.279, deep-.367, .623, .654, .38, 'cinnabar')
-        tools.hod(m, 1.243, deep-.399, .021, 'tileA')
+        tools.hod(m, 1.243, deep-.399, .021, loose(m))
 
 
 def temple(m, f, work, floor, top, posts):
@@ -170,10 +171,10 @@ def temple(m, f, work, floor, top, posts):
             tools.hod(m, .72, .033, floor+.013)
             p.coil(m, -.735, -.362, floor+.014, .098)
     elif f == 4:
-        tools.hod(m, .964, -1.624, .021, 'tileC')
+        tools.hod(m, .964, -1.624, .021, m.hip_cap)
         for i in range(8):
             x = .742+i*.087
-            m.rod((x, -1.346, .061), (x, -1.128, .045), .051, None, 'tileA' if i%2 else 'tileC', 7)
+            m.rod((x, -1.346, .061), (x, -1.128, .045), .051, None, loose(m) if i%2 else m.hip_cap, 7)
         if work:
             for y in (-.92, .3, 1.64):
                 p.lash(m, 0, y, top+.684, .051)

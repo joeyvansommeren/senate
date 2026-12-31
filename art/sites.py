@@ -4,6 +4,7 @@ import math
 from kit import F, S
 import public_site as trade
 import detail_fittings as detail
+from roof_families import loose
 
 S.update({
  'dig':    ('#7d6146', '#62492f', 9, ''), 'soil':  ('#94754f', '#745839', 12, ''), 'rawbrick': ('#d2b78e', '#b89a70', 9, 'brick'), 'rubble': ('#b5ac99', '#8d8474', 6, 'block'),
@@ -57,7 +58,7 @@ def blocks(m, x, y, rows=(3, 2, 1), mat='stone', s=(.2, .16, .12)):
             detail.chip(m, x+(count-.275+k*.5)*s[0], y, (k+.94)*s[2], .038)
             if k == 0: m.box(x+.02, y-.006, .035, x+.061, y+.001, .052, 'flint')
 def tiles(m, x, y, n=5, mat='tileA'): # roof tiles on their edge
-    for i in range(n): m.box(x + i * .04, y, 0, x + i * .04 + .028, y + .15, .12, mat if i % 3 else 'tileC')
+    for i in range(n): m.box(x + i * .04, y, 0, x + i * .04 + .028, y + .15, .12, loose(m, mat) if i % 3 else m.hip_cap)
 def basket(m, x, y, fill='soil', k=1, *, handles=True):
     m.turn(x, y, 0, [(.045 * k, 0), (.075 * k, .1 * k), (.06 * k, .1 * k)], 'woodL' if fill == 'lime2' else 'thatchD', 9); m.cyl(x, y, .09 * k, .106 * k, .05 * k, None, fill, 8)
     if handles and getattr(m, 'public', False):

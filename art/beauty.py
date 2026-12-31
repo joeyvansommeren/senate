@@ -453,10 +453,10 @@ def cap(m, x0, x1, z, w=W): # two rows of roof tiles
         for s in (-1, 1):
             y = s*(w+.055)
             m.add([(a, y, z+.012), (b, y, z+.012), (b, 0, z+.085), (a, 0, z+.085)],
-                  [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)], 'tileRussetPan')
-            m.rod((x, y+s*.007, z+.022), (x, 0, z+.097), .029, .021, 'tileRussetRoll', 8)
-        m.rod((a, 0, z+.095), (b, 0, z+.095), .027, .021, 'tileC', 7)
-        m.rod((a, 0, z+.095), (a+.014, 0, z+.095), .031, .027, 'tileSunCap', 7)
+                  [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)], f'tile{m.family}Pan')
+            m.rod((x, y+s*.007, z+.022), (x, 0, z+.097), .029, .021, f'tile{m.family}Roll', 8)
+        m.rod((a, 0, z+.095), (b, 0, z+.095), .027, .021, m.hip_cap, 7)
+        m.rod((a, 0, z+.095), (a+.014, 0, z+.095), .031, .027, f'tile{m.family}Cap', 7)
 
 
 def wall_foot(m, v):

@@ -44,7 +44,7 @@ def mitred(m, z, rise, tones): # the roof of one wing: it falls to the street an
     m.tiles = tones; a, b, t = O + SLOPE, I - .1, z + rise
     m.slope((-a, -a, z), (a, -a, z), (M, -M, t), (-M, -M, t)); m.slope((b, -b, z - .02), (-b, -b, z - .02), (-M, -M, t), (M, -M, t))
     limed(m, ((-M, -M, t + .014), (M, -M, t + .014)), r=.02) # at the corners the line is of tiles: a pale one would stand there like a pole
-    for s in (-1, 1): m.rod((s * a, -a, z + .015), (s * M, -M, t + .014), .024, None, 'tileC', 6); m.rod((s * b, -b, z), (s * M, -M, t + .014), .024, None, 'tileC', 6); palmettes(m, (-a + .16, -a), (a - .16, -a), z)
+    for s in (-1, 1): m.rod((s * a, -a, z + .015), (s * M, -M, t + .014), .024, None, m.hip_cap, 6); m.rod((s * b, -b, z), (s * M, -M, t + .014), .024, None, m.hip_cap, 6); palmettes(m, (-a + .16, -a), (a - .16, -a), z)
 def portico(m): # columns before the shops, on the side of the court
     R = (-1.7, -O, 1.7, -I - .26); m.box(-1.7, -I - .32, 0, 1.7, -I - .26, EAVE, 'hallW'); m.box(-I, -I - .26, 0, I, -I + .06, .045, 'travA')
     for x in (-.96, 0, .96): opening(m, R, 'b', 1.7 - x, .58, .4)

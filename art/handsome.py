@@ -11,6 +11,7 @@ import math
 from beauty import VINE, VINE_OLD, bunch, leafy_roof
 from fire import LOOP, burns
 from homes import TONES, climber, cloths
+from roof_families import loose
 from kit import S
 
 S.update({
@@ -122,7 +123,7 @@ def foot(m, v, high=H): # high: a little less below a roof, or its gable and the
         m.box(cx0, cy0, 0, .2, cy0 + .06, .2, 'straw2')
         m.box(.5, cy0, 0, cx1, cy0 + .06, .2, 'straw2')
         m.box(cx1 - .06, cy0 + .06, 0, cx1, cy1, .2, 'straw2')
-        for a, b, c, e in ((cx0, cy0 - .018, .2, cy0 + .078), (.5, cy0 - .018, cx1 + .018, cy0 + .078), (cx1 - .078, cy0 + .078, cx1 + .018, cy1)): m.box(a, b, .2, c, e, .232, 'tileA')
+        for a, b, c, e in ((cx0, cy0 - .018, .2, cy0 + .078), (.5, cy0 - .018, cx1 + .018, cy0 + .078), (cx1 - .078, cy0 + .078, cx1 + .018, cy1)): m.box(a, b, .2, c, e, .232, loose(m))
         for x in (.2, .5): m.box(x - .045, cy0 - .015, 0, x + .045, cy0 + .075, .3, 'tufa'); m.box(x - .06, cy0 - .03, .3, x + .06, cy0 + .09, .33, 'travL'); m.ball(x, cy0 + .03, .37, .04, 'antef', 1.1, 8)
         m.box(.23, cy0 + .02, 0, .47, cy0 + .04, .27, 'oakD'); m.box(.343, cy0 + .012, 0, .357, cy0 + .02, .27, 'dark'); m.box(.19, cy0 - .005, .3, .51, cy0 + .065, .335, 'travL') # where the wreath hangs
         entry(m, R, 1.17); lamp(m, x0 + 1.36, y0, .25); lararium(m, W, 'r', .4, .17); flowers(m, .1, y0 - .13, 'flowerW'); flowers(m, .67, y0 - .12, 'flower'); flowers(m, .68, cy0 + .2, 'flower', .9)
@@ -212,7 +213,6 @@ def lid(m, v, e):
             m.gable(*R, e, .283, 'x', WALL[v], .093)
             for x in (x0-.05,x1+.05):
                 acroter(m,x,middle,e+.313)
-            m.firing = 'Rose'
             if e < H * 1.5:
                 # Light reaches the wine table between the gallery timbers.
                 for i in range(7):

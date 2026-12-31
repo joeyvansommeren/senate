@@ -3,6 +3,7 @@
 import math
 from mathutils import Vector
 from kit import F, S, Model
+import roof_families
 import sites # its earth and brick colours
 
 S.update({'grape': ('#6d4660', '#53344a', 9, ''), 'rosePink': ('#d98b86', '#c26a68', 9, ''), 'lawn': ('#87985a', '#74864c', 12, '')})
@@ -99,7 +100,7 @@ def home1(m, f, v, settled=False):
     for x in (a + .02, b - .02): m.rod((x, y - .02, 0), (x, y - .02, .24), .017, None, 'woodD', 5)
     if hasattr(m, 'firing'):
         main = m.firing
-        m.firing = 'Shake' if v != 2 else 'Old'
+        m.firing = roof_families.family_of('home1 shed', variant=v)
         m.slope((b+.044, y+.044, .24), (a-.044, y+.044, .24), (a-.044, y1, .383), (b+.044, y1, .383))
         m.firing = main
     else:
@@ -158,7 +159,7 @@ def home2(m, f, v, settled=False):
     if low > F: m.window(W, 'b', .34, low - F + .12, .12, .19, sh); m.window(W, s, .35, low - F + .12, .12, .19, sh)
     o = .06; X0, X1, Y1 = x0 - o, x1 + o, y1 + o; mx = (x0 + x1) / 2; t = low + .2; Y0 = -.12 if f == 1 else .22 # on one floor the wing runs into the main roof
     if hasattr(m, 'firing'):
-        m.firing = ('Old', 'Rose', 'Shake')[v]
+        m.firing = roof_families.family_of('home2 wing', variant=v)
     m.add([(x0, y1, low), (x1, y1, low), (mx, y1, t)], [(0, 1, 2)], wall)
     m.slope((X0, Y1, low - .02), (X0, Y0, low - .02), (mx, Y0, t), (mx, Y1, t)); m.slope((X1, Y0, low - .02), (X1, Y1, low - .02), (mx, Y1, t), (mx, Y0, t)); m.ridge((mx, Y0, t + .01), (mx, Y1, t + .01))
     c = .46 if v != 1 else -.46; m.box(c - .3, .24, 0, c + .3, .8, .02, 'lawn' if settled else 'pave'); m.box(c - .34, .8, 0, c + .34, .84, .2, wall); m.box(c - .34 if v == 1 else c + .3, .24, 0, c - .3 if v == 1 else c + .34, .84, .2, wall) # the garden

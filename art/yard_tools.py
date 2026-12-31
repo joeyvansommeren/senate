@@ -3,6 +3,7 @@ from math import cos, sin, tau
 
 import detail_fittings as p
 import public_life as life
+from roof_families import loose
 
 
 def survey(m, x, y, h=.66):
@@ -227,7 +228,7 @@ def family(m, stage):
             m.rod((a, -.574, .281), (a, .531, .281), .018, None, 'wood')
             for j in range(8):
                 y = -.532+.123*j
-                m.box(a, y, .295, a+d*.109, y+.112, .331, 'tileA' if j%3 else 'tileC')
+                m.box(a, y, .295, a+d*.109, y+.112, .331, loose(m) if j%3 else m.hip_cap)
         bench(m, .914, -.232, .021, True)
         canopy(m, .914, -.232, .608, .567, .375)
         life.broom(m, 1.115, .142, .021)

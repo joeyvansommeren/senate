@@ -3,6 +3,7 @@ from math import cos, sin, tau, pi
 
 import civic
 import detail_fittings as p
+import roof_families
 from kit import S
 
 S.update({
@@ -23,14 +24,14 @@ def courses(m, at, run, rows, clay, round_end=False):
             a, b = max(0, (i-offset)/n), min(1, (i+1-offset)/n)
             k = (37*i+17*j+i*j) % 17
             if clay:
-                colour = ('tileMended' if k == 1 else 'tileOld' if k == 7 else ('tileC','tileA','tileB')[k%3])
+                colour = clay + ('Worn' if k in (1, 7) else 'Roll')
             else:
                 colour = 'vaultB' if k in (3, 5) else 'vaultL' if k == 6 else 'vault'
             # Form the skin from small panels, so no cord cuts through the vault.
             q = .0015*(k%4)+.007
             r = [at(a+(b-a)*t/3, u0+(u1-u0)*s/2, q) for s in range(3) for t in range(4)]
             m.add(r, [(t, t+1, t+5, t+4) for t in (0, 1, 2, 4, 5, 6)], colour)
-            joint = 'tileOld' if clay else 'vaultJoint'
+            joint = clay+'Pan' if clay else 'vaultJoint'
             p.line(m, r[:4], .006, joint)
             if clay:
                 # The long ribs carry the outline. Keep the staggered
@@ -39,7 +40,7 @@ def courses(m, at, run, rows, clay, round_end=False):
                 seam = [r[0], r[4], r[8]]
                 p.line(m, seam, width+.004, joint)
                 crown = [at(a, u0+(u1-u0)*s/2, q+.009) for s in range(3)]
-                p.line(m, crown, width, 'tileMended' if k == 1 else 'tileApricotRoll')
+                p.line(m, crown, width, clay+'Cap')
             else:
                 p.line(m, [r[0], r[4], r[8]], .006, joint)
 
@@ -82,10 +83,11 @@ def flue(m, x, y, h):
 
 def small(m, a, b):
     civic.baths(m)
-    dome(m, -.78, .5, 1.0, .54, .72, True)
+    clay = 'tile' + roof_families.family_of('baths')
+    dome(m, -.78, .5, 1.0, .54, .72, clay)
     def at(a, b, d):
         return (-.2+1.58*a, .78-(.56+d)*cos(pi*b), .63+(.42+d)*sin(pi*b))
-    courses(m, at, 1.58, 14, True)
+    courses(m, at, 1.58, 14, clay)
     for i in range(8):
         x = -.13+.202*i
         m.rod((x, .213, .627), (x, .166, .612), .018, None, 'tileB', 7)

@@ -45,7 +45,7 @@ def check():
                 if name in ('orchard', 'fruitpot', 'winehill', 'oilsoil', 'gwall', 'pwall', 'reeds'):
                     if model.p.keys() & {'reed', 'reedD', 'thatch', 'thatchD'}:
                         raise ValueError(f'Loose stems marked as roof snow on {key}')
-                if name in ('gwall', 'pwall') and 'tileC' not in model.p:
+                if name in ('gwall', 'pwall') and model.hip_cap not in model.p:
                     raise ValueError(f'Missing ridge for snow on {key}')
                 for mat, (points, faces) in model.p.items():
                     if mat not in kit.S and mat not in ('hold', 'unseen'):

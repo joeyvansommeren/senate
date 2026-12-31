@@ -564,7 +564,7 @@ def site(m, floor, family):
 def ruin(m):
     # The last few courses slid down the broken rafter. Leave the doorway
     # and the hearth in full view, even after the poppies come up.
-    m.firing = 'Old'
+    m.firing = 'Terracotta'
     home_depth.slope(m,(-.765,-.18,.327),(-.452,-.18,.327),
                      (-.363,.185,.55),(-.765,.185,.55))
     for x in (-.748,-.46):

@@ -177,7 +177,7 @@ if __name__ == '__main__':
         inputs = ('reduce.py', 'home_finish.py', 'home_views.py', 'paint.py', 'home_light.json', 'detail_palette256.json')
         inputs += ('works_finish.py', 'works_views.py', 'works_light.json', 'works_stock.json', 'rocks.py', 'nature_finish.py')
         inputs += ('public_finish.py', 'public_views.py', 'public_light.json', 'detail_views.py', 'detail_finish.py')
-        inputs += ('surface_map.py', 'surface_grain.py', 'tile_finish.py', 'figure_colour.py')
+        inputs += ('surface_map.py', 'surface_grain.py', 'tile_finish.py', 'roof_steps.py', 'figure_colour.py')
         updated = max(os.stat(os.path.join(os.path.dirname(__file__), n)).st_mtime_ns for n in inputs)
         def stale(f):
             if not os.path.exists(target(f)):

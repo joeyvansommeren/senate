@@ -48,8 +48,6 @@ if 'bpy' in sys.modules or '--python' in sys.argv or '-P' in sys.argv:
             return name == 'winepress' and point.z > 1.3 and abs(normal.z) > UP
         if key in ('reed', 'reedD', 'reedTip', 'binding'):
             return name in ('home0', 'landing', 'goldyard', 'fold', 'pighut', 'farm', 'family', 'wheat', 'beans') and point.z > .23 and abs(normal.z) > UP
-        if name == 'brewhouse' and key in ('larch', 'larchD', 'larchL'):
-            return point.z > .75 and abs(normal.z) > UP
         return (key in ROOFS or key.startswith('tile') or key in ('mortar', 'mortarL')) and abs(normal.z) > UP
 
     # The face below the tiles is enough, and the tiles on it take most of the time. Chance goes on as in the picture.
@@ -76,7 +74,7 @@ if 'bpy' in sys.modules or '--python' in sys.argv or '-P' in sys.argv:
                 detail_views.build(M, name, fn, f, v)
                 # Mortar follows the roof beneath it. On a separate chimney layer it is only a collar.
                 if not (ROOFS | PAINT) & M.p.keys() and not (
-                        detailed and any(k.startswith(('tile', 'larch', 'vault')) or k == 'rib' for k in M.p)):
+                        detailed and any(k.startswith(('tile', 'vault')) or k == 'rib' for k in M.p)):
                     continue
                 for r, n in names:
                     if n not in table: continue
@@ -115,4 +113,5 @@ else:
     for i, a in enumerate(big): image[..., i // 8] |= a.astype(np.uint8) << (i % 8)
     path = out + '/roofs.webp'; Image.fromarray(image).save(path, 'WEBP', lossless=True, quality=100, method=6); assert (np.asarray(Image.open(path).convert('RGB')) == image).all()
     # A test asks if the sheets are still those of this picture.
-    json.dump({'sheets': sheets, 'sprites': zlib.crc32(open(out + '/sprites.json', 'rb').read())}, open(out + '/roofs.json', 'w')); print(len(names), 'roofs on sheets', sheets, os.path.getsize(path) // 1024, 'KB')
+    from roof_steps import straw
+    json.dump({'sheets': sheets, 'straw': straw(), 'sprites': zlib.crc32(open(out + '/sprites.json', 'rb').read())}, open(out + '/roofs.json', 'w')); print(len(names), 'roofs on sheets', sheets, os.path.getsize(path) // 1024, 'KB')

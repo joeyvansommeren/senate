@@ -68,7 +68,7 @@ FINISHES = (
                    'works:dryfurrow works:worksDust works:ashDust works:chalkDust works:mud works:mudD '
                    'works:scuff works:wallow works:sodG works:dig works:chips'),
     ('rock', 22, 'works:bank works:bankL works:bankD works:oldClay'),
-    ('timber', 19, 'works:larch works:larchL works:larchD works:shingle works:shingleD works:cask '
+    ('timber', 19, 'works:shingle works:shingleD works:cask '
                    'works:cut works:cane works:tar works:hull works:hullL works:oiled works:plankEnd'),
     ('bark', 21, 'works:reed works:reedD works:thatch works:thatchD works:straw works:hay works:haulLog'),
     ('clay', 13, 'works:clay works:samian works:oiljar works:bread works:potD works:potT works:fish works:fishL works:fat works:ham'),

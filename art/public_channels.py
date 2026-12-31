@@ -153,8 +153,8 @@ def tower(m, f, b, level):
             life.nest(m, -.588, .716, .782)
             life.bird(m, -.349, .764, .783, -1)
             for d in (-1, 1):
-                m.rod((d*.837, -.838, 1.28), (d*.014, -.013, 1.686), .027, None, 'tileSunCap', 7)
-                m.rod((d*.837, .838, 1.28), (d*.014, .013, 1.686), .027, None, 'tileSunCap', 7)
+                m.rod((d*.837, -.838, 1.28), (d*.014, -.013, 1.686), .027, None, f'tile{m.family}Cap', 7)
+                m.rod((d*.837, .838, 1.28), (d*.014, .013, 1.686), .027, None, f'tile{m.family}Cap', 7)
                 for x in (-.625, .625):
                     m.rod((x, d*.719, 1.207), (x, d*.903, 1.185), .031, .025, 'verdigris', 7)
                     m.ball(x, d*.914, 1.175, .034, 'bronzeL', .76, 8)

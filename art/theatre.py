@@ -233,7 +233,7 @@ def wall(m, f, v): # f: 1 plain, 2 with columns and paint, garlands and plants
     R = (-HALF - .05, DEEP, HALF + .05, BACK); x1 = HALF + .05; m.tiles = TONES[0]
     m.box(-x1, DEEP, 0, x1, BACK-.025, EAVES, 'hallW'); m.box(-x1, BACK - .12, 0, x1, BACK, WALL - .02, 'hallW'); m.box(-x1 - .012, DEEP - .012, 0, x1 + .012, BACK - .05, .13, 'tufa')
     for s in (-1, 1): m.add([(s * x1, DEEP, EAVES), (s * x1, BACK, EAVES), (s * x1, BACK, WALL - .02)], [(0, 1, 2)], 'hallW')
-    m.slope((-x1 - .05, DEEP - .07, EAVES - .03), (x1 + .05, DEEP - .07, EAVES - .03), (x1 + .05, BACK + .07, WALL + .02), (-x1 - .05, BACK + .07, WALL + .02)); m.box(-x1 - .05, BACK + .02, WALL - .035, x1 + .05, BACK + .08, WALL + .005, 'travL'); m.rod((-x1 - .05, BACK + .06, WALL + .03), (x1 + .05, BACK + .06, WALL + .03), .026, None, 'tileC', 6)
+    m.slope((-x1 - .05, DEEP - .07, EAVES - .03), (x1 + .05, DEEP - .07, EAVES - .03), (x1 + .05, BACK + .07, WALL + .02), (-x1 - .05, BACK + .07, WALL + .02)); m.box(-x1 - .05, BACK + .02, WALL - .035, x1 + .05, BACK + .08, WALL + .005, 'travL'); m.rod((-x1 - .05, BACK + .06, WALL + .03), (x1 + .05, BACK + .06, WALL + .03), .026, None, m.hip_cap, 6)
     # the side to the street: a door for the players, and small windows
     m.door(R, 'f', x1, .3, .4, 'oakD', 'travL'); [m.window(R, 'f', x1 + s * d, .3, .12, .13) for s in (-1, 1) for d in (.55, 1.05)]; m.on(R, 'f', 0, 2 * x1, EAVES - .1, EAVES - .06, 0, .012, 'hallR' if f == 2 else 'travL')
     # the side to the people: three doors

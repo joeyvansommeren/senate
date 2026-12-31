@@ -529,6 +529,12 @@ Add a function and a row in `MODELS` or `FIGURES`. `people.put(m, figure, x, y, 
   Keep beards below the face. Leave rear views unmarked. Check all four sides at 1× and 5×.
   Run `python3 art/check_faces.py RENDERS art/out` with the full cast after packing.
 
+## A roof for each kind of building
+
+[roof_steps.py](roof_steps.py) is the one table. `ROOFS` names the family of each building, and `FAMILIES` holds the colours, the make and the moss of a family. Food has gold roofs, craft and stores brown ones, the watch oxblood, the gods dark red with a pale rim, water and baths apricot with a blue rim, the market the palest. The common homes climb from straw over shingle and sun-pale tiles to terracotta and an even deep red.
+
+Two kinds must also differ in lightness or in shape. After a change of a family, draw every name that has it, then run `art/roofs.py` again: it also tells the snow which colours are straw.
+
 ## Snow on roofs
 
 `art/roofs.py` asks the models where their roofs are and writes `out/roofs.webp`. Nothing is rendered for it. Run it after each new pack of the sheets: its first lines say how. A test fails when it is forgotten.

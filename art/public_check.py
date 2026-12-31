@@ -15,6 +15,7 @@ import detail_views
 import public_views as views
 import surface_map
 import stone
+from roof_steps import family_of
 
 
 def build(name, f=1, v=0):
@@ -81,9 +82,8 @@ def check_roofs():
     assert all(detail_views.OWNER[name] == 'nature' for name in views.GARDEN)
     for name in ('shrine', 'shrinefine', 'well', 'wellfine', 'watch_top', 'watchfine_top'):
         model = build(name)
-        family = 'Oxide' if name in ('shrinefine', 'watchfine_top') else (
-            'Apricot' if name == 'wellfine' else 'Russet')
-        for material in ('tile'+family+'Roll', 'tile'+family+'Pan', 'tileSunCap', 'eaveShade'):
+        family = family_of(name)
+        for material in ('tile'+family+'Roll', 'tile'+family+'Pan', 'tile'+family+'Cap', 'eaveShade'):
             assert material in model.p, (name, material)
         size = models.ALL[name][1]
         # A quarter turn exchanges the two diagonals. The larger one
@@ -133,7 +133,7 @@ def check():
                     if name == 'ruin5':
                         assert 'siteAsh' in m.p and 'ashD' not in m.p, 'bridge stone in the burnt pool'
                     if name == 'gatearch':
-                        assert 'tileC' in m.p, 'missing ridge for snow'
+                        assert m.hip_cap in m.p, 'missing ridge for snow'
                     expect = base(name, f, v)
                     if expect is not None:
                         actual = points(m, {'hold'})

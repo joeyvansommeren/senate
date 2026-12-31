@@ -9,8 +9,7 @@ from works_views import BODIES, CABIN_SHIFT
 GROUND = {'gravel', 'earth', 'pave', 'mud', 'sand', 'dust', 'yardE', 'worksDust', 'siteE', 'travA', 'travB', 'ashDust'}
 WALL = {'lime', 'cream', 'cream2', 'daub', 'mud', 'ochre', 'red', 'brick', 'brickD',
         'stone2', 'band', 'rawbrick', 'rubble', 'tufa', 'hallR', 'fired_brickD', 'stuccoW', 'stuccoR', 'hallW', 'travA', 'travB', 'mend', 'newLime'}
-ROOF = {'under', 'mortarL', 'reed', 'reedD', 'shingle', 'shingleD', 'thatch', 'thatchD',
-        'larch', 'larchD', 'larchL'}
+ROOF = {'under', 'mortarL', 'reed', 'reedD', 'shingle', 'shingleD', 'thatch', 'thatchD'}
 
 
 def surface(key, point, normal, name):

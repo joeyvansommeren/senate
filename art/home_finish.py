@@ -6,6 +6,7 @@ python3 art/home_finish.py SHEETS OLD_MASKS NEW_MASKS OUTPUT_JSON
 The saved numbers are stable across warm caches and full redraws.
 """
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -16,6 +17,7 @@ from reduce import lab
 from detail_finish import LAB, PALETTE, SURFACES, canvas, closest, expose
 from paint import strongest, preserve
 from home_views import CAP, body
+from roof_steps import repainted
 
 REFERENCE = Path(__file__).with_name('home_light.json')
 
@@ -120,7 +122,8 @@ def colour(image, path):
         ids = preserve(ids, raw, PALETTE, np.asarray(target['accents']), protected)
         for i, label in enumerate(SURFACES, 1):
             take = lit == i
-            if label not in target or not take.any():
+            # A roof takes the light of its own family, not of the old clay.
+            if label not in target or not take.any() or (label == 'roof' and repainted(re.sub(r'(foot|mid|top|s)$', '', name))):
                 continue
             whole, paired = target[label]
             ids[take], error = expose(q[take], ids[take], whole, .8, tolerance=.003,

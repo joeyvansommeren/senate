@@ -9,6 +9,7 @@ import works_goods as goods
 import works_life
 import works_outside
 import public_views
+from roof_families import smoke_ridge
 from works_views import BURNS, HEAPS, LOADS, TRADES
 
 
@@ -173,6 +174,7 @@ def bakery(m, f):
     m.cyl(.58,.67,.812,.818,.046,None,'soot',9)
     m.box(.504,.59,.664,.65,.607,.706,'brickD')
     parts.beams(m,-.866,.084,.625,6,.173)
+    smoke_ridge(m, (-.66,.49,.985), (-.1,.49,.985))
     for y in (.19,.702):
         m.box(-.95,y,.218,-.921,y+.071,.472,'wood')
     m.rod((-.958,.185,.446),(-.958,.757,.446),.013,None,'woodL',6)

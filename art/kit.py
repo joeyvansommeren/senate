@@ -55,7 +55,7 @@ def mat(k):
 
 class Model:
     """Collects parts per material and becomes one Blender object per material."""
-    def __init__(s, seed=1): s.p = {}; s.r = random.Random(seed); s.tiles = ('tileA', 'tileA', 'tileB', 'tileC'); s.off = Vector((0, 0, 0)); s.rot = 0; s.over = None; s.alive = False; s.grown = []
+    def __init__(s, seed=1): s.p = {}; s.r = random.Random(seed); s.tiles = ('tileA', 'tileA', 'tileB', 'tileC'); s.off = Vector((0, 0, 0)); s.rot = 0; s.hip_cap = 'tileC'; s.family = None; s.over = None; s.alive = False; s.grown = []
     def add(s, vs, fs, m):
         V, Q = s.p.setdefault(m, ([], [])); n = len(V); c, k = math.cos(s.rot), math.sin(s.rot)
         V.extend((x * c - y * k + s.off.x, x * k + y * c + s.off.y, z + s.off.z) for x, y, z in vs); Q.extend(tuple(i + n for i in f) for f in fs)
@@ -117,13 +117,13 @@ class Model:
         if w >= d: p, q = (x0 + h, (y0 + y1) / 2, top), (x1 - h, (y0 + y1) / 2, top); s.slope((x0, y0, z), (x1, y0, z), q, p); s.slope((x1, y1, z), (x0, y1, z), p, q); s.slope((x1, y0, z), (x1, y1, z), q, q); s.slope((x0, y1, z), (x0, y0, z), p, p)
         else: p, q = ((x0 + x1) / 2, y0 + h, top), ((x0 + x1) / 2, y1 - h, top); s.slope((x1, y0, z), (x1, y1, z), q, p); s.slope((x0, y1, z), (x0, y0, z), p, q); s.slope((x0, y0, z), (x1, y0, z), p, p); s.slope((x1, y1, z), (x0, y1, z), q, q)
         s.box(x0 + .02, y0 + .02, z - .03, x1 - .02, y1 - .02, z, 'woodD')
-        for c, e in (((x0, y0), p), ((x1, y0), q if w >= d else p), ((x1, y1), q), ((x0, y1), p if w >= d else q)): s.rod((*c, z + .015), (e[0], e[1], e[2] + .015), .022, None, 'tileC', 6)
+        for c, e in (((x0, y0), p), ((x1, y0), q if w >= d else p), ((x1, y1), q), ((x0, y1), p if w >= d else q)): s.rod((*c, z + .015), (e[0], e[1], e[2] + .015), .022, None, s.hip_cap, 6)
         if p != q: s.ridge((*p[:2], top + .015), (*q[:2], top + .015))
     def ring(s, x0, y0, x1, y1, z, rise, hole, o=.08):
         """A roof round an open court: it falls to the street and to the court."""
         x0 -= o; y0 -= o; x1 += o; y1 += o; hx0, hy0, hx1, hy1 = hole; t = z + rise; O = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]; I = [(hx0, hy0), (hx1, hy0), (hx1, hy1), (hx0, hy1)]; M = [((a[0] * .55 + b[0] * .45), (a[1] * .55 + b[1] * .45)) for a, b in zip(O, I)]
         for i in range(4):
-            j = (i + 1) % 4; s.slope((*O[i], z - .02), (*O[j], z - .02), (*M[j], t), (*M[i], t)); s.slope((*I[j], z + rise * .3), (*I[i], z + rise * .3), (*M[i], t), (*M[j], t)); s.ridge((*M[i], t + .015), (*M[j], t + .015)); s.rod((*O[i], z), (*M[i], t + .01), .022, None, 'tileC', 6)
+            j = (i + 1) % 4; s.slope((*O[i], z - .02), (*O[j], z - .02), (*M[j], t), (*M[i], t)); s.slope((*I[j], z + rise * .3), (*I[i], z + rise * .3), (*M[i], t), (*M[j], t)); s.ridge((*M[i], t + .015), (*M[j], t + .015)); s.rod((*O[i], z), (*M[i], t + .01), .022, None, s.hip_cap, 6)
         s.box(x0 + .02, y0 + .02, z - .05, x1 - .02, y0 + .1, z - .02, 'woodD'); s.box(x1 - .1, y0 + .02, z - .05, x1 - .02, y1 - .02, z - .02, 'woodD'); s.box(x0 + .02, y1 - .1, z - .05, x1 - .02, y1 - .02, z - .02, 'woodD'); s.box(x0 + .02, y0 + .02, z - .05, x0 + .1, y1 - .02, z - .02, 'woodD')
     # ---- on a wall: side f, r, b, l; u runs from the left as you look at it ----
     def on(s, rect, side, u0, u1, z0, z1, d0, d1, m):

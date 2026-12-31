@@ -11,6 +11,7 @@ from PIL import Image
 from detail_finish import PALETTE, SURFACES, closest, expose
 from paint import preserve
 from reduce import PAL, lab, finish_surfaces
+from roof_steps import repainted
 from works_views import BODIES, STOCK, HEAPS, PIECES, TRADES
 
 TARGET = json.loads(Path(__file__).with_name('works_light.json').read_text())
@@ -82,7 +83,7 @@ def colour(image, path):
             whole, paired = target[label]
             # Do not darken a new sunlit roll to the mean of an old flat
             # roof. A lighter kiln skin also keeps its own highlights.
-            if trade and (label == 'roof' or (name == 'kiln' and label == 'wall')):
+            if (label == 'roof' and repainted(name)) or trade and (label == 'roof' or (name == 'kiln' and label == 'wall')):
                 continue
             ids[area], _ = expose(points[area], ids[area], whole, chroma, tolerance=.003,
                                   paired=paired, shared=shared[area])

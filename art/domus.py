@@ -11,6 +11,7 @@ import math
 from beauty import CLIP, LEAF, clipped, on_ball, pot
 from handsome import H, acroter, crest, flowers, frieze, hip_lines, limed, lamp, line, palmettes, pane
 from homes import TONES
+from roof_steps import family_of
 from sites import basket, blocks, bricks, heap, ladder, lime_pit, logs, rough_wall, scaffold, spade, stones, tiles, trestle
 import detail_fittings as detail
 import public_site as trade
@@ -80,7 +81,7 @@ def porch(m):
     m.box(-.35, -1.96, .55, .35, y0 + .1, .6, 'travL'); m.box(-.352, -1.963, .565, .352, y0, .585, 'friezeR')
     f, b, e, t, w = -1.968, -1.42, .6, .79, .41
     if hasattr(m, 'firing'):
-        m.firing = 'Red'
+        m.firing = family_of('domus porch')
         m.ridge((0,f,t+.024),(0,b,t+.024))
         m.box(-.34,-1.945,.517,.34,y0,.551,'houseShade')
     m.add([(-.35, -1.94, e), (.35, -1.94, e), (0, -1.94, t - .03)], [(0, 1, 2)], WALL); m.ball(0, -1.943, e + .075, .042, 'friezeR', 1, 10); m.ball(0, -1.96, e + .075, .022, 'antef', 1, 7)
@@ -101,7 +102,7 @@ def house(m, open_=False):
     if getattr(m, 'public', False):
         import home_depth
         home_depth.prepare(m, 'domus', 0)
-        m.firing = 'Rose'
+        m.firing = family_of('domus')
         m.door = lambda *a, **kw: home_depth.door(m, *a, **kw)
     m.box(-1.95, -1.95, 0, 1.95, 1.95, .02, 'pave'); ranges(m, 0, EAVE, WALL); ranges(m, 0, .16, 'tufa', .014); line(m, OUT, .16, .02, .022, 'tufaL'); frieze(m, OUT, EAVE - .125)
     x0, y0, x1, y1 = HALL; m.box(x0, y0, EAVE - .1, x1, y1 + .004, HIGH, WALL); line(m, HALL, EAVE + .1, .03, .02, 'travL', 'flr'); line(m, HALL, EAVE + .03, .03, .02, 'travL', 'b'); garden(m); colonnade(m); roof(m); porch(m); leaves_of_door(m, True)
@@ -110,7 +111,7 @@ def house(m, open_=False):
     if hasattr(m, 'firing'):
         # The long hall stands above the inward slopes. The central bay
         # looks onto the jet, between the two tall trees.
-        m.firing = 'Pale'
+        m.firing = family_of('domus hall')
         m.gable(*HALL, HIGH, .243, 'x', WALL, .079)
         for x in (x0-.058,x1+.058):
             acroter(m,x,(y0+y1)/2,HIGH+.268)

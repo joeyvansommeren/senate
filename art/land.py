@@ -1,6 +1,7 @@
 # The gate, the wheat field and the heaps of goods. Plants and rocks are in plants.py.
 import math
 from kit import S
+import roof_families
 from woodland import litter, spray
 import public_street as street
 import detail_fittings as detail
@@ -24,6 +25,8 @@ def shed(m, x, y): # the only thing that stands on the field, at the back edge
         m.rod((x-.335,y+sign*.26,.214), (x+.335,y+sign*.26,.214), .024, m='woodD', n=7)
         for u in (-.269,-.093,.093,.269):
             m.rod((x+u,y+sign*.26,.253), (x+u,y,.557), .017, .011, 'wheatL', 6)
+        roof_families.finish(m, (x-.34*sign, y+.27*sign, .223), (x+.34*sign, y+.27*sign, .223),
+                             (x+.34*sign, y, .52), (x-.34*sign, y, .52), 'Straw')
     m.rod((x-.341,y,.542), (x+.341,y,.542), .036, m='reed', n=8)
     for u in (-.26, 0, .26):
         m.rod((x+u-.014,y,.542), (x+u+.014,y,.542), .04, m='rope', n=7)

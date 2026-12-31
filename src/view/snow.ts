@@ -2,6 +2,7 @@
 // roof, a wall or a tree turns white where its own colours say that it lies open to the sky. See docs/plan/24-weather.md.
 import { UniformGroup } from 'pixi.js';
 import palette from '../../art/out/palette.json';
+import { straw } from '../../art/out/roofs.json';
 
 /** From shade to light. A little warm, so that a white town still belongs to this game. */
 const TONES = [0x8d959c, 0xabb1b5, 0xc5c9ca, 0xd9dad7, 0xe7e6e0, 0xf2f0e8];
@@ -23,14 +24,15 @@ export function snowOn([red, green, blue, alpha]: number[]): { kind: number; ton
   const range = most - Math.min(red, green, blue);
   const full = most ? range / most : 0;
   const light = (0.3 * red + 0.59 * green + 0.11 * blue) / 255;
-  const tone = Math.min(TONES.length - 1, Math.max(1, Math.floor(light * 7.5)));
+  // The rows still show on the darkest red, where nearly all is below the second tone.
+  const least = light > 0.245 ? 2 : 1;
+  const tone = Math.min(TONES.length - 1, Math.max(least, Math.floor(light * 7.5)));
   if (most === green && full > 0.12) return { kind: LEAF, tone };
   return { kind: most === red && full > 0.38 && green < red * 0.72 ? FLOWER : OTHER, tone };
 }
 
-/** The yellows of thatch, reed and shingles. Tiles are redder. */
-const isStraw = ([red, green, blue]: number[]) =>
-  Number(green > red * 0.755 && green < red && blue < green * 0.73);
+/** The colours of thatch, reed and shingles that no tiled roof has: see art/roof_steps.py. */
+const isStraw = (_: number[], number: number) => Number(straw.includes(number));
 
 /** What is painted green has its bits so far behind those of the roofs: see art/roofs.py. */
 const PAINT_FROM = 16;
@@ -97,7 +99,8 @@ export const sheetSnow = (textures: number) => {
       int kind = KIND[number], tone = -1, sheet = vSnowy / 2;
       // Shutters are green too, and no leaves.
       if (kind == ${LEAF} && sheet > 0 && sheet <= ${PAINTED} && isRoofAt(at, sheet + ${PAINT_FROM})) kind = ${OTHER};
-      bool isRoof = kind != ${LEAF} && sheet > 0 && isRoofAt(at, sheet);
+      // Moss and old bronze are green too, so the roofs come before the leaves.
+      bool isRoof = sheet > 0 && isRoofAt(at, sheet);
       bool isUnderSky = kindAt(at + ivec2(0, -1)) == ${SKY}, isNearSky = isUnderSky || kindAt(at + ivec2(0, -2)) == ${SKY};
       if (isRoof) {
         // Straw is warm and rough, and holds only a thin layer. At the lower edge and before a wall the roof looks out.

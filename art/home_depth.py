@@ -4,43 +4,27 @@ Keep slope and ridge as the model entry points. The repair, fire, cloth and
 snow passes can then use exactly the same roof as the occupied building.
 """
 from math import ceil
+from random import Random
 from mathutils import Vector
 
 import kit
 import roman_roof as roof
+import roof_families as families
 
-# Trough, rolled tile and ridge cap. The sun catches the roll above the
-# shadow in the pan. A plank is wider, flatter and split at the lower end.
-CLAY = {
-    'Old': ('#693c36', '#a16b50', '#c17b54'),
-    'Red': ('#853f32', '#bb664a', '#df8c5a'),
-    'Rose': ('#904733', '#cf8059', '#ecaa6c'),
-    'Pale': ('#ad6140', '#e5ac79', '#dc8959'),
-    'Shake': ('#554038', '#998063', '#bc9162'),
-}
-for kind, colours in CLAY.items():
-    for part, colour in zip(('Pan', 'Roll', 'Cap'), colours):
-        dark = '#' + bytes(round(v*.83) for v in bytes.fromhex(colour[1:])).hex()
-        kit.S['tile'+kind+part] = colour, dark, 13, ''
 kit.S.update({
     'houseShade': ('#382932', '#241e28', 9, ''),
     'houseBeam': ('#77402a', '#54312a', 9, ''),
     'houseRoom': ('#292332', '#191824', 8, ''),
 })
-FIRINGS = {
-    'home1': ('Rose', 'Old', 'Shake'),
-    'home2': ('Rose', 'Old', 'Red'),
-    'home3': ('Red', 'Pale', 'Rose'),
-    'home4': ('Pale', 'Red', 'Rose'),
-}
-
 
 def prepare(m, family, variant):
     repair = family.endswith('_roof')
     shape = variant//3 if repair else variant%3
-    m.firing = FIRINGS.get(family[:5], ('Red',)*3)[shape]
-    if repair:
-        m.firing = 'Red' if m.firing == 'Pale' else 'Pale'
+    m.firing = families.family_of(family if family in families.ROOFS else family[:5], variant=shape)
+    if m.firing is None or family.startswith('domus'):
+        m.firing = 'Porch'
+    else:
+        families.use(m, m.firing)
     m.slope = lambda a, b, c, d, step=.09: slope(m, a, b, c, d)
     m.ridge = lambda a, b: ridge(m, a, b)
 
@@ -55,7 +39,8 @@ def prepare(m, family, variant):
 
 def ridge(m, a, b):
     key = 'tile'+m.firing
-    roof.ridge(m, a, b, key+'Cap', key+'Roll')
+    joint = families.FAMILIES.get(m.firing, {}).get('joint', key+'Roll')
+    roof.ridge(m, a, b, families.crest(m.firing) if m.firing in families.FAMILIES else key+'Cap', joint)
 
 
 def slope(m, a, b, c, d):
@@ -70,7 +55,8 @@ def slope(m, a, b, c, d):
     if normal.z < 0:
         normal.negate()
     repair = getattr(m, 'home_detail', '').endswith('_roof')
-    wood = m.firing == 'Shake'
+    known = 'ramp' in families.FAMILIES.get(m.firing, ())
+    wood = known and families.wooden(m.firing)
     key = 'tile'+m.firing
     # The repair sits on the old bed. Only the edge at the street needs
     # the dark boxed return and the line of sun on the gutter.
@@ -90,7 +76,7 @@ def slope(m, a, b, c, d):
         hi = x/left if x < left else (length-x)/(length-right) if x > right else 1
         if hi-lo < .025:
             continue
-        rows = max(1, round(rise.length/.192))
+        rows = families.rows(m.firing, rise.length) if known else max(1, round(rise.length/.192))
         for j in range(rows):
             start, end = max(lo,j/rows), min(hi,(j+1)/rows)
             if (end-start)*rise.length < .014:
@@ -98,15 +84,14 @@ def slope(m, a, b, c, d):
             foot = a+e*x+rise*start
             head = a+e*x+rise*end
             if wood:
-                s = foot + normal*.032 - up*(.009*((i+3*j)%4))
-                t = head + normal*.006
-                half = e*pitch*.47
-                m.add([s-half,s+half,t+half,t-half,s-half-normal*.028,s+half-normal*.028],
-                      [(0,1,2,3),(0,4,5,1)], 'shingleD' if (i+j*3)%5 == 0 else key+'Roll')
+                families.board(m, foot, head, e*pitch*.5, normal, m.firing, i, j)
                 continue
             # A half round cover with a short overlap. The exposed lip
             # on the bottom course is warmer than the deep groove.
-            roof.roll(m, foot-up*.012, head, arch, key+'Roll', key+('Pan' if j else 'Cap'))
+            clay = families.cover(m.firing, i, j) if known else key+'Roll'
+            roof.roll(m, foot-up*.012, head, arch, clay, key+('Pan' if j else 'Cap'))
+    if known and not repair:
+        families.finish(m, a, b, c, d, m.firing)
 
 
 def stair(m, rect, side, start, end, width, landing, z, stone=False):
@@ -184,6 +169,17 @@ def straw(m, x, y, rx, ry, ridge, high, v):
         q = point(angle,.32 if j%3 else .57,.022)
         m.rod(p,q,.017,.007,'wheatD' if j%3 else 'reedTip',5)
         m.rod(point(angle,-.017,0),point(angle,.043,.018),.02,.024,'reedD',5)
+    chance = Random(71+v)
+    for _ in range(26):
+        # Wet straw grows green at the foot, most of all round the back.
+        angle = chance.gauss(tau*.04, 1.15)
+        t = .02 + .34*chance.random()**1.7
+        place = Vector(point(angle, t, .016))
+        wide = (Vector(point(angle+.1, t, .016))-Vector(point(angle-.1, t, .016))).normalized()
+        deep = (Vector(point(angle, t+.1, .016))-place).normalized()
+        r = chance.uniform(.028, .058)
+        families.pad(m, place, wide*r*1.4, deep*r*.8, wide.cross(deep)*.02,
+                     'tileMossRoll' if chance.random() < .55 else 'tileMossWorn', 7, chance)
     # The rush screen slides to the right of the unlit interior.
     front = y-ry
     for side in (-1,1):

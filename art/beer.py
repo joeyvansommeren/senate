@@ -10,6 +10,7 @@ from work import brace, stand
 from farms import heap
 import fields
 import fire
+import roof_families
 import town
 
 TAU = math.tau
@@ -79,11 +80,8 @@ FIGURES = {}
 FRAMES = {}
 
 
-# Weathered split larch above warm lime. These are Blender materials only.
+# These are Blender materials only.
 S.update({
-    'larch': ('#908775', '#6f665c', 13, ''),
-    'larchL': ('#b9aa8b', '#928476', 14, ''),
-    'larchD': ('#746d64', '#59554c', 12, ''),
     'cask': ('#d4a25f', '#af773f', 14, ''),
     'hoop': ('#494443', '#3a3532', 16, ''),
     'kettle': ('#bd6841', '#91452b', 8, ''),
@@ -133,6 +131,9 @@ def kettle(m, x, y, z, k=1, full=True):
         m.rod(b, (x+s*k*.166, y, z+k*.2), .016*k, None, 'iron', 7)
 
 
+SHAKES = tuple(f'tile{roof_families.family_of("brewhouse")}{part}' for part in ('Roll', 'Roll', 'Worn', 'Cap'))
+
+
 def shakes(m, left, right, eave, low, ridge, high, rows):
     """Overlapping courses with staggered joints. A straight straw-coloured cap joins the two slopes."""
     def point(x, t, lift):
@@ -150,7 +151,7 @@ def shakes(m, left, right, eave, low, ridge, high, rows):
                 (x, a, .041), (end, a, .041), (end, b, .012), (x, b, .012),
                 (x, a, -.008), (end, a, -.008))],
                 [(0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 2), (0, 3, 4)],
-                m.r.choice(('larch', 'larch', 'larchD', 'larchL')))
+                m.r.choice(SHAKES))
     for x in (left, right):
         m.rod(point(x, -.01, .012), point(x, 1.05, .012), .034, .026, 'wood', 5)
     m.rod(point(left, 0, -.006), point(right, 0, -.006), .032, None, 'woodD', 6)

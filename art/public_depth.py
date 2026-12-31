@@ -7,35 +7,31 @@ from mathutils import Vector
 
 import kit
 import roman_roof as roof
+import roof_families as families
 
 
-# The tile prefix also identifies the parts that take snow. The bronze
-# stays grey-green, with the same warm fired edge as the clay roofs.
 kit.S.update({
-    'tileRussetPan': ('#934939', '#72362c', 10, ''),
-    'tileRussetRoll': ('#cf7752', '#b25a3d', 12, ''),
-    'tileApricotPan': ('#b46845', '#8d4a36', 10, ''),
-    'tileApricotRoll': ('#db9363', '#c57a53', 12, ''),
-    'tileOxidePan': ('#526761', '#394944', 9, ''),
-    'tileOxideRoll': ('#a0af95', '#778e81', 10, ''),
-    'tileSunCap': ('#df9964', '#bc6546', 13, ''),
     'eaveShade': ('#503336', '#312632', 8, ''),
     'recess': ('#342c33', '#201f29', 5, ''),
 })
 
 
 def prepare(m, name):
+    family = families.family_of(name)
+    if family:
+        families.use(m, family)
+    else:
+        family = 'Terracotta'
+    crest = families.FAMILIES[family].get('joint', m.hip_cap)
+
     def slope(a, b, c, d, step=.09):
         # Both halves of a watch post include the lookout. In the lower
         # picture it only casts a shadow. Use height, not the layer name.
-        bronze = name == 'shrinefine' or (name.startswith('watchfine') and a[2] > 2)
-        pale = name in ('wellfine', 'fountainfine', 'walk', 'largeBaths', 'largeBaths_burns',
-                        'bathdry', 'bathfire', 'bathers', 'aqspring')
-        family = 'Oxide' if bronze else 'Apricot' if pale else 'Russet'
-        cover(m, a, b, c, d, step, family)
+        look_out = name.startswith('watchfine') and a[2] > 2
+        cover(m, a, b, c, d, step, families.family_of('watchfine_top') if look_out else family)
 
     m.slope = slope
-    m.ridge = lambda a, b: roof.ridge(m, a, b, 'tileSunCap', 'tileRussetPan', lapped=True)
+    m.ridge = lambda a, b: roof.ridge(m, a, b, crest, f'tile{family}Pan', lapped=True)
     m.civic_depth = name
     if name.startswith('watch') or name in ('thwall', 'baths', 'baths_burns', 'thshade'):
         def window(rect, side, u, z, w=.13, h=.17, shut=None, sill='trim'):
@@ -71,14 +67,14 @@ def cover(m, a, b, c, d, step, family):
     width = (b-a).length
     columns = max(1, round(width/step))
     pitch = width/columns
-    pan, roll = 'tile'+family+'Pan', 'tile'+family+'Roll'
+    pan, cap = f'tile{family}Pan', f'tile{family}Cap'
     short = width < .42
     depth = .035 if short else .052
     corners = [a, b, c] if (c-d).length < .0001 else [a, b, c, d]
     m.add(corners, [tuple(range(len(corners)))], pan)
     drop = roof.eave(m, a, b, c, d, depth, 'eaveShade', 'woodL', .011, open_hips=True)
     if not short:
-        roof.gables(m, a, b, c, d, along, 'tileSunCap', close=(drop, 'eaveShade'))
+        roof.gables(m, a, b, c, d, along, cap, close=(drop, 'eaveShade'))
     arch = roof.arch(along, normal, .021, .034, pitch)
 
     class Course:
@@ -96,11 +92,7 @@ def cover(m, a, b, c, d, step, family):
             row = (foot-a).dot(up)
             column = round((foot-a).dot(along)/pitch-.5)
             eave = abs(row) < .001
-            # Keep the older roofs' pair of replacement tiles on the second course.
-            mended = (columns >= 12 and columns//3 <= column <= columns//3+1
-                      and abs(row-.13) < .001 and family != 'Oxide')
-            roof.roll(m, foot-up*.009, top, arch, 'tileMended' if mended else roll,
-                      'tileSunCap' if eave else pan)
+            roof.roll(m, foot-up*.009, top, arch, families.cover(family, column, round(row/.13)), cap if eave else pan)
             if eave and not short and column%2 == 0:
                 m.rod(foot+drop, foot+up*.085+drop, .016, m='woodD', n=5)
 

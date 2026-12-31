@@ -7,6 +7,7 @@ import numpy as np
 from detail_finish import LAB, PALETTE, SLOTS, canvas, closest, expose
 from public_views import DEPTH, body
 from reduce import lab
+from roof_steps import repainted
 
 SURFACES = ('stone', 'roof', 'ground', 'wood', 'water')
 REFERENCE = Path(__file__).with_name('public_light.json')
@@ -190,7 +191,7 @@ def colour(image, path):
             lit = regions['lit'][opaque]
         for i, label in enumerate(SURFACES, 1):
             area = lit == i
-            if label not in target or not area.any():
+            if label not in target or not area.any() or (label == 'roof' and repainted(name)):
                 continue
             key = ref, label
             goal = target[label] * TRIM.get(key, 1)
@@ -204,7 +205,8 @@ def colour(image, path):
             indices[area], best = expose(values, current, goal, 1.03, tolerance=.2)
             if len(current) <= 32 and best > .4:
                 indices[area] = small_area(indices[area], goal)
-        reflected(path, target, opaque, points, indices, lit, 1.03)
+        if not repainted(name):
+            reflected(path, target, opaque, points, indices, lit, 1.03)
     image[opaque] = PALETTE[indices]
     return image
 

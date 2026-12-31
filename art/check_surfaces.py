@@ -29,27 +29,37 @@ class SurfaceTests(unittest.TestCase):
             colours = self.palette[list(ramp)]
             self.assertTrue((colours[:, 3] == 255).all())
             self.assertTrue((np.diff(colours[:, :3].mean(1)) > 0).all())
-        self.assertIsNone(tiles.roof('home3', ['', 'tileRedRoll', 'tileC'], None))
-        self.assertIsNone(tiles.roof('watchfine_top', ['', 'tileOxideRoll', 'tileSunCap'], None))
-        tags = ['', 'tileBlush', 'tileRust', 'tileSun', 'potT', 'skin', 'wood', 'tileHoney', 'tileHeartwood']
+        self.assertIsNone(tiles.roof('domus', ['', 'tileCourtRoll', 'tileC'], None))
+        tags = ['', 'tileSunpaleRoll', 'tileSunpalePan', 'tileMossRoll', 'potT', 'skin', 'wood', 'tileA', 'tileHoney']
         materials = np.arange(len(tags), dtype=np.uint8)[None, :]
         fired = tiles.roof('family', tags, materials)
-        self.assertEqual(fired.tolist(), [[0, tiles.PALE, tiles.PAN, tiles.CAP, 0, 0, 0, 0, 0]])
+        self.assertEqual(fired.tolist(), [[0, *(tiles.FAMILY[k] for k in ('Sunpale', 'Sunpale', 'Moss')), 0, 0, 0, 0, 0]])
         self.assertTrue(selected('family_4_0_3'))
         self.assertFalse(selected('family_1_0_3'))
+
+    def test_the_roof_table(self):
+        import roof_steps as steps
+        for place, found in steps.ROOFS.items():
+            for family in found if isinstance(found, tuple) else (found,):
+                self.assertIn(family, steps.FAMILIES, place)
+        for look in steps.FAMILIES.values():
+            others = [look[k] for k in ('rim', 'crest') if k in look] + [*look.get('mend', ()), *look.get('band', ())[1:]]
+            self.assertLessEqual(set(others), steps.FAMILIES.keys())
+        self.assertEqual(steps.owner('tileHoneyRoll'), 'Honey')
+        self.assertIsNone(steps.owner('tileCourtRoll'))
 
     def test_only_buried_trim_takes_the_roof_colour(self):
         import tile_finish as tiles
         materials = np.ones((5, 5), np.uint8)
         materials[2, 2] = materials[0, 0] = 2
-        clay = tiles.roof('granary', ['', 'tileBlush', 'trim'], materials)
-        self.assertEqual(clay[2, 2], tiles.PAN)
+        clay = tiles.roof('granary', ['', 'tileGranaryRoll', 'trim'], materials)
+        self.assertEqual(clay[2, 2], tiles.FAMILY['Granary'])
         self.assertEqual(clay[0, 0], 0)
 
     def test_roof_ribs_keep_diagonals_but_no_single_highlights(self):
         import tile_finish as tiles
         image = np.tile(self.palette[26], (9, 9, 1))
-        clay = np.full((9, 9), tiles.RED, np.uint8)
+        clay = np.full((9, 9), tiles.FAMILY['Rose'], np.uint8)
         image[2, 2] = image[4, 4] = image[5, 5] = self.palette[247]
         image[6, 2] = 0
         clay[1, 7] = 0
