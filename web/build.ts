@@ -54,7 +54,7 @@ const words: Record<string, string> = {
   address,
   ext: onSite ? '' : '.html',
   github: GITHUB,
-  home: onSite ? '/' : 'https://joeyvansommeren.com',
+  home: 'https://www.joeyvansommeren.com',
   size: String(Math.round(Bun.file('dist/index.html').size / 1e6)),
   count: String(stories.length),
   stories: stories.join('\n'),
