@@ -11,6 +11,10 @@ import { stepQuay } from '../src/sim/quay';
 import { loadsWith, priceOf } from '../src/sim/trade';
 import { BANK, coast, MAIN, ready } from './small-coast';
 import { run } from './small-valley';
+import { OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 test('thanks for a delivery raise the forecast for one year only', () => {
   const t = coast();

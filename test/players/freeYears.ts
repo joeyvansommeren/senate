@@ -106,6 +106,13 @@ export function liveFree(player: Steward, years: number): FreeYear[] {
   return list;
 }
 
+/** What a limit is asked of. One start can lean far to one side: with the rules of before 2027 the same mixed town in the valley
+ * earned 357 to 917 coins a year from five starts. So who is outside a limit plays from four more starts, and the middle counts. */
+export function middleIfOut(first: number, isIn: (n: number) => boolean, again: (start: number) => number) {
+  if (isIn(first)) return first;
+  const all = [first, ...[1, 2, 3, 4].map(again)].sort((a, b) => a - b);
+  return all[2];
+}
 /** The order of this year, which began in March. */
 function askedIn(t: Town, year: number, months: number) {
   const order = orderOfYear(t);

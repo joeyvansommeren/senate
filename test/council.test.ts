@@ -42,7 +42,7 @@ import { isWhole } from '../src/sim/whole';
 import { river } from './crossing-town';
 import { freeTown } from './free-town';
 import { Steward, TRADES } from './players/steward';
-import { during } from './switches';
+import { during, OLD_MONEY } from './switches';
 
 setDefaultTimeout(60000);
 const [VALLEY] = FREE_MAPS;
@@ -50,9 +50,9 @@ const copyOf = (t: Town) => new Town(t.map, structuredClone(t.state) as State);
 
 /** A large town of the test player on the day before the council sits for the first time. */
 function dayBefore(plan: keyof typeof TRADES) {
-  // These fixtures are for council rules alone. The shared turn is exercised in favours.test.ts.
+  // These fixtures are for council rules alone, and what the council wants depends on every coin. The shared turn is exercised in favours.test.ts.
   const player = during(
-    { favours: false },
+    { favours: false, ...OLD_MONEY },
     () => new Steward(VALLEY!, TRADES[plan], { hearsCouncil: false }, 'roman'),
   );
   const { t } = player;

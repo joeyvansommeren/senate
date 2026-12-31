@@ -2,9 +2,9 @@
 import { EVENTS, NEWS } from '../src/data/events';
 import { MONTH } from '../src/data/year';
 import { isRoadShut, newsEntries, spanOf } from '../src/sim/events';
+import { marketOf, priceNow } from '../src/sim/prices';
 import type { Town } from '../src/sim/town';
 import { orderOfYear, promisedForOrder } from '../src/sim/townOrder';
-import { priceWith } from '../src/sim/trade';
 import type { Law } from './law';
 
 const isFor = (t: Town) => !!t.state.freePlay?.news;
@@ -33,12 +33,13 @@ export const NEWS_BOOK: Law = {
       if (event.state === 'waits' && last <= now) yield `${key} waits after its last month`;
     }
     // The entry, the quote and the cart say the same price, in each month that it names.
-    for (const { id, facts, event } of newsEntries(t)) {
+    // Where the season moves a price too, the entry names the first month: see prices.test.ts.
+    for (const { id, facts, event } of marketOf(t) ? [] : newsEntries(t)) {
       const { change } = EVENTS[id];
       if (!change || !('price' in change)) continue;
       const [from, to] = spanOf(id, event);
       for (let month = from; month < to; month++) {
-        const price = priceWith(t, facts.partner, facts.good, 'buy', month);
+        const price = priceNow(t, facts.partner, facts.good, 'buy', month);
         if (price !== facts.price) yield `${id} names ${facts.price} coins, and the cart asks ${price}`;
       }
     }

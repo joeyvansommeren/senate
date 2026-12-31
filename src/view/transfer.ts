@@ -248,12 +248,12 @@ export function showTransfer(
 /** The cart with all of its load, with a half, or empty. */
 function cartNow({ at, hadRest, hasRest }: Stop, pose: number) {
   const isHalf = pose === 0 ? hadRest : pose === 1 || hasRest;
-  if (isHalf && hasArt(`Pcartless_${at.carry}_0_0`)) return `cartless_${at.carry}`;
-  return pose >= 2 && !hasRest ? 'cart_empty' : `cart_${at.carry}`;
+  if (isHalf && hasArt(`Pcartless_${at.carry!}_0_0`)) return `cartless_${at.carry!}`;
+  return pose >= 2 && !hasRest ? 'cart_empty' : `cart_${at.carry!}`;
 }
 /** A porter with the load still on his shoulder, or without it. */
 const carrierNow = ({ at, hasRest }: Stop, pose: number) =>
-  pose === 0 || hasRest ? `carrier_${at.carry}` : `carrier${CARRIERS[at.carry!]}`;
+  pose === 0 || hasRest ? `carrier_${at.carry!}` : `carrier${CARRIERS[at.carry!]}`;
 
 function peopleAt(
   v: View,

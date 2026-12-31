@@ -2,6 +2,7 @@
 // know any fault by name. They count the plants, the fruit, the jars, the coins and the paid hours, each to the last one.
 import { BUILDINGS } from '../src/data/buildings';
 import { ALL_GOODS, LOAD } from '../src/data/goods';
+import { PRICES } from '../src/data/prices';
 import { WAGE } from '../src/data/rules';
 import { WINTER_SHIFT } from '../src/data/trust';
 import { GROVE, PLANTS, PRESS_GOODS, PRESSES } from '../src/data/vines';
@@ -11,6 +12,7 @@ import { giftOf } from '../src/sim/gods';
 import { bearing, groveBook, plantGround, plantOf } from '../src/sim/groves';
 import { secondHands } from '../src/sim/manyHands';
 import { monthlyTax, monthlyUpkeep } from '../src/sim/money';
+import { marketOf } from '../src/sim/prices';
 import { isUnpaid, jobsOf, paidHands } from '../src/sim/staff';
 import { stormPaidNow } from '../src/sim/storm';
 import type { Town } from '../src/sim/town';
@@ -166,6 +168,8 @@ interface Coins {
   before: Map<CoinKind, number>;
   /** Traders who had everything and were on their last way out, with their loads. */
   leaving: Map<number, { load: Partial<Record<Good, number>>; value: number }>;
+  /** What all homes owe on the day before they pay. */
+  taxes: number;
   paid: number;
   made: Map<Good, Line>;
   madeBefore: Map<Good, number>;
@@ -189,6 +193,7 @@ export const COINS_BALANCE: Law<Coins> = {
     lines: new Map(KINDS.map((kind) => [kind, new Line(t.state.tick, (s) => s.coins?.[kind], t.state)])),
     before: new Map(),
     leaving: leavingNow(t),
+    taxes: 0,
     paid: paidUnits(t),
     made: new Map(
       ALL_GOODS.map((good) => [good, new Line(t.state.tick, (s) => s.flows[good]?.made, t.state)]),
@@ -197,6 +202,8 @@ export const COINS_BALANCE: Law<Coins> = {
   }),
   *wrong(t, kept) {
     const happened = kept.watch.look(t);
+    const before = kept.taxes;
+    kept.taxes = t.state.tick % MONTH ? 0 : t.state.blds.reduce((all, b) => all + monthlyTax(t, b), 0);
     const come = new Map<CoinKind, number>();
     for (const [kind, line] of kept.lines) {
       const total = line.follow(t);
@@ -207,7 +214,8 @@ export const COINS_BALANCE: Law<Coins> = {
     for (const [good, line] of kept.made) {
       const total = line.follow(t);
       const units = total - (kept.madeBefore.get(good) ?? 0);
-      if (units > 0) bought += (units * priceOf(t, good, 'buy')) / LOAD;
+      const dearest = marketOf(t) ? 1 + PRICES.highest : 1;
+      if (units > 0) bought += (units * priceOf(t, good, 'buy') * dearest) / LOAD;
       kept.madeBefore.set(good, total);
     }
     let due = 0;
@@ -230,7 +238,9 @@ export const COINS_BALANCE: Law<Coins> = {
     if (-got('bought') > bought + 1e-6) yield `${-got('bought')} coins for goods of ${bought}`;
     const isPayDay = t.state.tick % MONTH === SCHEDULE.taxes;
     const sum = isPayDay ? t.state.blds.reduce((all, b) => all + monthlyTax(t, b), 0) : 0;
-    if (!near(got('taxes'), sum)) yield `${got('taxes')} coins of taxes from homes that owe ${sum}`;
+    // A heavy tax can send families away on the very day on which they paid.
+    if (!near(got('taxes'), sum) && !(isPayDay && near(got('taxes'), before)))
+      yield `${got('taxes')} coins of taxes from homes that owe ${sum}`;
     const repairs = (isPayDay ? monthlyUpkeep(t) : 0) + floodPaidNow(t) + stormPaidNow(t);
     if (!near(-got('upkeep'), repairs)) yield `${-got('upkeep')} coins of repairs for ${repairs}`;
     if (!isPayDay && got('wages')) yield `${got('wages')} coins of wages, and it is no pay day`;

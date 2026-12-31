@@ -8,6 +8,7 @@ export const COIN_KINDS: CoinKind[] = [
   'taxes',
   'sold',
   'gold',
+  'silver',
   'rewards',
   'wages',
   'upkeep',
@@ -15,6 +16,7 @@ export const COIN_KINDS: CoinKind[] = [
   'works',
   'bought',
   'debt',
+  'interest',
   'forgiven',
 ];
 

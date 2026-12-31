@@ -11,7 +11,7 @@ from works_views import BOATS
 # the merchant wears the same red as his canopy, and woodD is also a belt.
 BUNDLES = {
     'grain': 'sack', 'barley': 'straw', 'wool': 'wool woolD', 'wood': 'cut',
-    'bread': 'bread cane', 'beans': 'beans beansL cane', 'cloth': 'cream2 blue wine',
+    'bread': 'bread cane', 'beans': 'beans beansL cane', 'cloth': 'cream2 blue wine', 'silver': 'oakD',
 }
 BASKETS = {
     'fish': 'woodL fish fishL', 'pork': 'ham fat', 'pottery': 'samian',

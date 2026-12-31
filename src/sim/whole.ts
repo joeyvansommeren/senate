@@ -72,6 +72,7 @@ import { wholeFire } from './wholeFire';
 import { wholeTemple } from './wholeGods';
 import { wholeGroves } from './wholeGroves';
 import { wholeIrrigation } from './wholeIrrigation';
+import { wholeMoney } from './wholeMoney';
 import { wholeNews } from './wholeNews';
 import { isYardPlace, wholePit } from './wholePit';
 import { wholeStage, wholeTheatre } from './wholeTheatre';
@@ -190,6 +191,7 @@ export function isWhole(state: State, map: MapDef): boolean {
         wholeBench(state, map) &&
         wholeTwoStreets(state) &&
         wholeContracts(state, map) &&
+        wholeMoney(state, map) &&
         wholeNews(state, map) &&
         wholeTrust(state)
       : !freePlay) &&
@@ -471,6 +473,7 @@ const isTrip = (trip: TradeTrip) =>
   Object.hasOwn(PARTNER_DEFS, trip.partner) &&
   isStock(trip.load) &&
   isMaybe(trip.from, areNumbers) &&
+  isMaybe(trip.pays, isStock) &&
   isMaybe(trip.ordered, (ordered) => isOrderedOnCart(ordered, trip)) &&
   areAll(trip.stops, isStop);
 const isOrderedOnCart = (ordered: NonNullable<TradeTrip['ordered']>, { load }: TradeTrip) =>
@@ -507,6 +510,10 @@ function isFreePlay(now: FreePlay | null, fresh: FreePlay, map: MapDef) {
     trust: _trust,
     twoStreets: _twoStreets,
     contracts: _contracts,
+    market: _market,
+    taxes: _taxes,
+    loans: _loans,
+    silver: _silver,
     visits: _visits,
     pit: _pit,
     gold: _gold,

@@ -6,6 +6,7 @@ import '../boot/pageParts';
 import { isGod } from '../data/gods';
 import { eventOf } from '../sim/events';
 import { hasPits } from '../sim/pitLand';
+import { canHaveClerks } from '../sim/taxes';
 import type { Town } from '../sim/town';
 import type { Kind } from '../sim/types';
 import { hasFieldWater } from './ditchLook';
@@ -44,6 +45,8 @@ type Theme =
   | 'groves'
   | 'pit'
   | 'mint'
+  | 'clerks'
+  | 'silver'
   | 'gold'
   | 'patron'
   | 'elite'
@@ -146,6 +149,9 @@ export async function loadArtOf(t: Town) {
   // The same for the first theatre and the mint: most towns get theirs late.
   if (state.blds.some(({ kind }) => kind === 'theatre')) wanted.push('theatre');
   if (state.blds.some(({ kind }) => kind === 'mint')) wanted.push('mint');
+  // As soon as the town may have the house, or may strike silver.
+  if (canHaveClerks(t)) wanted.push('clerks');
+  if (rules.minting) wanted.push('silver');
   if (state.blds.some(({ kind }) => kind === 'goldWasher')) wanted.push('gold');
   // One family has a town house, and what it gives stays when the house is gone.
   if (state.blds.some((b) => b.kind === 'patron' || b.kind === 'elite' || b.portico !== undefined))

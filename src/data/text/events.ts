@@ -19,6 +19,8 @@ export interface EventFacts {
   /** Coins for a load while it lasts, and at other times. */
   price: number;
   usual: number;
+  /** The season and his shelf move the price too, so it is about so much. */
+  isAbout?: true;
   /** The months in which an older offer can be used, if its road shuts during part of it. */
   openMonths?: number[];
 }
@@ -44,7 +46,10 @@ const month = (n: number) => MONTH_NAMES[(n + 11) % 12];
 /** "August and September" */
 const months = ({ from, to, openMonths }: EventFacts) =>
   openMonths?.length === 1 ? month(openMonths[0]) : `${month(from)} and ${month(to - 1)}`;
-const cost = (f: EventFacts) => `${f.price} coins a load in ${months(f)}. The usual price is ${f.usual}`;
+const about = ({ isAbout, price }: EventFacts) => `${isAbout ? 'about ' : ''}${price} coins`;
+const cost = (f: EventFacts) => `${about(f)} a load in ${months(f)}. The usual price is ${f.usual}`;
+/** "from August to March" */
+const span = ({ from, to }: EventFacts) => `from ${month(from)} to ${month(to - 1)}`;
 
 /** What became of our load. */
 const OUR_LOAD: Partial<Record<Good, (town: string) => string>> = {
@@ -94,7 +99,7 @@ export const EVENT_WORDS: Record<Exclude<EventId, 'order'>, EventWords> = {
       `${who(f)}: “Rome’s army sold thousands of the Salassi into slavery. Its soldiers want our grain.”`,
     so: (f) => `Grain may cost ${cost(f)}.`,
     wall: (f) =>
-      `Rome’s army sold thousands of the Salassi into slavery. Its soldiers buy grain in ${town(f)}. In ${month(f.from)} a load costs ${f.price} coins.`,
+      `Rome’s army sold thousands of the Salassi into slavery. Its soldiers buy grain in ${town(f)}. In ${month(f.from)} a load costs ${about(f)}.`,
     ends: (f) => `Grain costs ${f.usual} coins a load again. The soldiers have left.`,
     spared: (f) => `Grain costs ${f.usual} coins a load here. The soldiers buy theirs in another town.`,
   },
@@ -126,6 +131,59 @@ export const EVENT_WORDS: Record<Exclude<EventId, 'order'>, EventWords> = {
         ? `${ourLoad(f)} Their carts cannot bring the cheaper load in winter.`
         : `${ourLoad(f)} In ${month(f.openMonths?.[0] ?? f.from)} they ask less for ${small(f.good)}.`,
   },
+  wetHarvest: {
+    title: (f) => `Rain on the wheat of ${town(f)}`,
+    says: (f) => `${who(f)}: “We cut the wheat in the rain. Some of it is sprouting in the sheaf.”`,
+    so: (f) => `Grain costs ${about(f)} a load ${span(f)}. Usually ${f.usual}.`,
+    wall: (f) =>
+      `${town(f)} cut its wheat in the rain. From ${month(f.from)} a load of grain costs ${about(f)}. The usual price is ${f.usual}.`,
+    ends: (f) => `${town(f)} has cut dry wheat again. Grain costs what it used to.`,
+    spared: (f) => `The wheat of ${town(f)} dried on the roofs after all. Grain keeps its price.`,
+  },
+  fullBarns: {
+    title: (f) => `Full barns in ${town(f)}`,
+    says: (f) =>
+      `${who(f)}: “The barn is full. My brother sleeps outside, and the wheat sleeps in his room.”`,
+    so: (f) => `Grain costs ${about(f)} a load ${span(f)}. Usually ${f.usual}.`,
+    wall: (f) =>
+      `The barns of ${town(f)} are full. From ${month(f.from)} a load of grain costs ${about(f)}. The usual price is ${f.usual}.`,
+    ends: (f) => `The brother in ${town(f)} has his room back. Grain costs what it used to.`,
+  },
+  soldiers: {
+    title: (f) => `Soldiers near ${town(f)}`,
+    says: (f) => `${who(f)}: “A legion camps at our gate. It eats, and it is cold at night.”`,
+    so: (f) => `Grain, wool and cloth cost a quarter more ${span(f)}, bought or sold.`,
+    wall: (f) =>
+      `Soldiers camp near ${town(f)}. ${span(f).replace('f', 'F')} grain, wool and cloth cost a quarter more there.`,
+    ends: (f) => `The soldiers have left ${town(f)}. A field full of cold ovens is still there.`,
+    spared: (f) => `The soldiers marched past ${town(f)} without a stop. Prices stay as they were.`,
+  },
+  theirTheatre: {
+    title: (f) => `${town(f)} builds a theatre`,
+    says: (f) => `${who(f)}: “We build a theatre. The masons have borrowed every cart in town, and mine.”`,
+    so: (f) => `Wood and stone cost a quarter more ${span(f)}, bought or sold.`,
+    wall: (f) =>
+      `${town(f)} builds a theatre. ${span(f).replace('f', 'F')} wood and stone cost a quarter more there.`,
+    ends: (f) => `The theatre of ${town(f)} is open. Wood and stone cost what they used to.`,
+    spared: (f) => `${town(f)} still argues about its theatre. Wood and stone keep their price.`,
+  },
+  games: {
+    title: (f) => `Games in ${town(f)}`,
+    says: (f) => `${who(f)}: “We have guests for the games. I own nine cups and expect forty people.”`,
+    so: (f) => `They pay ${about(f)} for a load of pottery in ${months(f)}. Usually ${f.usual}.`,
+    wall: (f) =>
+      `${town(f)} holds games. In ${months(f)} it pays ${about(f)} for a load of pottery. The usual price is ${f.usual}.`,
+    ends: (f) => `The guests have left ${town(f)}. They took a few cups home.`,
+  },
+  otherPlates: {
+    title: (f) => `Other plates in ${town(f)}`,
+    says: (f) => `${who(f)}: “A man sells red plates at my door. My wife has bought six.”`,
+    so: (f) => `They pay ${about(f)} for a load of pottery ${span(f)}. Usually ${f.usual}.`,
+    wall: (f) =>
+      `Another town sends plates to ${town(f)}. From ${month(f.from)} a load of ours brings ${about(f)}. The usual price is ${f.usual}.`,
+    ends: (f) => `The red plates in ${town(f)} have chips. They ask for ours again.`,
+    spared: (f) => `The man with the red plates never came back to ${town(f)}. Our price stays.`,
+  },
   elsewhere: {
     title: (f) => `${town(f)} buys elsewhere`,
     says: (f) => `Less than half of our ${small(f.good)} came. ${who(f)} found another town for it.`,
@@ -137,7 +195,7 @@ export const EVENT_WORDS: Record<Exclude<EventId, 'order'>, EventWords> = {
 
 export const armyWarning = (text: string) =>
   text.replace(
-    /Its soldiers buy grain in (\w+)\. In (\w+) a load costs (\d+) coins\.$/,
+    /Its soldiers buy grain in (\w+)\. In (\w+) a load costs ((?:about )?\d+) coins\.$/,
     'Its soldiers want grain in $1. A load may cost $3 coins in $2.',
   );
 

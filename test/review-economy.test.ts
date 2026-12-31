@@ -23,6 +23,10 @@ import { mostLoads } from '../src/sim/trade';
 import type { Bld, Good, Kind, Partner, State, StoreOrder } from '../src/sim/types';
 import { BANK, coast, live as coastLive, ready as coastReady } from './small-coast';
 import { familyOf, inTown, MAIN, put, run, settlers, valley } from './small-valley';
+import { OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 /** A town with people who always have food. Its buildings are ready at once. */
 function market(count = 10) {

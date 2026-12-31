@@ -306,7 +306,11 @@ test('each illustration has a sprite on the sheets', async () => {
   for (const p of [...pages, ...everything.values()]) {
     if (/^[bpogx]-/.test(p.id)) expect(p.picture, p.id).toBeTruthy();
     if (p.chapter === 'How it works') {
-      if (['money', 'coin', 'saving', 'families', 'levels', 'not-free'].includes(p.id))
+      if (
+        ['money', 'taxes', 'prices', 'silver', 'coin', 'saving', 'families', 'levels', 'not-free'].includes(
+          p.id,
+        )
+      )
         expect(p.scene, p.id).toBeUndefined();
       else expect(p.scene, p.id).toBeTruthy();
       expect(p.picture, p.id).toBeUndefined();

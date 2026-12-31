@@ -31,6 +31,9 @@ THEMES = {
     # The house of a family that pays for the town, and the covered walk that it gives, see domus.py.
     'patron': r'domus|walk_',
     'large': r'hall|largeBaths|bath(dry|fire|ers)|ruin5|ash5|P(weigher|seller|fishwife|bather|stoker)', # the market hall and the large baths, see halls.py
+    # The money system, see clerks.py. Before the fire, or the flames of the house go there.
+    'clerks': r'clerks_|Pclerk(_stand)?_',
+    'silver': r'(store|pile)_silver_|P(cart|cartless|carrier|piece)_silver_',
     'fire': r'\w+_burns_|ruin|ash\d|tent_|smoke_|haze_|P(bucket|splash|hook|lookup|sits)',
     'theatre': r'th(seats|shade|site|moss|arches|stage|screen|wall|statue|plank|chair)_|troupecart_|propdoor_|P(seated[01]|lawn[01]|mime|tragic|comic|piper|reader|troupe|rowsweeper|warmcat|playchild\w*)_', # see theatre.py and troupe.py
     'gods': r'god(_|site|altar_|feast_)|P(priest|priestess)(_stand)?_', # the eight temples and who serves them, see gods.py

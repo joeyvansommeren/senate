@@ -26,6 +26,8 @@ export interface HouseCause {
   show?: number;
   /** The plan that shows it. */
   lens?: 'busy' | 'beauty';
+  /** The page of the book on which it can be changed. */
+  page?: 'money';
   /** Somebody is on his way: the player only waits. */
   isFine?: boolean;
 }
@@ -135,6 +137,8 @@ export function houseCause(t: Town, b: Bld, need: EliteNeed, level: number): Hou
       }
       case 'clients':
         return { text: words.clients(clientsOf(t, b)), tools: ['plot'] };
+      case 'tax':
+        return { text: words.tax, page: 'money' };
       case 'pipe':
         return pipe(t, b);
       case 'show':

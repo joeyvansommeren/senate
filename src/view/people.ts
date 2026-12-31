@@ -371,7 +371,7 @@ export function setPose(f: Figure, heading: number, way: number) {
 }
 
 function roleOf(t: Town, w: Walker, kind: Kind) {
-  if (isPorter(t, w)) return w.units ? `carrier_${w.carry}` : `carrier${CARRIERS[w.carry!]}`;
+  if (isPorter(t, w)) return w.units ? `carrier_${w.carry!}` : `carrier${CARRIERS[w.carry!]}`;
   // One block fills an ox cart. Oxen also go back with it when it is empty.
   if (w.job === 'cart' && w.carry === 'stone') return w.units ? `${OX_CART}_${stoneOf(t)}` : OX_CART;
   if (w.job === 'ox') {
@@ -380,7 +380,7 @@ function roleOf(t: Town, w: Walker, kind: Kind) {
     return b && isLoaded ? GREAT_LOAD + rockOfYard(t, b) : OX_CART;
   }
   if (isTroupe(w)) return 'troupe';
-  if (w.job === 'cart') return `cart_${(w.units && w.carry) || 'empty'}`;
+  if (w.job === 'cart') return `cart_${w.units && w.carry ? w.carry : 'empty'}`;
   if (w.job === 'mover' || w.job === 'merchant') return w.job;
   if (w.job === 'stranger') return isGod(kind) ? STRANGERS[kind] : 'resident';
   if (w.job === 'herder') return kind === 'sheep' ? 'shepherd' : 'pigboy';
@@ -467,7 +467,7 @@ function drawWalker(v: View, t: Town, walker: Walker, partOfTick: number, screen
   const w = rollsIn(t, shown.w, progress(t, shown.w, part), part);
   const kind = t.bld(w.bld)?.kind ?? 'food';
   const job = roleOf(t, w, kind);
-  const role = trip?.hasRest && !stop && !isPorter(t, w) ? `cartless_${w.carry}` : job;
+  const role = trip?.hasRest && !stop && !isPorter(t, w) ? `cartless_${w.carry!}` : job;
   let figure = v.figures.get(w.id);
   // Also outside the screen: what happened there is over when he comes into sight.
   if (figure && w.job === 'cart') figure.trip = trip;

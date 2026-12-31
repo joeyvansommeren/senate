@@ -19,8 +19,11 @@ import { loadTown, saveTown } from '../src/sim/save';
 import { jobsOf } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
 import { stagesOf, stepWorks, waterSupply } from '../src/sim/works';
-import { playWith } from './switches';
+import { OLD_MONEY, playWith } from './switches';
 import { elbow } from './towns';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 playWith({ bigTown: true });
 

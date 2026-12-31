@@ -14,6 +14,7 @@ export * from './gods';
 export * from './land';
 export * from './levels';
 export * from './meals';
+export * from './money';
 export * from './plate';
 export * from './rank';
 export * from './rules';

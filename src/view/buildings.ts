@@ -25,6 +25,7 @@ import {
   TILE_X,
   TILE_Y,
   toPicture,
+  turned,
 } from './camera';
 import { coverAt } from './covered';
 import { drawWalk, type Walk, walkParts } from './coveredWalk';
@@ -48,6 +49,7 @@ import {
   layerOf,
   placeOfWheel,
   sideOf,
+  silverOnQuay,
   spriteName,
   WORK_BEHIND,
   WORK_INSIDE,
@@ -259,7 +261,13 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
   const places = isOpenHall(b.kind) && !b.site ? placesOf(b, picture?.places) : undefined;
   const heaps = places ? withoutPlace(b, places) : heapsOf(b);
   const lies = (places ?? []).map((pile) => (pile ? pile.good + pile.size : ''));
-  const things = [...lies, ...heaps.map((heap) => heap.good + heap.size), ...props.map((one) => one.name)];
+  const silver = silverOnQuay(b);
+  const things = [
+    silver,
+    ...lies,
+    ...heaps.map((heap) => heap.good + heap.size),
+    ...props.map((one) => one.name),
+  ];
   const heat = v.lens === 'safety' && hasRoof(b) ? heatStep(b.heat) : undefined;
   const floors = partsAbove(name, v.ground.place);
   const great = flat ? undefined : greatLook(t, b);
@@ -326,6 +334,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
       if (pen) made.box.addChild(pen.box);
       addProps(made.box, props, Number(name.slice(-1)));
       addHeaps(made.box, heaps, BUILDINGS[b.kind].size, stoneOf(t));
+      if (silver) addSilver(made.box, silver, Number(name.slice(-1)));
     }
     const flames = burns && !flat ? newFlames(name) : undefined;
     if (flames) made.box.addChild(...flames);
@@ -591,6 +600,14 @@ function addProps(box: Container, props: Prop[], side: number) {
     if (!up && hasArt(`${name}_s`)) box.addChild(sprite(`${name}_s`, x, y));
     box.addChild(sprite(name, x, y - up));
   }
+}
+
+/** The bars wait on the planks beside the water, from the middle of the quay when it looks to side 0. */
+const SILVER_AT: Point = [0.7, 0.55];
+function addSilver(box: Container, size: number, side: number) {
+  const [a, c] = turned(...SILVER_AT, 0, side);
+  const [x, y] = [Math.round((a - c) * TILE_X), Math.round((a + c) * TILE_Y)];
+  box.addChild(sprite(`pile_silver_${size}`, x, y));
 }
 
 /** Heaps of goods at the front corner, where no wall hides them. In a store only those that found no place inside. */

@@ -24,11 +24,14 @@ import { closeGold } from './gold';
 import { foodMonths, isKiln, stockOf } from './goods';
 import { isPress, pressYear } from './groves';
 import { countFloors } from './homes';
+import { stepLoans } from './lenders';
 import { forgiveMonth } from './levelRules';
 import { balanceAhead } from './outlook';
 import { paysLender } from './scenario';
+import { askMore, stepCopper, wageNow } from './silver';
 import { filledJobs, jobsOf, trouble, winterHelpers } from './staff';
 import { merchantOf } from './story/merchant';
+import { stepTaxes, taxPart } from './taxes';
 import type { Town } from './town';
 import { closeWork } from './trust';
 import type { Bld } from './types';
@@ -38,11 +41,12 @@ const taxOf = (t: Town, b: Bld) =>
   (b.house ? houseTax(b) : b.site ? 0 : (b.floors * t.rules.taxPerFloor[b.q]) / 12) * taxGift(t);
 /** What the town gets. The homes in the street of a lender pay him. */
 export const monthlyTax = (t: Town, b: Bld) =>
-  paysLender(t, b) ? 0 : taxOf(t, b) * (isCoinShort(t) ? COIN.taxes : 1);
+  paysLender(t, b) ? 0 : taxOf(t, b) * (isCoinShort(t) ? COIN.taxes : 1) * taxPart(t, b);
 /** Coins a month that go to the lender instead. */
 export const lenderTax = (t: Town) =>
   t.state.blds.reduce((sum, b) => sum + (paysLender(t, b) ? taxOf(t, b) : 0), 0);
-const monthlyWages = (t: Town) => (t.state.freePlay ? t.state.freePlay.pay.hands : filledJobs(t)) * WAGE;
+const monthlyWages = (t: Town) =>
+  (t.state.freePlay ? t.state.freePlay.pay.hands : filledJobs(t)) * wageNow(t);
 export const monthlyUpkeep = (t: Town) => {
   const pieces = piecesOf(t).reduce((sum, p) => sum + PIECES[p.kind].coins, 0);
   let value = pieces + t.state.blds.reduce((sum, b) => sum + BUILDINGS[b.kind].cost, 0);
@@ -71,7 +75,7 @@ function wagesDue(t: Town) {
   const pay = t.state.freePlay?.pay;
   if (!pay) return monthlyWages(t);
   const year = t.state.freePlay?.trust;
-  const wages = (pay.workerTicks / MONTH) * WAGE + (year ? closeWork(t, year) : 0);
+  const wages = ((pay.workerTicks / MONTH) * WAGE + (year ? closeWork(t, year) : 0)) * (1 + askMore(t));
   pay.workerTicks = 0;
   return wages;
 }
@@ -91,7 +95,10 @@ export function closeMonth(t: Town) {
   );
   note(t, 'wages', -wages);
   note(t, 'upkeep', wages - costs);
+  stepLoans(t);
+  stepCopper(t);
   forgiveMonth(t);
+  stepTaxes(t);
   turnCoins(t);
 }
 
@@ -123,32 +130,33 @@ const SEASONS: Partial<Record<Bld['kind'], number[]>> = {
 /** A farm pays its workers only from March to July, and the extra hands even shorter; a landing pays nobody in winter. The
  * balance shows the average of the whole year. */
 function wagesEvenedOut(t: Town) {
+  const wage = wageNow(t);
   return t.state.blds.reduce((sum, b) => {
     if (b.kind === 'quarry' && b.staffed)
       return (
         sum +
-        (jobsOf(t, b) + (b.helpers ?? 0) - annualHands(BUILDINGS.quarry.jobs, winterHelpers(t)) / 12) * WAGE
+        (jobsOf(t, b) + (b.helpers ?? 0) - annualHands(BUILDINGS.quarry.jobs, winterHelpers(t)) / 12) * wage
       );
     if (b.kind === 'farmhouse' && !b.site && !b.paused) {
       const year = farmYear(t, b.id).reduce((all, { hands, helpers }) => all + hands + helpers, 0) / 12;
-      return sum + ((b.staffed ? jobsOf(t, b) : 0) + (b.helpers ?? 0) - year) * WAGE;
+      return sum + ((b.staffed ? jobsOf(t, b) : 0) + (b.helpers ?? 0) - year) * wage;
     }
     if (isPress(b)) {
       if (b.site || b.paused) return sum;
       const year = pressYear(t, b).reduce((all, hands) => all + hands, 0) / 12;
-      return sum + ((b.staffed ? jobsOf(t, b) : 0) - year) * WAGE;
+      return sum + ((b.staffed ? jobsOf(t, b) : 0) - year) * wage;
     }
     if (b.kind === 'brewhouse' && !b.site && !b.paused)
       return (
         sum +
-        (b.staffed ? jobsOf(t, b) : 0) * WAGE -
-        (BUILDINGS.brewhouse.jobs * BREW.months.length * WAGE) / 12
+        (b.staffed ? jobsOf(t, b) : 0) * wage -
+        (BUILDINGS.brewhouse.jobs * BREW.months.length * wage) / 12
       );
     const season = SEASONS[b.kind];
     if (!season || b.site || b.paused) return sum;
     const partOfYear = (season[1] - season[0] + 1) / 12;
     const now = (b.staffed ? jobsOf(t, b) : 0) + (b.crop?.hands ?? 0);
-    return sum + (now - BUILDINGS[b.kind].jobs * partOfYear) * WAGE;
+    return sum + (now - BUILDINGS[b.kind].jobs * partOfYear) * wage;
   }, 0);
 }
 

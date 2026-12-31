@@ -8,7 +8,16 @@ import { FIELDS } from '../data/fields';
 import { isGod } from '../data/gods';
 import { GOODS, LOAD } from '../data/goods';
 import { LEVELS, type Level } from '../data/levels';
-import { FREE_PLAY_START, MODES, type ModeRules, NO_BARLEY, OLD_FREE_PLAY, WITH_BEER } from '../data/modes';
+import {
+  FREE_PLAY_START,
+  MODES,
+  type ModeRules,
+  NO_BARLEY,
+  OLD_FREE_PLAY,
+  WITH_BEER,
+  WITH_BEER_AND_SILVER,
+  WITH_SILVER,
+} from '../data/modes';
 import { CREDIT, REFUND, ROUND_MAX_STEPS, START_MONEY, STREET_COST, UNDO_STEPS } from '../data/rules';
 import { FIRST_PROGRAMME, theatreStages } from '../data/theatre';
 import { WEATHER_AT } from '../data/weather';
@@ -806,6 +815,9 @@ export function rulesOf({ mode, freePlay }: Pick<State, 'mode' | 'freePlay'>): M
   if (!freePlay.fields) return OLD_FREE_PLAY;
   if (!MODES.freePlay.barley) return MODES.freePlay;
   if (!freePlay.barley) return NO_BARLEY;
+  // A good more, once its own bronze is out.
+  if (MODES.freePlay.silver && freePlay.silver && freePlay.coin?.state === 'struck')
+    return hasBrewer(freePlay) ? WITH_BEER_AND_SILVER : WITH_SILVER;
   return hasBrewer(freePlay) ? WITH_BEER : MODES.freePlay;
 }
 

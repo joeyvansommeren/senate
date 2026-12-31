@@ -33,6 +33,7 @@ import {
 import { SUPPER_PLACE } from '../data/text/beer';
 import { ELITE_WORDS } from '../data/text/elite';
 import { missedTable } from '../data/text/meals';
+import { TAX_WORDS } from '../data/text/money';
 import { roomLine } from '../data/text/poet';
 import { WALK } from '../data/text/shortWalk';
 import { WORK_WORDS } from '../data/text/trust';
@@ -54,6 +55,7 @@ import { shortWalks } from '../sim/shortWalk';
 import { remembersShow } from '../sim/shows';
 import { trouble } from '../sim/staff';
 import { supper } from '../sim/supper';
+import { savesOnAll, savesOnRooms } from '../sim/taxes';
 import { monthsToWait } from '../sim/trust';
 import type { Bld, Kind, Need, ToolName } from '../sim/types';
 import { lampWindow } from '../sim/wedding';
@@ -191,7 +193,7 @@ export function causeOf(home: Bld): Cause {
   const full = isHigh ? undefined : fullPlace(town, home);
   if (home.q < bestQuality(town)) {
     const [wanted] = missingNeeds(town, home, home.q + 1);
-    if (!wanted) return { text: HOME.improves, isFine: true };
+    if (!wanted) return { text: savesOnAll(town, home) ? TAX_WORDS.homeBetter : HOME.improves, isFine: true };
     const why = whyMissing(home, wanted);
     const fullText = full && HOME.full(BUILDING_NAMES[full.kind]);
     // Two things hold it back: it cannot grow, and it cannot become better.
@@ -202,6 +204,7 @@ export function causeOf(home: Bld): Cause {
   if (isHigh) return { text: HOME.content, isFine: true };
   const hunger = ask.waitsForFood(town, home);
   if (hunger) return { text: hunger };
+  if (savesOnRooms(town, home)) return { text: TAX_WORDS.homeRooms, isFine: true };
   if (!full) return { text: HOME.grows, isFine: true };
   return {
     text: HOME.full(BUILDING_NAMES[full.kind]),

@@ -17,6 +17,10 @@ import { tools } from '../src/sim/story';
 import { Town } from '../src/sim/town';
 import { tradeRows } from '../src/sim/trade';
 import type { State } from '../src/sim/types';
+import { OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 const freeTown = () => new Town(VALLEY);
 

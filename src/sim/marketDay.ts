@@ -10,11 +10,15 @@ import { note } from './coins';
 import { countMade } from './goods';
 import { doorsOf, isJoined } from './ground';
 import { storeWithRoom } from './places';
+import { marketOf, priceNow, waitsForPrice } from './prices';
 import { roomFor } from './stores';
 import type { Town } from './town';
 import { canPay, tradeOrder, underOrder } from './trade';
 
-export const GRAIN_PRICE = GOOD_DEFS.grain.costs! / LOAD;
+/** Coins for a unit. The farmers ask what the grain seller asks in that month. */
+export const grainPrice = (t: Town, month = t.month(), shelf?: number) =>
+  (marketOf(t) ? priceNow(t, grainSellerOf(t.map), 'grain', 'buy', month, shelf) : GOOD_DEFS.grain.costs!) /
+  LOAD;
 /** The halls to which farmers come in this month of the year. */
 export function markets(t: Town, month: number) {
   if (!t.rules.bigTown || tradeOrder(t, grainSellerOf(t.map), 'grain').kind !== 'buy') return [];
@@ -33,13 +37,19 @@ export function markets(t: Town, month: number) {
 
 export function marketDay(t: Town, tick: number) {
   if (tick !== MARKET_DAY.tick) return;
+  if (waitsForPrice(t, grainSellerOf(t.map), 'grain', 'buy')) return;
   for (const hall of markets(t, today(t).month)) {
-    const wanted = Math.min(CART_UNITS, underOrder(t, grainSellerOf(t.map), 'grain'), canPay(t, 'grain'));
+    const price = grainPrice(t);
+    const wanted = Math.min(
+      CART_UNITS,
+      underOrder(t, grainSellerOf(t.map), 'grain'),
+      canPay(t, 'grain', price * LOAD),
+    );
     if (wanted < SMALLEST_TRIP) break;
     const trip = storeWithRoom(t, doorsOf(t, hall), 'grain', SMALLEST_TRIP);
     if (!trip) continue;
     const units = Math.min(wanted, roomFor(t, trip.place, 'grain'));
-    const coins = units * GRAIN_PRICE;
+    const coins = units * price;
     t.state.money -= coins;
     note(t, 'bought', -coins);
     countMade(t, 'grain', units);

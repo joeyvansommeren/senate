@@ -42,6 +42,7 @@ import { FOODS } from './meals';
 import { patronOf } from './patronHouse';
 import { placesFor, storeWithRoom } from './places';
 import { cutStone } from './quarry';
+import { mintLacks, stepRun } from './silver';
 import { trouble } from './staff';
 import { availableAt, has, refuserOf, spaceIn } from './stores';
 import { newFlow, type Town } from './town';
@@ -143,8 +144,10 @@ export function stepGoods(t: Town, tickOfMonth: number) {
     if (b.staffed && !isCutOff(t, b)) {
       if (b.kind === 'baths' || b.kind === 'largeBaths') heatBaths(t, b);
       else if (b.kind === 'quarry') cutStone(t, b);
-      else if (b.kind === 'mint') stepMint(t, b);
-      else if (isKiln(b)) stepKiln(t, b, b === extra);
+      else if (b.kind === 'mint') {
+        stepMint(t, b);
+        stepRun(t, b);
+      } else if (isKiln(b)) stepKiln(t, b, b === extra);
       else if (b.kind === 'brewhouse') stepBrew(t, b);
       else makeGoods(t, b, tick);
     }
@@ -288,6 +291,10 @@ export function waitOf(t: Town, b: Bld): Wait {
     if (wine && oil) return wait('goods', PATRON_WORDS.waiting);
     if (wine || oil) return wait('goods', wine ? PATRON_WORDS.wine : PATRON_WORDS.oil);
     return WORKS;
+  }
+  if (b.kind === 'mint') {
+    const [lacking] = mintLacks(t, b);
+    return lacking ? wait('goods', noGoods(t, lacking[0])) : WORKS;
   }
   if (b.kind === 'brewhouse') return brewWait(t, b) ?? WORKS;
   if (b.kind === 'goldWasher') return goldWait(t, b) ?? WORKS;

@@ -38,6 +38,7 @@ import { dustGap, quarryBank } from './quarry';
 import { floorsOutside, ruinsOf } from './ruins';
 import { missedMeal } from './scenario';
 import { remembersShow, showDay } from './shows';
+import { savesOnAll, savesOnRooms } from './taxes';
 import { hearsTheatre, theatreOf } from './theatre';
 import type { Town } from './town';
 import type { Bld, Kind, Need } from './types';
@@ -188,6 +189,8 @@ function judge(t: Town, home: Bld) {
     return;
   }
   home.bad = 0;
+  // While the tax is heavy they keep what they have, and wait with more.
+  if (deserved > home.q && savesOnAll(t, home)) return;
   if (deserved > home.q) {
     home.q++;
     home.calm = 0;
@@ -196,7 +199,7 @@ function judge(t: Town, home: Bld) {
     return;
   }
   if (!t.isTest) settle(t, home);
-  if (couldGrow(t, home) && foodLasts(t, countFloors(t) + 1)) {
+  if (couldGrow(t, home) && !savesOnRooms(t, home) && foodLasts(t, countFloors(t) + 1)) {
     home.floors++;
     improve(t, home, 'floor');
   }

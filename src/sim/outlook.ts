@@ -29,6 +29,7 @@ import {
   exportSpace,
   FOOD_KEPT_MONTHS,
   grainSellerOf,
+  IN_A_BOX,
   JARS,
   OX_CART,
   PARTNER_DEFS,
@@ -53,12 +54,15 @@ import { bargeSails } from './harbour';
 import { clothAMonth, jarsAMonth, townFloors } from './hawkers';
 import { countFloors } from './homes';
 import { sharedYields } from './land';
-import { GRAIN_PRICE, markets } from './marketDay';
+import { loansAhead } from './lenders';
+import { grainPrice, markets } from './marketDay';
 import { type Appetite, appetiteOf, FOODS, OTHER_FOOD, potOf } from './meals';
 import { usualIncome } from './money';
 import { openPlaces, usualPartner, withinReach } from './places';
+import { marketOf, priceNow, shelfAfter, shelfNow, waitsForPrice } from './prices';
 import { stoneAhead } from './quarry';
 import { isSeasonal, seasonAhead } from './seasons';
+import { askMore, runAhead } from './silver';
 import { countWorkers, filledJobs, isLent, planStaff, trouble } from './staff';
 import { hasOrders, isOpenStore, keepersOf, mostKept, orderOf, spaceIn } from './stores';
 import type { Town } from './town';
@@ -72,12 +76,10 @@ import {
   loadsWith,
   mostExports,
   onQuays,
-  priceNow,
   priceOf,
-  priceWith,
   tradeOrder,
 } from './trade';
-import { coinsForLoad, quayOfBarge } from './traders';
+import { coinsForLoad, priceNamed, quayOfBarge } from './traders';
 import { shiftAhead, shiftPay } from './trust';
 import type { Bld, Good, Partner, Stock, TownOrder } from './types';
 import { templeStage, templeStageCalled } from './works';
@@ -321,7 +323,7 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean)
       const quay = destination?.kind === 'quay';
       if (quay) coins += (units * quayDues(t)) / LOAD;
       if (way === 'out') {
-        coins += (units * (forOrder ? priceOf : priceNow)(t, good, 'sell')) / LOAD;
+        coins += (units * (forOrder ? priceOf(t, good, 'sell') : priceNamed(t, trip, good))) / LOAD;
         if (!countCargo) continue;
         // withinReach already leaves out promised goods. onQuays and unitsOfFood do not.
         if (quay) stock[good] -= units;
@@ -340,6 +342,37 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean)
   return coins - spent;
 }
 
+/** The shelves of the partners as the trips of a forecast move them. */
+function shelvesAhead(t: Town) {
+  const known = new Map<string, { units: number; month: number }>();
+  const shelf = (partner: Partner, good: Good, way: 'sell' | 'buy', month: number) => {
+    const key = `${way} ${partner} ${good}`;
+    let now = known.get(key);
+    if (!now) {
+      now = { units: shelfNow(t, partner, good, way), month: t.month() };
+      known.set(key, now);
+    }
+    while (now.month < month) now.units = shelfAfter(t, partner, good, way, now.units, ++now.month);
+    return now;
+  };
+  return {
+    price: (partner: Partner, good: Good, way: 'sell' | 'buy', month: number) =>
+      priceNow(
+        t,
+        partner,
+        good,
+        way,
+        month,
+        marketOf(t) ? shelf(partner, good, way, month).units : undefined,
+      ),
+    move: (partner: Partner, good: Good, way: 'sell' | 'buy', month: number, units: number) => {
+      if (marketOf(t)) shelf(partner, good, way, month).units += units;
+    },
+    units: (partner: Partner, good: Good, way: 'sell' | 'buy', month: number) =>
+      shelf(partner, good, way, month).units,
+  };
+}
+
 /** Looks at the next months. "floors" may be another number than now, to ask if the food would last for them. "order" may be
  * one that the town has not taken yet. */
 export function yearAhead(
@@ -356,7 +389,8 @@ export function balanceAhead(t: Town) {
   const income = usualIncome(t);
   const year = forecast(t, countFloors(t), YEAR, takenOrder(t), income);
   const shift = (t.state.freePlay?.trust?.shift ?? 0) + shiftAhead(t);
-  return income + (year.coins - shiftPay(shift)) / YEAR;
+  const loans = loansAhead(t, YEAR).reduce((sum, coins) => sum + coins, 0);
+  return income + (year.coins + loans - shiftPay(shift) * (1 + askMore(t))) / YEAR;
 }
 
 function forecast(
@@ -412,6 +446,7 @@ function forecast(
     exports: exportsLeft(t),
     left: (partner: Partner, good: Good, way: 'sell' | 'buy') => leftThisYear(t, partner, way, good),
   };
+  const shelves = shelvesAhead(t);
   /** Units that were traded since the limits began. */
   let traded: Record<string, number> = {};
   const riverDue = floodDue(t);
@@ -426,12 +461,16 @@ function forecast(
   // Earned wages survive a release. At a month boundary they fall due before the first cart.
   let owed = t.state.freePlay?.trust?.shift ?? 0;
   let remaining = shiftAhead(t);
+  /** Thin silver makes these hours dearer too. */
+  const asks = 1 + askMore(t);
   if (!start.part && owed) {
-    purse -= shiftPay(owed);
+    purse -= shiftPay(owed) * asks;
     owed = 0;
   }
   let ordered = order ? order.units - order.sent - promisedForOrder(t, order) : 0;
 
+  const struck = runAhead(t, count);
+  const loans = loansAhead(t, count).map((coins, i) => coins + struck[i]);
   const roomToBuy = buyingRoom(t, (good) => Math.max(0, stock[good] - outside[good]));
   // The orders and their order of loading stay fixed for this forecast. Roads, prices and limits can change each month.
   const visits = partnersOf(t.map).map((partner) => ({
@@ -443,6 +482,7 @@ function forecast(
     const { partner } = orders;
     const isBarge = PARTNER_DEFS[partner].hasBarge && hasQuay && bargeSails(t, after);
     if (!isBarge && (t.rules.partners[partner].onlyBoat || isRoadShut(t, partner, t.month() + after))) return;
+    const now = t.month() + after;
     const countDues = (units: number) => {
       if (!isBarge) return;
       const coins = (units * dues) / LOAD;
@@ -477,12 +517,21 @@ function forecast(
       // An overdue first order that did not earn a renewal brings no second winter.
       const winter =
         way === 'buy' && (!order || isDue) && winterFor(t, partner, t.month() + after) !== undefined;
-      const goods: Good[] = winter ? ['grain', ...orders[way]] : orders[way];
+      // Each price is worked out once for this visit, also for the order in which the goods go.
+      const prices = new Map(orders[way].map((good) => [good, shelves.price(partner, good, way, now)]));
+      const inTurn =
+        way === 'sell' && marketOf(t)
+          ? [...orders.sell].sort((a, b) => prices.get(b)! - prices.get(a)! || Number(a > b) - Number(a < b))
+          : orders[way];
+      const goods: Good[] = winter ? ['grain', ...inTurn] : inTurn;
       for (const [index, good] of goods.entries()) {
         const fixed = winter && index === 0;
+        const isBox = IN_A_BOX.includes(good);
         const key = `${partner} ${good}`;
         const line = tradeOrder(t, partner, good).loads * LOAD + outside[good];
-        const price = (fixed ? CONTRACT.price : priceWith(t, partner, good, way, t.month() + after)) / LOAD;
+        const asked = fixed ? CONTRACT.price : prices.get(good)!;
+        if (!fixed && waitsForPrice(t, partner, good, way, asked, food() / Math.max(1, floors))) continue;
+        const price = asked / LOAD;
         const foodKept = GOOD_DEFS[good].family
           ? Math.max(0, floors * FOOD_KEPT_MONTHS - (food() - stock[good]))
           : 0;
@@ -495,11 +544,16 @@ function forecast(
               );
         const units = Math.max(
           0,
-          Math.min(exportRoom(good, free), wish, limits.left(partner, good, way) - (traded[key] ?? 0)),
+          Math.min(
+            isBox ? Infinity : exportRoom(good, free),
+            wish,
+            limits.left(partner, good, way) - (traded[key] ?? 0),
+          ),
         );
         if (units < (good === 'stone' ? LOAD : SMALLEST_TRIP)) continue;
-        free -= exportSpace(good, units);
+        if (!isBox) free -= exportSpace(good, units);
         traded[key] = (traded[key] ?? 0) + units;
+        shelves.move(partner, good, way, now, units);
         if (way === 'sell' && !JARS.includes(good)) limits.exports -= units;
         const sign = way === 'buy' ? 1 : -1;
         stock[good] += sign * units;
@@ -527,6 +581,7 @@ function forecast(
       limits.exports = mostExports(t) * LOAD;
       limits.left = (partner, good, way) => loadsWith(t, partner, good, way, year) * LOAD;
     }
+    if (i) purse += loans[i - 1];
     const repeat = month === ORDERS.asksIn ? renewedOrder(t, t.month() + i, ordered) : undefined;
     for (const orders of visits) {
       const passed = isPassed(PARTNER_DEFS[orders.partner].comes);
@@ -540,17 +595,19 @@ function forecast(
 
     const localGrain = markets(t, month).length * CART_UNITS;
     if (localGrain && (i === count ? isPassed(MARKET_DAY.tick) : i || !isPassed(MARKET_DAY.tick))) {
-      const line = tradeOrder(t, grainSellerOf(t.map), 'grain').loads * LOAD + outside.grain;
-      const units = Math.min(
-        localGrain,
-        line - stock.grain,
-        roomToBuy('grain'),
-        Math.floor(purse / GRAIN_PRICE),
+      const seller = grainSellerOf(t.map);
+      const price = grainPrice(
+        t,
+        t.month() + i,
+        marketOf(t) && shelves.units(seller, 'grain', 'buy', t.month() + i),
       );
-      if (units >= SMALLEST_TRIP) {
+      const waits = waitsForPrice(t, seller, 'grain', 'buy', price * LOAD, food() / Math.max(1, floors));
+      const line = tradeOrder(t, seller, 'grain').loads * LOAD + outside.grain;
+      const units = Math.min(localGrain, line - stock.grain, roomToBuy('grain'), Math.floor(purse / price));
+      if (!waits && units >= SMALLEST_TRIP) {
         stock.grain += units;
-        purse -= units * GRAIN_PRICE;
-        outlook.coins -= units * GRAIN_PRICE;
+        purse -= units * price;
+        outlook.coins -= units * price;
       }
     }
     purse += income * part;
@@ -558,7 +615,7 @@ function forecast(
     if (i < count && t.month() + i === riverDue) purse -= floodBill(t);
     if (owed || remaining) {
       const worked = Math.min(remaining, Math.round(part * MONTH));
-      purse -= shiftPay(owed + worked);
+      purse -= shiftPay(owed + worked) * asks;
       remaining -= worked;
       owed = 0;
     }

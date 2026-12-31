@@ -49,10 +49,18 @@ export const PARTNER_DEFS: Record<Partner, PartnerDef> = {
 /** A farmhouse with three crops can have more beans than its town eats. Then one partner of each map buys some of them, and
  * not the one who sells beans. An older town, a scenario and the story keep the partners that they know. */
 const BEANS = { buyers: ['pisae', 'mediolanum'] as Partner[], loads: 6 };
+/** The same two bring so many loads of silver a year, to a town whose mint can strike it. */
+const SILVER_LOADS = 2;
 export const FIELD_PARTNERS = Object.fromEntries(
   (Object.entries(PARTNER_DEFS) as [Partner, PartnerDef][]).map(([partner, def]) => [
     partner,
-    BEANS.buyers.includes(partner) ? { ...def, buys: { ...def.buys, beans: BEANS.loads } } : def,
+    BEANS.buyers.includes(partner)
+      ? {
+          ...def,
+          buys: { ...def.buys, beans: BEANS.loads },
+          sells: { ...def.sells, silver: SILVER_LOADS },
+        }
+      : def,
   ]),
 ) as Record<Partner, PartnerDef>;
 
@@ -112,6 +120,9 @@ export const exportRoom = (good: Good, free: number) =>
   good === 'stone' ? (free === OX_CART ? LOAD : 0) : free;
 export const exportSpace = (good: Good, units: number) => (good === 'stone' ? OX_CART : units);
 
+/** One small heavy box under the seat: it takes no room from the grain on the same cart. Else a town that buys grain on each visit
+ * would wait for its silver for ever. */
+export const IN_A_BOX: Good[] = ['silver'];
 /** Wine, oil and beer go in places of their own on the barge and the cart, two loads each for a partner. They do not count for the
  * loads that a town of this size may sell: else a town that sells all its pottery could never sell a jar. */
 export const JARS: Good[] = ['wine', 'oil', 'beer'];

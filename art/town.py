@@ -172,6 +172,7 @@ def baths(m, f, v):
 # ---- halls that are open in front and behind, so that the stock shows from all four sides ----
 def stock(m, what, f, high=True, w=.78):
     """One bay, f = 1 to 3. The last row comes forward on a shelf under the eaves."""
+    if what == 'silver': import clerks; clerks.silver_stock(m, f, high, w); return
     gap = {'pottery': .118, 'grain': .155, 'bread': .165, 'beans': .165, 'fish': .165, 'vegetables': .165, 'pork': .13, 'wool': .165, 'cloth': .15, 'clay': .13, 'wood': .1, 'wine': .125, 'oil': .165, 'barley': .155, 'beer': .16}[what]; n = int(w / gap); X = [(k - (n - 1) / 2) * gap for k in range(n)]
     if what == 'wood' and high: m.logs(-w / 2, .07, w / 2, *((4, 1), (4, 3), (4, 4))[f - 1], .05); return
     if what == 'wood': # in the yard it lies well inside its place, on two beams and in a dark shade, so that no cart beside it carries it away
@@ -480,6 +481,6 @@ MODELS = {
     'watch': (watch, 2, [1], 1), 'watch_top': (watch_top, 2, [1], 1),
     'baths': (baths, 3, [1], 1),
     'store': (store, 3, [1], 1),
-    **{f'store_{g}': (store_goods(g), 3, [1, 2, 3], 6) for g in ('pottery', 'wood', 'clay', 'wool', 'cloth', 'wine', 'oil', 'beer')},
+    **{f'store_{g}': (store_goods(g), 3, [1, 2, 3], 6) for g in ('pottery', 'wood', 'clay', 'wool', 'cloth', 'wine', 'oil', 'beer', 'silver')},
     'kiln': (kiln, 2, [1, 2], 1), 'kiln_fire': (kiln_fire, 2, [1], 1), 'kiln_cover': (kiln_cover, 2, [1], 1), 'kiln_work': (kiln_work, 2, [1, 2, 3, 4, 5, 6], 1),
 }

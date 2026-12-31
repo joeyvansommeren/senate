@@ -32,7 +32,7 @@ import { Town } from '../src/sim/town';
 import type { Bld, Kind, MapDef } from '../src/sim/types';
 import { compareFuture } from './law';
 import { buildPress, type PressKind, sellJars } from './players/vines';
-import { playWith } from './switches';
+import { OLD_MONEY, playWith, setRules } from './switches';
 
 playWith({ water: true, fields: true, vines: true });
 const GOOD_OF = { winePress: 'wine', olivePress: 'oil' } as const;
@@ -277,6 +277,8 @@ test('8. a shop with only wine, or with only oil, sends its hawker', () => {
 }, 30000);
 
 test('9. the look ahead knows the jars that will be opened and pressed, and the coins for them', () => {
+  // A cart that comes a month later may name another price. This one counts the jars.
+  const back = setRules(OLD_MONEY);
   for (const map of FREE_MAPS)
     for (const kind of KINDS) {
       const { t, b } = pressTown(kind, map, 6);
@@ -306,6 +308,7 @@ test('9. the look ahead knows the jars that will be opened and pressed, and the 
       expect(plain.coins, says).toBeLessThanOrEqual(earned + 0.01);
       expect(earned - plain.coins, says).toBeLessThanOrEqual(smallest);
     }
+  back();
 }, 30000);
 
 test('a ditch through the vines counts them as lost, and digs', () => {

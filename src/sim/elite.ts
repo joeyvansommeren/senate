@@ -30,6 +30,7 @@ import { quarryBank } from './quarry';
 import { rankOf } from './rank';
 import { remembersShow } from './shows';
 import { addNotice } from './story/wall';
+import { savesOnRooms, tooHeavy } from './taxes';
 import { theatreOf } from './theatre';
 import type { Town } from './town';
 import type { Bld, EliteHouse, Kind } from './types';
@@ -187,6 +188,8 @@ export function hasHouseNeed(t: Town, b: Bld, need: EliteNeed, level: number): b
       return sawShow(t, b);
     case 'temple':
       return t.state.blds.some(hasTempleRoof);
+    case 'tax':
+      return !tooHeavy(t, 'great');
     case 'food':
       return isEmpty ? foodMonths(t) >= ELITE.foodFirst : isFed(t, b);
     case 'kinds':
@@ -195,10 +198,13 @@ export function hasHouseNeed(t: Town, b: Bld, need: EliteNeed, level: number): b
       return hasDishes(t, b, need, level);
   }
 }
-export const missingAt = (t: Town, b: Bld, level: number) =>
-  asksOf(level).filter((need) => !hasHouseNeed(t, b, need, level));
+/** After more than a year of heavy tax they miss nothing else, and still they go. */
+export const missingAt = (t: Town, b: Bld, level: number): EliteNeed[] => [
+  ...(tooHeavy(t, 'great') ? (['tax'] as const) : []),
+  ...asksOf(level).filter((need) => !hasHouseNeed(t, b, need, level)),
+];
 const isReady = (t: Town, b: Bld, level: number) =>
-  asksOf(level).every((need) => hasHouseNeed(t, b, need, level));
+  !tooHeavy(t, 'great') && asksOf(level).every((need) => hasHouseNeed(t, b, need, level));
 
 /** What the house asks for now: to stay as it is, or else to rise. */
 export function houseGoal(t: Town, b: Bld): { level: number; missing: EliteNeed[]; falls: boolean } {
@@ -232,7 +238,8 @@ function judge(t: Town, b: Bld) {
     return;
   }
   house.bad = 0;
-  house.good = house.level < BEST_HOUSE && isReady(t, b, house.level + 1) ? house.good + 1 : 0;
+  const mayRise = house.level < BEST_HOUSE && !savesOnRooms(t, b);
+  house.good = mayRise && isReady(t, b, house.level + 1) ? house.good + 1 : 0;
   if (house.good >= ELITE.up) rise(t, b, house);
 }
 

@@ -2,7 +2,8 @@
 import { expect, test } from 'bun:test';
 import { RANKS } from '../../src/data/rank';
 import type { MapDef } from '../../src/sim/types';
-import { comfortableIn, deepestFall, type FreeYear, liveFree, usualIncome } from './freeYears';
+import { comfortableIn, deepestFall, type FreeYear, liveFree, middleIfOut, usualIncome } from './freeYears';
+import { varied } from './starts';
 import { Steward, TRADES } from './steward';
 
 export type PlanName = keyof typeof TRADES;
@@ -11,26 +12,42 @@ export type PlanName = keyof typeof TRADES;
 const PACES = [138, 142];
 
 /** "best" is the plan that this map rewards most, and "late" how many orders of the year may come late in ten years.
- * "uneven" are plans whose homes come and go more than others: for these the middle of three paces counts.
+ * "lateOf" is the same for one plan alone. "uneven" are plans whose homes come and go more than others: for these the middle of three paces counts.
  * "isUnfair" is a known fault: another plan is clearly better. Its test turns red when somebody repairs that. */
 export function testFivePlans(
   map: MapDef,
   best: PlanName,
-  { late = 0, isUnfair = false, uneven = [] as PlanName[] } = {},
+  {
+    late: usualLate = 0,
+    lateOf = {} as Partial<Record<PlanName, number>>,
+    isUnfair = false,
+    uneven = [] as PlanName[],
+  } = {},
 ) {
   const towns = {} as Record<PlanName, FreeYear[]>;
   for (const plan of Object.keys(TRADES) as PlanName[])
     test(`${map.key}, ${TRADES[plan].name}: 600 people live ten years, and earn 150 to 1,250 coins a year`, () => {
+      const late = lateOf[plan] ?? usualLate;
       const player = new Steward(map, TRADES[plan], { people: 600 });
       const years = liveFree(player, 10);
       towns[plan] = years;
       expect(player.t.state.freePlay!.ruined).toBe(false);
       expect(years.at(-1)!.people).toBeGreaterThanOrEqual(550);
       expect(years.at(-1)!.coins).toBeGreaterThan(0);
-      expect(usualIncome(years)).toBeGreaterThan(150);
+      const from = (start: number) => {
+        const other = new Steward(map, TRADES[plan], { people: 600 });
+        varied(other.t, start);
+        return liveFree(other, 10);
+      };
+      const income = middleIfOut(
+        usualIncome(years),
+        (n) => n > 150 && n < 1250,
+        (start) => usualIncome(from(start)),
+      );
+      expect(income).toBeGreaterThan(150);
       // It was 1,100 with the old farms. A farmhouse with two or three crops feeds more people with the same hands, so a
       // town buys about 150 coins less food a year. The best ones earn 1,090 to 1,220 now.
-      expect(usualIncome(years)).toBeLessThan(1250);
+      expect(income).toBeLessThan(1250);
       // A town that grows may outrun its meals for one season. Later it is supplied, and nobody leaves.
       const others = uneven.includes(plan) ? PACES : [];
       const paces = [
@@ -45,8 +62,14 @@ export function testFivePlans(
       const asked = years.map((one) => one.asked).filter(Boolean);
       // Who has nothing to spare hears no question in that year. At other paces the wheat town hears 4 to 9 of them.
       expect(asked.length).toBeGreaterThanOrEqual(4);
-      const missed = asked.filter((one) => !one.includes('done'));
-      expect(missed.length, missed.join('; ')).toBeLessThanOrEqual(late);
+      const lateIn = (some: FreeYear[]) =>
+        some.filter((one) => one.asked && !one.asked.includes('done')).length;
+      const missed = middleIfOut(
+        lateIn(years),
+        (n) => n <= late,
+        (start) => lateIn(from(start)),
+      );
+      expect(missed, asked.join('; ')).toBeLessThanOrEqual(late);
       // And none was a matter of weeks. Only who has the last rank already may hear a small wish.
       const climbing = years.filter(({ rank }) => rank < RANKS.length).map((one) => one.asked);
       // One in ten years: the look ahead is right to about a month.

@@ -51,6 +51,7 @@ export const BUILDING_NAMES: Record<Kind, string> = {
   theatre: 'Theatre',
   goldWasher: 'Gold washers',
   mint: 'Mint',
+  clerks: 'Clerks’ house',
   largeBaths: 'Large baths',
 };
 export const QUALITY_NAMES = ['Bare', 'Plain', 'Decent', 'Comfortable', 'Handsome'];
@@ -86,6 +87,7 @@ export const GOOD_NAMES: Record<Good, string> = {
   wine: 'Wine',
   oil: 'Oil',
   beer: 'Beer',
+  silver: 'Silver',
 };
 export const PARTNER_NAMES: Record<Partner, string> = {
   pisae: 'Pisae',

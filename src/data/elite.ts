@@ -18,6 +18,7 @@ export type EliteNeed =
   | 'splendid'
   | 'show'
   | 'temple'
+  | 'tax'
   | EliteTable;
 /** The servant brings these. */
 export type EliteTable = 'food' | 'kinds' | EliteWare;
@@ -162,6 +163,7 @@ export const ELITE_SIGNS: Record<EliteNeed, string> = {
   pipe: 'aqueduct',
   show: 'theatre',
   temple: 'temple',
+  tax: 'coin',
   food: 'food',
   kinds: 'variety',
   pottery: 'pottery',

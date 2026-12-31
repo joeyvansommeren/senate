@@ -31,7 +31,10 @@ import { isWhole } from '../src/sim/whole';
 import { firstFourYears } from './players/guideReadings';
 import { BANK, coast, feed, ready, MAIN as SHORE } from './small-coast';
 import { Books, run, runTo, SMALL, village } from './small-valley';
-import { during } from './switches';
+import { during, OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 const copyOf = (t: Town) => new Town(t.map, JSON.parse(JSON.stringify(t.state)) as State);
 const order = (t: Town) => orderOfYear(t)!;
@@ -44,7 +47,8 @@ function asked() {
   run(t, ORDERS.asksAt);
   return t;
 }
-const ASKED = asked();
+// This town is there before the first test begins.
+const ASKED = during(OLD_MONEY, asked);
 /** The same with this order, taken. */
 function taken(change: Partial<TownOrder> = {}) {
   const t = copyOf(ASKED);

@@ -78,7 +78,7 @@ ROOFS = {
     'goods': 'Umber', 'weaver': 'Umber', 'store': 'Smoked', 'store_hall': 'Smoked', 'mint': 'Smoked',
     'kiln': 'Sooty', 'quarryyard': 'Bark', 'hewyard': 'Bark', 'yard': 'Bark',
 
-    'watch': 'Oxblood', 'watch_top': 'Oxblood', 'watchfine': 'Oxblood',
+    'clerks': 'Oxblood', 'watch': 'Oxblood', 'watch_top': 'Oxblood', 'watchfine': 'Oxblood',
     'watchfine_top': 'Bronze', 'shrinefine': 'Bronze',
     'temple': 'Sacral', 'templew': 'Sacral', 'shrine': 'Sacral', 'crossroads': 'Sacral',
     'baths': 'Apricot', 'bathdry': 'Apricot', 'bathfire': 'Apricot', 'bathers': 'Apricot', 'largeBaths': 'Apricot',

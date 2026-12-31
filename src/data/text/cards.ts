@@ -1342,7 +1342,7 @@ export const BUILDING_CARDS: Partial<Record<Kind, CardText>> = {
   },
   mint: {
     about:
-      'Six people strike the small bronze of the town here, once. It takes two months. The coin earns nothing, and it ends the shortage of small change.',
+      'Six people strike the small bronze of the town here, once. It ends the shortage of small change. In a new town they can strike silver after it.',
     truth:
       'A small bronze coin of Paestum, probably from the time of Augustus, names the two men in charge of the town.',
     who: 'The die cutter',
@@ -1414,6 +1414,87 @@ export const BUILDING_CARDS: Partial<Record<Kind, CardText>> = {
         'A man offered silver to be on it. Petronius sent him home.',
         'They want the other side finer as well.',
         'Somebody wants one with a hole, for his daughter.',
+      ],
+    },
+  },
+  clerks: {
+    about:
+      'Four people keep the tax books of 1,200 neighbours here. Usual taxes come in without them. A heavy tax needs a name, a street and a number for every door.',
+    truth: 'Dio writes that in 43 BCE senators had to pay for every roof tile of their houses in Rome.',
+    who: 'The clerk',
+    says: {
+      any: [
+        'I count tiles. The dog counts me.',
+        'She paid in beans. I wrote it down as beans.',
+        'He moved a wall, and now I have two answers.',
+        'My cousin is on page nine. He knows it.',
+        'They hear my sandals and put the good pot away.',
+        'The wax is full. I read it once more, then I smooth it.',
+      ],
+      site: [
+        'I sit on the box of tablets until there is a shelf.',
+        'Leave the door wide. People come here in pairs.',
+        'We asked for a window. They asked what for.',
+      ],
+      works: [
+        'Third floor, two rooms, one grandmother. She counts as one.',
+        'He says six tiles fell. I shall look after lunch.',
+        'I write small. The town grows and the shelf does not.',
+      ],
+      waits: [
+        'The list is done. I sharpen the stylus.',
+        'Nobody owes me an answer today. It is very quiet.',
+        'I count our own tiles. There are 212.',
+      ],
+      nobody: [
+        'Last month is still open on the table.',
+        'The stylus lies there. Nobody has a hand for it.',
+        'A boy came with his coin, and took it home again.',
+      ],
+      burns: [
+        'Leave the wax. It melts faster than you run.',
+        'The boy is out. Throw me the last roll.',
+        'Stand back from the shelves. Paper burns loud.',
+      ],
+      paused: [
+        'The tablets are tied up with string.',
+        'We go to the tavern as neighbours now.',
+        'Nobody counts today. The tiles do not mind.',
+      ],
+      cutOff: [
+        'I know each door on the street. There is no street.',
+        'My sandals are full of mud, and my list is empty.',
+        'They wave at me across the field.',
+      ],
+      spring: [
+        'New rooms smell of plaster. I find them with my nose.',
+        'Storks count as nobody.',
+        'I begin a fresh tablet, and spoil it at the first door.',
+      ],
+      summer: [
+        'The wax goes soft at noon. So do the numbers.',
+        'I climb the roofs before the sun does.',
+        'They sit on the steps and call the sum to me.',
+      ],
+      autumn: [
+        'Wind took nine tiles in one night. I found seven.',
+        'I count by lamp now, and squint.',
+        'Everybody has bread, and nobody has a coin with him.',
+      ],
+      winter: [
+        'My ink freezes. My wax cracks. I use my fingers.',
+        'They let me in to the fire. I write slowly there.',
+        'There is snow on the roof. I wrote down one roof.',
+      ],
+      hungry: [
+        'I stood at the door and did not knock.',
+        'She showed me the pot. I wrote nothing.',
+        'My own children ask what a tax tastes like.',
+      ],
+      rich: [
+        'He paid before I sat down. I had to stand up again.',
+        'They have a room for guests now, and I count it.',
+        'Two full chests. I asked for a longer table.',
       ],
     },
   },

@@ -25,7 +25,10 @@ import { lackingGoods, stepWorks } from '../src/sim/works';
 import { aqueductTown } from './aqueduct-town';
 import { openBank, quietStreet } from './players/stone';
 import { MAIN, put, run, runFed, SMALL, settlers } from './small-valley';
-import { playWith } from './switches';
+import { OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 playWith({ stone: true, pit: false, bigTown: true, beauty: true });
 

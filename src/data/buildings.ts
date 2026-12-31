@@ -80,6 +80,8 @@ export const BUILDINGS: Record<Kind, BuildingDef> = {
   theatre: { size: THEATRE.side, cost: 0, jobs: 0 },
   /** Its crew works only while a coin is struck. */
   mint: { size: 3, cost: 240, jobs: 6 },
+  /** They keep the books that a heavy tax needs: see data/taxes.ts. */
+  clerks: { size: 2, cost: 120, jobs: 4 },
   /** It has no crew. Free people come in winter: see gold.ts. */
   goldWasher: { size: 2, cost: 80, jobs: 0, smoke: 3 },
   largeBaths: { size: 5, cost: 1200, jobs: 20, reach: 30, maxFloors: 300, water: 24 },
@@ -105,7 +107,7 @@ export const STAFF_GROUPS: Record<StaffGroup, Kind[]> = {
     'brewhouse',
     'quarry',
   ],
-  services: ['shrine', 'goods', 'yard', 'watch', 'baths', 'largeBaths'],
+  services: ['shrine', 'goods', 'yard', 'watch', 'baths', 'largeBaths', 'clerks'],
 };
 /** The episodes: who gets workers first when there are not enough. */
 export const STAFF_ORDER: Kind[] = [

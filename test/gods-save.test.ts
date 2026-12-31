@@ -3,7 +3,9 @@ import { expect, test } from 'bun:test';
 import { BEDS } from '../src/data/bigTown';
 import { GOD_IDS, GODS, type God, OFFERING } from '../src/data/gods';
 import { LOAD } from '../src/data/goods';
+import { LENDS } from '../src/data/lenders';
 import { VALLEY } from '../src/data/maps';
+import { PRICES } from '../src/data/prices';
 import { MONTH } from '../src/data/year';
 import { loadTown, saveTown } from '../src/sim/save';
 import { Town } from '../src/sim/town';
@@ -14,7 +16,7 @@ import { compareFuture, TownLaw } from './law';
 import { LAWS } from './laws';
 import { playFree } from './players/free';
 import { put, runFed } from './small-valley';
-import { during, playWith } from './switches';
+import { during, OLD_MONEY, playWith } from './switches';
 
 playWith({ gods: true });
 
@@ -95,14 +97,18 @@ test('all powers together keep every law, and a saved town goes on as the other 
 }, 60000);
 
 test('a load more than the year allows is whole only after an offering to Mercury', () => {
-  const { t } = savedGodTown();
-  const most = mostLoads(t, 'pisae', 'pottery', 'sell') + BEDS.loads;
-  const opens = (god?: God) =>
-    !!changed(t, ({ freePlay }) => {
-      freePlay!.trade.done.pisae.sold.pottery = (most + OFFERING.sales.each) * LOAD;
-      if (god) freePlay!.gods = { rest: {}, last: { god, month: 0 } };
-    }).town;
-  expect([opens(), opens('minerva'), opens('mercury')]).toEqual([false, false, true]);
+  const check = (t: Town, times: number) => {
+    const most = mostLoads(t, 'pisae', 'pottery', 'sell') + BEDS.loads;
+    const opens = (god?: God) =>
+      !!changed(t, ({ freePlay }) => {
+        freePlay!.trade.done.pisae.sold.pottery = Math.floor((most + OFFERING.sales.each) * times * LOAD);
+        if (god) freePlay!.gods = { rest: {}, last: { god, month: 0 } };
+      }).town;
+    expect([opens(), opens('minerva'), opens('mercury')]).toEqual([false, false, true]);
+  };
+  during(OLD_MONEY, () => check(savedGodTown().t, 1));
+  // Where prices move he takes more, at a low price, and Mercury adds his load to that.
+  check(savedGodTown().t, PRICES.takes * LENDS.needs);
 });
 
 test('a strange favour or rest is dropped, and the town stays', () => {

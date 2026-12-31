@@ -7,7 +7,7 @@ import { COUNCIL } from '../data/council';
 import type { CrossingKind } from '../data/crossings';
 import { LOAD } from '../data/goods';
 import { BEST_QUALITY } from '../data/homes';
-import { STREET_COST, WAGE } from '../data/rules';
+import { STREET_COST } from '../data/rules';
 import { BIG_QUESTIONS } from '../data/text/bigTown';
 import { COUNCIL_WORDS as words } from '../data/text/council';
 import { PLACE_PROBLEMS } from '../data/text/rules';
@@ -45,6 +45,7 @@ import { takesMeadow } from './land';
 import { withinReach } from './places';
 import { homesOn, planRounds } from './rounds';
 import { theatreWish } from './shows';
+import { wageNow } from './silver';
 import { spotFor } from './spots';
 import { countJobs, countWorkers } from './staff';
 import { theatreAt } from './theatre';
@@ -111,7 +112,7 @@ function bestOf(t: Town, asks: Wanted[], offer: WorkDef['offer']) {
 
 /** Wages until this stage is ready, and what a merchant would pay for its goods. */
 const burdenOf = (t: Town, { hands, months, goods }: StageDef) =>
-  hands * months * WAGE +
+  hands * months * wageNow(t) +
   (Object.entries(goods) as [Good, number][]).reduce(
     (sum, [good, units]) => sum + (units / LOAD) * priceOf(t, good, 'sell'),
     0,

@@ -25,6 +25,7 @@ import {
 import { BREW_WORDS } from '../data/text/beer';
 import { COIN_WORDS } from '../data/text/coin';
 import { FOOD_ROAD } from '../data/text/foodRoad';
+import { SILVER_WORDS } from '../data/text/money';
 import { PATRON_WORDS } from '../data/text/patron';
 import { PAVING_TOOL, QUARRY_PANEL, STONE } from '../data/text/stone';
 import { MONTH } from '../data/year';
@@ -47,10 +48,12 @@ import { isQuarrySeason, moreStone, quarryBank, quarryRoad } from '../sim/quarry
 import { hasRock, knowsStone } from '../sim/quarryPlan';
 import { buildQuietStreet, type Remedy, remedyFor, sendersPast } from '../sim/quiet';
 import { isHerd } from '../sim/seasons';
+import { mintLacks } from '../sim/silver';
 import { isUnneeded, isUnpaid, jobsOf, trouble, winterHelpers } from '../sim/staff';
 import { has, hasOrders, refuserOf } from '../sim/stores';
 import type { Bld, Good } from '../sim/types';
 import { ask } from './ask';
+import { clerksHtml } from './clerks';
 import { isMintCold, mintHtml, partNow } from './coinPictures';
 import { html, onAction } from './dom';
 import { moveButton } from './elite';
@@ -67,6 +70,7 @@ import { ordersHtml, roomRow } from './orders';
 import { patronLine } from './patron';
 import { goodOf, pressHtml } from './pressPanel';
 import { riverRow } from './river';
+import { silverHtml, strikesSilver } from './silver';
 import { play } from './sound';
 import { forgetVisitRefusal, visitHtml } from './visitPanel';
 
@@ -119,6 +123,8 @@ export function workplaceHtml(b: Bld) {
         ? [roomRow(b)]
         : game.town.rules.goods
             // A farm speaks only about what grows there, or lies there.
+            // A mint shows what it waits for, and only then.
+            .filter((good) => b.kind !== 'mint' || mintLacks(town, b).length > 0 || !!b.stock[good])
             .filter((good) => !isPress(b) || good === goodOf(b))
             .filter((good) => b.kind !== 'farmhouse' || has(b, good) || growsOn(b).has(good))
             .map((good) => stockRow(b, good))),
@@ -129,6 +135,8 @@ export function workplaceHtml(b: Bld) {
     patronLine(b),
     moveButton(b),
     mintHtml(b),
+    clerksHtml(b),
+    silverHtml(b),
     b.kind === 'watch' && town.rules.fire && `<p>${FIRE_PANEL.firstVisit}</p>`,
     fireHtml(b),
     // It waits only for a month, so it stands above the numbers.
@@ -294,7 +302,8 @@ export function stateLine(b: Bld, works: string = WORKPLACE.works) {
     return `<div class="state${short ? ' warn' : ''}"><span>${source}</span><button class="link" data-do="show-place" data-place="${way[stop]}">${svg('pin', 16)}${limit ?? distance}</button></div>`;
   }
   if (trouble(game.town, b)) return `<p class="state warn">${trouble(game.town, b)}.</p>`;
-  if (isMintCold(b)) return `<p class="state">${svg('check', 16)}${COIN_WORDS.panel.done}</p>`;
+  if (isMintCold(b))
+    return `<p class="state">${svg('check', 16)}${strikesSilver(b) ? SILVER_WORDS.idle : COIN_WORDS.panel.done}</p>`;
   const waits = ask.waiting(game.town, b);
   if (waits)
     return `<p class="state">${svg('wait', 16)}${isCold(game.town, b) ? `${LARGE_PANEL.cold}. ` : ''}${waits}.${isUnpaid(game.town, b) ? ` ${WORKPLACE.unpaid}` : ''}</p>`;

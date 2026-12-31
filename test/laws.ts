@@ -19,6 +19,7 @@ import { GROVE_JARS, GROVE_LAND, GROVE_LIFE, GROVE_ROAD } from './groveLaw';
 import { HANDS } from './handsLaw';
 import { COINS_BOOK, COINS_FROM, GOODS_BOOK, LAND, SAVE } from './law';
 import { LEVEL_PROMISE } from './levelLaw';
+import { HEAVY_TAX, PRICE_LIMITS } from './moneyLaw';
 import { CLOSED_ROAD, NEWS_BOOK, RECEIPT } from './newsLaw';
 import { PATRON_BOOK } from './patronLaw';
 import { PIT_BOOKS, PIT_SHAPE } from './pitLaw';
@@ -62,6 +63,8 @@ export const LAWS = [
   WINTER_BARGAIN,
   CLOSED_ROAD,
   VISITS,
+  PRICE_LIMITS,
+  HEAVY_TAX,
   LEVEL_PROMISE,
   FAVOUR_BOOK,
   PATRON_BOOK,

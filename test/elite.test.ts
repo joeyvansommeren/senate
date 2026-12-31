@@ -124,7 +124,8 @@ test('a family walks in when the place and the stores have all of the first leve
 test('each need alone holds a level back, and says why in one short sentence', () => {
   expect(asksOf(4)).toHaveLength(17);
   const breaks: Record<
-    Exclude<EliteNeed, 'gate' | 'pleasant' | 'fine'>,
+    // The tax has a test of its own in tax-of-the-rich.test.ts.
+    Exclude<EliteNeed, 'gate' | 'pleasant' | 'fine' | 'tax'>,
     (all: ReturnType<typeof lavish>) => void
   > = {
     water: ({ well }) => {

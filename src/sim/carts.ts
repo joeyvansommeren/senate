@@ -35,6 +35,7 @@ import { knowLoad, setOutFor } from './porters';
 import { forgetPromises } from './promises';
 import { lastBlockSent } from './quarry';
 import { stepQuay } from './quay';
+import { mintLacks } from './silver';
 import { shareWorkers, trouble } from './staff';
 import { followOrders } from './storeCarts';
 import { availableAt, has, hasOrders, isOpenStore, roomFor, roomToReturn, spaceIn } from './stores';
@@ -73,6 +74,11 @@ export function stepCarts(t: Town, b: Bld) {
     if (!b.paused && has(b, good)) bring(t, b, good, isPicking(t, b) ? SMALLEST_TRIP : 1);
     return;
   }
+  if (b.kind === 'mint') {
+    // The hands come only when the silver and the wood are there.
+    if (!b.paused) for (const [good, units] of mintLacks(t, b)) fetch(t, b, good, units);
+    return;
+  }
   if (!b.staffed) return;
   if (burnsWood(t, b) && !dryPlaces(t).has(b.id)) fetch(t, b, 'wood', spaceIn(t, b, 'wood'));
   if (hasOrders(t, b)) followOrders(t, b);
@@ -101,6 +107,7 @@ export function wants(t: Town, b: Bld, good: Good) {
   const pours = t.state.freePlay?.visits && sellsFood(b) && (good === 'wine' || good === 'beer');
   if (b.work && !sellsGoods(b) && !pours)
     return lackingGoods(b).find(([lacking]) => lacking === good)?.[1] ?? 0;
+  if (b.kind === 'mint') return mintLacks(t, b).find(([lacking]) => lacking === good)?.[1] ?? 0;
   if (isKiln(b)) return Math.max(0, kilnWants(t, b, good));
   if (good === 'wine' && sellsFood(b)) return Math.max(0, jarsFor(t, b, good, wineWanted(t, b)));
   if (good === 'beer' && sellsFood(b)) return Math.max(0, jarsFor(t, b, good, beerWanted(t, b)));

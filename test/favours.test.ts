@@ -25,7 +25,7 @@ import { loadTown, saveTown } from '../src/sim/save';
 import { Town } from '../src/sim/town';
 import type { Favour, FavourId } from '../src/sim/types';
 import { Steward, TRADES } from './players/steward';
-import { during } from './switches';
+import { during, OLD_MONEY } from './switches';
 
 /** A town of four years, which nobody asked for anything yet. */
 const player = new Steward(VALLEY, TRADES.mixed, { people: 500 }, 'roman');
@@ -297,7 +297,8 @@ test('a memorial to an unknown favour is dropped while a known memorial survives
 
 test('in ten years several people ask, never beside another question', () => {
   for (const map of FREE_MAPS) {
-    const one = new Steward(map, TRADES.fish, { people: 600 }, 'roman');
+    // How often somebody asks is a draw, about two times in ten years, with prices that move or without. This is the old draw.
+    const one = during(OLD_MONEY, () => new Steward(map, TRADES.fish, { people: 600 }, 'roman'));
     const { t } = one;
     const asked: string[] = [];
     while (t.month() < 120) {

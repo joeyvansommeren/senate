@@ -7,6 +7,7 @@ import { MODES } from '../data/modes';
 import { WAGE } from '../data/rules';
 import { scenarioHas } from '../data/scenarios';
 import { KNOT } from '../data/scenarios/knot';
+import { SILVER } from '../data/silver';
 import { BUILDABLE, TERRAIN } from '../data/terrain';
 import { GOLD_WORDS } from '../data/text/gold';
 import { MONTH, SCHEDULE } from '../data/year';
@@ -17,6 +18,7 @@ import { hasNeighbours } from './ferryRoads';
 import type { Wait } from './goods';
 import { neighbours, tilesIn } from './ground';
 import { fisheryAt } from './landing';
+import { strikesGold } from './silver';
 import { countWorkers, filledJobs, shareWorkers } from './staff';
 import type { Town } from './town';
 import type { Bld, MapDef, State } from './types';
@@ -131,8 +133,9 @@ export function closeGold(t: Town) {
   const gold = goldOf(t);
   if (!gold) return;
   if (gold.dust) {
-    t.state.money += gold.dust;
-    note(t, 'gold', gold.dust);
+    const coins = gold.dust * (strikesGold(t) ? SILVER.goldPieces : 1);
+    t.state.money += coins;
+    note(t, 'gold', coins);
     delete gold.dust;
   }
   if (today(t).month !== 3) return;

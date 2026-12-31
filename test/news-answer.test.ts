@@ -7,6 +7,10 @@ import { today } from '../src/sim/calendar';
 import { answerNews, eventOf, mayAnswer, offerOf, stepNews } from '../src/sim/events';
 import { loadTown, saveTown } from '../src/sim/save';
 import { Town } from '../src/sim/town';
+import { OLD_MONEY, playWith } from './switches';
+
+// The snake alone: news that moves a price is in price-orders.test.ts.
+playWith(OLD_MONEY);
 
 const NO_ORDER = { ended: () => undefined, ask: () => undefined };
 const plain: EventDef = { ...EVENTS.thanks };

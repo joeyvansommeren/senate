@@ -27,8 +27,11 @@ import { Town } from '../src/sim/town';
 import { loadsWith, mostExports, saleLimit, tradeRows } from '../src/sim/trade';
 import type { Bld, Kind, MapDef } from '../src/sim/types';
 import { stagesOf, stepWorks, waterSupply } from '../src/sim/works';
-import { playWith } from './switches';
+import { OLD_MONEY, playWith } from './switches';
 import { elbow } from './towns';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 playWith({ bigTown: true });
 

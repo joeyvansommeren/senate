@@ -39,10 +39,12 @@ export const GOOD_DEFS: Record<Good, GoodDef> = {
   oil: { keepers: ['store'], sells: 55, share: 3 },
   // Only where the brewer may stay. At this price barley for him is worth as much as the wheat that it replaces, no more.
   beer: { keepers: ['store'], sells: 80, share: 3 },
+  // Only for the mint of a town whose own bronze is out. Nobody buys it from us.
+  silver: { keepers: ['store'], costs: 250, share: 2 },
 };
 export const ALL_GOODS = Object.keys(GOOD_DEFS) as Good[];
 /** Goods that came later. Each opens its books on first use. */
-const LATER: Good[] = ['stone', 'vegetables', 'barley', 'wine', 'oil', 'beer'];
+const LATER: Good[] = ['stone', 'vegetables', 'barley', 'wine', 'oil', 'beer', 'silver'];
 /** The ten original goods keep their order in all old towns and saves. */
 export const GOODS: Good[] = ALL_GOODS.filter((good) => !LATER.includes(good));
 /** A block fills an ox cart. */
@@ -122,13 +124,14 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
   sheep: { wool: 60 },
   landing: { fish: 60 },
   weaver: { wool: 40, cloth: 40 },
+  mint: { silver: 2 * LOAD, wood: LOAD },
   brewhouse: { barley: 80, wood: 8, beer: 60 },
   // What waits for the barge, and what the barge brought: one barge full of each.
   winePress: { wine: 80 },
   olivePress: { oil: 80 },
   // What her hunters bring waits in her yard for a cart.
   diana: { pork: 20 },
-  quay: { ...OLD_QUAY, beans: 80, pork: 80, wood: 80 },
+  quay: { ...OLD_QUAY, beans: 80, pork: 80, wood: 80, silver: 80 },
 };
 
 /** Units a month with all workers. */

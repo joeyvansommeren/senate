@@ -16,6 +16,7 @@ import { add, countUsed, foodMonths } from './goods';
 import { doorsOf } from './ground';
 import { placesFor, withinReach } from './places';
 import { has, isOpenStore, unitsInStores } from './stores';
+import { savesOnRooms } from './taxes';
 import type { Town } from './town';
 import type { Bld, FoodFamily, Good } from './types';
 
@@ -46,9 +47,10 @@ export function hasDishes(t: Town, b: Bld, good: EliteWare, level: number) {
 }
 
 // ---------- the servant ----------
-/** Nothing but the goods holds the next level back, so they do not lie in a house that waits for its baths. */
+/** Nothing but the goods holds the next level back, so they do not lie in a house that waits for its baths, or saves on rooms. */
 const mayStore = (t: Town, b: Bld, level: number) =>
   level < BEST_HOUSE &&
+  !savesOnRooms(t, b) &&
   asksOf(level + 1).every(
     (need) => need === 'kinds' || WARES.includes(need as EliteWare) || hasHouseNeed(t, b, need, level + 1),
   );

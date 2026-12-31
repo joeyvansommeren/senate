@@ -8,6 +8,10 @@ import { mostKept, spaceIn } from '../src/sim/stores';
 import { newTrade, priceOf } from '../src/sim/trade';
 import type { Good } from '../src/sim/types';
 import { BANK, coast, live, MAIN, ready } from './small-coast';
+import { OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 test('each cargo a barge can trade has room on the quay', () => {
   const missing = new Set<Good>();

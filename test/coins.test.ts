@@ -62,7 +62,7 @@ test('a save keeps the record; a save without one opens and begins one', () => {
   expect(coinsOf(town!)).toEqual([]);
   for (const coins of [
     7,
-    { silver: new Array(12).fill(0) },
+    { lead: new Array(12).fill(0) },
     { taxes: [1] },
     { taxes: new Array(12).fill('1') },
   ])

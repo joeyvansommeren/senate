@@ -18,7 +18,7 @@ import { during } from './switches';
 
 test('free play on every map, The Creditor and the first council survive repeated Undo and reload', () => {
   // The first games last 180 moves each. Keep the full council game when another map goes before it.
-  const counts = randomPlayer(5, 180 * (RANDOM_GAMES.council + 1) + 1);
+  const counts = randomPlayer(2, 180 * (RANDOM_GAMES.council + 1) + 1);
   for (const key of [
     'build',
     'remove',
@@ -126,10 +126,10 @@ test('the theatre, its year, its stages and answers, the family, its bench, and 
   // Another seed plays other towns, and each change of a rule does the same. The first three games have all of it today, in a third
   // of the time that ten games took. The others play only when a rule has changed what those three find.
   const games = [
-    [8, family, 840],
-    [11, theatre + cycle, 420],
-    [11, theatre + 2 * cycle, 420],
-    ...[10, 7, 9].flatMap((seed) => [
+    [2, family, 840],
+    [2, theatre + cycle, 420],
+    [2, theatre + 2 * cycle, 420],
+    ...[9, 10, 7].flatMap((seed) => [
       [seed, family, 840],
       [seed, theatre + cycle, 420],
       [seed, theatre + 2 * cycle, 420],

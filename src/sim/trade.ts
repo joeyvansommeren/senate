@@ -24,14 +24,16 @@ import { writeYear } from './annals';
 import { today } from './calendar';
 import { wants } from './carts';
 import { currentDeal } from './contracts';
-import { buysElsewhere, isNextVisitShut, opensIn, priceChange } from './events';
-import { priceGift } from './gods';
+import { buysElsewhere, isNextVisitShut, opensIn } from './events';
 import { foodUnits, noRoom } from './goods';
 import { clothAMonth } from './hawkers';
 import { countFloors } from './homes';
+import { needsMore } from './lenders';
 import { favourRuns } from './offerings';
 import { openPlaces, placesFor, withinReach } from './places';
+import { marketOf, mostToTake, moveShelf, priceNow, priceWanted, waitsForPrice } from './prices';
 import { comingTo } from './promises';
+import { mintLacks, silverOrder } from './silver';
 import { trouble } from './staff';
 import { availableAt, has, isOpenStore, roomFor } from './stores';
 import type { Town } from './town';
@@ -75,24 +77,17 @@ export const loadsWith = (t: Town, partner: Partner, good: Good, way: Way, year 
     ? mostLoads(t, partner, good, way)
     : buysElsewhere(t, partner, good, year)
       ? 0
-      : saleLimit(t, partner, good) + thanksOf(t, partner, good, year);
+      : mostToTake(
+          t,
+          (saleLimit(t, partner, good) + thanksOf(t, partner, good, year)) * needsMore(t, partner),
+        );
+/** The usual price of a load. What a partner really names is priceNow() in prices.ts. */
 export const priceOf = ({ rules }: Pick<Town, 'rules'>, good: Good, way: Way) =>
   (way === 'sell' ? (rules.pays[good] ?? GOOD_DEFS[good].sells) : GOOD_DEFS[good].costs) ?? 0;
 
-/** The same in this town today. Under the roof of Mercury partners pay more and ask less. The order of the year and the winter
- * contract have their price in writing. */
-export function priceNow(t: Town, good: Good, way: Way): number {
-  const usual = priceOf(t, good, way);
-  const factor = priceGift(t, way);
-  return factor === 1 ? usual : Math.round(usual * factor);
-}
-
-/** What a load costs with this partner in this month since the start: news can change it. */
-export const priceWith = (t: Town, partner: Partner, good: Good, way: Way, month = t.month()) =>
-  priceNow(t, good, way) + (way === 'buy' ? priceChange(t, partner, good, month) : 0);
-
 export const tradeOrder = (t: Town, partner: Partner, good: Good): TradeOrder =>
-  t.state.freePlay?.trade.orders[partner]?.[good] ?? NO_TRADE;
+  (good === 'silver' && silverOrder(t, partner)) ||
+  (t.state.freePlay?.trade.orders[partner]?.[good] ?? NO_TRADE);
 
 /** Is this good both bought and sold? That only moves coins to the partners. */
 const goesInCircles = (orders: Trade['orders'], good: Good) => {
@@ -128,7 +123,7 @@ export function forgetOrders(state: Pick<State, 'blds' | 'freePlay'>, goods: Goo
   }
 }
 /** Gives the reason if this order is not possible, else an empty text. */
-export function setTrade(t: Town, partner: Partner, good: Good, { kind, loads }: TradeOrder): string {
+export function setTrade(t: Town, partner: Partner, good: Good, { kind, loads, when }: TradeOrder): string {
   const { freePlay } = t.state;
   const comes = partnersOf(t.map).includes(partner);
   if (
@@ -144,10 +139,12 @@ export function setTrade(t: Town, partner: Partner, good: Good, { kind, loads }:
   if (kind !== 'none' && partnersOf(t.map).some((other) => tradeOrder(t, other, good).kind === opposite))
     return TRADE_PROBLEMS.both(good);
   const most = Math.min(MOST_IN_ORDER, Math.max(0, Math.round(loads)));
-  freePlay.trade.orders[partner][good] = { kind, loads: most };
+  const waits = when && kind !== 'none' && marketOf(t) ? { when } : {};
+  freePlay.trade.orders[partner][good] = { kind, loads: most, ...waits };
   return '';
 }
-/** The goods with this order, the dearest first: a cart has room for only some of them. */
+/** The goods with this order, the dearest first: a cart has room for only some of them. What the town sells goes by the price
+ * of this partner today. */
 export const goodsToTrade = (t: Town, partner: Partner, way: Way) =>
   t.rules.goods
     .filter(
@@ -156,7 +153,12 @@ export const goodsToTrade = (t: Town, partner: Partner, way: Way) =>
         tradeOrder(t, partner, good).kind === way &&
         !(way === 'sell' && good === 'grain' && currentDeal(t)),
     )
-    .sort((a, b) => priceNow(t, b, way) - priceNow(t, a, way));
+    .sort(
+      (a, b) =>
+        (way === 'sell' && marketOf(t)
+          ? priceNow(t, partner, b, way) - priceNow(t, partner, a, way)
+          : priceOf(t, b, way) - priceOf(t, a, way)) || (marketOf(t) ? Number(a > b) - Number(a < b) : 0),
+    );
 
 // ---------- the limits of a year ----------
 const listOf = (way: Way) => (way === 'sell' ? 'sold' : 'bought');
@@ -186,6 +188,7 @@ export function paidUnits(t: Town): number {
 }
 /** Units count when they are promised to a trader. With a number below zero they are free again. */
 export function countTrade(t: Town, { partner, year }: TradeTrip, way: Way, good: Good, units: number) {
+  moveShelf(t, partner, way, good, units);
   const { trade } = t.state.freePlay!;
   if (year !== trade.year) return;
   const list = trade.done[partner][listOf(way)];
@@ -246,12 +249,14 @@ export const onQuays = (t: Town, good: Good) =>
 /** Does this building use up the good itself? A hall feeds the same homes as a food shop.
  * Their meals are counted below, once for the town. */
 const uses = (t: Town, b: Bld, good: Good) =>
-  b.work
-    ? !b.paused && !(t.state.freePlay?.visits && b.kind === 'marketHall' && GOOD_DEFS[good].family)
-    : b.kind === 'goods'
-      ? (good === FIRED || good === 'cloth' || good === 'oil') && !trouble(t, b)
-      : (b.kind === 'food' && (good === 'wine' || good === 'beer') && !trouble(t, b)) ||
-        (b.staffed && !!FETCHES[b.kind]?.includes(good));
+  b.kind === 'mint'
+    ? !b.paused && mintLacks(t, b).some(([lacking]) => lacking === good)
+    : b.work
+      ? !b.paused && !(t.state.freePlay?.visits && b.kind === 'marketHall' && GOOD_DEFS[good].family)
+      : b.kind === 'goods'
+        ? (good === FIRED || good === 'cloth' || good === 'oil') && !trouble(t, b)
+        : (b.kind === 'food' && (good === 'wine' || good === 'beer') && !trouble(t, b)) ||
+          (b.staffed && !!FETCHES[b.kind]?.includes(good));
 
 /** Food that traders carry or were promised. It is still in the town, but nobody here will eat it. */
 const foodLeaving = (t: Town) => {
@@ -307,7 +312,7 @@ export function underOrder(t: Town, partner: Partner, good: Good): number {
   return Math.max(0, loads * LOAD - there);
 }
 /** Units that the coins of now pay for, after any earlier stops in the forecast. */
-export const canPay = (t: Town, good: Good, price = priceNow(t, good, 'buy'), spent = 0) =>
+export const canPay = (t: Town, good: Good, price = priceOf(t, good, 'buy'), spent = 0) =>
   Math.floor((Math.max(0, t.state.money - spent - t.creditLimit) / price) * LOAD);
 
 // ---------- the page ----------
@@ -323,12 +328,13 @@ export function tradeRows(t: Town): TradeRow[] {
           good,
           way,
           order: tradeOrder(t, partner, good),
-          price: priceWith(t, partner, good, way),
+          price: priceNow(t, partner, good, way),
           done: doneThisYear(t, partner, way, good),
           most: loadsWith(t, partner, good, way) * LOAD,
           stock: withinReach(t, [t.map.gate], good) + onQuays(t, good),
           kept: keptAtHome(t, good),
           why: whyNoTrade(t, partner, good),
+          ...(waitsForPrice(t, partner, good, way) && { waitsFor: priceWanted(t, partner, good, way) }),
           ...(isShut(t, partner, good, way) && { isShut: true as const }),
         })),
     ),
@@ -348,7 +354,7 @@ export function goodsWithBuyers(t: Town, own: Good[]): Good[] {
       for (const good of own)
         if (mostLoads(t, partner, good, 'sell') && !isShut(t, partner, good, 'sell')) goods.add(good);
   // Only buying prices vary with the partner.
-  return [...goods].sort((a, b) => priceNow(t, b, 'sell') - priceNow(t, a, 'sell'));
+  return [...goods].sort((a, b) => priceOf(t, b, 'sell') - priceOf(t, a, 'sell'));
 }
 
 /** Does a row of the ledger have this order, even while the road is shut? */
@@ -376,6 +382,10 @@ function whyNoTrade(t: Town, partner: Partner, good: Good): string {
     return TRADE_WAITS.year;
   const open = openPlaces(t, [t.map.gate], good);
   if (!open.length && placesFor(t, good).some(isOpenStore)) return TRADE_WAITS.street;
+  if (waitsForPrice(t, partner, good, kind)) {
+    const room = Math.floor(open.reduce((sum, b) => sum + roomFor(t, b, good), 0) / LOAD);
+    return TRADE_WAITS.price(priceWanted(t, partner, good, kind), kind === 'sell' ? room : undefined);
+  }
   if (kind === 'sell') {
     if (!JARS.includes(good) && exportsLeft(t) < least) return TRADE_WAITS.exports(mostExports(t));
     const quay = PARTNER_DEFS[partner].hasBarge
@@ -390,5 +400,5 @@ function whyNoTrade(t: Town, partner: Partner, good: Good): string {
   }
   if (underOrder(t, partner, good) < least) return TRADE_WAITS.enough;
   if (!open.some((b) => roomFor(t, b, good) >= least)) return noRoom(t, good);
-  return canPay(t, good, priceWith(t, partner, good, 'buy')) < least ? TRADE_WAITS.coins : '';
+  return canPay(t, good, priceNow(t, partner, good, 'buy')) < least ? TRADE_WAITS.coins : '';
 }

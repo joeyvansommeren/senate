@@ -16,6 +16,8 @@ import { MEASURES } from '../measures';
 import { landRequest } from '../patronHouse';
 import { hasHighBank } from '../pumpSpots';
 import { hasRock } from '../quarryPlan';
+import { mayStrike } from '../silver';
+import { canHaveClerks } from '../taxes';
 import { theatreOf } from '../theatre';
 import type { Town } from '../town';
 import type { Story, ToolName } from '../types';
@@ -35,8 +37,9 @@ export function freePlayTools(t: Town): ToolName[] {
   if (t.rules.gods) extra.push(...GOD_IDS);
   if (hasRock(t)) extra.push('quarry');
   if (offersTheatre(t)) extra.push('theatre');
-  if (wantsMint(t)) extra.push('mint');
+  if (wantsMint(t) || (mayStrike(t) && !t.listOf('mint', ['mint']).length)) extra.push('mint');
   if (hasGold(t)) extra.push('goldWasher');
+  if (canHaveClerks(t)) extra.push('clerks');
   if (landRequest(t)) extra.push('patron');
   if (offersElite(t)) extra.push('elite');
   if (hasFields(t)) {

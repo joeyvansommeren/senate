@@ -13,6 +13,7 @@ import { Town } from '../src/sim/town';
 import { playFree } from './players/free';
 import { varied } from './players/starts';
 import { familyOf, MAIN, put, SMALL, settlers, valley } from './small-valley';
+import { during, OLD_MONEY } from './switches';
 
 function farStreet() {
   const t = valley('freePlay');
@@ -121,7 +122,8 @@ test('the far granary needs its own bakery only while its sellers cannot fetch b
 });
 
 test('the first winter on credit does not send the mayor back for farms before the harvest', () => {
-  const town = varied(new Town(VALLEY, 'freePlay', 'stern'), 3);
+  // The credit of this winter is counted to the coin, so its prices stand still.
+  const town = during(OLD_MONEY, () => varied(new Town(VALLEY, 'freePlay', 'stern'), 3));
   const farms: number[] = [];
   const failures: string[] = [];
   playFree(town, 25, 0, (log) => {

@@ -3,7 +3,9 @@
 import { BEDS } from '../data/bigTown';
 import { OFFERING } from '../data/gods';
 import { ALL_GOODS, LOAD } from '../data/goods';
+import { LENDS } from '../data/lenders';
 import { FREE_PLAY_START, type ModeRules } from '../data/modes';
+import { PRICES } from '../data/prices';
 import { scenarioOf } from '../data/scenarios';
 import { ORDERS } from '../data/townOrder';
 import { MOST_IN_ORDER, partnersOf } from '../data/trade';
@@ -71,8 +73,10 @@ export function isTradeWhole({ freePlay, walkers, tick }: State, map: MapDef, ru
     const beds = way === 'sell' && rules.bigTown && BEDS.goods.includes(good) ? BEDS.loads : 0;
     const usual = mostLoads({ rules }, partner, good, way);
     const favour = way === 'sell' && usual && isMercurys ? OFFERING.sales.each : 0;
-    const most = usual + (isThanked ? ORDERS.thanks : 0) + beds + favour;
-    return units >= active && units <= most * LOAD;
+    const need = usual + (isThanked ? ORDERS.thanks : 0) + beds + favour;
+    // Where prices move he takes more than he uses, at a low price.
+    const takesMore = way === 'sell' && rules.prices && freePlay!.market;
+    return units >= active && units <= (takesMore ? need * PRICES.takes * LENDS.needs : need) * LOAD;
   };
   const beds = rules.bigTown ? BEDS.loads * BEDS.goods.length * partners.length : 0;
   const favour = isMercurys ? OFFERING.sales.all : 0;

@@ -407,7 +407,8 @@ test('a partner buys beans where there are farmhouses, and nowhere else', () => 
   const beans = (t: Town) => tradeRows(t).filter(({ good, way }) => good === 'beans' && way === 'sell');
   for (const map of FREE_MAPS) {
     const t = new Town(map);
-    expect(beans(t).map(({ most }) => most)).toEqual([6 * LOAD]);
+    // He uses six loads a year, and takes half as many again when they are cheap.
+    expect(beans(t).map(({ most }) => most)).toEqual([9 * LOAD]);
     const [{ partner }] = beans(t);
     expect(t.setTrade(partner, 'beans', { kind: 'sell', loads: 2 })).toBe('');
     expect(loadTown(saveTown(t)).town?.state).toEqual(t.state);

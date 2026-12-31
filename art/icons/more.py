@@ -409,11 +409,45 @@ def townHouse(i):
         i.put(i.rect(x - 0.7, y, x + 0.7, y + 4.6), WALL, 1)
 
 
+# ---- the money of the town
+@icon
+def clerks(i):
+    # Two wax tablets on their hinge, a few lines in the wax, and the stylus across them.
+    for x, light in ((1.6, 0.86), (12, 0.6)):
+        i.put(i.rect(x, 4.4, x + 10.4, 21), STRAW, light)
+        i.put(i.rect(x, 20, x + 10.4, 22), WOOD, 0.35)
+        i.put(i.rect(x + 1.8, 6.4, x + 8.6, 18.8), EARTH[0])
+        i.put(i.rect(x + 1.8, 6.4, x + 8.6, 7.4), LINE)
+    for y, end in ((9.4, 9), (12, 7.6), (14.6, 8.6)):
+        i.put(i.rect(4.6, y, end, y + 1), STRAW, 0.7)
+    i.put(i.rect(11.6, 4.4, 12.4, 21), WOOD, 0.2)
+    for y in (8, 16.4):
+        i.put(i.rect(10.6, y, 13.4, y + 1.6), RED, 0.6)
+    i.put(i.line(21.6, 3, 13.6, 17, 3.4), LINE)
+    i.put(i.line(21.6, 2.8, 14.4, 15.4, 1.9), GOLD, 0.95)
+    i.put(i.line(14.4, 15.4, 13.6, 17, 1.2), STEEL, 0.95)
+    i.put(i.line(20.4, 1.6, 22.8, 3, 2), GOLD, 0.6)
+
+
+def ingot(i, x, y):  # one small bar: a bright top, a lit side and a dark end
+    i.put(i.poly((x, y + 3.2), (x + 7.6, y + 7), (x + 7, y + 10.4), (x - 0.8, y + 6.4)), STEEL, 0.62)
+    i.put(i.poly((x + 7.6, y + 7), (x + 11.4, y + 5), (x + 12, y + 8.2), (x + 7, y + 10.4)), STEEL, 0.2)
+    i.put(i.poly((x, y + 3.2), (x + 3.8, y + 1.2), (x + 11.4, y + 5), (x + 7.6, y + 7)), STEEL, 0.98)
+    i.put(i.line(x + 3.4, y + 3.4, x + 7.8, y + 5.6, 0.9), STEEL, 0.7)
+
+
+@icon
+def silver(i):
+    for x, y in ((8.6, 7.4), (1.4, 11), (6.2, 2.6)):
+        ingot(i, x, y)
+
+
 ROWS = [
     ["rockField", "greatBlock", "wedge", "oxCart", "crane", "ladder", "crackedWall"],
     ["vine", "oliveTree", "winePress", "olivePress", "coinBlank", "die", "mint"],
     ["snakeSkin", "lamp", "wolf", "beerBarrel", "kettle", "goldPan"],
     ["letterClosed", "letterOpen", "letterWon", "stake", "gateBoard", "townHouse"],
+    ["clerks", "silver"],
 ]
 
 if __name__ == "__main__":

@@ -16,13 +16,14 @@ import { BARGAIN } from '../data/text/contracts';
 import { JARS, MOST_IN_ORDER } from '../data/trade';
 import { currentDeal } from '../sim/contracts';
 import { isWinterBreak } from '../sim/levelRules';
-import { mostExports, nextExportStep, ownGoods, tradeRows } from '../sim/trade';
+import { mostExports, nextExportStep, ownGoods, priceOf, tradeRows } from '../sim/trade';
 import type { Good, Partner, TradeRow } from '../sim/types';
 import { ask } from './ask';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
 import { svg } from './icons';
 import { placeRow } from './ledger';
+import { priceMark, priceStrip, priceWish } from './priceStrip';
 import { goodPicture } from './workshop';
 
 /** The good whose row is open. */
@@ -44,6 +45,12 @@ const inLoads = (units: number) => loadCount(Math.floor(units));
 const ofLimit = (done: number, most: number) => WORKPLACE.ofLoads(inLoads(done), inLoads(most));
 const rowsOf = (good: Good) => tradeRows(game.town).filter((row) => row.good === good);
 
+/** An arrow beside the order: what the best partner of today names, over or under the usual price. */
+function bestMark(on: TradeRow[]) {
+  const [{ good, way }] = on;
+  const prices = on.map(({ price }) => price);
+  return priceMark(way === 'sell' ? Math.max(...prices) : Math.min(...prices), priceOf(game.town, good, way));
+}
 /** The town may never have had it, and can still get it, has an order for it, or will make it. */
 export const isTraded = (good: Good) =>
   ownGoods(game.town).includes(good) || rowsOf(good).some((row) => row.way === 'buy' || isOn(row));
@@ -82,7 +89,14 @@ function goodRows(good: Good, rows: TradeRow[], lasts: string) {
   const cells = [
     cell(inLoads(stock), !stock),
     cell(lasts, lasts === '–'),
-    cell(first ? TRADE[first.way](first.order.loads) : winter ? BARGAIN.winter : '–', !first && !winter),
+    cell(
+      first
+        ? `${TRADE[first.way](first.order.loads)}${bestMark(on.filter(isOn))}`
+        : winter
+          ? BARGAIN.winter
+          : '–',
+      !first && !winter,
+    ),
     cell(on.length ? ofLimit(sum('done'), sum('most')) : ''),
   ];
   const [most] = town.state.blds
@@ -111,12 +125,13 @@ function detail(good: Good, rows: TradeRow[], place: number | undefined) {
     winter && `<p>${BARGAIN.locked(winter.partner)}</p>`,
     ...rows.map((row, i) =>
       html(
-        `<label><span>${TRADE[row.way === 'sell' ? 'sellTo' : 'buyFrom'](PARTNER_NAMES[row.partner])}</span><span class="dim">${LEDGER.price(row.price)}</span><span class="dim">${ofLimit(row.done, row.most)}</span><input type="checkbox" role="switch" data-change="trade" data-good="${good}" data-partner="${row.partner}"${isOn(row) ? ' checked' : winter && row.way === 'sell' ? ' disabled' : ''}></label>`,
+        `<label><span>${TRADE[row.way === 'sell' ? 'sellTo' : 'buyFrom'](PARTNER_NAMES[row.partner])}</span><span class="dim price">${LEDGER.price(row.price)}${priceMark(row.price, priceOf(game.town, row.good, row.way))}</span><span class="dim">${ofLimit(row.done, row.most)}</span><input type="checkbox" role="switch" data-change="trade" data-good="${good}" data-partner="${row.partner}"${isOn(row) ? ' checked' : winter && row.way === 'sell' ? ' disabled' : ''}></label>`,
         // The same reason for two partners is said once, below the last one.
         isOn(row) &&
           row.why &&
           !rows.slice(i + 1).some((later) => isOn(later) && later.why === row.why) &&
           `<p class="waits">${svg('wait', 16)}${row.why}</p>`,
+        priceStrip(row),
       ),
     ),
     `<p class="dim">${TRADE.counted}</p>`,
@@ -124,6 +139,7 @@ function detail(good: Good, rows: TradeRow[], place: number | undefined) {
       `<p class="dim">${TRADE.more}${BEDS.goods.includes(good) ? ` ${TRADE.beds(BEDS.loads)}` : ''}</p>`,
     first &&
       `<div class="limit"><span>${name}</span><div class="stepper">${step(first.order.loads - 1, 'less')}<output>${first.order.loads}</output>${step(first.order.loads + 1, 'more')}</div></div>`,
+    first && priceWish(good, first.way, first.order),
     first?.way === 'sell' && kept > 0 && `<p class="dim">${TRADE.kept(inLoads(kept))}</p>`,
     place !== undefined &&
       `<button class="link" data-do="go" data-id="${place}">${svg('pin', 16)}${GUIDE_WORDS.show}</button>`,
@@ -145,14 +161,24 @@ onAction({
     const isChosen = (input as HTMLInputElement).checked;
     // A blocked sale must not turn off the ordinary grain order first.
     if (isChosen && me.way === 'sell' && good === 'grain' && currentDeal(town)) return;
-    const loads =
-      rows.find((row) => isOn(row) && row.way === me.way)?.order.loads ?? firstNumber(good, me.way);
+    const other = rows.find((row) => isOn(row) && row.way === me.way)?.order;
+    const loads = other?.loads ?? firstNumber(good, me.way);
     // The town buys a good or sells it, never both. So the other way ends first.
     town.order(() => {
       if (isChosen)
         for (const row of rows)
           if (row.way !== me.way) town.setTrade(row.partner, good, { kind: 'none', loads: 0 });
-      town.setTrade(partner, good, isChosen ? { kind: me.way, loads } : { kind: 'none', loads: 0 });
+      town.setTrade(partner, good, isChosen ? { ...other, kind: me.way, loads } : { kind: 'none', loads: 0 });
+    });
+    commands.refresh();
+  },
+  'trade-wish': (input) => {
+    const good = input.dataset.good as Good;
+    const { value } = input as HTMLInputElement;
+    const when = value === 'usual' || value === 'best' ? value : undefined;
+    game.town.order(() => {
+      for (const row of rowsOf(good))
+        if (isOn(row)) game.town.setTrade(row.partner, good, { ...row.order, when });
     });
     commands.refresh();
   },
@@ -161,7 +187,7 @@ onAction({
     game.town.order(() => {
       for (const row of rowsOf(good))
         if (isOn(row))
-          game.town.setTrade(row.partner, good, { kind: row.way, loads: Number(button.dataset.loads) });
+          game.town.setTrade(row.partner, good, { ...row.order, loads: Number(button.dataset.loads) });
     });
     commands.refresh();
   },

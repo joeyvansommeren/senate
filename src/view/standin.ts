@@ -133,6 +133,8 @@ const PIECES: Record<Exclude<Good, 'stone' | 'vegetables'>, string[]> = {
   // A tall jar with a point, and a round one.
   beer: ['.4444.', '411224', '433334', '412234', '433334', '.4444.'],
   wine: ['.44.', '4124', '4124', '4234', '4234', '.44.'],
+  // Small bars, one on the other.
+  silver: ['.4444444.', '411111124', '.4444444.', '411111234', '.4444444.'],
   oil: ['..44..', '.4124.', '412234', '412234', '422334', '.4444.'],
 };
 /** Where the pieces lie, from back to front: in widths of a piece from the middle, and in rows above the ground. */

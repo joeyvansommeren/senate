@@ -1,9 +1,9 @@
 // Wages for a full month at today's staffing. The hands may find other work after a pause.
 import { LOAD } from '../data/goods';
-import { WAGE } from '../data/rules';
 import { FREE_POOR } from '../data/text/freePlay';
 import { isKiln } from './goods';
 import { tileAt } from './ground';
+import { wageNow } from './silver';
 import { isUnpaid, jobsOf } from './staff';
 import { availableAt, isOpenStore } from './stores';
 import type { Town } from './town';
@@ -42,7 +42,7 @@ export function pauseAdvice(t: Town) {
       0,
     );
     if (spare < LOAD + keptAtHome(t, good)) continue;
-    const wages = jobsOf(t, shop) * WAGE;
+    const wages = jobsOf(t, shop) * wageNow(t);
     return { task: FREE_POOR.pause(shop.kind, wages), place: tileAt(t, shop.x, shop.y) };
   }
 }

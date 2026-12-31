@@ -37,10 +37,12 @@ function goods(r: Rules): Page[] {
     vegetables: 'Grow these on wet land. They can go beside another dish and still give variety.',
     barley: `${enabled(r, 'dry-spring') ? 'Barley stands where a [dry-spring|dry spring] stops the wheat, and grows well on grass.' : 'Barley grows well on grass.'} Good soil gives less of it. Homes without bread cook it before they touch the grain. A baker takes half barley only when his grain runs out, and he asks first. So a grown town uses little of it.`,
     beer: 'Plain and Decent homes drink it when they have no wine. After a cup, a home waits a month longer before it loses its level. One load lasts twenty homes half a year.',
+    silver: `Only for a [b-mint|mint] whose own bronze is out. One partner brings ${r.partners.pisae.sells.silver ?? 2} loads a year in a small heavy box. Nobody here buys it back.`,
     oil: 'Comes from an [b-olivePress|olive press] in winter. The [b-goods|pottery shop] carries it to Handsome homes. A jar lasts half a year.',
     wine: 'Comes from a [b-winePress|wine press], and the jars open in April. The [b-food|food shop] pours it for Decent homes. One jar lasts a home a year.',
   };
-  const all = r.goods.includes('beer') || !enabled(r, 'beer') ? r.goods : [...r.goods, 'beer' as const];
+  const later = (['beer', 'silver'] as const).filter((good) => enabled(r, good) && !r.goods.includes(good));
+  const all = later.length ? [...r.goods, ...later] : r.goods;
   return all
     .filter((g) => enabled(r, g))
     .map((g) => {
@@ -93,11 +95,13 @@ function goods(r: Rules): Page[] {
         more:
           g === 'stone'
             ? [...(r.pit ? ['quarry'] : []), ...(r.crossings ? ['x-stone'] : []), 'trade']
-            : g === 'beer'
-              ? ['brewer', 'b-brewhouse']
-              : g === 'barley'
-                ? ['fields', ...(enabled(r, 'dry-spring') ? ['dry-spring'] : []), 'brewer']
-                : [d.family ? 'food' : 'carts', 'trade'],
+            : g === 'silver'
+              ? ['silver', 'b-mint', 'trade']
+              : g === 'beer'
+                ? ['brewer', 'b-brewhouse']
+                : g === 'barley'
+                  ? ['fields', ...(enabled(r, 'dry-spring') ? ['dry-spring'] : []), 'brewer']
+                  : [d.family ? 'food' : 'carts', 'trade'],
       };
     });
 }

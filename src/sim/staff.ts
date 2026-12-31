@@ -30,6 +30,7 @@ import { isFishingTime } from './land';
 import { sendSecondCrews } from './manyHands';
 import { hallOf } from './market';
 import { isQuarrySeason, quarryJobs } from './quarry';
+import { mintStrikes } from './silver';
 import type { Town } from './town';
 import type { Bld, Kind, StaffGroup, StaffRow } from './types';
 import { buildersOf } from './works';
@@ -40,7 +41,7 @@ export const countWorkers = (t: Town) => countFloors(t) * WORKERS_PER_FLOOR;
 export function jobsOf(t: Town, b: Bld): number {
   if (b.site || b.paused) return 0;
   if (b.kind === 'quarry') return quarryJobs(t, b);
-  if (b.kind === 'mint') return wantsMint(t) ? BUILDINGS.mint.jobs : 0;
+  if (b.kind === 'mint') return wantsMint(t) || mintStrikes(t, b) ? BUILDINGS.mint.jobs : 0;
   if (b.kind === 'farm' && !farmNeedsWorkers(today(t).month)) return 0;
   if (b.kind === 'landing' && !isFishingTime(today(t).month)) return 0;
   if (b.kind === 'farmhouse') return farmHands(t, b);

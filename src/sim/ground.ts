@@ -31,8 +31,10 @@ import { landProblem } from './land';
 import { landRequest } from './patronHouse';
 import { pitBank } from './pit';
 import { hasPits, PIT_IN_LAND } from './pitLand';
+import { mayStrike } from './silver';
 import { bankAt } from './stoneLand';
 import { Distances, netOf } from './streetNet';
+import { canHaveClerks } from './taxes';
 import { theatreBack } from './theatreLand';
 import type { Town } from './town';
 import type { Bld, Kind } from './types';
@@ -340,11 +342,12 @@ export function placeProblem(
   streets?: ReadonlySet<number>,
 ): PlaceProblem | undefined {
   if (kind === 'patron' && !landRequest(t)) return 'closed';
+  if (kind === 'clerks' && !canHaveClerks(t)) return 'closed';
   const rich = kind === 'elite' && eliteProblem(t);
   if (rich) return rich;
   if (kind === 'mint') {
     if (t.listOf('mint', ['mint']).length) return 'oneMint';
-    if (!wantsMint(t)) return 'closed';
+    if (!wantsMint(t) && !mayStrike(t)) return 'closed';
   }
   // A town has farms of the old kind or farmhouses, never both.
   if (hasFields(t) ? OLD_FARMS.includes(kind) : NEW_FARMS.includes(kind)) return 'closed';

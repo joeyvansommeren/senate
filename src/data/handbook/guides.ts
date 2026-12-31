@@ -1,3 +1,4 @@
+import { loanPlan } from '../../sim/lenders';
 import { BEAUTY, GARDENERS, PIECES } from '../beauty';
 import { BREWER } from '../beer';
 import { BUILDINGS } from '../buildings';
@@ -5,16 +6,20 @@ import { COIN } from '../coin';
 import { CONTRACT } from '../contracts';
 import { COUNCIL } from '../council';
 import { PEOPLE_FOR_DISTRICTS } from '../districts';
+import { ELITE } from '../elite';
 import { EVENTS, NEWS } from '../events';
 import { FAVOURS, OFFERED_FAVOURS } from '../favours';
 import { CROPS, DROUGHT, FIELD_CROPS, FIELDS, PUMP } from '../fields';
 import { FIRE } from '../fire';
+import { POWER } from '../gods';
 import { GOLD, GOLD_BANKS, goldWinters } from '../gold';
 import { CART_UNITS, GOOD_DEFS, LOAD } from '../goods';
-import { MEALS, WORKERS_PER_FLOOR } from '../homes';
+import { MEALS, PEOPLE_PER_FLOOR, WORKERS_PER_FLOOR } from '../homes';
 import { WATER } from '../irrigation';
+import { LENDS, LOANS } from '../lenders';
 import { LEVELS, NEW_START } from '../levels';
 import { NOT_FREE_ONE_IN } from '../notFree';
+import { PRICES } from '../prices';
 import { RANKS } from '../rank';
 import {
   CLEAR_COST,
@@ -28,6 +33,8 @@ import {
   UPHILL_STEPS,
   WAGE,
 } from '../rules';
+import { MIXES, SILVER } from '../silver';
+import { CLERKS, TAXES } from '../taxes';
 import {
   COUNCIL_NAMES,
   coins,
@@ -52,6 +59,7 @@ import {
 } from '../text';
 import { FAVOUR_WORDS } from '../text/favours';
 import { CROP_NAMES } from '../text/fields';
+import { SILVER_WORDS } from '../text/money';
 import { WORK_GUIDE } from '../text/trust';
 import { SHOW_MONTHS, THEATRE } from '../theatre';
 import { ORDERS } from '../townOrder';
@@ -367,13 +375,68 @@ export function guides(r: Rules): Page[] {
     `Open Money in the ledger. Compare taxes and sales with wages and repairs. A full month of paid work costs ${WAGE} coin per hand.`,
     {
       paragraphs: [
+        ...(r.lenders
+          ? [
+              `From ${LOANS.people} people on you can borrow under Money: at most half of the taxes of a year, and never over ${LOANS.most.toLocaleString('en')} coins. You pay ${LOANS.parts} parts, one on the first of each month. 600 coins cost ${loanPlan(600).all - 600} more in all.`,
+              `If ${LOANS.fails} parts do not come, the lender takes a quarter of the taxes until he has his coins. No other lender comes for ${LOANS.again / 12} years. Borrow for the roof before the winter, and pay from the harvest.`,
+              `From the rank ${RANK_CARDS[RANKS[LENDS.rank - 1].id].roman} you can lend idle coins to a partner for ${LENDS.months / 12} years. He pays ${LENDS.rate * 100} of 100 each January and needs a quarter more of our goods. You cannot call the coins back.`,
+              'What else is a full chest good for? A year of light taxes, grain in August, wood before the great work begins, and the great work itself.',
+            ]
+          : []),
         `You cannot build, begin a stage or buy from a trader if the bill would leave less than ${coins(CREDIT)} coins. Pause work and look for [trade|buyers].`,
         `Can I lose? Yes. Below ${coins(RUIN)} coins the town ends, even in free play. An empty town also ends if you cannot afford a plot or a street to one. A new town on [levels|Calm] never ends like this.`,
       ],
-      more: ['work', 'levels', 'g-pottery'],
+      more: ['work', 'levels', 'g-pottery', ...(r.taxes ? ['taxes'] : []), ...(r.prices ? ['prices'] : [])],
       find: 'tax wages coins broke bankruptcy debt can I lose game over',
     },
   );
+  if (r.taxes)
+    guide(
+      'taxes',
+      'A heavy year',
+      'Open Money in the ledger. Choose what small homes and good homes pay: none, light, usual or heavy. The new rate counts from the next first of the month.',
+      {
+        paragraphs: [
+          `Better homes pay most. A floor pays ${r.taxPerFloor[1]} coins a year in a Plain home, ${r.taxPerFloor[2]} in a Decent one and ${r.taxPerFloor[3]} in a Comfortable one. The page Money says how many homes could pay more, and what they lack.`,
+          `Light brings three quarters, heavy a quarter more. Heavy needs a [b-clerks|clerks’ house]. One house keeps the books of ${(CLERKS.floors * PEOPLE_PER_FLOOR).toLocaleString('en')} people.`,
+          `Families remember. After ${TAXES.noRooms} heavy months nobody builds a room. After ${TAXES.noBetter} no home becomes better. After more than ${TAXES.leave} families leave, some each month, until the tax is lower. On Calm nobody leaves. The page names the months before you choose.`,
+          ...(enabled(r, 'elite')
+            ? [
+                `The [b-elite|houses of rich families] have a row of their own. No family of theirs leaves at once: each month over ${TAXES.leave} counts as a bad one, and after ${ELITE.down} bad months a house shuts rooms.`,
+              ]
+            : []),
+          `After a heavy year it takes ${TAXES.leave * TAXES.forgets.usual} usual months until they have forgotten it. On Stern it takes longer.`,
+          'The most coins for a town that stands: one heavy year, then three usual ones. A town that still grows loses more people than it gains in coins.',
+          'Is the chest full? Give a light year. It lasts in their memory, and the next heavy time can be longer.',
+        ],
+        tip: 'You can take a new rate back with Undo, but only in the same month.',
+        more: ['money', 'b-clerks', 'growth'],
+        find: 'tax taxes rate heavy light clerk raise more income families leave',
+      },
+    );
+  if (r.prices)
+    guide(
+      'prices',
+      'Why prices move',
+      'Open a good under Goods and trade in the ledger. The strip shows twelve months of prices with each partner, from this month on. The line is the usual price.',
+      {
+        paragraphs: [
+          `Each load that we send fills a partner’s shelf, and he uses it up over a year. With none of ours he pays a tenth more. With a whole year of it he pays ${-PRICES.full * 100} coins of 100 less. What we take from him becomes dearer in the same way.`,
+          'The season moves prices too, the same each year. Grain is cheapest after the harvest and dearest before it. Wood is dear in winter and wool cheap after shearing.',
+          'Word from other towns names a price two months before it changes. At most two such things happen in a year.',
+          'While a great work runs, its goods cost a tenth more. Whoever fills the store before he begins does not pay it.',
+          `An order can wait for the usual price, or for a really good one. With food for less than ${PRICES.hungry} months the town buys food at any price.`,
+          ...(enabled(r, 'mercury')
+            ? [
+                `The temple of [b-mercury|Mercury] comes on top of all this: up to ${POWER.mercury} coins of 100 better, on both sides. What is in writing stays as it is.`,
+              ]
+            : []),
+          'The order of the year pays the usual price and a tenth more. It fills no shelf, so it is worth most when the market is full.',
+        ],
+        more: ['trade', 'money', ...(enabled(r, 'news') ? ['news'] : [])],
+        find: 'price prices cheap dear market season supply demand wait sell buy strip',
+      },
+    );
   guide(
     'trade',
     'Trade and orders',
@@ -514,8 +577,36 @@ export function guides(r: Rules): Page[] {
           'You can still strike one after you waited or cut the old ones. Open the page Town in the ledger and look for Our coin.',
         ],
         tip: 'Is the chest thin? Cut them in half, and strike your own in a better year.',
-        more: ['b-mint', 'money', 'council'],
+        more: ['b-mint', 'money', 'council', ...(r.silver ? ['silver'] : [])],
         find: 'mint gold silver bronze change petronius taxes missing',
+      },
+    );
+  if (r.silver)
+    guide(
+      'silver',
+      'What is in the coin',
+      'When your own bronze is out, the mint can strike silver. Open its panel and choose how much silver goes into the coins.',
+      {
+        facts: [
+          ['Coins from 2 loads', 'Copper in them'],
+          ...MIXES.map((mix) => [
+            `${SILVER_WORDS.mix[mix]} · ${SILVER.mixes[mix].coins.toLocaleString('en')}`,
+            String(SILVER.mixes[mix].copper),
+          ]),
+        ],
+        headings: [0],
+        paragraphs: [
+          `A run needs 2 loads of silver, 1 load of wood, ${BUILDINGS.mint.jobs} hands and ${SILVER.ticks / MONTH} months. A partner sells the silver for about ${GOOD_DEFS.silver.costs} coins a load, 2 loads a year.`,
+          `Full silver earns next to nothing. It gives a good name: for ${SILVER.nameMonths / 12} years partners pay a little more and ask a little less.`,
+          `Copper is a loan from everybody. Nobody notices for a year. Then everybody asks more, for a month of work and for each load that we buy. Each December a third of these coins is gone. In all it costs more than it brought.`,
+          'So it is for a fire, a hungry spring or a bill that cannot wait. You can take the thin coins back for as many coins as the copper still hides.',
+          ...(r.gold
+            ? ['At Comum the dust of the winter becomes gold pieces where a mint stands, and brings more.']
+            : []),
+          'A town of ours that strikes silver under Augustus is our invention, and so are the numbers. Antony did put copper into the silver for his soldiers, and people used those coins for centuries. Populonia, on our coast, struck silver long before.',
+        ],
+        more: ['coin', 'b-mint', 'g-silver', 'money'],
+        find: 'silver copper debase mint strike coins inflation dearer wages gold pieces',
       },
     );
   if (r.gold)

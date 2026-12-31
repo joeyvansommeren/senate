@@ -510,6 +510,7 @@ def good(m, what, x, y, z=0, k=1, i=0):
     if what == 'cloth': m.box(x - .07 * k, y - .05 * k, z, x + .07 * k, y + .05 * k, z + .05 * k, ('blue', 'wine', 'cream2', 'yellow', 'white', 'green')[i % 6]); m.box(x - .071 * k, y - .052 * k, z + .022 * k, x + .071 * k, y + .052 * k, z + .028 * k, 'trim')
     if what == 'barley': m.sack(x, y, z, 1.15 * k, 'oat' if i % 6 == 5 else 'straw') # paler than grain, and one ear looks out
     if what == 'beer': import beer; beer.cask(m, x, y, z, .86 * k)
+    if what == 'silver': import clerks; clerks.silver(m, x, y, z, 1.05 * k, i)
     if what in ('wine', 'oil'): import groves; (groves.wine_jar if what == 'wine' else groves.oil_jar)(m, x, y, z, (1.05 if what == 'wine' else 1.12) * k)
     if what == 'clay': m.box(x - .062 * k, y - .055 * k, z, x + .062 * k, y + .055 * k, z + .08 * k, 'bankL' if i % 3 else 'bank')
     if what == 'wood': m.rod((x, y - .3 * k, z + .045 * k), (x, y + .3 * k, z + .045 * k), .045 * k, None, 'bark', 9); [m.rod((x, y + d * .3 * k, z + .045 * k), (x, y + d * .305 * k, z + .045 * k), .038 * k, None, 'cut', 9) for d in (-1, 1)]
@@ -531,6 +532,9 @@ def load(m, what):
         for i in range(6): good(m, 'oil', -.077 + (i % 2) * .154, .175 + (i // 2) * .165, .195, 1, i)
     if what == 'beer':
         for i in range(6): good(m, 'beer', -.076 + (i % 2) * .152, .18 + (i // 2) * .165, .19, 1, i)
+    if what == 'silver': # three small boxes over the axle, tied down: more would break it
+        m.box(-.155, .1, .19, .155, .6, .2, 'straw')
+        for i, (x, y) in enumerate(((-.077, .25), (.077, .25), (0, .42))): good(m, 'silver', x, y, .198, 1, i)
     if what == 'pork':
         for i in range(8): good(m, 'pork', -.07 + (i % 2) * .14, .17 + (i // 2) * .12, .19, 1.05, i)
         for i in range(3): good(m, 'pork', 0, .24 + i * .12, .275, 1.05, i + 3)
@@ -969,7 +973,7 @@ OTHERS = {'foodmanB': (foodman, dict(tunic='blue', skin='skinD', beard=True, bel
           'farmerB': (farmer, dict(tunic='ochre', skin='skinL', hair='hairR', beard=False, head='shortbrim', belt='leather', hem='wine')), 'farmerC': (farmer, dict(tunic='leafB', skin='skinD', hair='hair', beard=False, head='widebrim', hem='cream', belt='cream')), 'sackB': (sack, dict(tunic='red', beard=True, head='hat', hem='cream')), 'sackC': (sack, dict(tunic='blue', skin='skinD', head='widebrim', hair='hair', hem='cream'))}
 
 # ---- a load changes hands: at a shop, a store or a workshop. README.md says who stands where ----
-GOODS = ('grain', 'bread', 'beans', 'pork', 'fish', 'clay', 'wood', 'pottery', 'wool', 'cloth', 'vegetables', 'wine', 'oil', 'barley', 'beer')
+GOODS = ('grain', 'bread', 'beans', 'pork', 'fish', 'clay', 'wood', 'pottery', 'wool', 'cloth', 'vegetables', 'wine', 'oil', 'barley', 'beer', 'silver')
 TAKERS = {'A': dict(tunic='leafB', long=True, belt='cream', hem='cream', head='bun', apron='cream2'), 'B': dict(tunic='white', skin='skinD', belt='red', hem='red', apron='sack'), 'C': dict(tunic='red', hair='hairR', belt='leather', hem='cream', head='cap')}
 GRIP = .062 # half the way between the two hands
 HOLDS = ((-.17, .17), (-.2, .275), (-.115, .262)) # where the piece is, before him and above the ground: in the cart, held out, at his chest
@@ -993,11 +997,12 @@ def piece(m, p, what):
         if what == 'wood': q.rod((-.17, y, z + .03), (.17, y, z + .035), .036, .034, 'bark', 9); [q.rod((x, y, z + .03), (x * 1.02, y, z + .03), .029, None, 'cut', 9) for x in (-.17, .17)]; return
         if what == 'cloth': q.rod((-.095, y, z + .03), (.095, y, z + .03), .036, None, 'wine', 10); [q.rod((x, y, z + .03), (x * 1.02, y, z + .03), .024, None, 'cream2', 9) for x in (-.095, .095)]; return
         if what == 'clay': q.basket(0, y, z - .02, 1.05); q.dome(0, y, z + .06, .062, 'bankL', .7, 9); return
-        k, down = {'pottery': (1.15, .055), 'grain': (.95, .05), 'barley': (.95, .05), 'beer': (.9, .05), 'bread': (.95, .03), 'beans': (.92, .03), 'fish': (.92, .03), 'vegetables': (.92, .03), 'pork': (1.0, .02), 'wool': (.95, .03), 'wine': (1.05, .07), 'oil': (1.0, .05)}[what]; good(q, what, 0, y, z - down + .02, k)
+        k, down = {'pottery': (1.15, .055), 'grain': (.95, .05), 'barley': (.95, .05), 'beer': (.9, .05), 'bread': (.95, .03), 'beans': (.92, .03), 'fish': (.92, .03), 'vegetables': (.92, .03), 'pork': (1.0, .02), 'wool': (.95, .03), 'wine': (1.05, .07), 'oil': (1.0, .05), 'silver': (.92, .03)}[what]; good(q, what, 0, y, z - down + .02, k)
     firm(m, HOLDS[i][1], thing)
 def half(m, p, what): # the cart when half of the load is gone. What stays lies in front, near the donkey: they take from the open end
     cart(m, p, None)
     if what == 'beer': [good(m, what, x, y, .19, 1, i) for i, (x, y) in enumerate(((-.075, .19), (.075, .19), (-.07, .38)))]
+    if what == 'silver': m.box(-.155, .1, .19, .155, .6, .2, 'straw'); good(m, what, 0, .25, .198)
     if what in ('grain', 'barley'): [good(m, what, x, y, .19, 1.05) for x, y in ((-.08, .18), (.08, .18), (0, .33))]
     if what in ('bread', 'beans', 'fish', 'vegetables'): [good(m, what, x, y, .19, 1.02, i) for i, (x, y) in enumerate(((-.08, .18), (.08, .18), (-.05, .35)))]
     if what in ('wine', 'oil'): m.box(-.155, .1, .19, .155, .6, .21, 'straw'); [good(m, what, x, y, .2, 1.1 if what == 'wine' else 1, i) for i, (x, y) in enumerate(((-.076, .165), (.076, .165), (-.076, .32)))]
@@ -1010,7 +1015,7 @@ def half(m, p, what): # the cart when half of the load is gone. What stays lies 
     if what == 'pottery': m.box(-.155, .1, .19, .155, .6, .23, 'straw'); [m.jar(x, y, .22, 1.1, 'samian') for x, y in ((-.08, .17), (.07, .17), (-.08, .29))]
 
 # ---- a small load goes with a man and not with a cart: the drivers themselves, so the same man stands at the door (give, take) ----
-CARRIES = {'grain': 'B', 'barley': 'B', 'beer': 'A', 'bread': 'B', 'pork': 'B', 'wood': 'B', 'fish': 'A', 'clay': 'A', 'pottery': 'A', 'beans': 'C', 'wool': 'C', 'cloth': 'C', 'wine': 'A', 'oil': 'C'} # A has a wide hat, so nothing lies on his shoulder
+CARRIES = {'grain': 'B', 'barley': 'B', 'beer': 'A', 'bread': 'B', 'pork': 'B', 'wood': 'B', 'fish': 'A', 'clay': 'A', 'pottery': 'A', 'beans': 'C', 'wool': 'C', 'cloth': 'C', 'wine': 'A', 'oil': 'C', 'silver': 'C'} # A has a wide hat, so nothing lies on his shoulder
 def yoke(m, p, hang, out=.2):
     """A pole over both shoulders, and something on ropes at each end. The two swing against each other, a little."""
     z = .352; tool(m, (-out - .02, .012, z), (out + .02, .012, z), .0115)
@@ -1021,6 +1026,7 @@ def yoke(m, p, hang, out=.2):
 def carrier(m, p, who, what=None):
     look = DRIVERS[who]; up = walk(p, CALM)['hip'][2] - .19
     if what is None: person(m, p, **look); return
+    if what == 'silver': import clerks; clerks.silver_porter(m, p, **look); return
     if what in ('fish', 'clay', 'pottery', 'pork', 'wine', 'oil', 'beer'): # his hands lie on the pole
         grip = person(m, p, arms='yoke', load=(.32, 1), **look)
         def hang(m, x, y):

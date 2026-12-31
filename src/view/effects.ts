@@ -40,6 +40,8 @@ const CHIMNEYS: Partial<Record<Kind, Chimney>> = {
   olivePress: { x: -1.056, y: 0.915, up: 1.45, puffs: 9, scale: 1.1, steam: true, thick: 1 },
   // A little: it melts one small pot after another.
   mint: { x: -1.007, y: -0.214, up: 0.76, puffs: 6, scale: 0.86 },
+  // Old tablets are melted smooth behind the house.
+  clerks: { x: 0.17, y: 0.87, up: 0.28, puffs: 5, scale: 0.54, steam: true },
   // Heather burns quickly, and it is damp.
   goldWasher: { x: -0.74, y: -0.66, up: 0.16, puffs: 5, scale: 0.73, steam: true },
   baths: { x: -1.23, y: 1.14, up: 1.4, puffs: 6, scale: 0.73, steam: true },

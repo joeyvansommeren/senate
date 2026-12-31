@@ -16,6 +16,11 @@ export function dateIn(months: number) {
   const at = now.month - 1 + months;
   return dateName(MONTH_NAMES[((at % 12) + 12) % 12], now.year + Math.floor(at / 12));
 }
+/** Only its month, of a month since the start. */
+export function monthIn(month: number) {
+  const now = today(game.town);
+  return ((((now.month - 1 + month - game.town.month()) % 12) + 12) % 12) + 1;
+}
 const hisHomes = () => game.town.state.blds.filter((b) => b.live && paysLender(game.town, b));
 
 export function loanHtml() {

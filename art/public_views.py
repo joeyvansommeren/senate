@@ -7,6 +7,7 @@ well wellfine fountain fountainfine shrine shrinefine crossroads offering godfig
 gate gatepier gatearch poolrim poolcorner
 baths baths_burns largeBaths bathdry bathfire bathers largeBaths_burns
 domus domus_open domussite walk
+clerks clerks_work clerks_burns
 """.split()
 WORKS = """
 site1 site2 site3 conduit temple templew templebay
@@ -27,7 +28,7 @@ TEMPLES = ([f'god_{name}' for name in GOD] + [f'godaltar_{name}' for name in GOD
            [f'godfeast_{name}' for name in GOD] + ['godsite2', 'godsite3', 'godsite4', 'godsite5'])
 ELITE_LAYERS = 'elite_open elite_shut elite_water elite_bloom elite_lamps elite_birds elite_litter'.split()
 NAMES = tuple(STREET + WORKS + TEMPLES + WATER + ['elite'] + ELITE_LAYERS)
-LAYERS = set('bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn'.split()) | {f'godfeast_{name}' for name in GOD} | set(ELITE_LAYERS)
+LAYERS = set('clerks_work bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn'.split()) | {f'godfeast_{name}' for name in GOD} | set(ELITE_LAYERS)
 SHADE_ONLY = {'thshade'}
 FIGURES = ('raft',)
 

@@ -4,6 +4,7 @@ import { BEST_HOUSE, ELITE, ELITE_LEVELS, type EliteNeed, type EliteWare, WARES 
 import { TOWN_SHARE } from '../data/patron';
 import { ACTIONS, MONTH_NAMES, WORKPLACE } from '../data/text';
 import { ELITE_WORDS as words } from '../data/text/elite';
+import { TAX_WORDS } from '../data/text/money';
 import { beautyWord } from '../sim/beauty';
 import { startOf } from '../sim/calendar';
 import {
@@ -19,7 +20,9 @@ import {
 import { firstCause } from '../sim/eliteCause';
 import { answerGift, type EliteAnswer, giftOf, giver } from '../sim/eliteGift';
 import { mayMoveIn, moveIn } from '../sim/eliteMove';
+import { monthlyTax } from '../sim/money';
 import { has } from '../sim/stores';
+import { savesOnRooms } from '../sim/taxes';
 import type { Bld } from '../sim/types';
 import { ask } from './ask';
 import { html, onAction } from './dom';
@@ -58,12 +61,13 @@ export function houseHtml(b: Bld) {
       `<div class="progress"><i style="transform:scaleX(${(1 - b.site / SITE_TICKS[4]).toFixed(3)})"></i></div>`,
     );
   const level = liveLevel(b);
-  const { people, tax, notFree } = ELITE_LEVELS[level];
+  const { people, notFree } = ELITE_LEVELS[level];
   const goal = houseGoal(town, b);
   const count = countLine(b, goal);
   return html(
     title,
-    level > 0 && `<p class="dim">${words.people(words.levels[level], people)} ${words.tax(tax)}</p>`,
+    level > 0 &&
+      `<p class="dim">${words.people(words.levels[level], people)} ${words.tax(Math.round(monthlyTax(town, b)))}</p>`,
     isShut(b) && `<p class="dim">${shutLine(b)}</p>`,
     giver(town) === b && `<p>${words.gift.waits}</p>`,
     wishHtml(b),
@@ -80,11 +84,13 @@ function shutLine({ family, house }: Bld) {
 function wishHtml(b: Bld) {
   const want = houseWants(b);
   if (!want) return '';
-  const { text, tool, show, lens } = want;
+  const { text, tool, show, lens, page } = want;
   return html(
     `<p class="cause">${text}</p>`,
     tool &&
       `<button class="main" data-do="take" data-tool="${tool}">${svg(tool)}${ACTIONS.take(nameOf(tool))}</button>`,
+    page &&
+      `<button class="main" data-do="page" data-page="${page}">${svg('ledger')}${TAX_WORDS.open}</button>`,
     show !== undefined &&
       `<button class="main" data-do="show-building" data-id="${show}">${svg('pin')}${ACTIONS.show}</button>`,
     lens &&
@@ -101,6 +107,7 @@ function countLine(b: Bld, { level, missing, falls }: ReturnType<typeof houseGoa
   if (falls) return words.falls(monthsToFall(town, b), level === 1);
   if (b.change) return words.rises;
   if (level === BEST_HOUSE && !missing.length) return words.content;
+  if (!missing.length && savesOnRooms(town, b)) return TAX_WORDS.homeRooms;
   // What is missing stands above this line already.
   return missing.length ? '' : words.grows(ELITE.up - good);
 }
@@ -113,12 +120,15 @@ function needWords(need: EliteNeed, level: number) {
   const units = pack[need as EliteWare];
   return units ? words.pack(units, need as EliteWare) : words.needs[need as keyof typeof words.needs];
 }
-function needList(b: Bld, { level, falls }: ReturnType<typeof houseGoal>) {
+function needList(b: Bld, { level, falls, missing }: ReturnType<typeof houseGoal>) {
   const { town } = game;
   const now = liveLevel(b);
   const before = asksOf(level - 1);
   const isOld = (need: EliteNeed) => before.includes(need) && !['food', 'kinds', ...WARES].includes(need);
-  const needs = asksOf(level).map((need) => ({ need, isDone: hasHouseNeed(town, b, need, level) }));
+  const needs = [...missing.filter((need) => need === 'tax'), ...asksOf(level)].map((need) => ({
+    need,
+    isDone: hasHouseNeed(town, b, need, level),
+  }));
   // What the place has given since the level before is one row, or the list would not end.
   const isKnown = level > 1 && needs.every(({ need, isDone }) => isDone || !isOld(need));
   const rows = needs

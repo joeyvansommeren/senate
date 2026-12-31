@@ -13,6 +13,7 @@ import { isWhole } from './whole';
 import { settleContracts } from './wholeContracts';
 import { dropFalseElite } from './wholeElite';
 import { settleGroves } from './wholeGroves';
+import { settleMoney } from './wholeMoney';
 import { settleVisits } from './wholeNews';
 import { dropFalsePatron } from './wholePatron';
 
@@ -60,6 +61,7 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     settleGroves(state, map);
     settleVisits(state, map);
     settleContracts(state, map);
+    settleMoney(state, map);
     if (!isWhole(state, map)) return damaged;
     // A home may still point to a distant shrine after its walk was lost. Keep all other saves as they were.
     if (lostWalk) shareErrands(new Town(map, state));

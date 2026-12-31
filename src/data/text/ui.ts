@@ -540,6 +540,7 @@ export const COIN_NAMES: Record<CoinKind, string> = {
   taxes: 'Taxes',
   sold: 'Goods sold',
   gold: 'Gold dust',
+  silver: 'Silver struck',
   rewards: 'Rewards',
   wages: 'Wages',
   upkeep: 'Repairs',
@@ -547,6 +548,7 @@ export const COIN_NAMES: Record<CoinKind, string> = {
   works: 'Great works',
   bought: 'Goods bought',
   debt: 'The old master',
+  interest: 'Interest',
   forgiven: 'Debts forgiven',
 };
 
@@ -599,6 +601,7 @@ export const GOOD_ICONS: Record<Good, string> = {
   cloth: 'weaver',
   wine: 'wine',
   beer: 'beerBarrel',
+  silver: 'coinBlank',
   oil: 'oil',
 };
 

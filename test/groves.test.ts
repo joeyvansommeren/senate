@@ -45,7 +45,10 @@ import { newBuilding, Town } from '../src/sim/town';
 import { exportsLeft, leftThisYear, mostExports, mostLoads } from '../src/sim/trade';
 import type { Bld, Good, MapDef } from '../src/sim/types';
 import { wayAlong } from '../src/sim/ways';
-import { during, playWith } from './switches';
+import { during, OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 playWith({ water: true, fields: true, vines: true });
 

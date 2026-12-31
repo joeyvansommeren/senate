@@ -24,7 +24,9 @@ import { isMixing } from '../sim/loaf';
 import { OTHER_FOOD, PORRIDGE } from '../sim/meals';
 import { isPorter } from '../sim/porters';
 import { ruinsOf } from '../sim/ruins';
+import { askMore } from '../sim/silver';
 import { isStormNear, windNow } from '../sim/storm';
+import { isHeavyNow, savesOnRooms } from '../sim/taxes';
 import type { Town } from '../sim/town';
 import type { Bld, Ruin, Walker } from '../sim/types';
 import { stopsFor } from '../sim/visits';
@@ -50,7 +52,7 @@ function atWork(t: Town, w: Walker): Voice | undefined {
       if (isPorter(t, w)) return w.units ? 'porterFull' : 'porterEmpty';
       return w.units ? 'cartFull' : 'cartEmpty';
     case 'mover':
-      return 'arrives';
+      return w.leaves ? 'leavesTown' : 'arrives';
     case 'merchant':
       return merchantTopic(w);
     case 'barge':
@@ -128,11 +130,13 @@ function inTown(t: Town, home: Bld): Voice[] {
   const topics: [topic: Voice, isTrue: boolean][] = [
     ['harvest', isHarvest(month) && blds.some((b) => (b.crop?.grown ?? 0) > 0 && b.crop!.cut < 1)],
     ['coinShort', isCoinShort(t)],
+    ['thinSilver', askMore(t) > 0],
+    ['heavyTax', savesOnRooms(t, home) && isHeavyNow(t)],
     ['coinHalves', speaksOfCoin(t, 'halved')],
     ['brownWater', isBrown(t)],
     ['coinNew', speaksOfCoin(t, 'struck')],
     ['sawTents', ruinsOf(t).some(({ floors }) => floors > 0)],
-    ['neighbour', walkers.some((w) => w.job === 'mover')],
+    ['neighbour', walkers.some((w) => w.job === 'mover' && !w.leaves)],
     ['drySpring', isDrySpring(t)],
     ['snow', snowNow(t) > 0],
     ['stormNear', isStormNear(t)],

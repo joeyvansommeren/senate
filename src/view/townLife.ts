@@ -3,6 +3,7 @@ import type { Town } from '../sim/town';
 import type { Aside } from './apart';
 import { type Birds, drawBirds, newBirds } from './birds';
 import { drawBrewer } from './brewer';
+import { type ClerkRounds, drawClerks, newClerkRounds } from './clerks';
 import { drawCrews, newShifts, type Shifts } from './crews';
 import { newStreets, type Streets } from './doors';
 import { type Families, newFamilies } from './family';
@@ -45,6 +46,7 @@ export interface TownLife {
   tents: Tents;
   /** The walks of the people of the rich houses. */
   strolls: Strolls;
+  clerks: ClerkRounds;
 }
 export const newTownLife = (): TownLife => ({
   shifts: newShifts(),
@@ -60,6 +62,7 @@ export const newTownLife = (): TownLife => ({
   fire: newFire(),
   tents: newTents(),
   strolls: newStrolls(),
+  clerks: newClerkRounds(),
 });
 
 /** In the plans, where the town lies flat, only the people of the rules show. */
@@ -82,6 +85,7 @@ export function drawTownLife(v: View, t: Town, part: number) {
   drawFlocks(v, t);
   drawMoments(v, t);
   drawRichPeople(v, t);
+  drawClerks(v, t);
   drawPriests(v, t);
   drawYards(v, t);
   drawWild(v, t);

@@ -11,15 +11,16 @@ import { firedUnits, flow } from '../src/sim/goods';
 import { tileAt } from '../src/sim/ground';
 import { monthlyTax } from '../src/sim/money';
 import { yearAhead } from '../src/sim/outlook';
+import { priceNow, priceParts } from '../src/sim/prices';
 import { jobsOf } from '../src/sim/staff';
 import type { Town } from '../src/sim/town';
-import { priceNow, priceOf, priceWith } from '../src/sim/trade';
+import { priceOf } from '../src/sim/trade';
 import { coinsForLoad } from '../src/sim/traders';
 import type { Good, TradeTrip } from '../src/sim/types';
 import { add, godTown, raise } from './god-town';
 import { BANK, MAIN as COAST_STREET, coast, ready } from './small-coast';
 import { Books, MAIN, runFed, runTo } from './small-valley';
-import { playWith } from './switches';
+import { during, OLD_MONEY, playWith } from './switches';
 
 playWith({ gods: true });
 
@@ -77,23 +78,48 @@ test('Hercules: stores, granaries and quays need fewer hands, and nobody else do
 });
 
 test('Mercury: partners pay more and ask less, and nothing goes in circles at a gain', () => {
-  const prices = three('mercury', (t) => [priceNow(t, 'pottery', 'sell'), priceNow(t, 'grain', 'buy')]);
+  // Where prices stand still. Beside prices that move he has a test of his own below.
+  const prices = during(OLD_MONEY, () =>
+    three('mercury', (t) => [priceNow(t, 'pisae', 'pottery', 'sell'), priceNow(t, 'pisae', 'grain', 'buy')]),
+  );
   expect(prices).toEqual([
     [70, 30],
     [Math.round(70 * 1.05), Math.round(30 * 0.95)],
     [77, 27],
   ]);
-  const { t } = godTown();
+  const { t } = during(OLD_MONEY, () => godTown());
   raise(t, 'mercury');
   for (const good of Object.keys(GOOD_DEFS) as Good[]) {
     const { sells, costs } = GOOD_DEFS[good];
-    if (sells && costs) expect(priceNow(t, good, 'sell')).toBeLessThan(priceNow(t, good, 'buy'));
+    if (sells && costs)
+      expect(priceNow(t, 'pisae', good, 'sell')).toBeLessThan(priceNow(t, 'pisae', good, 'buy'));
   }
-  expect(priceWith(t, 'pisae', 'grain', 'buy')).toBe(27);
+  expect(priceNow(t, 'pisae', 'grain', 'buy')).toBe(27);
   // The order of the year has its price in writing.
-  const trip = { load: { pottery: 40 }, ordered: { good: 'pottery', units: 20 } } as TradeTrip;
+  const trip = {
+    partner: 'pisae',
+    load: { pottery: 40 },
+    ordered: { good: 'pottery', units: 20 },
+  } as TradeTrip;
   expect(coinsForLoad(t, trip)).toBe(70 + 77);
   expect(priceOf(t, 'pottery', 'sell')).toBe(70);
+});
+
+test('Mercury comes last where prices move, and never twice on a price that somebody named', () => {
+  const { t } = godTown();
+  const reasons = (good: Good, way: 'sell' | 'buy') =>
+    1 + priceParts(t, 'pisae', good, way, t.month()).reduce((sum, { part }) => sum + part, 0);
+  raise(t, 'mercury');
+  expect(priceNow(t, 'pisae', 'pottery', 'sell')).toBe(Math.round(70 * reasons('pottery', 'sell') * 1.1));
+  expect(priceNow(t, 'pisae', 'grain', 'buy')).toBe(Math.round(30 * reasons('grain', 'buy') * 0.9));
+  // He named 80 when he came. The order of the year stays at 70, and nothing gets a tenth more on the way out.
+  const trip = {
+    partner: 'pisae',
+    load: { pottery: 40 },
+    pays: { pottery: 80 },
+    ordered: { good: 'pottery', units: 20 },
+  } as TradeTrip;
+  expect(coinsForLoad(t, trip)).toBe(70 + 80);
 });
 
 test('more from the same: no part of a unit is lost, and none is invented', () => {

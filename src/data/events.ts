@@ -22,7 +22,13 @@ export type EventId =
   | 'boatman'
   | 'wolf'
   | 'brewer'
-  | 'brewerAgain';
+  | 'brewerAgain'
+  | 'wetHarvest'
+  | 'fullBarns'
+  | 'soldiers'
+  | 'theirTheatre'
+  | 'games'
+  | 'otherPlates';
 /** Under this name the town remembers it. What follows from something with a partner is remembered for each of them. */
 export type EventKey = EventId | `${EventId}-${Partner}`;
 /** How something ended. What comes after it asks for one of these. */
@@ -30,7 +36,15 @@ export type Outcome = 'done' | 'late' | 'letDown' | 'refused' | 'taken' | 'passe
 
 /** What must be true on the day on which the town hears of it. The rules are in sim/events.ts. */
 export type Need =
-  'trades' | 'noPromise' | 'notAlone' | 'buysFromHim' | 'fullGranary' | 'smellNearGate' | 'barleyForBrewer';
+  | 'trades'
+  | 'noPromise'
+  | 'notAlone'
+  | 'buysFromHim'
+  | 'fullGranary'
+  | 'smellNearGate'
+  | 'barleyForBrewer'
+  | 'fewPrices'
+  | 'tookMuch';
 
 /** What is different while it lasts. Whatever it is, a town that it would ruin or leave hungry is spared: see canBear(). */
 export type Change =
@@ -38,6 +52,9 @@ export type Change =
   | { closes: 'road' }
   /** Coins more for each load of what he sells. Below zero he asks less. */
   | { price: number }
+  /** A part of the usual price more or less for these goods, in a town whose prices move. Without a way both when he buys and when
+   * he sells. */
+  | { parts: Partial<Record<Good, number>>; way?: 'sell' | 'buy' }
   /** He buys none of this good. */
   | { closes: 'good' };
 
@@ -45,6 +62,9 @@ export interface EventDef {
   /** Only on these maps. */
   maps?: string[];
   partner?: Partner;
+  /** The partner of this map who sells us this good, or who buys it from us. */
+  whoSells?: Good;
+  whoBuys?: Good;
   good?: Good;
   /** Months of the year in which the town hears of it, the last one included. */
   window?: [from: number, to: number];
@@ -70,7 +90,7 @@ export interface EventDef {
   /** Not a day of the calendar brings it: a barge that touches the quay, or the first roof that ever smells of smoke. */
   cause?: 'barge' | 'smell';
   /** Only in towns that were founded with this. */
-  rule?: 'visits';
+  rule?: 'visits' | 'market';
   /** With a yes the town knows this good from then on. */
   brings?: 'beer';
   /** He does not give up when the town is not ready for him in his months. He comes as soon as it is. */
@@ -99,6 +119,14 @@ const KETTLE: EventDef = {
   warns: 0,
   lasts: 0,
 };
+/** News that moves a price: told two months before, at most two in a year, and never two for the same good. The usual price is that
+ * of goods.ts. */
+const PRICE_NEWS = {
+  rule: 'market',
+  notBefore: 12,
+  needs: ['fewPrices'] as Need[],
+  warns: 2,
+} satisfies Partial<EventDef>;
 /** The first one goes first when two of them could come on the same day. */
 export const EVENTS: Record<EventId, EventDef> = {
   /** The one order of the year. What he asks for, and how it goes, stays in sim/townOrder.ts. */
@@ -197,6 +225,67 @@ export const EVENTS: Record<EventId, EventDef> = {
     isPatient: true,
     after: { event: 'brewer', outcome: ['refused', 'passed'], months: [BREWER.again, BREWER.again + 11] },
   },
+  /** It rained on the wheat of who sells us grain. */
+  wetHarvest: {
+    ...PRICE_NEWS,
+    whoSells: 'grain',
+    good: 'grain',
+    window: [6, 6],
+    chance: 1 / 5,
+    lasts: 8,
+    change: { parts: { grain: 0.4, beans: 0.2 }, way: 'buy' },
+  },
+  fullBarns: {
+    ...PRICE_NEWS,
+    whoSells: 'grain',
+    good: 'grain',
+    window: [6, 6],
+    chance: 1 / 4,
+    helps: true,
+    lasts: 5,
+    change: { parts: { grain: -0.25 }, way: 'buy' },
+  },
+  /** A legion camps on its way to somewhere else. It eats, and it is cold. */
+  soldiers: {
+    ...PRICE_NEWS,
+    whoSells: 'grain',
+    good: 'grain',
+    window: [8, 11],
+    chance: 1 / 6,
+    lasts: 4,
+    change: { parts: { grain: 0.25, wool: 0.25, cloth: 0.25 } },
+  },
+  /** He builds for himself. */
+  theirTheatre: {
+    ...PRICE_NEWS,
+    whoSells: 'wood',
+    good: 'wood',
+    window: [2, 10],
+    chance: 1 / 6,
+    lasts: 8,
+    change: { parts: { wood: 0.25, stone: 0.25 } },
+  },
+  /** Four days with guests in every house. */
+  games: {
+    ...PRICE_NEWS,
+    whoBuys: 'wine',
+    good: 'pottery',
+    window: [3, 8],
+    chance: 1 / 4,
+    helps: true,
+    lasts: 2,
+    change: { parts: { pottery: 0.25, wine: 0.25 }, way: 'sell' },
+  },
+  /** Somebody else sees that he likes plates. */
+  otherPlates: {
+    ...PRICE_NEWS,
+    good: 'pottery',
+    window: [9, 11],
+    chance: 1 / 6,
+    needs: ['fewPrices', 'tookMuch'],
+    lasts: 8,
+    change: { parts: { pottery: -0.25 }, way: 'sell' },
+  },
 };
 export const EVENT_IDS = Object.keys(EVENTS) as EventId[];
 
@@ -216,6 +305,10 @@ export const NEWS = {
   poor: 200,
   /** An order that the player changed counts for so many months as it was, so nobody dodges the news with it. */
   remembers: 2,
+  /** So many times in a year a price may move by news. */
+  pricesInYear: 2,
+  /** Who took so many loads of plates from us in this year is worth a visit of somebody else. */
+  tookMuch: 4,
   /** With less than this part of a promise he is let down. */
   half: 0.5,
 };

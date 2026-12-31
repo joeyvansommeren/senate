@@ -6,7 +6,9 @@ import { moneySays } from './conclusions';
 import { html } from './dom';
 import { game } from './game';
 import type { PageHtml } from './ledger';
+import { loansHtml } from './lenders';
 import { loanHtml } from './loan';
+import { taxesHtml } from './taxes';
 import { debtHtml } from './workplace';
 
 export function moneyPage(): PageHtml {
@@ -15,7 +17,12 @@ export function moneyPage(): PageHtml {
   const total = record.reduce((sum, [, n]) => sum + Math.round(n), 0);
   return {
     says: moneySays(record, total),
-    body: html(record.length > 0 && coinTable(record, total), town.state.story ? debtHtml() : loanHtml()),
+    body: html(
+      taxesHtml(),
+      record.length > 0 && coinTable(record, total),
+      loansHtml(),
+      town.state.story ? debtHtml() : loanHtml(),
+    ),
   };
 }
 

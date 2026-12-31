@@ -11,6 +11,7 @@ import { COUNCIL_NAMES } from '../data/text';
 import { COIN_NAMES, COIN_WORDS } from '../data/text/coin';
 import { annalDate } from '../sim/annals';
 import { canStrike, coinFace, coinOf, partStruck, wantsMint } from '../sim/coin';
+import { mayStrike, runOf } from '../sim/silver';
 import type { Bld } from '../sim/types';
 import { html } from './dom';
 import { game } from './game';
@@ -56,12 +57,13 @@ export function mintHtml(b: Bld): string {
     `<div class="struck">${coinHtml(coin.picture, 'face', false)}<div><small>${panel.coin}</small><b>${COIN_NAMES[coin.picture].name}</b>`,
     names && `<small>${panel.other}</small><b>${names}</b>`,
     '</div></div>',
-    !wantsMint(game.town) && `<p>${panel.rests}.</p>`,
+    !wantsMint(game.town) && !mayStrike(game.town) && `<p>${panel.rests}.</p>`,
   );
 }
 
 /** The coin is out, and nobody works here any more. */
-export const isMintCold = (b: Bld) => b.kind === 'mint' && !b.site && !!coinFace(game.town);
+export const isMintCold = (b: Bld) =>
+  b.kind === 'mint' && !b.site && !!coinFace(game.town) && !runOf(game.town);
 
 /** On the notice that brings the news. */
 export const coinButton = (key: string): string =>

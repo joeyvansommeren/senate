@@ -8,6 +8,10 @@ import { monthlyBalance } from '../src/sim/money';
 import { yearAhead } from '../src/sim/outlook';
 import type { Town } from '../src/sim/town';
 import { familyOf, put, run, runMonths, runTo, settlers, valley, village } from './small-valley';
+import { OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 function tradingVillage(quay = false) {
   const t = village('freePlay');

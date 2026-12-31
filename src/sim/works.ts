@@ -83,6 +83,17 @@ export const lackedByWorks = (t: Town, good: Good) =>
     0,
   );
 
+/** Goods of the stages that run now, as far as they will still run in this month since the start. */
+export function runningGoods(t: Town, month = t.month()): Set<Good> {
+  const goods = new Set<Good>();
+  for (const b of worksOf(t)) {
+    const stage = runningStage(b);
+    if (!stage || month > t.month() + Math.floor(b.work!.ticksLeft / MONTH)) continue;
+    for (const good of Object.keys(stage.goods) as Good[]) goods.add(good);
+  }
+  return goods;
+}
+
 /** Is it time for this work? The old conduit waits for episode 2. */
 export const isWorkOpen = ({ state: { story } }: Town, b: Bld) =>
   !story || !EPISODES[story.episode].closed.includes(b.kind);

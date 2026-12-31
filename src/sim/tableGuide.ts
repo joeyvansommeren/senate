@@ -1,7 +1,6 @@
 import { BUILDINGS } from '../data/buildings';
 import { BREAD_PER_MONTH } from '../data/goods';
 import { MAX_FLOORS, PEOPLE_PER_FLOOR } from '../data/homes';
-import { WAGE } from '../data/rules';
 import { FOOD_WARNING } from '../data/story';
 import { FIRST_HOURS } from '../data/text/firstHours';
 import { FREE_HUNGER } from '../data/text/freePlay';
@@ -27,6 +26,7 @@ import { placesFor } from './places';
 import { hasGoodTable, nextRank } from './rank';
 import { type ActLook, PLOTS_AT_ONCE, placeThatServes } from './rankActs';
 import { homesOn, planRounds } from './rounds';
+import { wageNow } from './silver';
 import { availableAt, has, isOpenStore } from './stores';
 import { freeHands } from './story/advice';
 import type { Town } from './town';
@@ -109,7 +109,7 @@ function shop(f: Free, kind: Shop, homes: Bld[], goods: Good[]) {
 // a buyer before adding another building to the ordinary plan.
 function winterWages({ t, book }: Free) {
   const months = levelRules(t).roadShut.length;
-  return months ? chestOf(t) + months * book.pay.hands * WAGE : 0;
+  return months ? chestOf(t) + months * book.pay.hands * wageNow(t) : 0;
 }
 
 export function hungryStreet(f: Free, task?: string) {

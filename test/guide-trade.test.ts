@@ -8,6 +8,10 @@ import { Town } from '../src/sim/town';
 import { goodsWithBuyers, hasOrder, tradeRows } from '../src/sim/trade';
 import { varied } from './players/starts';
 import { familyOf, put, runMonths, settlers, valley } from './small-valley';
+import { OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 test('ordering grain changes both forecasts while paused and Undo restores both', () => {
   const t = valley('freePlay');

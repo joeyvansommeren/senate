@@ -91,6 +91,7 @@ export const WORK_INSIDE: Partial<Record<Kind, number>> = {
   weaver: 220,
   brewhouse: 210,
   mint: 205,
+  clerks: 420,
   // Only the fire. The people stand beside it: see posts.ts.
   goldWasher: 190,
 };
@@ -198,9 +199,13 @@ function stageOf(t: Town, b: Drawable, state: State): number {
   if (b.kind === 'quay') return quayStage(b as Bld);
   return 1;
 }
+/** Which heap of silver lies on the planks of a quay: 1 to 3, or 0. */
+export const silverOnQuay = ({ kind, site, stock }: Bld) =>
+  kind === 'quay' && !site && stock.silver ? Math.min(3, Math.ceil(stock.silver / LOAD)) : 0;
 /** Empty, then a little, half and full of goods. */
 function quayStage({ stock }: Bld) {
-  const units = Object.values(stock).reduce((sum, n) => sum + n, 0);
+  // The box of silver lies on the planks by itself: see silverOnQuay().
+  const units = Object.values(stock).reduce((sum, n) => sum + n, 0) - (stock.silver ?? 0);
   return units ? 2 + Math.min(2, Math.max(0, Math.floor((units - LOAD / 2) / (BARGE / 3)))) : 1;
 }
 

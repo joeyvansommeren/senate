@@ -80,6 +80,7 @@ const ROOFS: Partial<Record<Kind, Post>> = {
   bakery: [-0.4, 0.5],
   weaver: [0, 0.4],
   brewhouse: [-0.2, 0.43],
+  clerks: [0.1, -0.06],
   pigs: [-0.2, 0.5],
   sheep: [-0.1, 0.58],
   store: [0, 0.45],

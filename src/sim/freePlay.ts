@@ -138,6 +138,7 @@ import { landRequest } from './patronHouse';
 import { pauseAdvice } from './pauseAdvice';
 import { yardAtRest } from './pit';
 import { stepPoet } from './poet';
+import { newMarket } from './prices';
 import { hasRock } from './quarryPlan';
 import { missOnlyQuiet } from './quiet';
 import { nextRankDef } from './rank';
@@ -157,6 +158,7 @@ import {
 import { homesOfRound } from './rounds';
 import { playOf, scenarioGuide, stepScenario } from './scenario';
 import { theatreWish } from './shows';
+import { newSilver } from './silver';
 import { spotFor } from './spots';
 import { jobsOf } from './staff';
 import { has, keepersOf, refuserOf } from './stores';
@@ -182,6 +184,7 @@ import { FIRST_RULES, firstOpen, markDone, placeOf, type StepRule, saysAt, stepK
 import { paintedWords, paintNext } from './story/wall';
 import { closerGranary } from './streetSupply';
 import { hungryStreet, roomAtTable, tableGuide } from './tableGuide';
+import { isTaxNoticeTrue, newTaxes } from './taxes';
 import type { Town } from './town';
 import { stepOrder, stillOrdering } from './townOrder';
 import {
@@ -231,6 +234,10 @@ export const newFreePlay = (map: MapDef, level: Level = 'roman'): FreePlay => ({
   ...(MODES.freePlay.trust && { trust: newWorkYear() }),
   ...(MODES.freePlay.twoStreets && MODES.freePlay.beauty && { twoStreets: {} }),
   ...(MODES.freePlay.contracts && MODES.freePlay.news && { contracts: {} }),
+  ...(MODES.freePlay.prices && { market: newMarket(partnersOf(map)) }),
+  ...(MODES.freePlay.taxes && { taxes: newTaxes() }),
+  ...(MODES.freePlay.lenders && { loans: {} }),
+  ...(MODES.freePlay.silver && { silver: newSilver() }),
   ...(MODES.freePlay.news && MODES.freePlay.visits && { visits: true }),
   rank: 0,
   goodMonths: 0,
@@ -1188,6 +1195,7 @@ const isTrue = (f: Free, notice: Notice) => {
   }
   if (isFavourNotice(key) || isKilnReminder(key)) return isFavourOpen(f.t, key);
   if (isNewsNotice(key)) return isNewsTrue(f.t, key);
+  if (key.startsWith('tax-')) return isTaxNoticeTrue(f.t, key);
   if (key.startsWith('fire-')) return fireNoticeTrue(f.t, notice);
   if (isDeckNotice(key)) return !!deckOf(f.t, key);
   const id = OF_THE_MOMENT.find((one) => one === key);

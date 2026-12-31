@@ -389,6 +389,7 @@ export const GOODS_TONES: Record<
   wine: ['#c98a72', '#a8614c', '#7d4236', '#3f211d'],
   beer: ['#d9b98a', '#a87a44', '#74502c', '#3a2718'],
   oil: ['#d8b98a', '#b8945f', '#8a6a40', '#43311c'],
+  silver: ['#f1ede2', '#c3c4bd', '#83877f', '#3c3f3b'],
 };
 /** The old channel of stone. */
 export const CHANNEL_TONES = {

@@ -44,7 +44,11 @@ export const GROUPS: Group[] = [
   },
   { name: 'trade', tools: ['food', 'goods', 'marketHall', 'store', 'granary', 'quay'] },
   // The eight gods have a page of their own behind the row "Temples": see gods.ts.
-  { name: 'town', tools: ['shrine', 'temple', 'theatre', 'mint', 'yard', 'watch'], more: [...GOD_IDS] },
+  {
+    name: 'town',
+    tools: ['shrine', 'temple', 'theatre', 'mint', 'clerks', 'yard', 'watch'],
+    more: [...GOD_IDS],
+  },
   {
     name: 'gardens',
     tools: [...(Object.keys(DESIGNS) as DesignTool[]), ...MEMORIALS, ...FIRST_PIECES],

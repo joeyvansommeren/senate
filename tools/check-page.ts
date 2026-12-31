@@ -8846,7 +8846,7 @@ Object.assign(checks, {
         game.view.chosen = { bld: id };
         game.refresh();
       }, at);
-      ok((await words(page, '#info')).includes('Its work is done'), await words(page, '#info'));
+      ok((await words(page, '#info')).includes('The fire is out'), await words(page, '#info'));
       equal(await page.locator('#info [data-do=pause]').count(), 0);
     },
   ...twoStreetChecks({ newVisitor, open, reload, goOn }),

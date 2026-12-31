@@ -10,17 +10,21 @@ import { RETURN } from '../src/data/episodes/four';
 import { EVENTS, type EventId } from '../src/data/events';
 import { FIELD_CROPS } from '../src/data/fields';
 import { isGod } from '../src/data/gods';
+import { LENDS, LOANS } from '../src/data/lenders';
 import { COMUM, FREE_MAPS } from '../src/data/maps';
 import { MODES } from '../src/data/modes';
 import { TOWN_SHARE } from '../src/data/patron';
 import { PORTER_UNITS } from '../src/data/porters';
 import { REFUND, UNDO_STEPS } from '../src/data/rules';
 import { BOOKS, hasLocalGoals, scenarioOf } from '../src/data/scenarios';
+import { MIXES } from '../src/data/silver';
 import { PAVING } from '../src/data/stone';
+import { RATES, TAX_CLASSES } from '../src/data/taxes';
 import { DEEP, TERRAIN } from '../src/data/terrain';
 import { BEAM_NAMES } from '../src/data/text/notices';
 import { STONE } from '../src/data/text/stone';
 import { FIRST_PROGRAMME, type Programme, SHOW_MONTHS } from '../src/data/theatre';
+import { partnersOf } from '../src/data/trade';
 import { WOLF } from '../src/data/visits';
 import { MONTH } from '../src/data/year';
 import { pinFamily } from '../src/sim/annals';
@@ -48,7 +52,7 @@ import { buildCrossing, closeCrossing, crossingOffers, mendCrossing } from '../s
 import { buildBeds, buildFountains, proposeBeds, proposeFountains } from '../src/sim/districtPlans';
 import { districtsOf, nameDistrict, removeDistrict, suggestDistrict } from '../src/sim/districts';
 import { buildTrough, digDitch, layPlanks } from '../src/sim/ditches';
-import { elitesOf, familyArrives, liveLevel } from '../src/sim/elite';
+import { elitesOf, familyArrives, liveLevel, offersElite } from '../src/sim/elite';
 import { answerGift, giver, newBook } from '../src/sim/eliteGift';
 import { answerNews, canRestoreNewsAnswer, eventOf, isNewsAsked, mayAnswer } from '../src/sim/events';
 import { answerFavour, askNow, favourAsked } from '../src/sim/favours';
@@ -71,6 +75,7 @@ import {
 } from '../src/sim/ground';
 import { layPress } from '../src/sim/groves';
 import { isLampOffered, lightLamp } from '../src/sim/harbour';
+import { borrow, lend, payAll } from '../src/sim/lenders';
 import { answerLoaf, loafAsked } from '../src/sim/loaf';
 import { callMasons } from '../src/sim/masons';
 import { nearPlaces, wantedOf } from '../src/sim/nearPlaces';
@@ -80,6 +85,7 @@ import { landRequest, patronOf, refuseLand } from '../src/sim/patronHouse';
 import { paveWithStone, pavingOffer } from '../src/sim/paving';
 import { hasLostGround, hasPieceLostGround, hasPits, landAt, rockFieldsOf } from '../src/sim/pitLand';
 import { isPorter } from '../src/sim/porters';
+import { marketOf } from '../src/sim/prices';
 import { moreStone } from '../src/sim/quarry';
 import { buildQuarry, facesNow, knowsStone, proposeQuarry, yardNear } from '../src/sim/quarryPlan';
 import { buildQuietStreet, remedyFor, sendersPast } from '../src/sim/quiet';
@@ -90,9 +96,11 @@ import { loadTown, saveTown } from '../src/sim/save';
 import { letterNow, whyNotAnswer } from '../src/sim/scenario';
 import { buildScenario } from '../src/sim/scenarioTown';
 import { setShow, showToday } from '../src/sim/shows';
+import { startRun, stopRun, takeBack } from '../src/sim/silver';
 import { hasOrders, storeRows } from '../src/sim/stores';
 import { isStormJustOver, windNow } from '../src/sim/storm';
 import { tools } from '../src/sim/story';
+import { setRate } from '../src/sim/taxes';
 import { theatreFamilies, theatreOf, theatreProgress } from '../src/sim/theatre';
 import { buildTheatre, goodSlopes, proposeTheatre, theatreNear } from '../src/sim/theatrePlan';
 import { Town } from '../src/sim/town';
@@ -223,6 +231,8 @@ const CAN_BE_FINAL = new Set([
   // It has given something, or its month is over.
   'offering',
   ...['stage', 'council', 'theatre', 'show', 'near', 'coin', 'halve', 'bench', 'answer', 'contract'],
+  // A rate and a loan are open for one month, and silver until the first blow.
+  ...['rate', 'borrow', 'lend', 'silver'],
   // What he took from the rock, when the men have cut there since then.
   ...['raze', 'remove', 'pluck', 'drag', 'clear', 'rock', 'piece', 'design'],
 ]);
@@ -613,6 +623,41 @@ export function randomPlayer(
       const now = programmeOf(t)!;
       if (!Bun.deepEquals(old, now)) return `show ${old} to ${now}`;
     }
+    /** What the pages about money and trade offer: rates, loans, silver, and the price at which an order trades. */
+    function moneyStep(): string | undefined {
+      const partner = pick(partnersOf(t.map));
+      switch (roll(8)) {
+        case 0:
+        case 1: {
+          const [of, rate] = [pick(TAX_CLASSES), pick(RATES)];
+          return setRate(t, of, rate) ? `rate ${of} ${rate}` : undefined;
+        }
+        case 2: {
+          const coins = LOANS.step * (1 + roll(5));
+          return borrow(t, coins) ? `borrow ${coins}` : undefined;
+        }
+        case 3:
+          return !roll(3) && payAll(t) ? 'pay all' : undefined;
+        case 4: {
+          const coins = pick(LENDS.sums);
+          return lend(t, partner, coins) ? `lend ${partner} ${coins}` : undefined;
+        }
+        case 5: {
+          const mix = pick(MIXES);
+          return startRun(t, mix) ? `silver ${mix}` : undefined;
+        }
+        case 6:
+          return roll(2) ? (stopRun(t) ? 'no silver' : undefined) : takeBack(t) ? 'take back' : undefined;
+        default: {
+          const row = pick(tradeRows(t).filter(({ order, way }) => order.kind === way));
+          const when = pick([undefined, 'usual', 'best'] as const);
+          // Where prices stand still nobody can wait for a better one, and the town forgets the wish.
+          if (!row || row.order.when === when || !marketOf(t)) return;
+          t.setTrade(row.partner, row.good, { ...row.order, when });
+          return `price ${row.partner} ${row.good} ${when}`;
+        }
+      }
+    }
     function move(): string | undefined {
       if (free.card >= 0) {
         t.nextCard();
@@ -671,14 +716,21 @@ export function randomPlayer(
         const result = pays('rich walk', TOWN_SHARE, () => answerGift(t, 'walk'));
         if (result) return result;
       }
+      // One tool of forty is chosen too seldom to meet a family in a short game.
+      if (offersElite(t) && !elitesOf(t).length && !roll(20)) {
+        const plot = build('elite');
+        if (plot) return plot;
+      }
       // No roll without a house: so a town that has none plays the same moves as before.
       const houses = elitesOf(t).filter((b) => !b.site);
       if (houses.length && !roll(12)) {
         const rich = pick(houses);
         // A house rises for years, and this player has only months. So a family comes at once, and higher than it would.
         if (!liveLevel(rich)) {
+          // Who comes back to shut rooms begins with a small house, as the rules say.
+          const isNew = !rich.house!.level;
           familyArrives(t, rich);
-          rich.house!.level = pick([1, 2, 3, 4] as const);
+          if (isNew) rich.house!.level = pick([1, 2, 3, 4] as const);
           t.rebuild();
           return 'rich comes';
         }
@@ -715,6 +767,11 @@ export function randomPlayer(
       if (free.scenario && t.rules.beer && !roll(12)) {
         const seat = pick(neighbours(t, street()));
         if (placePiece(t, 'bench', seat)) return `piece bench ${seat}`;
+      }
+      // Short games look for weather and stone, and need each of their moves for time.
+      if (steps > 200 && !roll(12)) {
+        const done = moneyStep();
+        if (done) return done;
       }
       if (t.rules.beer && !roll(10)) {
         // The good that came with the yes, in the orders for his buyer and for a store.
@@ -1089,6 +1146,8 @@ export function randomPlayer(
           'order',
           'pin',
           'loan',
+          // Coins that went back to a lender or to the mint, and a run that was called off, are over.
+          ...['pay', 'take', 'no'],
           'rank',
           'call',
           'refuse',

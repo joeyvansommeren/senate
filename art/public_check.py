@@ -63,7 +63,7 @@ def base(name, f, v):
     if name.startswith('elite_'):
         return points(build('elite', f))
     under = dict(bathdry='largeBaths', bathfire='largeBaths', bathers='largeBaths',
-                 domus_open='domus', aqwaterbend='aqbend')
+                 domus_open='domus', clerks_work='clerks', aqwaterbend='aqbend')
     if name in under:
         return points(build(under[name]))
 

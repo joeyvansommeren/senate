@@ -14,6 +14,9 @@ export const TRADE_WAITS = {
   winter: 'No boat comes before March',
   year: 'The yearly limit leaves no room for another trip',
   exports: (loads: number) => `The town can sell up to ${loads} loads this year. Wait until January`,
+  /** "room": loads that still find a place here while we wait. */
+  price: (coins: number, room?: number) =>
+    `Waits for ${coins} coins a load${room === undefined ? '' : `. The store has room for ${room} more`}`,
   coins: 'There are no coins for it',
   enough: 'Raise Buy when under to order at least half a load',
   needed: 'Homes and workshops need it all',

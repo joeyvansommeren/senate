@@ -333,7 +333,7 @@ function arrive(t: Town, w: Walker): boolean {
     w.place = undefined;
     if (w.path.length > 1) return false;
   }
-  if (w.job === 'mover') {
+  if (w.job === 'mover' && !w.leaves) {
     const home = t.bld(w.bld);
     if (home?.kind === 'elite') familyArrives(t, home);
     else if (home && !home.live) {

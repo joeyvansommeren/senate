@@ -15,6 +15,7 @@ import { PATRON, TOWN_SHARE } from '../patron';
 import { PIT } from '../rockFields';
 import { DRY_WELL_FLOORS, HAWKER_FLOORS, ROUND_MAX_STEPS, UPKEEP_PER_YEAR, WAGE } from '../rules';
 import { QUARRY } from '../stone';
+import { CLERKS } from '../taxes';
 import { BUILDING_NAMES, EPISODE_NAMES, exactLoads, GOOD_NAMES, STAGES } from '../text';
 import { BUILDING_CARDS } from '../text/cards';
 import { ELITE_WORDS } from '../text/elite';
@@ -235,9 +236,14 @@ function notes(r: Rules): Record<string, Notes> {
       'Check which landings fish at the mouth. Boats in other parts of the lake keep their catch.',
       'gold-sand',
     ],
+    clerks: [
+      `One house with ${BUILDINGS.clerks.jobs} hands keeps the tax books of ${(CLERKS.floors * PEOPLE_PER_FLOOR).toLocaleString('en')} people. Only a heavy tax needs it. All other taxes come in by themselves.`,
+      'Without enough clerks everybody pays the usual tax again. Nobody owes anything for that.',
+      'taxes',
+    ],
     ...godNotes,
     mint: [
-      `The mint strikes the small bronze of the town, once. A full crew needs ${COIN.striking / MONTH} months. After that its fire stays out.`,
+      `The mint strikes the small bronze of the town, once. A full crew needs ${COIN.striking / MONTH} months. ${r.silver ? 'After that it can strike [silver|silver].' : 'After that its fire stays out.'}`,
       'You can place it only after you choose a picture. If nothing happens, check its hands.',
       'coin',
     ],

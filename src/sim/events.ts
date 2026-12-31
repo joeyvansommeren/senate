@@ -12,7 +12,7 @@ import {
   type Outcome,
 } from '../data/events';
 import { favourAnswerUntil } from '../data/favours';
-import { GOOD_DEFS, SMALLEST_TRIP } from '../data/goods';
+import { GOOD_DEFS, LOAD, SMALLEST_TRIP } from '../data/goods';
 import { textHash } from '../data/hash';
 import { FREE_PLAY_START } from '../data/modes';
 import { NOTICE_GAP } from '../data/story';
@@ -30,10 +30,11 @@ import { tileAt } from './ground';
 import { bargeSails } from './harbour';
 import { isWinterRoad } from './levelRules';
 import { type Outlook, yearAhead } from './outlook';
+import { marketOf, priceNow } from './prices';
 import { isStormNear, windNow } from './storm';
 import { addNotice } from './story/wall';
 import type { Town } from './town';
-import { forgetOrders, isWorkingQuay, leftThisYear } from './trade';
+import { forgetOrders, isWorkingQuay, leftThisYear, priceOf } from './trade';
 import type { Bld, Good, NewsBook, Partner, TownEvent, Trade, TradeOrder } from './types';
 import { granaryForSnake } from './visits';
 import { roofForWolf, wolfAt, wolfOfferOpen } from './wolf';
@@ -73,6 +74,8 @@ export const eventOf = (t: Town, id: EventId): TownEvent | undefined =>
     .sort((a, b) => b.event.at - a.event.at)[0]?.event;
 /** The month of the year, from 1 to 12, of this month since the start. */
 const monthOfYear = (month: number) => ((FREE_PLAY_START.month - 1 + month) % YEAR) + 1;
+const yearOf = (month: number) =>
+  FREE_PLAY_START.year + Math.floor((FREE_PLAY_START.month - 1 + month) / YEAR);
 /** The month since the start in which this year of the calendar has its December. */
 const decemberOf = (year: number) =>
   (year - FREE_PLAY_START.year) * YEAR + YEAR - 1 - (FREE_PLAY_START.month - 1);
@@ -115,6 +118,39 @@ export function priceChange(t: Town, partner: Partner, good: Good, month = t.mon
     'price' in change && event.partner === partner && event.good === good ? [change.price] : [],
   );
   return all.length ? Math.min(...all) : 0;
+}
+/** The news that moves this price in this month. */
+export const priceNewsOf = (
+  t: Town,
+  partner: Partner,
+  good: Good,
+  way: 'sell' | 'buy',
+): EventId | undefined =>
+  known(newsOf(t)).find(({ id, event }) => {
+    const { change } = EVENTS[id];
+    const [from, to] = spanOf(id, event);
+    return (
+      event.state === 'said' &&
+      event.partner === partner &&
+      t.month() >= from &&
+      t.month() < to &&
+      pricesOf(change, event).includes(good) &&
+      (!change || !('way' in change) || !change.way || change.way === way)
+    );
+  })?.id;
+/** The part of the usual price that news puts on top of this good, or takes off, both when we buy and when we sell. */
+export function newsPart(
+  t: Town,
+  partner: Partner,
+  good: Good,
+  way: 'sell' | 'buy',
+  month = t.month(),
+): number {
+  let sum = 0;
+  for (const { change, event } of changesIn(t, month))
+    if ('parts' in change && event.partner === partner && (!change.way || change.way === way))
+      sum += change.parts[good] ?? 0;
+  return sum;
 }
 /** His next visit does not come. A barge does not need the road. */
 export function isNextVisitShut(t: Town, partner: Partner, hasQuay: boolean) {
@@ -251,23 +287,48 @@ const NEEDS: Record<Need, (t: Town, one: Known) => boolean> = {
     event.bld = granaryForBrewer(t)?.id;
     return event.bld !== undefined;
   },
+  /** This year had its share of prices that moved. */
+  fewPrices: (t, { event }) =>
+    known(newsOf(t)).filter(
+      ({ id, event: other }) =>
+        other !== event && isPriceNews(id) && isKnown(other) && yearOf(other.at) === yearOf(t.month()),
+    ).length < NEWS.pricesInYear,
+  /** Who took most of our plates in this year, if that is much. */
+  tookMuch: (t, { event }) => {
+    const { done } = t.state.freePlay!.trade;
+    const took = (partner: Partner) => done[partner].sold[event.good!] ?? 0;
+    const [best] = [...partnersOf(t.map)].sort((a, b) => took(b) - took(a));
+    if (took(best) < NEWS.tookMuch * LOAD) return false;
+    event.partner = best;
+    return true;
+  },
   fullGranary: (t, { event }) => {
     event.bld = granaryForSnake(t)?.id;
     return event.bld !== undefined;
   },
 };
+const isPriceNews = (id: EventId) => {
+  const { change } = EVENTS[id];
+  return !!change && 'parts' in change;
+};
+const isKnown = ({ state }: TownEvent) => state === 'said' || state === 'over';
+/** The goods whose price it moves. */
+function pricesOf(change: Change | undefined, event: TownEvent): Good[] {
+  if (!change) return [];
+  if ('parts' in change) return Object.keys(change.parts) as Good[];
+  return 'price' in change && event.good ? [event.good] : [];
+}
 /** Another price is named already for the same good in the same months. */
 function hasPrice(t: Town, id: EventId, event: TownEvent) {
-  const { change } = EVENTS[id];
-  if (!change || !('price' in change)) return false;
+  const goods = pricesOf(EVENTS[id].change, event);
+  if (!goods.length) return false;
   const [from, to] = spanOf(id, event);
   return Array.from({ length: to - from }, (_, i) => from + i).some((month) =>
     changesIn(t, month).some(
       (one) =>
-        'price' in one.change &&
         one.event !== event &&
         one.event.partner === event.partner &&
-        one.event.good === event.good,
+        pricesOf(one.change, one.event).some((good) => goods.includes(good)),
     ),
   );
 }
@@ -328,8 +389,16 @@ function isQuiet(t: Town, id: EventId) {
 const draw = (t: Town, id: EventId, cycle: number, what: 'chance' | 'month') =>
   textHash(t.state.freePlay!.start!, id, cycle, what) / 2 ** 32;
 
+/** The one with whom it happens, if that is known before it begins. */
+function partnerOf(t: Town, id: EventId): Partner | undefined {
+  const { partner, whoSells, whoBuys } = EVENTS[id];
+  if (whoSells) return partnersOf(t.map).find((one) => PARTNER_DEFS[one].sells[whoSells]);
+  if (whoBuys) return partnersOf(t.map).find((one) => PARTNER_DEFS[one].buys[whoBuys]);
+  return partner;
+}
 function plan(t: Town, id: EventId, cycle: number, from: number, to: number): TownEvent {
-  const { chance, partner, good } = EVENTS[id];
+  const { chance, good } = EVENTS[id];
+  const partner = partnerOf(t, id);
   return {
     cycle,
     state: draw(t, id, cycle, 'chance') < chance ? 'waits' : 'skipped',
@@ -341,12 +410,13 @@ function plan(t: Town, id: EventId, cycle: number, from: number, to: number): To
 }
 /** What has a window of its own is drawn once a year, when that window opens. */
 function yearlyEvent(t: Town, book: NewsBook, id: EventId, after: number): TownEvent | undefined {
-  const { window, year, notBefore = 0, maps, partner, once, rule, cause } = EVENTS[id];
+  const { window, year, notBefore = 0, maps, partner, whoSells, whoBuys, once, rule, cause } = EVENTS[id];
   const at = t.month() + after;
   if (!window || at < notBefore) return;
   if (rule && !t.state.freePlay![rule]) return;
   if (maps && !maps.includes(t.map.key)) return;
   if (partner && !partnersOf(t.map).includes(partner)) return;
+  if ((whoSells || whoBuys) && !partnerOf(t, id)) return;
   const month = monthOfYear(at);
   const cycle = FREE_PLAY_START.year + Math.floor((FREE_PLAY_START.month - 1 + at) / YEAR);
   if (month < window[0] || month > window[1] || (year !== undefined && year !== cycle)) return;
@@ -612,9 +682,11 @@ export const offerOf = (t: Town, key: string): EventId | undefined =>
 export function factsOf(t: Town, id: EventId, event: TownEvent): EventFacts {
   const [from, to] = spanOf(id, event);
   const { partner = partnersOf(t.map)[0], good = 'grain', about = good } = event;
-  const usual = GOOD_DEFS[good].costs ?? 0;
+  const { change } = EVENTS[id];
+  const way = change && 'parts' in change ? (change.way ?? 'buy') : 'buy';
+  const usual = priceOf(t, good, way);
   // The panel, the quote and the driver ask the same.
-  const price = usual + priceChange(t, partner, good, from);
+  const price = priceNow(t, partner, good, way, Math.max(from, t.month()));
   // An older Stern town may already have heard of an offer that includes a month without carts.
   const openMonths =
     id === 'thanks' ? Array.from({ length: to - from }, (_, i) => monthOfYear(from + i)) : [];
@@ -627,6 +699,7 @@ export function factsOf(t: Town, id: EventId, event: TownEvent): EventFacts {
     to: monthOfYear(to),
     price,
     usual,
+    ...(marketOf(t) && { isAbout: true as const }),
     ...(open.length !== openMonths.length && { openMonths: open }),
   };
 }

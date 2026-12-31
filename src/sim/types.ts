@@ -55,6 +55,7 @@ export type Kind =
   | 'marketHall'
   | 'theatre'
   | 'mint'
+  | 'clerks'
   | 'goldWasher' // at a slow stretch of the stream, only at Comum
   | 'largeBaths';
 
@@ -74,7 +75,8 @@ export type Good =
   | 'stone'
   | 'wine'
   | 'oil'
-  | 'beer';
+  | 'beer'
+  | 'silver';
 /** Food of one family is the same meal: porridge and bread are both grain. */
 export type FoodFamily = 'vegetables' | 'grain' | 'beans' | 'pork' | 'fish';
 /** Units of each good. 20 units are 1 load. */
@@ -338,6 +340,8 @@ export interface Walker {
   party?: number;
   id: number;
   job: Job;
+  /** This mover goes out through the gate: the tax was heavy for too long. */
+  leaves?: true;
   /** This mover carries an invitation from the town. */
   invited?: true;
   path: number[];
@@ -375,7 +379,15 @@ export type Partner = 'pisae' | 'cortona' | 'mediolanum' | 'clavenna';
 export interface TradeOrder {
   kind: 'none' | 'sell' | 'buy';
   loads: number;
+  /** It waits for the usual price or a better one, or for a really good one. Without it the town takes any price. */
+  when?: 'usual' | 'best';
 }
+/** How much silver is in a silver coin. */
+export type SilverMix = 'full' | 'quarter' | 'half';
+/** What a kind of home is asked: see data/taxes.ts. */
+export type Rate = 'none' | 'light' | 'usual' | 'heavy';
+/** Bare to Decent, Comfortable and better, and the houses of rich families. */
+export type TaxClass = 'small' | 'good' | 'great';
 /** Orders and totals are there for the partners of this map only: see partnersOf() in src/data/trade.ts. */
 export interface Trade {
   orders: Record<Partner, Partial<Record<Good, TradeOrder>>>;
@@ -399,6 +411,8 @@ export interface TradeTrip {
   load: Stock;
   /** The ids of the stores that this came from. They take it back if he cannot leave. */
   from?: number[];
+  /** Coins for a load of what he takes, as he named them when he set out. Only where prices move: see prices.ts. */
+  pays?: Stock;
   /** The part of his load that is for the order of the year. It does not count for the limits. */
   ordered?: { good: Good; units: number };
 }
@@ -601,6 +615,33 @@ export interface FreePlay {
   /** Gardeners at work until workers are shared again. */
   gardeners?: number;
   trade: Trade;
+  /** Units of our goods on the shelf of each partner, and units of his that we took from it. Both empty again over a year. Set on
+   * the first day of a town and never later: without it all prices stand still. See prices.ts. */
+  market?: { sold: Record<Partner, Stock>; bought: Record<Partner, Stock> };
+  /** The rate that each kind of home pays, and how long they have paid more or less than they are used to. Set on the first day of a
+   * town and never later: see taxes.ts. */
+  taxes?: { rate: Record<TaxClass, Rate>; strain: Record<TaxClass, number> };
+  /** The silver of the mint. Set on the first day of a town and never later: see silver.ts. */
+  silver?: {
+    /** Ticks that the crew has worked. */
+    run?: { mix: SilverMix; worked: number };
+    /** Coins of copper that nobody has noticed yet, by the month in which they came out. */
+    fresh: { coins: number; month: number }[];
+    /** Those that everybody knows. */
+    hidden: number;
+    /** The month until which full silver gives us a good name. */
+    good?: number;
+  };
+  /** What the town borrowed and what it lent. Set on the first day of a town and never later: see lenders.ts. */
+  loans?: {
+    /** Coins that are still open, the part of each month, payments that are left, and those that did not come. "holds": the lender
+     * takes his part of our taxes himself. */
+    owe?: { left: number; part: number; months: number; missed: number; holds?: true };
+    /** The first month in which a lender comes again. */
+    again?: number;
+    /** "due": the month in which it comes back. "late": he asked for a year more, once. */
+    lent?: { partner: Partner; coins: number; due: number; late?: true };
+  };
   /** A number from 0 to 2^32 - 1, fixed on the first day and never changed. All that looks like chance over the years, news and
    * weather, is drawn from it: the same town always has the same years. Older towns have none. */
   start?: number;
@@ -976,7 +1017,9 @@ export type CoinKind =
   | 'building'
   | 'works'
   | 'bought'
+  | 'silver'
   | 'debt'
+  | 'interest'
   | 'forgiven';
 
 /** The switches in the ledger. */
@@ -1219,6 +1262,8 @@ export interface TradeRow {
   kept: number;
   /** Why nothing moves, in words. Empty if the order is none or all is well. */
   why: string;
+  /** The order waits for so many coins a load. */
+  waitsFor?: number;
   /** His next cart does not come, or he buys this good elsewhere: see events.ts. */
   isShut?: true;
 }

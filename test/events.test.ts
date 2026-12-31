@@ -22,14 +22,19 @@ import {
 import { beginFreePlay, isFreeNoticeTrue } from '../src/sim/freePlay';
 import { xyOf } from '../src/sim/ground';
 import { yearAhead } from '../src/sim/outlook';
+import { priceNow } from '../src/sim/prices';
 import { loadTown, saveTown } from '../src/sim/save';
 import { buildScenario } from '../src/sim/scenarioTown';
 import { spotFor } from '../src/sim/spots';
 import { Town } from '../src/sim/town';
 import { answerOrder, countSent, orderOfYear, paidFor } from '../src/sim/townOrder';
-import { loadsWith, openRows, priceWith, tradeRows } from '../src/sim/trade';
+import { loadsWith, openRows, tradeRows } from '../src/sim/trade';
 import type { Good, Kind, MapDef, Partner, State, TownEvent, TownOrder } from '../src/sim/types';
 import { isWhole } from '../src/sim/whole';
+import { OLD_MONEY, playWith } from './switches';
+
+// One reason for a price at a time. The season and the shelves are in prices.test.ts.
+playWith(OLD_MONEY);
 
 const COMUM = FREE_MAPS.find(({ key }) => key === 'comum')!;
 const NO_ORDER = { ended: () => undefined, ask: () => undefined };
@@ -266,9 +271,9 @@ test('the soldiers buy grain in the autumn of 25 BCE, and a price that was named
   t.setTrade('mediolanum', 'grain', { kind: 'buy', loads: 40 });
   const july = monthOf(7, -25);
   look(t, july);
-  const price = (after: number) => priceWith(t, 'mediolanum', 'grain', 'buy', july + after);
+  const price = (after: number) => priceNow(t, 'mediolanum', 'grain', 'buy', july + after);
   expect([0, 1, 2, 3, 4].map(price)).toEqual([usual, usual, usual + 5, usual + 5, usual]);
-  expect(priceWith(t, 'mediolanum', 'pork', 'buy', july + 2)).toBe(GOOD_DEFS.pork.costs!);
+  expect(priceNow(t, 'mediolanum', 'pork', 'buy', july + 2)).toBe(GOOD_DEFS.pork.costs!);
   // Far from the gate, so that he is on the road for some days.
   put(t, 'granary', t.map.gate + (t.map.start[1] - t.map.start[0]) * 18);
   // His cart leaves in October and unloads there. In November it is over.
@@ -346,7 +351,7 @@ test('who had his order comes back once with a lower price for what we buy, and 
   const [entry] = newsEntries(t);
   expect(entry.facts).toMatchObject({ partner: 'cortona', good: 'beans', about: 'pottery' });
   expect(EVENT_WORDS.thanks.says(entry.facts)).toContain('bowl of ours');
-  expect(priceWith(t, 'cortona', 'beans', 'buy', planned.at + 1)).toBe(GOOD_DEFS.beans.costs! - 6);
+  expect(priceNow(t, 'cortona', 'beans', 'buy', planned.at + 1)).toBe(GOOD_DEFS.beans.costs! - 6);
   for (let month = planned.at + 1; month < planned.at + 30; month++) look(t, month);
   expect(eventOf(t, 'thanks')!.state).toBe('over');
   // It helps nobody who buys nothing from him.
@@ -524,7 +529,7 @@ test('what was named ends before it can ruin the town or leave a home hungry', (
     open(t);
     t.step();
     const [stop] = t.state.walkers.find((w) => w.trip)!.trip!.stops;
-    const price = priceWith(t, 'mediolanum', 'grain', 'buy');
+    const price = priceNow(t, 'mediolanum', 'grain', 'buy');
     expect(stop.price ?? GOOD_DEFS.grain.costs!).toBe(price);
     return price;
   };
@@ -633,10 +638,10 @@ test('there is one price at a time, and the order of the clicks does not matter'
   expect(eventOf(one, 'thanks')).toMatchObject({ state: 'said', good: 'pork' });
   expect(eventOf(other, 'thanks')).toEqual(eventOf(one, 'thanks')!);
   for (const { facts } of newsEntries(one))
-    expect(facts.price).toBe(priceWith(one, facts.partner, facts.good, 'buy', july + 2));
+    expect(facts.price).toBe(priceNow(one, facts.partner, facts.good, 'buy', july + 2));
   // And if a save has both, the lower one counts alone.
   eventOf(one, 'thanks')!.good = 'grain';
-  expect(priceWith(one, 'mediolanum', 'grain', 'buy', july + 2)).toBe(GOOD_DEFS.grain.costs! - 6);
+  expect(priceNow(one, 'mediolanum', 'grain', 'buy', july + 2)).toBe(GOOD_DEFS.grain.costs! - 6);
 });
 
 test('every buyer who was let down remembers it, also two of them one after the other', () => {

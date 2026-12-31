@@ -33,6 +33,10 @@ import {
   settlers,
   valley,
 } from './small-valley';
+import { OLD_MONEY, playWith } from './switches';
+
+// It counts coins to the last one, at prices and taxes that stand still.
+playWith(OLD_MONEY);
 
 const tradersOf = (t: Town) => t.state.walkers.filter((w) => w.trip);
 const doneOf = (t: Town, partner: Partner) => t.state.freePlay!.trade.done[partner];

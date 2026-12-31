@@ -96,7 +96,7 @@ function isEvent(id: EventId, event: TownEvent | undefined, tick: number, map: M
   const { change, after, offer, maps, isVisit, cause } = EVENTS[id];
   const isKnown = state === 'said' || state === 'over';
   // The weather has no partner.
-  const isTrade = !!change && ('closes' in change || 'price' in change);
+  const isTrade = !!change && ('closes' in change || 'price' in change || 'parts' in change);
   const goodsAreKnown = [good, about].every((one) => one === undefined || Object.hasOwn(GOOD_DEFS, one));
   if (maps && !maps.includes(map.key)) return false;
   return (
@@ -107,7 +107,8 @@ function isEvent(id: EventId, event: TownEvent | undefined, tick: number, map: M
     (partner === undefined || partnersOf(map).includes(partner)) &&
     goodsAreKnown &&
     // What changes something says with whom, and for which good.
-    (!isTrade || partner !== undefined) &&
+    // Whose shelf is full of our plates is known only on the day itself.
+    (!isTrade || !isKnown || partner !== undefined) &&
     (!isTrade || !isKnown || ('closes' in change && change.closes === 'road') || good !== undefined) &&
     (!isTrade || state !== 'said' || !('price' in change) || !!GOOD_DEFS[good!].costs) &&
     // On its last day it is still there until the town looks.

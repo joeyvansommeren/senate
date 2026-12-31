@@ -503,6 +503,18 @@ The shared table keeps the three grape colours from `GRAPES` in `reduce.py` at t
 | `mint` | 3 | 1 at work, 2 cold | At work the furnace glows and the shutters are open. Cold it is shut, and a cat sits on the block. Most of its life it is cold |
 | `mint_work_1..12` | 3 | on the mint at work | One holds the die, one strikes, one weighs and one carries the tray to the furnace and back (205 ms, without a rest) |
 
+## The clerks and the silver
+
+`clerks.py` draws the office with the tax books, the clerk in the street and silver.
+
+| Name | Size | Stage | What |
+|---|---|---|---|
+| `clerks` | 2 | 1 | The office without people. Side 0 has the counter |
+| `clerks_work_1..6` | 2 | on the office | The clerk writes, a woman pays, an old man falls asleep on the bench (420 ms) |
+| `clerks_burns` | 2 | 1 | Its flames, the loop of three. Its ruin is `ruin2` |
+
+Figures: `clerk` (walk, 8) with a boy who carries rolls, one picture, and `clerk_stand` (4, 900 ms), where he counts the tiles of a roof. Silver is a good like all others: `cart_`, `cartless_`, `carrier_`, `piece_`, `pile_` and `store_`. The man who carries it is C. The two signs `clerks` and `silver` are in `icons/more.py`.
+
 ## The town house and the covered walk
 
 `domus.py`, theme `patron`. A family that pays for the town has a house on 4 x 4 tiles. What it gives is a covered walk before a fountain, a shrine or the small baths.

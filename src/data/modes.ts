@@ -88,6 +88,16 @@ export interface ModeRules {
   twoStreets: boolean;
   /** The grain seller may take the next two yearly orders in new open towns. */
   contracts: boolean;
+  /** Prices move with the shelf of each partner, the season and the news: data/prices.ts. New open towns only. */
+  prices: boolean;
+  /** Four tax rates for each kind of home, and families who remember them: data/taxes.ts. New open towns only. */
+  taxes: boolean;
+  /** Who lends the town coins, and to whom it lends: data/lenders.ts. New open towns only. */
+  lenders: boolean;
+  /** A town whose own bronze is out may strike silver: data/silver.ts. New open towns only. */
+  silver: boolean;
+  /** Its bronze is out, and silver is a good here. */
+  minting: boolean;
   /** A great work may have twice the hands. A scenario keeps its own pace. */
   manyHands: boolean;
   /** Temples for eight more gods, and what they leave in the work of the town: data/gods.ts. Open towns only. */
@@ -110,11 +120,11 @@ const FIVE_GOODS: Good[] = ['grain', 'bread', 'clay', 'wood', 'pottery'];
  * month. */
 const lists = new Map<string, Good[]>();
 export function goodsWith(
-  rules: Pick<ModeRules, 'barley' | 'beer' | 'fields' | 'stone' | 'water' | 'vines'>,
+  rules: Pick<ModeRules, 'barley' | 'beer' | 'fields' | 'stone' | 'water' | 'vines' | 'minting'>,
 ): Good[] {
-  const { stone, water, vines, beer } = rules;
+  const { stone, water, vines, beer, minting } = rules;
   const barley = rules.barley && rules.fields && water;
-  const key = [stone, water, vines, barley, beer].join();
+  const key = [stone, water, vines, barley, beer, minting].join();
   const known = lists.get(key);
   if (known) return known;
   const has: Partial<Record<Good, boolean>> = {
@@ -124,6 +134,7 @@ export function goodsWith(
     wine: vines,
     oil: vines,
     beer,
+    silver: minting,
   };
   const list = ALL_GOODS.filter((good) => has[good] ?? true);
   lists.set(key, list);
@@ -171,6 +182,11 @@ export const MODES: Record<Mode, ModeRules> = {
     trust: false,
     twoStreets: false,
     contracts: false,
+    prices: false,
+    taxes: false,
+    lenders: false,
+    silver: false,
+    minting: false,
     manyHands: false,
     gods: false,
     secondChannel: false,
@@ -222,6 +238,11 @@ export const MODES: Record<Mode, ModeRules> = {
     trust: true,
     twoStreets: true,
     contracts: true,
+    prices: true,
+    taxes: true,
+    lenders: true,
+    silver: true,
+    minting: false,
     manyHands: true,
     gods: true,
     secondChannel: true,
@@ -272,6 +293,11 @@ export const MODES: Record<Mode, ModeRules> = {
     trust: false,
     twoStreets: false,
     contracts: false,
+    prices: false,
+    taxes: false,
+    lenders: false,
+    silver: false,
+    minting: false,
     manyHands: false,
     gods: false,
     secondChannel: false,
@@ -291,6 +317,12 @@ export const OLD_FREE_PLAY: ModeRules = Object.create(MODES.freePlay, {
 });
 /** A town in which the brewer may stay. */
 export const WITH_BEER: ModeRules = Object.create(MODES.freePlay, { beer: { value: true } });
+/** The same two when their bronze is out and the mint can strike silver. */
+export const WITH_SILVER: ModeRules = Object.create(MODES.freePlay, { minting: { value: true } });
+export const WITH_BEER_AND_SILVER: ModeRules = Object.create(MODES.freePlay, {
+  beer: { value: true },
+  minting: { value: true },
+});
 /** One with farmhouses from before the barley. */
 export const NO_BARLEY: ModeRules = Object.create(MODES.freePlay, { barley: { value: false } });
 
