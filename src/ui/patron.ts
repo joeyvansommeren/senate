@@ -1,9 +1,11 @@
 import { BUILDINGS } from '../data/buildings';
+import { isEliteQuestion } from '../data/elite';
 import { isPatronQuestion, TOWN_SHARE, takesWalk, walkSteps } from '../data/patron';
 import { PATRON_WORDS as words } from '../data/text/patron';
 import { isNewsAsked } from '../sim/events';
 import { answerWalk, newDoors, walkRequest, walkUsers } from '../sim/patron';
 import { landRequest, patronOf, refuseLand } from '../sim/patronHouse';
+import type { Town } from '../sim/town';
 import type { Bld } from '../sim/types';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
@@ -15,20 +17,23 @@ function question(key: string, title: string, lines: string[], buttons: string) 
   return { title, says, buttons };
 }
 
-export function patronPanel() {
-  const { town } = game;
-  const book = town.state.freePlay;
-  if (!book?.patron || 'months' in book.patron) return;
-  // The family can wait while another question or a fire needs attention.
-  if (
-    book.fire?.id ||
+/** A family can wait while another question or a fire needs attention. */
+export function isOtherAsking(town: Town) {
+  const book = town.state.freePlay!;
+  return (
+    !!book.fire?.id ||
     book.council?.state === 'asked' ||
     book.order?.state === 'asked' ||
     book.favours?.now?.state === 'asked' ||
     isNewsAsked(town) ||
-    book.queue.some(({ key }) => isPatronQuestion(key))
-  )
-    return;
+    book.queue.some(({ key }) => isPatronQuestion(key) || isEliteQuestion(key))
+  );
+}
+export function patronPanel() {
+  const { town } = game;
+  const book = town.state.freePlay;
+  if (!book?.patron || 'months' in book.patron) return;
+  if (isOtherAsking(town)) return;
   const land = landRequest(town);
   if (land)
     return question(

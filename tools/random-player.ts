@@ -47,6 +47,8 @@ import { buildCrossing, closeCrossing, crossingOffers, mendCrossing } from '../s
 import { buildBeds, buildFountains, proposeBeds, proposeFountains } from '../src/sim/districtPlans';
 import { districtsOf, nameDistrict, removeDistrict, suggestDistrict } from '../src/sim/districts';
 import { buildTrough, digDitch, layPlanks } from '../src/sim/ditches';
+import { elitesOf, familyArrives, liveLevel } from '../src/sim/elite';
+import { answerGift, giver, newBook } from '../src/sim/eliteGift';
 import { answerNews, canRestoreNewsAnswer, eventOf, isNewsAsked, mayAnswer } from '../src/sim/events';
 import { answerFavour, askNow, favourAsked } from '../src/sim/favours';
 import { fieldsOf, hasFields, layFarm, restOf, sowFields } from '../src/sim/fields';
@@ -658,6 +660,29 @@ export function randomPlayer(
         );
         if (result) return result;
       }
+      if (giver(t) && !roll(3)) {
+        const answer = pick(['supper', 'coins', 'walk'] as const);
+        if (answer !== 'walk') return answerGift(t, answer) ? `rich ${answer}` : undefined;
+        const result = pays('rich walk', TOWN_SHARE, () => answerGift(t, 'walk'));
+        if (result) return result;
+      }
+      // No roll without a house: so a town that has none plays the same moves as before.
+      const houses = elitesOf(t).filter((b) => !b.site);
+      if (houses.length && !roll(12)) {
+        const rich = pick(houses);
+        // A house rises for years, and this player has only months. So a family comes at once, and higher than it would.
+        if (!liveLevel(rich)) {
+          familyArrives(t, rich);
+          rich.house!.level = pick([1, 2, 3, 4] as const);
+          t.rebuild();
+          return 'rich comes';
+        }
+        if (rich.house!.level > 1 && !giver(t)) {
+          free.elite ??= newBook();
+          free.elite.ask = { house: rich.id, month: t.month() };
+          return 'rich asks';
+        }
+      }
       if (canAnswerCouncil(t) && !roll(2)) {
         if (councilOf(t)?.state === 'asked' && !roll(4)) {
           refuseCouncil(t);
@@ -1061,6 +1086,7 @@ export function randomPlayer(
           'wish',
           'favour',
           'patron',
+          'rich',
         ].includes(key);
         if (
           !permanent &&
@@ -1105,7 +1131,13 @@ export function randomPlayer(
         const house = patronOf(t)?.suppliedUntil
           ? stack.map(({ move }) => move.startsWith('build patron')).lastIndexOf(true)
           : -1;
-        stack.splice(0, Math.max(house, mint) + 1);
+        // A family has come: nobody takes back the plot that it lives on.
+        const lived = stack
+          .map(({ before, after }) =>
+            after.blds.some((b) => t.bld(b.id)?.house?.level && !before.blds.some(({ id }) => id === b.id)),
+          )
+          .lastIndexOf(true);
+        stack.splice(0, Math.max(house, mint, lived) + 1);
         if (t.canUndo !== !!stack.length) throw Error('Undo history differs');
         last = now;
         if (free.ruined || n === length - 1 || total === steps - 1) {

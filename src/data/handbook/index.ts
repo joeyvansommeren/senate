@@ -41,8 +41,9 @@ const scopes: [string, string[]][] = [
   ],
   [
     'New free towns',
-    ['p-ox', 't-pit', 'b-patron', 'coin', 't-rockField', 'dry-spring', 'river', 'storm', 'snow', 'news'],
+    ['p-ox', 't-pit', 'b-elite', 'coin', 't-rockField', 'dry-spring', 'river', 'storm', 'snow', 'news'],
   ],
+  ['Some older free towns', ['b-patron']],
   ['Story, scenarios and older free towns', ['b-farm', 'p-hand']],
   ['Scenarios and older free towns', ['b-beans']],
   [

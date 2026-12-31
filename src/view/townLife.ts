@@ -15,6 +15,7 @@ import { endLife, forgetCreatures, forgetLife } from './life';
 import { drawMoments, type Moments, newMoments } from './moments';
 import { isFlat } from './plans';
 import { drawPloughing } from './ploughing';
+import { drawRichPeople, newStrolls, type Strolls } from './richPeople';
 import { drawPoet } from './roadVisit';
 import { drawTents, newTents, type Tents } from './ruins';
 import type { View } from './view';
@@ -41,6 +42,8 @@ export interface TownLife {
   birds: Birds;
   fire: FirePicture;
   tents: Tents;
+  /** The walks of the people of the rich houses. */
+  strolls: Strolls;
 }
 export const newTownLife = (): TownLife => ({
   shifts: newShifts(),
@@ -55,6 +58,7 @@ export const newTownLife = (): TownLife => ({
   birds: newBirds(),
   fire: newFire(),
   tents: newTents(),
+  strolls: newStrolls(),
 });
 
 /** In the plans, where the town lies flat, only the people of the rules show. */
@@ -76,6 +80,7 @@ export function drawTownLife(v: View, t: Town, part: number) {
   drawPloughing(v, t);
   drawFlocks(v, t);
   drawMoments(v, t);
+  drawRichPeople(v, t);
   drawYards(v, t);
   drawWild(v, t);
   drawGoats(v, t);

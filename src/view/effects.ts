@@ -7,12 +7,13 @@ import { type Point, TILE_X, TILE_Y } from './camera';
 import { chance } from './life';
 import { reducedMotion } from './motion';
 import { setPlume } from './plume';
+import { placesOfHouse } from './richDoor';
 import type { View } from './view';
 
 /** How thick the smoke is: you see from afar which kiln works, and it still lies softly over the roofs. */
 const SMOKE = 0.65;
 /** Pixels for one unit of height in the models. */
-const HEIGHT_UNIT = 49;
+export const HEIGHT_UNIT = 49;
 
 interface Chimney {
   /** Tiles from the middle of the building when it looks to side 0. */
@@ -56,6 +57,13 @@ const hearthOf = (high: number): Chimney => ({
   scale: 0.54,
 });
 
+/** The kitchen of a rich house, or the warm room of the lavish one. It never thickens over the garden. */
+function kitchenOf(b: Bld): Chimney {
+  const { smoke, steam } = placesOfHouse(b.house?.level ?? 1);
+  const [at] = steam.length ? steam : smoke;
+  return { ...at, puffs: 7, scale: 0.54, steam: steam.length > 0 };
+}
+
 /** Without "foot" the fire is out. "side" is the way the building looks in the picture. "clock" is that of life.ts: when
  * the town stands still, the smoke does too. */
 export function drawSmoke(
@@ -68,7 +76,7 @@ export function drawSmoke(
   clock: number,
   high = 0,
 ) {
-  const chimney = b.kind === 'plot' ? hearthOf(high) : CHIMNEYS[b.kind];
+  const chimney = b.kind === 'plot' ? hearthOf(high) : b.kind === 'elite' ? kitchenOf(b) : CHIMNEYS[b.kind];
   if (!chimney) return;
   let plume = v.smoke.get(b.id);
   if (!foot) {

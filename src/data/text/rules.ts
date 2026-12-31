@@ -13,6 +13,7 @@ import { loadCount, loadsOf } from './ui';
 export const BUILDING_NAMES: Record<Kind, string> = {
   plot: 'House plot',
   patron: 'Town house',
+  elite: 'Domus plot',
   well: 'Well',
   fountain: 'Fountain',
   shrine: 'Shrine',
@@ -126,6 +127,7 @@ export const PLACE_PROBLEMS = {
 
   outside: 'Outside the map',
   closed: 'This building is not available here',
+  limit: 'No plot for one more rich family',
   noChannel: 'No channel from a free spring',
   well: 'Needs a well or the lake near',
   oldTower: 'Mend the Old conduit first',

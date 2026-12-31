@@ -166,7 +166,7 @@ export function wholeTheatre({ blds, freePlay, mode, roads, tick, walkers }: Sta
     if (
       home.joyUntil !== undefined &&
       (!on ||
-        home.kind !== 'plot' ||
+        (home.kind !== 'plot' && home.kind !== 'elite') ||
         !home.live ||
         !whole(home.joyUntil, 0, tick + SHOWS.play.joy * THEATRE.hopedFor * MONTH))
     )

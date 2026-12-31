@@ -41,7 +41,8 @@ export function walkUsers(t: Town, b: Bld) {
   return count;
 }
 
-function bestWalk(t: Town) {
+/** Where a longer walk reaches most new homes. */
+export function bestWalk(t: Town) {
   let best: Bld | undefined;
   let most = 0;
   for (const b of t.state.blds) {
@@ -62,26 +63,30 @@ export function walkRequest(t: Town) {
   if (b && b.portico === undefined && takesWalk(b.kind)) return { patron, b };
 }
 
+/** The town pays its share, and the family the rest. False if it has not the coins, or if no new home would get anything. */
+export function buildWalk(t: Town, b: Bld, family: number) {
+  if (t.state.money < TOWN_SHARE || !newDoors(t, b).length) return false;
+  t.state.money -= TOWN_SHARE;
+  note(t, 'works', -TOWN_SHARE);
+  b.portico = family;
+  shareErrands(t);
+  addNotice(
+    t,
+    t.state.freePlay!,
+    'news',
+    'patron-built',
+    PATRON_WORDS.built(family, b.kind),
+    tileAt(t, b.x, b.y),
+  );
+  return true;
+}
+
 /** A street, a fire or another public building can change the answer while the question is open. */
 export function answerWalk(t: Town, id: number, yes: boolean) {
   const request = walkRequest(t);
   if (!request || request.b.id !== id) return false;
   const { patron, b } = request;
-  if (yes) {
-    if (t.state.money < TOWN_SHARE || !newDoors(t, b).length) return false;
-    t.state.money -= TOWN_SHARE;
-    note(t, 'works', -TOWN_SHARE);
-    b.portico = patron.family;
-    shareErrands(t);
-    addNotice(
-      t,
-      t.state.freePlay!,
-      'news',
-      'patron-built',
-      PATRON_WORDS.built(patron.family, b.kind),
-      tileAt(t, b.x, b.y),
-    );
-  }
+  if (yes && !buildWalk(t, b, patron.family)) return false;
   delete patron.walk;
   patron.again = t.month() + PATRON.between;
   t.revision++;

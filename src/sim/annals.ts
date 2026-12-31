@@ -221,7 +221,7 @@ export function pinFamily(t: Town, id: number) {
 function household(t: Town, book: FreePlay): AnnalYear['household'] {
   if (!book.pin) return;
   const { family, q: from } = book.pin;
-  const home = t.state.blds.find((b) => b.live && b.family === family);
+  const home = t.state.blds.find((b) => b.kind === 'plot' && b.live && b.family === family);
   if (home && !home.site) {
     book.pin = { family, q: home.q };
     return { family, from, to: home.q };

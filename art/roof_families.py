@@ -11,14 +11,14 @@ PARTS = {'Pan': .3, 'Roll': .64, 'Cap': .86, 'Worn': .47}
 
 
 def paints():
-    for family in FAMILIES:
-        look = FAMILIES[family]
-        steps = look.get('ramp', '').split()
-        clay = dict(zip(PARTS, look['clay'].split())) if 'clay' in look else {
-            part: steps[round(at*(len(steps)-1))] for part, at in PARTS.items()}
-        for part, light in clay.items():
-            dark = bytes(round(v*(.87 if steps else .83)) for v in bytes.fromhex(light)).hex()
-            kit.S[f'tile{family}{part}'] = '#'+light, '#'+dark, 14 if steps else 13, ''
+    for family, look in FAMILIES.items():
+        for part, at in PARTS.items():
+            clay = dict(zip(PARTS, look['clay'].split())) if 'clay' in look else {}
+            if clay and part not in clay: continue
+            steps = FAMILIES[look.get('cap', family) if part == 'Cap' else family].get('ramp', '').split()
+            light = clay.get(part) or steps[round(at*(len(steps)-1))]
+            dark = bytes(round(v*(.83 if clay else .87)) for v in bytes.fromhex(light)).hex()
+            kit.S[f'tile{family}{part}'] = '#'+light, '#'+dark, 13 if clay else 14, ''
 
 
 paints()

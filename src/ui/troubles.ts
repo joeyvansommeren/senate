@@ -12,10 +12,13 @@ import {
   TROUBLES,
   WAITING,
 } from '../data/text';
+import { ELITE_WORDS } from '../data/text/elite';
 import { STONE } from '../data/text/stone';
 import { MONTH } from '../data/year';
 import { crossingsOf } from '../sim/crossingLine';
 import { crossingJobs, monthsOfDeck } from '../sim/crossingSites';
+import { houseGoal } from '../sim/elite';
+import { firstCause } from '../sim/eliteCause';
 import { fullPlace } from '../sim/errands';
 import { fireStage } from '../sim/fire';
 import { tileAt } from '../sim/ground';
@@ -75,6 +78,16 @@ function findTroubles(): Trouble[] {
     // A great work that waits for goods is no trouble. It has its own line in the ledger.
     if (b.work) continue;
     const home = b.kind === 'plot' && b.live;
+    const falls = b.kind === 'elite' && !b.site ? houseGoal(town, b) : undefined;
+    if (falls?.falls && b.house!.bad) {
+      add(
+        'building',
+        ELITE_WORDS.one,
+        firstCause(town, b, falls)!.text || ELITE_WORDS.short[falls.missing[0]],
+        b.id,
+      );
+      continue;
+    }
     const why = home ? homeLoses(b, best) : b.kind === 'plot' ? trouble(town, b) : ask.waiting(town, b);
     if (isEmpty && why === TROUBLE.workers(jobsOf(town, b))) continue;
     if (why && !FINE.includes(why))

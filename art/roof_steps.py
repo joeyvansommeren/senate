@@ -15,7 +15,7 @@ from pathlib import Path
 # mend: families of the tiles that replaced broken ones.   rim: the eave course.
 # crest: the ridge and the hips.   joint: what lies between the caps.
 # clay: pan, roll and cap of a house that keeps its first light: no ramp, no repaint.
-# moss: tufts on one square tile of roof.   lift: light kept in the shade of a very dark roof.
+# moss: tufts on one square tile of roof.   cap: another family for ridges and end tiles.   lift: light kept in the shade of a very dark roof.
 FAMILIES = {
     # The common homes, from the poorest to the best.
     'Hut': dict(make='straw', ramp='2a1d17 40291e 4a3728 604732 6b5d38 765229 7a6547 8a7351 8a755f 958067 a08a6f a98f67 bda687 d2ba8f'),
@@ -50,9 +50,15 @@ FAMILIES = {
     'Farm': dict(moss=5, ramp='40241e 5c3229 65382d 6f3f31 784535 875246 925843 9c6352 aa6e54 b07a56 c08871'),
     'Bark': dict(make='shake', moss=22, ramp='2a1d17 372c22 40291e 4a3728 604732 5e4f42 684d36 70533b 7f6b57 826c4c 8a755f 958067 a08a6f'),
     'Straw': dict(make='rush', moss=15, ramp='40291e 604732 765229 7a6547 8b644d 927a56 9d7d57 a98f67 b79550 bfa57a cfb068 d2ba8f'),
+    # The houses of the rich families: old clay, wine with edges of bronze, and bronze with edges of gold.
+    'Rosso': dict(cap='Buff', ramp='40241e 5c3229 65382d 784535 7c4a40 875246 8f5c40 9a6647 9c6352 a5704f b07a56'),
+    'Wine': dict(cap='Verdigris', ramp='361910 40241e 4a2020 542523 5f2926 692e29 73332c 7d3830 873d33 904439'),
+    'Palace': dict(cap='Gilding', ramp='1f2f22 2c3722 2d4229 374a2d 4c5840 556146 5d6a4d 667353 6e7b5a 778460'),
     # Not a roof of its own: the rims and the growth on a roof.
     'Lime': dict(ramp='7f6b57 a08a6f bda687 d3bf9c e4d4b2 f1e6cb'),
     'Cool': dict(ramp='3a4048 525b66 6f7985 7a848f 8f99a2 b0b8bc d3d1c9'),
+    'Verdigris': dict(ramp='4b4a2c 4c5840 5d6a4d 667353 6e7b5a 778460 7f8c67 88946f 919d78 9aa580 a4ae89 aeb692 b8bf9b'),
+    'Gilding': dict(ramp='6b4a26 8c6330 b98a2c cea03b d9ab43 e0b650 e8c05e efcb6b f3d47d f7dd8e fbe6a0'),
     'Moss': dict(ramp='372c22 4b4a2c 4c5840 6b5d38 5d6a4d 667353 6f7a49 7b8650 868f57'),
 }
 
@@ -86,6 +92,9 @@ ROOFS = {
     'walk': 'Terracotta', 'homesite': 'Terracotta', 'ruinhome': 'Terracotta',
     **dict.fromkeys(('gwall', 'pwall', 'wallpost', 'gatearch'), 'Terracotta'),
 
+    # The second level has the clay of the town house in domus.py.
+    'elite/1': 'Rosso', 'elite/3': 'Wine', 'elite/4': 'Palace',
+
     'farmhouse': 'Farm', 'forester': 'Bark', 'pighut': 'Straw', 'fold': 'Straw', 'landing': 'Straw', 'goldyard': 'Straw',
     # The wooden porch of the farmhouse, and the potter's shed.
     'porch': 'Shingle',
@@ -118,7 +127,7 @@ def owner(key):
     for part in ('Pan', 'Roll', 'Cap', 'Worn'):
         family = key.removeprefix('tile').removesuffix(part)
         if key == f'tile{family}{part}' and 'ramp' in FAMILIES.get(family, ()):
-            return family
+            return FAMILIES[family].get('cap', family) if part == 'Cap' else family
 
 
 _PALETTE = json.loads(Path(__file__).with_name('detail_palette256.json').read_text())

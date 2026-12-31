@@ -3,6 +3,7 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { PIECES } from '../data/beauty';
 import { BUILDINGS } from '../data/buildings';
+import { ELITE_SIGNS } from '../data/elite';
 import { COLOURS } from '../data/look';
 import { walkSteps } from '../data/patron';
 import { BUILDABLE } from '../data/terrain';
@@ -16,6 +17,8 @@ import { crossingAt, crossingLine, crossingsOf } from '../sim/crossingLine';
 import { isWorn } from '../sim/crossingSites';
 import { crossingTraffic } from '../sim/crossingTraffic';
 import { wetTiles } from '../sim/ditches';
+import { houseGoal, liveLevel } from '../sim/elite';
+import { firstCause } from '../sim/eliteCause';
 import { isWatered, soilOf } from '../sim/fieldLand';
 import { fireStage } from '../sim/fire';
 import { lowTiles } from '../sim/flood';
@@ -919,6 +922,11 @@ function findSigns(v: View, t: Town) {
       add(b, 'alert', true);
       continue;
     }
+    if (b.kind === 'elite') {
+      const sign = v.asked || b.site ? undefined : houseSign(v, t, b);
+      if (sign) add(b, sign.icon, sign.isBad);
+      continue;
+    }
     if (b.kind !== 'plot' || !b.live) continue;
     if (v.asked) {
       if (asked.has(b.id)) add(b, v.asked.need, false, b.id);
@@ -943,6 +951,16 @@ function findSigns(v: View, t: Town) {
   return signs;
 }
 
+/** A house that loses something says it always, and an empty plot says what it waits for. What a house wants for more shows only
+ * in the plan. */
+function houseSign(v: View, t: Town, b: Bld) {
+  const goal = houseGoal(t, b);
+  const need = firstCause(t, b, goal)?.need;
+  if (v.lens === 'busy') return need === 'quiet' ? { icon: ELITE_SIGNS.quiet, isBad: false } : undefined;
+  if (!need || v.lens === 'beauty') return undefined;
+  const isBad = goal.falls && b.house!.bad > 0;
+  return isBad || !liveLevel(b) || v.lens === 'missing' ? { icon: ELITE_SIGNS[need], isBad } : undefined;
+}
 /** Baths and fountains without water, and baths without wood: the water is cold, but nothing is broken. */
 function lackOfWater(t: Town, b: Bld) {
   if (!t.rules.bigTown || !BUILDINGS[b.kind].water || b.site || b.paused) return;

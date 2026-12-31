@@ -1118,6 +1118,83 @@ export const BUILDING_CARDS: Partial<Record<Kind, CardText>> = {
       ],
     },
   },
+  // Who speaks changes with the house: see HOUSE_VOICES and HOUSE_WHO in elite.ts.
+  elite: {
+    about:
+      'The family brings no hands. It takes food, plates, cloth, wine and oil from our stores and pays tax. Once a year one house gives something back.',
+    who: 'Lygdus, who keeps the door',
+    truth: 'Somebody who was not free could put coins aside. By law they still belonged to the owner.',
+    says: {
+      any: [
+        'I know everybody who came. Nobody asks who I am.',
+        'I save the small coins. He holds the jar, not I.',
+        'The dog and I share this doorway. He has the mat.',
+        'My room has no window. I ask about it every spring.',
+        'Knock twice. She thinks that one knock is the wind.',
+        'I was sold with my brother. They took him to another town.',
+      ],
+      site: [
+        'They want the wall straight and the garden round.',
+        'I carry the lime. My father carries the plan.',
+        'Mind the rope. This will be the dining room.',
+      ],
+      works: [
+        'The first ones came before the sun. I let them sit.',
+        'I hold the door open with my foot and the lamp with my hand.',
+        'I say who is there. After that I am a wall.',
+      ],
+      waits: [
+        'The pegs are in. I have heard of a family.',
+        'I pull the weeds out along the rope.',
+        'Somebody rich asked me where the baths are.',
+      ],
+      nobody: [
+        'They took Nebris along. Nobody asked her.',
+        'I open the shutters on dry days.',
+        'I still set out one cup. It is mine.',
+      ],
+      paused: [
+        'Nobody comes in today.',
+        'I have shut one half of the door.',
+        'The house sleeps, and I sit up.',
+      ],
+      cutOff: [
+        'The guests came through the mud and asked for a towel.',
+        'I can see the street from here. It cannot see us.',
+        'The carter shouted from the other side of the field.',
+      ],
+      spring: [
+        'The rain runs into the court. I like the sound.',
+        'She wants the winter cloaks out on the roof.',
+        'A guest left his hat. It has been here since March.',
+      ],
+      summer: [
+        'The step is warm until midnight. I sit there.',
+        'I put water on the floor before the guests come.',
+        'They sleep at noon. I know every fly by name.',
+      ],
+      autumn: [
+        'I sweep the leaves. He asks where the leaves went.',
+        'The oil is new. The whole house smells of it.',
+        'It gets dark before the last guest finds his shoes.',
+      ],
+      winter: [
+        'The fire is in there, and the door is out here.',
+        'I stand behind the curtain when the wind turns.',
+        'My hands know the bolt without a lamp.',
+      ],
+      hungry: [
+        'They ask at the kitchen door now. The cook gives crusts.',
+        'I ate today. I did not say so in the street.',
+        'I leave the basket on the step and look away.',
+      ],
+      rich: [
+        'He bought a chair that nobody may sit on.',
+        'I open the door for men who owned nothing last year.',
+        'There are lamps in rooms where nobody is.',
+      ],
+    },
+  },
   patron: {
     about:
       'The family pays no tax here. Bring wine and oil each year. They may help pay for a covered walk at a public building.',

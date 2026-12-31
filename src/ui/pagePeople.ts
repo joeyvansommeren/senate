@@ -9,6 +9,8 @@ import {
   QUALITY_NAMES,
   STAFF_GROUP_NAMES,
 } from '../data/text';
+import { ELITE_WORDS } from '../data/text/elite';
+import { elitesOf } from '../sim/elite';
 import { countPeople } from '../sim/homes';
 import { jobsOf } from '../sim/staff';
 import { hirePotters } from '../sim/trust';
@@ -16,6 +18,7 @@ import type { Bld, Need, StaffGroup } from '../sim/types';
 import { bestQuality, wantedBy } from '../view/plans';
 import { homesWant, peopleSay, type Still } from './conclusions';
 import { $, html, onAction } from './dom';
+import { housesWant } from './elite';
 import { commands, game } from './game';
 import { svg } from './icons';
 import { type PageHtml, placeRow } from './ledger';
@@ -72,7 +75,23 @@ function homeRows() {
     if (town.rules.staffGroups) cells.push('<td></td>');
     return placeRow(name, cells, hungry[0] ?? most?.[0] ?? these[0]);
   }).reverse();
-  return html(head(PEOPLE_PAGE.homes), `<tbody>${rows.join('')}</tbody>`);
+  return html(head(PEOPLE_PAGE.homes), `<tbody>${houseRow()}${rows.join('')}</tbody>`);
+}
+
+/** The rich houses, with what most of them miss. */
+function houseRow() {
+  const { town } = game;
+  const houses = elitesOf(town);
+  if (!houses.length) return '';
+  const wants = housesWant();
+  const [most] = [...wants.values()].sort((a, b) => b.length - a.length);
+  const want = homesWant(
+    0,
+    [...wants].map(([need, list]) => [ELITE_WORDS.short[need], list.length]),
+  );
+  const cells = [`<td>${number(houses.length)}</td>`, `<td class="note">${want}</td>`];
+  if (town.rules.staffGroups) cells.push('<td></td>');
+  return placeRow(ELITE_WORDS.row, cells, most?.[0] ?? houses[0]);
 }
 
 /** In free play the player puts these in order: the first group gets its workers first. */

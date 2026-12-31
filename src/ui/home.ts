@@ -29,6 +29,7 @@ import {
   WORKPLACE,
 } from '../data/text';
 import { SUPPER_PLACE } from '../data/text/beer';
+import { ELITE_WORDS } from '../data/text/elite';
 import { missedTable } from '../data/text/meals';
 import { roomLine } from '../data/text/poet';
 import { WALK } from '../data/text/shortWalk';
@@ -38,6 +39,7 @@ import { MONTH } from '../data/year';
 import { pinFamily } from '../sim/annals';
 import { placeAtSupper } from '../sim/beerTables';
 import { doorShop, stillHungry } from '../sim/doorShop';
+import { isSupperJoy } from '../sim/eliteGift';
 import { fullPlace } from '../sim/errands';
 import { doorsOf, stepsAround } from '../sim/ground';
 import { tableCause } from '../sim/hawkers';
@@ -236,7 +238,9 @@ export function homeHtml(home: Bld) {
     book?.id === 'the-wedding-ladder' &&
       book.state === 'open' &&
       `<p>${LAMP_WINDOW[lampWindow(game.town, home)]}</p>`,
-    game.town.rules.theatre && remembersShow(game.town, home) && `<p>${REMEMBERS}</p>`,
+    game.town.rules.theatre &&
+      remembersShow(game.town, home) &&
+      `<p>${isSupperJoy(game.town, home) ? ELITE_WORDS.remembers : REMEMBERS}</p>`,
     event && `<p>${HOME.events[event]}</p>`,
     lenderOf(home) && `<p>${lenderOf(home)}</p>`,
     `<p class="cause">${!event && family !== undefined && text === HOME.content ? familyLine(family) : text}</p>`,

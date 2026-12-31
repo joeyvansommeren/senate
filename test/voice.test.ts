@@ -19,6 +19,7 @@ import {
   THING_CARDS,
   WEATHER_CARDS,
 } from '../src/data/text/cards';
+import { HOUSE_VOICES } from '../src/data/text/elite';
 import { noticeWords } from '../src/sim/story/wall';
 import type { Kind } from '../src/sim/types';
 import { JOB_TOPICS, readSubject } from '../tools/voice';
@@ -252,6 +253,9 @@ test('brief, distinct lines across all cards, walkers, stories and letters', () 
           line(text, `${key}.says.${moment}.${i}`, 14);
         }
     }
+  // The people of a rich house speak in turn on one card.
+  for (const { who, says } of HOUSE_VOICES)
+    for (const [i, text] of says.entries()) line(text, `building:elite.${who}.${i}`, 14);
   for (const [topic, lines] of Object.entries(words.VOICES)) {
     expect(lines.length, topic).toBeGreaterThanOrEqual(6);
     for (const [i, text] of lines.entries()) {

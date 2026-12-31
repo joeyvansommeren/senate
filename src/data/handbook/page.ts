@@ -54,6 +54,7 @@ const required: Record<string, keyof Rules> = {
   brewhouse: 'beer',
   goldWasher: 'gold',
   patron: 'patron',
+  elite: 'elite',
   goldSand: 'gold',
   'gold-sand': 'gold',
   ox: 'pit',
@@ -86,7 +87,7 @@ const required: Record<string, keyof Rules> = {
 export const burnsWood = (rules: Rules) => rules.bigTown && rules.fuel !== false;
 export function enabled(rules: Rules, key: string): boolean {
   const flag = required[key];
-  if (flag === 'patron') return !!rules.patron && enabled(rules, 'wine');
+  if (flag === 'patron' || flag === 'elite') return !!rules[flag] && enabled(rules, 'wine');
   if (flag === 'pit') return !!rules.pit && rules.stone;
   if (flag === 'vines' || flag === 'barley' || flag === 'drought')
     return !!rules[flag] && rules.water && rules.fields;

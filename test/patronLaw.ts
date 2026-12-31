@@ -37,6 +37,7 @@ export const PATRON_BOOK: Law<ReturnType<typeof record>> = {
     for (const b of t.state.blds)
       if (
         b.portico !== undefined &&
+        !t.state.freePlay!.elite?.walks.includes(b.id) &&
         (b.portico !== active?.family || !['fountain', 'shrine', 'baths'].includes(b.kind))
       )
         yield `wrong name or place for walk at ${b.id}`;

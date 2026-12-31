@@ -39,6 +39,7 @@ import { MONTH } from '../data/year';
 import { burnsWood } from './baths';
 import { today } from './calendar';
 import { renewedOrder, winterFor } from './contracts';
+import { houseTakes, mealsOfHouses } from './elite';
 import { isRoadShut } from './events';
 import { harvestAhead, isHarvest } from './farms';
 import { hasFields } from './fieldLand';
@@ -185,7 +186,8 @@ const farmsOf = (t: Town) =>
 /** Units of this food that find a place: as much as the orders allow, and the shelves of shops and workshops. */
 function roomOf(t: Town, good: Good) {
   return t.state.blds.reduce((room, b) => {
-    if (b.site || b.kind === 'plot' || b.kind === 'farmhouse' || YIELDS[b.kind]) return room;
+    if (b.site || b.kind === 'plot' || b.kind === 'elite' || b.kind === 'farmhouse' || YIELDS[b.kind])
+      return room;
     // Farms never deliver to the quay. Its shelves hold cargo for a barge.
     if (b.kind === 'quay' && t.state.freePlay?.visits) return room;
     if (!hasOrders(t, b)) return room + mostKept(t, b, good);
@@ -262,7 +264,9 @@ const homesTake = (t: Town): Stock => ({
   }),
   cloth: clothAMonth(t),
   ...(t.rules.vines && jarsAMonth(t)),
-  [FIRED]: t.state.blds.reduce((sum, b) => sum + (b.got.goods > 0 ? b.floors / POTTERY_MONTHS : 0), 0),
+  [FIRED]:
+    t.state.blds.reduce((sum, b) => sum + (b.got.goods > 0 ? b.floors / POTTERY_MONTHS : 0), 0) +
+    houseTakes(t).pottery,
 });
 
 const fromPresses = (t: Town, good: Good) =>
@@ -340,12 +344,14 @@ export function balanceAhead(t: Town) {
 
 function forecast(
   t: Town,
-  floors: number,
+  commonFloors: number,
   count: number,
   order: Wish | undefined,
   income: number,
   forHomes = false,
 ): Outlook {
+  // The rich houses eat from the same stores.
+  const floors = commonFloors + mealsOfHouses(t);
   const stock = {} as Stocks;
   // This much lies in shops and on the way. Partners look only at the stores.
   const outside = {} as Stocks;
@@ -592,7 +598,8 @@ export function monthsAhead(t: Town, floors: number, count: number): number {
   const last = known.get(t);
   if (last?.key === key) return last.months;
   const { food, missing } = forecast(t, floors, count, takenOrder(t), usualIncome(t), true);
-  const i = food.findIndex((units, month) => missing[month] > 0.5 || units < floors);
+  const eaters = floors + mealsOfHouses(t);
+  const i = food.findIndex((units, month) => missing[month] > 0.5 || units < eaters);
   const months = i < 0 ? count : Math.min(i, count);
   known.set(t, { key, months });
   return months;

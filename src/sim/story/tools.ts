@@ -7,6 +7,7 @@ import { THEATRE } from '../../data/theatre';
 import { honours } from '../beautySites';
 import { canOffer, LARGE_KINDS } from '../bigPlans';
 import { wantsMint } from '../coin';
+import { offersElite } from '../elite';
 import { hasFields } from '../fieldLand';
 import { hasGold } from '../gold';
 import { countPeople } from '../homes';
@@ -35,6 +36,7 @@ export function freePlayTools(t: Town): ToolName[] {
   if (wantsMint(t)) extra.push('mint');
   if (hasGold(t)) extra.push('goldWasher');
   if (landRequest(t)) extra.push('patron');
+  if (offersElite(t)) extra.push('elite');
   if (hasFields(t)) {
     extra.push('farmhouse');
     // Where the river reaches all land by itself, a wheel would be work for nothing.

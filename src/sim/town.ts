@@ -22,6 +22,7 @@ import { currentDeal } from './contracts';
 import { crossingAt, syncDecks } from './crossingLine';
 import { removeCrossing } from './crossingSites';
 import { removeDitch } from './ditches';
+import { newHouse, stepElite } from './elite';
 import { layCartWays, shareErrands } from './errands';
 import { rememberOrders } from './events';
 import { stepFarms } from './farms';
@@ -764,7 +765,8 @@ export class Town {
     stepSites(this);
     if (tick % SCHEDULE.shareEvery === SCHEDULE.shareAt) this.share();
     for (const b of state.blds) {
-      if (b.kind !== 'plot') this.stepBuilding(b, tick);
+      if (b.kind === 'elite') stepElite(this, b, tick);
+      else if (b.kind !== 'plot') this.stepBuilding(b, tick);
       else if (b.live) stepHome(this, b, tick);
       else inviteFamily(this, b, tick);
     }
@@ -829,6 +831,7 @@ export function newBuilding(id: number, kind: Kind, x: number, y: number): Bld {
     hungry: 0,
     change: 0,
   };
+  if (kind === 'elite') b.house = newHouse();
   if (kind === 'farm') b.crop = { grown: 0, cut: 0, hands: 0 };
   if (
     kind === 'conduit' ||

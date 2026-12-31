@@ -31,6 +31,7 @@ export interface BuildingDef {
 export const BUILDINGS: Record<Kind, BuildingDef> = {
   plot: { size: 2, cost: 10, jobs: 0 },
   patron: { size: 4, cost: 0, jobs: 0 },
+  elite: { size: 4, cost: 400, jobs: 0 },
   // People go to these.
   well: { size: 1, cost: 20, jobs: 0, reach: 6, maxFloors: 10 },
   fountain: { size: 1, cost: 60, jobs: 0, reach: 6, maxFloors: 90, water: 4 },

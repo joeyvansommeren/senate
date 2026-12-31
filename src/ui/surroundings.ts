@@ -25,10 +25,11 @@ import { towerReaches, xyOf } from '../sim/ground';
 import type { Town } from '../sim/town';
 import type { BeautyBuilding, Bld, FavourId } from '../sim/types';
 import { waterSupply } from '../sim/works';
+import { ask } from './ask';
 import { html } from './dom';
 import { game } from './game';
 import { svg } from './icons';
-import { hasTool, nameOf } from './tools';
+import { nameOf } from './toolNames';
 
 /** More than three names in one line is a list, and nobody reads it. */
 const MOST = 3;
@@ -135,7 +136,7 @@ export function pieceHtml(p: BeautyBuilding) {
     help && `<p>${help.words}</p>`,
     `<dl><div><dt>${PLACE_WORDS.row}</dt><dd>${beautyWord(beautyAt(town, p.tile))}</dd></div></dl>`,
     help?.tool &&
-      hasTool(help.tool) &&
+      ask.tools(town).includes(help.tool) &&
       `<button class="main" data-do="take" data-tool="${help.tool}">${svg(help.tool)}${ACTIONS.take(nameOf(help.tool))}</button>`,
     help?.bld !== undefined &&
       `<button class="main" data-do="show-building" data-id="${help.bld}">${svg('pin')}${ACTIONS.show}</button>`,

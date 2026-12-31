@@ -41,6 +41,12 @@ if 'bpy' in sys.modules or '--python' in sys.argv or '-P' in sys.argv:
     def snow(key, point, normal, name):
         if key in PAINT:
             return 2
+        if name == 'elite':
+            # Bronze and its rims are as green as a leaf, so they need both bits. The terraces and the dome of the bath lie open to the sky too.
+            if key.startswith('tilePalace') or key == 'tileWineCap':
+                return 3 if normal.z > UP else 2
+            if key in ('marbF', 'pearl', 'domeL') and point.z > .45:
+                return normal.z > UP
         if name == 'largeBaths' and (key.startswith('vault') or key == 'rib'):
             return normal.z > UP
         # Reed also appears in doormats, spilt straw and the press baskets.
@@ -92,24 +98,28 @@ else:
     work, out = sys.argv[1:3]; table = json.load(open(out + '/sprites.json')); found = np.load(work + '/roofs.npz')
     def grooves(kind):
         """The steep side of a cover tile is no roof by itself. Snow still fills the groove, or each row of tiles shows red dots."""
-        roof = kind == 1; wide = np.pad(roof, ((0, 0), (3, 3)))
-        near = lambda way: np.any([wide[:, 3 + way * i:wide.shape[1] - 3 + way * i] for i in (1, 2, 3)], 0)
-        return np.where((kind == 0) & near(1) & near(-1), 1, kind)
+        def between(roof): # one on each side
+            wide = np.pad(roof, ((0, 0), (3, 3)))
+            near = lambda way: np.any([wide[:, 3 + way * i:wide.shape[1] - 3 + way * i] for i in (1, 2, 3)], 0)
+            return near(1) & near(-1)
+        return np.where(between(kind == 3), 3, np.where((kind == 0) & between((kind & 1) == 1), 1, kind)) # 3 = a green roof, see snow()
     # What lies or works under a roof takes no snow: see WITHOUT in src/view/snow.ts.
     names = [n for n in found.files if not re.search(r'_work_|^(winetread|winelids|store_cloth|bathers|hallstall|hewstage)_', n)]
     found = {n: grooves(found[n].astype(np.uint8)) for n in names}
-    # Bits 0 to 15 are roofs. Only eight are left for green paint, so the sheets with most of it come first.
-    paint = {}; [paint.__setitem__(table[n][0], paint.get(table[n][0], 0) + int((found[n] == 2).sum())) for n in names]
-    sheets = sorted(paint, key=lambda s: (-paint[s], s)); assert len(sheets) <= 16, sheets
-    big = np.zeros((24, SIZE // 2, SIZE // 2), bool)
+    # A page holds 16 sheets: bits 0 to 15 are roofs, and eight are left for green paint. So the sheets with most paint take
+    # those places. The pages lie below each other in one picture.
+    paint = {}; [paint.__setitem__(table[n][0], paint.get(table[n][0], 0) + int((found[n] >= 2).sum())) for n in names]
+    most = sorted(paint, key=lambda s: (-paint[s], s)); pages = -(-len(most) // 16)
+    places = sorted(range(len(most)), key=lambda i: (i % 16 > 7, i)); sheets = [s for _, s in sorted(zip(places, most))]
+    big = np.zeros((24, pages * SIZE // 2, SIZE // 2), bool)
     for n in names:
-        s, x, y, *_ = table[n]
+        s, x, y, *_ = table[n]; page, place = divmod(sheets.index(s), 16); y += page * SIZE
         for bit, which in ((0, 1), (16, 2)):
-            if bit and sheets.index(s) > 7: continue
-            a = found[n] == which; full = np.zeros((a.shape[0] + 3, a.shape[1] + 3), bool); full[y % 2:y % 2 + a.shape[0], x % 2:x % 2 + a.shape[1]] = a
+            if bit and place > 7: continue
+            a = (found[n] & which) > 0; full = np.zeros((a.shape[0] + 3, a.shape[1] + 3), bool); full[y % 2:y % 2 + a.shape[0], x % 2:x % 2 + a.shape[1]] = a
             full = full[:full.shape[0] // 2 * 2, :full.shape[1] // 2 * 2]; half = full.reshape(full.shape[0] // 2, 2, -1, 2).sum((1, 3)) >= 2 // which
-            at = big[bit + sheets.index(s), y // 2:y // 2 + half.shape[0], x // 2:x // 2 + half.shape[1]]; at |= half[:at.shape[0], :at.shape[1]]
-    image = np.zeros((SIZE // 2, SIZE // 2, 3), np.uint8)
+            at = big[bit + place, y // 2:y // 2 + half.shape[0], x // 2:x // 2 + half.shape[1]]; at |= half[:at.shape[0], :at.shape[1]]
+    image = np.zeros((pages * SIZE // 2, SIZE // 2, 3), np.uint8)
     for i, a in enumerate(big): image[..., i // 8] |= a.astype(np.uint8) << (i % 8)
     path = out + '/roofs.webp'; Image.fromarray(image).save(path, 'WEBP', lossless=True, quality=100, method=6); assert (np.asarray(Image.open(path).convert('RGB')) == image).all()
     # A test asks if the sheets are still those of this picture.

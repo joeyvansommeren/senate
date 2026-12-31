@@ -22,6 +22,7 @@ type Switches = Partial<
     | 'news'
     | 'manyHands'
     | 'patron'
+    | 'elite'
     | 'pit'
     | 'snow'
     | 'flood'

@@ -7,7 +7,6 @@ import { BUILDINGS } from '../data/buildings';
 import { WATER } from '../data/irrigation';
 import { STREET_COST } from '../data/rules';
 import {
-  BUILDING_NAMES,
   DESIGN_NAMES,
   FIND,
   FORM_NAMES,
@@ -15,12 +14,8 @@ import {
   NEW_TOOL,
   PIECE_NAMES,
   TOOL_ACTIONS,
-  TOOL_NAMES,
 } from '../data/text';
 import { GARDEN_VISIT } from '../data/text/beauty';
-import { QUARTER } from '../data/text/blocks';
-import { FIELD_TOOL } from '../data/text/fields';
-import { FIELD_NAMES } from '../data/text/fieldWater';
 import { PAVING_TOOL } from '../data/text/stone';
 import { piecesOf } from '../sim/beautyLayout';
 import { needsLand } from '../sim/buildSites';
@@ -45,25 +40,14 @@ import { hasSurfaces, type Surface, setSurface, surfaceNow } from './paving';
 import { findBank } from './pumpPanel';
 import { dropQuarry } from './quarryCard';
 import { dropTheatre } from './theatreCard';
+import { nameOf } from './toolNames';
 
 /** Letters on the keyboard, for what you do all the time. T and a name finds the others. */
 export const TOOL_KEYS: Partial<Record<Tool, string>> = { street: 's', round: 'r', plot: 'h', remove: 'x' };
 const ACTION_KEYS = { find: 't', copy: 'c' };
 
+export { nameOf };
 export const isBuilding = (tool: Tool): tool is Kind => tool in BUILDINGS;
-export const nameOf = (tool: Tool) =>
-  ({
-    ...PIECE_NAMES,
-    ...DESIGN_NAMES,
-    ...BUILDING_NAMES,
-    ...TOOL_NAMES,
-    ditch: FIELD_NAMES.ditch,
-    fieldTrough: FIELD_NAMES.fieldTrough,
-    hand: '',
-    copy: TOOL_ACTIONS.copy,
-    district: QUARTER.draw,
-    field: FIELD_TOOL.name,
-  })[tool];
 
 // ---------- which tools there are now ----------
 export const toolsNow = (): ToolName[] =>

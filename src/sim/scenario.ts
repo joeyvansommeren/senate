@@ -111,6 +111,7 @@ export function rulesOfScenario(id: string): ModeRules {
     levels: false,
     favours: false,
     patron: false,
+    elite: false,
     trust: false,
     twoStreets: false,
     contracts: false,

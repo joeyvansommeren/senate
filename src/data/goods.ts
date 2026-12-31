@@ -1,5 +1,6 @@
 // Goods: how much is made, stored, carried and sold.
 import type { FoodFamily, Good, Kind, Stock, StoreOrder } from '../sim/types';
+import { ELITE_ROOM } from './elite';
 
 /** Units in one load. */
 export const LOAD = 20;
@@ -77,6 +78,7 @@ export const OLD_QUAY: Stock = {
 /** The most units of each good that a building keeps. */
 export const ROOM: Partial<Record<Kind, Stock>> = {
   patron: { wine: LOAD, oil: LOAD },
+  elite: ELITE_ROOM,
   family: { grain: 15 * LOAD, clay: 40, wood: 20, pottery: 40 },
   store: { clay: 8 * LOAD, wood: 8 * LOAD, pottery: 8 * LOAD },
   granary: { grain: 30 * LOAD, bread: 30 * LOAD },

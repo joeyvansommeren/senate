@@ -29,6 +29,7 @@ import type { View } from '../src/view/view';
 import { STANDINS } from '../test/card-standins';
 import { GAME_PAGE, openBrowser } from './browser';
 import { blackBoxChecks } from './check-blackbox';
+import { eliteChecks } from './check-elite';
 import { eveningChecks, height, width } from './check-evenings';
 import { fullItaly, ITALY_SIZES } from './check-italy';
 import { patronChecks } from './check-patron';
@@ -3931,6 +3932,7 @@ Object.assign(
   checks,
   eveningChecks(() => newTown({ viewport: { width, height } })),
   patronChecks(() => newTown({ viewport: { width, height } })),
+  eliteChecks(() => newTown({ viewport: { width, height } })),
 );
 
 Object.assign(checks, {
@@ -7234,6 +7236,7 @@ Object.assign(checks, {
         later('beer') +
         later('gold') +
         later('patron') +
+        later('elite') +
         later('mint') +
         later('pit') +
         later('water') +
@@ -7254,6 +7257,7 @@ Object.assign(checks, {
         later('beer') +
         later('gold') +
         later('patron') +
+        later('elite') +
         later('mint') +
         (fire ? 0 : later('fire')) +
         (water ? 0 : later('water')) +

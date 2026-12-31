@@ -79,6 +79,9 @@ export interface ModeRules {
   favours: boolean;
   /** A family may pay for a covered walk. New free towns with both presses only. */
   patron: boolean;
+  /** Rich families with houses of their own: data/elite.ts. Open towns with farmhouses and presses only. A new one has these in the
+   * place of the patron. */
+  elite: boolean;
   /** One year of paid work and a winter shift in a new free town. */
   trust: boolean;
   /** In new free towns two streets can share one council meeting. */
@@ -162,6 +165,7 @@ export const MODES: Record<Mode, ModeRules> = {
     levels: false,
     favours: false,
     patron: false,
+    elite: false,
     trust: false,
     twoStreets: false,
     contracts: false,
@@ -211,6 +215,7 @@ export const MODES: Record<Mode, ModeRules> = {
     levels: true,
     favours: true,
     patron: true,
+    elite: true,
     trust: true,
     twoStreets: true,
     contracts: true,
@@ -259,6 +264,7 @@ export const MODES: Record<Mode, ModeRules> = {
     levels: false,
     favours: false,
     patron: false,
+    elite: false,
     trust: false,
     twoStreets: false,
     contracts: false,
@@ -276,6 +282,7 @@ export const OLD_FREE_PLAY: ModeRules = Object.create(MODES.freePlay, {
   water: { value: false },
   fields: { value: false },
   vines: { value: false },
+  elite: { value: false },
 });
 /** A town in which the brewer may stay. */
 export const WITH_BEER: ModeRules = Object.create(MODES.freePlay, { beer: { value: true } });

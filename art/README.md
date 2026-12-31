@@ -3,8 +3,8 @@
 `art/make.sh` draws everything and packs it on the sheets in `art/out`. With names it draws only those: `art/make.sh kiln sheep_walk`.
 
 - `unpack.py` fills the work folder from the present sheets, in seconds. Then a named draw is enough and all other pictures stay the same: `python3 art/unpack.py && art/make.sh kiln`. Use it after a merge.
-- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone` hold the models. `models.py` is their table.
-- `people, work, animals, boats` hold the figures. `figures.py` is their table. `sizes.py` says how large they are.
+- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, elite, elite_life` hold the models. `models.py` is their table.
+- `people, work, animals, boats` hold the figures. `elite_people` holds the rich houses, their staff and the priests. `figures.py` is their table. `sizes.py` says how large they are.
 - `ground.py` draws kerbs, smoke and fish. The ground itself, cliffs, walls and mountains have no pictures: the page works them out (`src/view/groundPatches.ts`, `groundNoise.ts`, `height.ts`, `rocks.ts`, `relief.ts`). `reduce.py` makes pixels, `pack.py` the sheets, `sheet.py` a page to judge.
 
 ## A new picture, step by step
@@ -528,6 +528,25 @@ Add a function and a row in `MODELS` or `FIGURES`. `people.put(m, figure, x, y, 
   Let the hair edge form the brow. Allow one eye pixel between lit pixels and one lit nose pixel on the outline.
   Keep beards below the face. Leave rear views unmarked. Check all four sides at 1× and 5×.
   Run `python3 art/check_faces.py RENDERS art/out` with the full cast after packing.
+
+## The houses of the rich families
+
+[elite.py](elite.py) draws the house, [elite_life.py](elite_life.py) what lies on it. All pictures have 4 sides, the anchor of a 4 x 4 plot, and the level (1 to 4) in the place of the floors.
+
+| Picture | Levels | Variants | When |
+| --- | --- | --- | --- |
+| `elite` | 1 to 4 | 1 | Always, the lowest one: shutters closed, water still. It throws the only shade |
+| `elite_open` | 1 to 4 | 1 | Somebody lives there |
+| `elite_shut` | 1 to 4 | 1 | Nobody does. Then none of the others |
+| `elite_water` | 2 to 4 | 4 pictures | The water moves, about 160 ms each |
+| `elite_bloom` | 1 to 4 | 0 spring, 1 summer, 2 autumn | On `elite_open`. In winter none |
+| `elite_lamps` | 1 to 4 | 1 | On `elite_open`, in the evening or while there is oil |
+| `elite_birds` | 4 | 2 pictures | Two peacocks. Some seconds each |
+| `elite_litter` | 4 | 1 | The litter rests at the door, with its own shade |
+
+A plot without a family is `domussite_1`, a house that gets a level more is `domussite_3`, both from [domus.py](domus.py) with sides 0 and 1.
+
+`elite_points.py` writes `src/view/elitePoints.json`: smoke, steam, lamps, fountains, the door, and where clients, the litter and the guests on the terrace stand. Run it after a change of a house.
 
 ## A roof for each kind of building
 

@@ -1,5 +1,6 @@
 // The notices: one at a time, with a pause between them. Important ones always get their turn. A deed does not wait:
 // the player just did it, and wants to hear it now.
+import { isEliteQuestion } from '../../data/elite';
 import { isPatronQuestion } from '../../data/patron';
 import { NEWS_LIFE, NOTICE_GAP, WALL_LENGTH } from '../../data/story';
 import { armyWarning } from '../../data/text/events';
@@ -58,6 +59,7 @@ const isRequest = ({ key, kind }: Notice) =>
   kind === 'hint' ||
   key === 'wedding' ||
   isPatronQuestion(key) ||
+  isEliteQuestion(key) ||
   ['order-asked-', 'council-asked-', 'favour-asked-', 'trust-warn-'].some((asked) => key.startsWith(asked));
 
 const requestedThisMonth = (t: Town, voice: Voice) =>

@@ -57,6 +57,7 @@ import { crossingNote } from './crossingPanel';
 import { districtTaken, endPaint, paintDistrict } from './districts';
 import { dropDitch, finishDitch, lookDitch } from './ditchTool';
 import { $ } from './dom';
+import { plotNotes } from './elite';
 import { buildFarm, cropsUnder, finishStroke, holdBrush, holdFarm, showLand, takeCrop } from './fieldTool';
 import { clearNote, isForWatch, roofSays, ruinNote, savedByGarden, savedByWalk, savedByWater } from './fire';
 import { type Drag, dropDrag, game, hideCard, LOOK_AGAIN, redrawMarks, storage } from './game';
@@ -587,6 +588,11 @@ function lookBuilding(kind: Kind, tile: number) {
     if (kind === 'largeBaths') notes.push(...bathNotes(homes));
     const safe = kind === 'fountain' ? savedByWater(x, y) : undefined;
     if (safe?.words) notes.push(safe.words);
+  }
+  if (kind === 'elite') {
+    const { homes, notes: says } = plotNotes(x, y);
+    hints.marks = homes;
+    notes.push(...says);
   }
   if (kind === 'marketHall') notes.push(...hallNotes(x, y));
   else if (rounds) {

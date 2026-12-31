@@ -1,5 +1,5 @@
 // The roofs of all buildings in one small picture: art/roofs.py asks the models where they are, so that no red wall is taken for
-// a roof. It has half the size of a sheet, and each sheet with a roof has one bit of it. Sixteen bits further on lies what is painted green, so that no shutter is taken for a leaf. It waits until the first snow.
+// a roof. It has half the size of a sheet, and each sheet with a roof has one bit of it, sixteen on a page. Sixteen bits further on lies what is painted green, so that no shutter is taken for a leaf. It waits until the first snow.
 import { ImageSource, type TextureSource } from 'pixi.js';
 import { sheets } from '../../art/out/roofs.json';
 import address from '../../art/out/roofs.webp';

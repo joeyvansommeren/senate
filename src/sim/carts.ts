@@ -8,6 +8,7 @@ import { CART_UNITS, cartUnits, FIRING_NEEDS, FOOD_SHOP, LOAD, ROOM, SMALLEST_TR
 import { BRINGS, FETCHES } from '../data/making';
 import { SCHEDULE } from '../data/year';
 import { burnsWood } from './baths';
+import { supplyElite } from './eliteTable';
 import { layCartWays } from './errands';
 import { moveOld } from './fresh';
 import { add, countUsed, isKiln } from './goods';
@@ -49,6 +50,7 @@ export const isOut = (t: Town, b: Bld, good: Good) => cartsOut(t, b, good).lengt
 /** Looks what this building should bring or fetch now. */
 export function stepCarts(t: Town, b: Bld) {
   if (b.kind === 'patron') return supplyHouse(t, b);
+  if (b.kind === 'elite') return supplyElite(t, b);
   if (b.work) {
     // The carts come before the hands do.
     if (!b.paused) for (const [good, units] of lackingGoods(b)) fetch(t, b, good, units);
@@ -176,6 +178,8 @@ export function fetch(t: Town, b: Bld, good: Good, lacking: number) {
 function standsStill(t: Town, b: Bld, good: Good) {
   const there = has(b, good);
   if (b.kind === 'patron') return there < LOAD;
+  // One plate can be the whole pack.
+  if (b.kind === 'elite') return true;
   if (isKiln(b)) return !b.fire && there < (FIRING_NEEDS[good] ?? 0);
   if (!there) return true;
   if (!t.state.freePlay?.visits) return false;

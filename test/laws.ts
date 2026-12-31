@@ -11,6 +11,7 @@ import { BATH_GRANT } from './bathStoneLaw';
 import { ONLY_BOAT } from './boatLaw';
 import { COIN_STORY } from './coinLaw';
 import { WINTER_BARGAIN } from './contractLaw';
+import { RICH_HOUSES } from './eliteLaw';
 import { FAVOUR_BOOK } from './favourLaw';
 import { GOLD_SAND } from './goldLaw';
 import { GROVE_JARS, GROVE_LAND, GROVE_LIFE, GROVE_ROAD } from './groveLaw';
@@ -62,6 +63,7 @@ export const LAWS = [
   LEVEL_PROMISE,
   FAVOUR_BOOK,
   PATRON_BOOK,
+  RICH_HOUSES,
   TWO_STREETS,
   HANDS,
   SNOW_LAW,

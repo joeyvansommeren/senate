@@ -22,6 +22,7 @@ import { theatreBack } from '../sim/theatreLand';
 import type { Town } from '../sim/town';
 import type { Bld, Good, Kind } from '../sim/types';
 import { SIDES } from './camera';
+import { ELITE_SITE, eliteLook } from './elitePictures';
 import { EMPTY_YARD, isCold } from './farmyard';
 import { hallNameOf } from './hallState';
 import { lookOfHome } from './looks';
@@ -170,6 +171,7 @@ function look(t: Town, b: Drawable, state: State): [name: string, floors: number
   if (b.kind === 'conduit')
     return ['conduit', Math.min(5, 1 + 2 * (work?.done ?? 0) + (work?.running ? 1 : 0))];
   if (b.kind === 'patron') return b.site ? [TOWN_HOUSE_SITE, siteStage(b as Bld) + 1] : [NAMES.patron!, 1];
+  if (b.kind === 'elite') return b.site ? [ELITE_SITE, siteStage(b as Bld) + 1] : eliteLook(b);
   if (b.site) return [`site${size}`, siteStage(b as Bld) + 1];
   if (b.kind === 'family') return ['family', familyStage(t)];
   if (b.kind === 'farm') return wheatLook(t, b);

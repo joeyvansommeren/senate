@@ -24,6 +24,7 @@ import {
   reachedBank,
   streetStillOpen,
 } from './crossingTraffic';
+import { familyArrives } from './elite';
 import { watchAt } from './fire';
 import { countUsed, foodMonths } from './goods';
 import { doorsOf, pathBetween, stepCost } from './ground';
@@ -329,7 +330,8 @@ function arrive(t: Town, w: Walker): boolean {
   }
   if (w.job === 'mover') {
     const home = t.bld(w.bld);
-    if (home && !home.live) {
+    if (home?.kind === 'elite') familyArrives(t, home);
+    else if (home && !home.live) {
       home.live = true;
       if (w.invited) home.invited = true;
       home.floors = 1;

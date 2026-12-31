@@ -27,6 +27,7 @@ const symbols: Record<string, Picture> = {
   street: 'streets',
   plot: 'homes',
   patron: 'townHouse',
+  elite: 'townHouse',
   fountain: 'water',
   trade: 'stores',
   food: 'bowl',

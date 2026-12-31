@@ -45,6 +45,7 @@ type Theme =
   | 'mint'
   | 'gold'
   | 'patron'
+  | 'elite'
   | 'water'
   | 'theatre'
   | 'stone'
@@ -145,7 +146,10 @@ export async function loadArtOf(t: Town) {
   if (state.blds.some(({ kind }) => kind === 'mint')) wanted.push('mint');
   if (state.blds.some(({ kind }) => kind === 'goldWasher')) wanted.push('gold');
   // One family has a town house, and what it gives stays when the house is gone.
-  if (state.blds.some((b) => b.kind === 'patron' || b.portico !== undefined)) wanted.push('patron');
+  if (state.blds.some((b) => b.kind === 'patron' || b.kind === 'elite' || b.portico !== undefined))
+    wanted.push('patron');
+  // Its first rich plot calls for them itself: the houses, and the people at their doors.
+  if (state.blds.some(({ kind }) => kind === 'elite')) wanted.push('elite');
   // The card gives the others back. If one comes into sight all the same, it goes there again.
   for (const [i, theme] of themes.entries())
     if (!wanted.includes(theme as Theme) && sheetAt(i).isReady) sheetAt(i).source.unload();

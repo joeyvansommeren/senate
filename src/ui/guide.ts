@@ -22,6 +22,7 @@ import { paintedWords } from '../sim/story/wall';
 import type { GuideGift, PavingWay } from '../sim/types';
 import { ask } from './ask';
 import { $, asText, html, onAction, paint, setHidden } from './dom';
+import { eliteGiftPanel } from './elite';
 import { favourLine, favourPanel } from './favours';
 import { forecastNow } from './forecast';
 import { commands, game } from './game';
@@ -71,7 +72,7 @@ export function refreshGuide() {
   // One voice at a time wants an answer. Somebody from another town goes before a thought of the sign writer, and after hunger or debt:
   // then his question is one line, and the trade page has the rest.
   const isUrgent = urgentStep(thought) && (growthFolded(town) || !!pageFor('goods'));
-  const asked = isUrgent ? undefined : (orderAsked() ?? favourPanel() ?? patronPanel());
+  const asked = isUrgent ? undefined : (orderAsked() ?? favourPanel() ?? patronPanel() ?? eliteGiftPanel());
   const now = asked ? null : thought;
   const order = asked ? asked.says : orderLine() + favourLine();
   if (lastTown !== town || step !== (now?.id ?? '')) {

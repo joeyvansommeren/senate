@@ -22,8 +22,9 @@ decklow deckhigh raillow railhigh pierlow pierhigh pierhead pierfoam plank plank
 ramp deckworn bank bankrail bar stonelow stonehigh stonepier stonepierlow stonedeck stonewall
 stoneramp stonerampwall centrehigh
 """.split()
-NAMES = tuple(STREET + WORKS + WATER)
-LAYERS = set('bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn'.split())
+ELITE_LAYERS = 'elite_open elite_shut elite_water elite_bloom elite_lamps elite_birds elite_litter'.split()
+NAMES = tuple(STREET + WORKS + WATER + ['elite'] + ELITE_LAYERS)
+LAYERS = set('bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn'.split()) | set(ELITE_LAYERS)
 SHADE_ONLY = {'thshade'}
 FIGURES = ('raft',)
 
@@ -34,7 +35,7 @@ hall hallsite hallcourt hallyard hallwing hallupper hallround hallsign hallraw h
 watch watch_top watchfine watchfine_top watch_burns troupecart
 """.split())
 GARDEN = frozenset(GARDENS) | {'garden', 'bench'}
-DEPTH = (frozenset(NAMES) - {'domus', 'domus_open'}) | FROM_WORKS | GARDEN | {'fieldplanks'}
+DEPTH = (frozenset(NAMES) - {'domus', 'domus_open', 'elite', *ELITE_LAYERS}) | FROM_WORKS | GARDEN | {'fieldplanks'}
 
 
 def body(name):

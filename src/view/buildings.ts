@@ -29,6 +29,7 @@ import { coverAt } from './covered';
 import { drawWalk, type Walk, walkParts } from './coveredWalk';
 import { type Prop, propFrom, propsOfHome, propsOfWork } from './doors';
 import { addDust, drawSmoke, heightAboveGround, isHearthLit } from './effects';
+import { type EliteLayer, eliteLayers, layerName } from './elitePictures';
 import { alphaStep, wantedAlpha } from './fade';
 import { ovenSmoke, yardScene } from './farmyard';
 import { type Flames, moveFlames, newFlames } from './fire';
@@ -54,6 +55,7 @@ import { isFlat } from './plans';
 import { workBeat } from './poses';
 import { lidsOf, PRESS_NAMES, PRESSING, pressMoves, pressSmokes, pressStage } from './presses';
 import { quarryLook } from './quarry';
+import { isLitterOut } from './richPeople';
 import { stoneOf } from './rockKinds';
 import { groundPart, highOf, partsAbove, roofMark, type StackPart } from './stack';
 import { type State, stateOf, turnsGrey } from './states';
@@ -102,6 +104,8 @@ export interface BuildingPicture {
   flames?: Flames;
   /** The people and the steam of a market hall or of large baths. */
   hall?: HallPicture;
+  /** What lies on a rich house, from below. */
+  layers?: { look: EliteLayer; sprite: Sprite }[];
   /** What lies in a store. */
   places?: Places;
   /** When it came down to the ground. */
@@ -245,6 +249,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
   const state = v.life.clock - worked < WORKS_ON ? 'works' : rules;
   const name = spriteName(v, t, b, state);
   const layer = b.site ? undefined : (layerOf(b.kind, state) ?? fieldLayer(t, name));
+  const rich = b.kind === 'elite' && !flat ? eliteLayers(t, b, isLitterOut(v, t, b)) : [];
   const look = b.kind === 'plot' ? lookOfHome(b) : undefined;
   const burns = state === 'burns';
   const props = burns ? [] : look ? propsOfHome(v, t, b, look.shape) : propsOfWork(b, state);
@@ -265,6 +270,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
     v.turn,
     name,
     layer,
+    ...rich.map((one) => one.name + one.variant),
     flat,
     burns,
     heat,
@@ -288,6 +294,11 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
         ? standingHall(v, great, name, foot, b.id)
         : standingBuilding(v, name, foot, stoneOf(t), places);
     let walk: Walk | undefined;
+    const side = Number(name.slice(-1));
+    const layers = rich.map((one) => ({
+      look: one,
+      sprite: made.box.addChild(sprite(layerName(one, side, 0))),
+    }));
     if (!flat && !great) {
       if (layer) made.box.addChild(sprite(`${layer}_1_0_${name.slice(-1)}`));
       const mark = look && roofMark(name, look.roof);
@@ -310,6 +321,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
     picture = {
       ...made,
       walk,
+      layers,
       key,
       name,
       foot,
@@ -424,6 +436,8 @@ function drawBuilding(
     // The fountain has four pictures of moving water in the place of the floors.
     if (b.kind === 'fountain' && picture.sprite && !b.site)
       show(picture.sprite, name.replace('_1_', `_${(Math.floor((still ? 0 : now) / 170 + b.id) % 4) + 1}_`));
+    for (const { look, sprite: one } of picture.layers ?? [])
+      if (look.pictures > 1) show(one, layerName(look, Number(name.slice(-1)), clock + b.id * 700));
     if (b.kind === 'pump' && picture.sprite && name.startsWith('treadpump_2'))
       show(picture.sprite, name.replace('_2_', `_${2 + (Math.floor(clock / WHEEL_TIME + b.id) % 8)}_`));
     if (b.kind === 'farmhouse') {

@@ -1,10 +1,10 @@
 # The one table of all models. render.py reads it. To add a model, add it to MODELS in one of these files.
 import figures # before hewing and coin: they ask for both tables
-import aqueduct, beauty, beer, bridges, coin, domus, farms, fields, fire, garden, gold, groves, halls, handsome, hewing, homes, land, plants, signs, sites, stone, theatre, town, works
+import aqueduct, beauty, beer, bridges, coin, domus, elite, elite_life, farms, fields, fire, garden, gold, groves, halls, handsome, hewing, homes, land, plants, signs, sites, stone, theatre, town, works
 
 # name: (function, size in tiles, floors or pictures, variants)
 ALL = {}
-for part in (homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, aqueduct, fire, halls, stone, theatre, garden, fields, hewing, coin, groves, beer, gold, domus):
+for part in (homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, aqueduct, fire, halls, stone, theatre, garden, fields, hewing, coin, groves, beer, gold, domus, elite, elite_life):
     twice = ALL.keys() & part.MODELS.keys()
     assert not twice, f'{part.__name__}.py uses a name that exists already: {twice}'
     ALL.update(part.MODELS)

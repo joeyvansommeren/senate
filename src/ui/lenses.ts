@@ -1,5 +1,6 @@
 // The plans at the bottom, with the buttons that turn the map and take a step back.
 import { WORDS } from '../data/beauty';
+import { ELITE_SIGNS } from '../data/elite';
 import { BEST_QUALITY } from '../data/homes';
 import {
   BAR,
@@ -12,6 +13,7 @@ import {
   NOTHING_MISSING,
   RIVER_WORDS,
 } from '../data/text';
+import { ELITE_WORDS } from '../data/text/elite';
 import { hasRoof, heatStep, openRoofs } from '../sim/fire';
 import { sendersPast } from '../sim/quiet';
 import type { Need } from '../sim/types';
@@ -19,6 +21,7 @@ import { leavesOf } from '../view/beautyMap';
 import { askedNow, bestQuality, wantedBy } from '../view/plans';
 import type { Lens } from '../view/view';
 import { $, html, onAction, paint, setHidden } from './dom';
+import { housesWant } from './elite';
 import { game, redrawMarks } from './game';
 import { svg } from './icons';
 import { showInfo } from './info';
@@ -76,7 +79,8 @@ function refreshLegend() {
       const need = b.kind === 'plot' && wantedBy(town, b, best);
       if (need) homes.set(need, (homes.get(need) ?? 0) + 1);
     }
-    paint(box, needRows(view.asked ? askedRow() : [...homes]) || `<li>${NOTHING_MISSING}</li>`);
+    const rows = view.asked ? needRows(askedRow()) : needRows([...homes]) + houseRows();
+    paint(box, rows || `<li>${NOTHING_MISSING}</li>`);
   }
   keepRoom(box.offsetHeight);
 }
@@ -84,6 +88,14 @@ const needRows = (list: [Need, number][]) =>
   list
     .sort((a, b) => b[1] - a[1])
     .map(([need, count]) => `<li data-key="${need}">${svg(need)}${NEED_NAMES[need]} <b>${count}</b></li>`)
+    .join('');
+/** The rich houses stand after the homes: they ask for other things. */
+const houseRows = () =>
+  [...housesWant()]
+    .map(
+      ([need, { length }]) =>
+        `<li data-key="rich-${need}">${svg(ELITE_SIGNS[need])}${ELITE_WORDS.one}: ${ELITE_WORDS.short[need].toLowerCase()} <b>${length}</b></li>`,
+    )
     .join('');
 /** Only the need that the player asked about, until no home misses it any more. */
 function askedRow(): [Need, number][] {

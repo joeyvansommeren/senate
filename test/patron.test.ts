@@ -38,8 +38,11 @@ import type { View } from '../src/view/view';
 import { compareFuture, SAVE, TownLaw } from './law';
 import { PATRON_BOOK } from './patronLaw';
 import { varied } from './players/starts';
-import { during } from './switches';
+import { during, playWith } from './switches';
 import { elbow } from './towns';
+
+// The one patron of the towns from before the rich houses. New towns have those: see elite.test.ts.
+playWith({ elite: false });
 
 function town(level: Level = 'roman', start = 0) {
   const t = varied(new Town(FREE_MAPS[0], 'freePlay', level), start);

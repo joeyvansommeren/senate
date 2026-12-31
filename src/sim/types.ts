@@ -4,6 +4,7 @@
 import type { BeautyTool, BeautyWord, PieceKind } from '../data/beauty';
 import type { CoinPicture } from '../data/coin';
 import type { CrossingKind } from '../data/crossings';
+import type { EliteLevel } from '../data/elite';
 import type { PoetVisit } from '../data/episodes/five';
 import type { EventKey, Outcome } from '../data/events';
 import type { Level } from '../data/levels';
@@ -17,6 +18,7 @@ export type Mode = 'story' | 'freePlay' | 'test';
 export type Kind =
   | 'plot'
   | 'patron'
+  | 'elite' // the house of a rich family
   | 'well'
   | 'fountain'
   | 'shrine'
@@ -120,6 +122,9 @@ export interface Bld {
   got: Record<Service | 'bread', number>;
   /** The ids of the places this home walks to. */
   at: { [errand in Errand]?: number };
+
+  /** Only a house of the kind 'elite'. */
+  house?: EliteHouse;
 
   // all other buildings
   staffed: boolean;
@@ -688,6 +693,8 @@ export interface FreePlay {
   bench?: FamilyBench;
   /** New open towns only. A family may ask once for land, then many times for a walk. */
   patron?: Patronage;
+  /** The gifts of the rich houses. Absent until the first one. */
+  elite?: EliteBook;
   /** Only in a town that began with favours. */
   favours?: FavourBook;
   /** One harvest year of paid work, only in new open towns. */
@@ -696,6 +703,32 @@ export interface FreePlay {
   annals?: AnnalYear[];
   /** Only in a town that plays a scenario: see scenario.ts. */
   scenario?: ScenarioBook;
+}
+
+/** A rich house: data/elite.ts. */
+export interface EliteHouse {
+  /** 0: a plot that waits for a family. */
+  level: EliteLevel;
+  /** Months in a row with all that the next level asks, or without something that this one asks. */
+  good: number;
+  bad: number;
+  /** The month in which the family left. One keeper stays. */
+  shut?: number;
+  /** Months that the open pack of each good still lasts. */
+  left: Stock;
+  /** The month of the last meal of each kind. */
+  ate: Partial<Record<FoodFamily, number>>;
+  /** The month since which it may give something: that of its last gift, its last fall, or its arrival. */
+  gave: number;
+}
+export interface EliteBook {
+  /** The ids of the buildings with a covered walk that one of these houses gave. */
+  walks: number[];
+  /** The month of the last walk, and of the last gift of any kind. */
+  walked?: number;
+  given?: number;
+  /** This house waits for an answer since that month. */
+  ask?: { house: number; month: number };
 }
 
 export type Patronage =

@@ -11,6 +11,7 @@ import { Town } from './town';
 import { upgrade } from './upgrade';
 import { isWhole } from './whole';
 import { settleContracts } from './wholeContracts';
+import { dropFalseElite } from './wholeElite';
 import { settleGroves } from './wholeGroves';
 import { settleVisits } from './wholeNews';
 import { dropFalsePatron } from './wholePatron';
@@ -54,6 +55,7 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     if (save.version < 1 || save.version > SAVE_VERSION) return { town: null, problem: 'version' };
     const state = upgrade(save.state, save.version);
     const map = mapOf(state?.map);
+    dropFalseElite(state);
     const lostWalk = dropFalsePatron(state);
     settleGroves(state, map);
     settleVisits(state, map);

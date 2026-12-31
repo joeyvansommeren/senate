@@ -36,7 +36,7 @@ export function floorsServed(t: Town, b: Bld): number {
   return BUILDINGS[b.kind].maxFloors ?? 0;
 }
 /** Can people go there now? */
-function isOpen(b: Bld) {
+export function isOpen(b: Bld) {
   if (b.site || b.paused) return false;
   if (b.kind === 'temple') return !!b.work?.done;
   return !BUILDINGS[b.kind].jobs || b.staffed;

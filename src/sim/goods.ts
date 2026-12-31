@@ -25,6 +25,7 @@ import { today } from './calendar';
 import { stepCarts } from './carts';
 import { stepMint } from './coin';
 import { countEffort, DAILY_WORK, isCutOff, unitIsMade, unitsNow } from './effort';
+import { mealsOfHouses } from './elite';
 import { isBusySeason } from './farms';
 import { ageVegetables } from './fresh';
 import { goldWait, stepGold } from './gold';
@@ -88,7 +89,7 @@ export function foodUnits(t: Town): number {
 }
 /** Months until that food is eaten. 99 if nobody eats, or if goods never run out. */
 export function foodMonths(t: Town): number {
-  const floors = countFloors(t);
+  const floors = countFloors(t) + mealsOfHouses(t);
   return t.isTest || !floors ? 99 : Math.min(99, foodUnits(t) / floors);
 }
 
@@ -270,6 +271,8 @@ export function waitOf(t: Town, b: Bld): Wait {
     const lacking = FUEL.find(([good, units]) => has(b, good) < units);
     return lacking ? wait('goods', noGoods(t, lacking[0])) : WORKS;
   }
+  // A rich house says itself what it asks for: see eliteCause.ts.
+  if (b.kind === 'elite') return WORKS;
   if (b.kind === 'patron') {
     if ((patronOf(t)?.suppliedUntil ?? 0) > t.month()) return WORKS;
     const wine = has(b, 'wine') < LOAD;

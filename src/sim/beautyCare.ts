@@ -3,6 +3,7 @@ import { FIRST_PIPE_TAKES } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
 import { hasFirstPipe, waterFor } from './aqueduct';
 import { layout } from './beautyLayout';
+import { waterOfHouses } from './elite';
 import { doorsOf, towerReaches, xyOf } from './ground';
 import type { Town } from './town';
 import type { BeautyBuilding, Kind } from './types';
@@ -80,7 +81,7 @@ export function care(t: Town) {
 
   let used = 0;
   if (water.size) {
-    const left = waterSupply(t) - publicWater(t) - (claimed.get(t) ?? 0);
+    const left = waterSupply(t) - publicWater(t) - waterOfHouses(t) - (claimed.get(t) ?? 0);
     for (const p of water) {
       const at = xyOf(t, p.tile);
       const units = hasFirstPipe(t, 'gardens', ...at) ? FIRST_PIPE_TAKES.gardens : PIECES[p.kind].water;

@@ -17,7 +17,7 @@ interface Group {
 }
 export const GROUPS: Group[] = [
   { name: 'streets', tools: ['street', 'round'] },
-  { name: 'homes', tools: ['plot', 'patron'] },
+  { name: 'homes', tools: ['plot', 'elite', 'patron'] },
   { name: 'water', tools: ['well', 'fountain', 'aqueduct', 'baths', 'largeBaths'] },
   {
     name: 'food',

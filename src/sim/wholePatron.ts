@@ -11,7 +11,7 @@ import { tilesIn } from './ground';
 import { newBuilding } from './town';
 import type { Bld, Patronage, State } from './types';
 
-const count = (n: number, max: number) => Number.isSafeInteger(n) && n >= 0 && n <= max;
+export const count = (n: number, max: number) => Number.isSafeInteger(n) && n >= 0 && n <= max;
 const id = (n: number, state: State) => n > 0 && count(n, state.next - 1);
 
 function validBook(state: State, p: Patronage) {
@@ -33,10 +33,6 @@ function validBook(state: State, p: Patronage) {
 }
 
 function soundHouse(state: State, b: Bld) {
-  const map = mapOf(state.map);
-  const size = BUILDINGS.patron.size;
-  if (!count(b.x, map.size - size) || !count(b.y, map.size - size) || !count(b.site, SITE_TICKS[size]))
-    return false;
   if (
     b.floors !== 0 ||
     b.q !== 0 ||
@@ -51,6 +47,15 @@ function soundHouse(state: State, b: Bld) {
       ([key, n]) => (key === 'wine' || key === 'oil') && Number.isFinite(n) && n >= 0 && n <= LOAD,
     )
   )
+    return false;
+  return standsFree(state, b, (other) => other.kind !== 'patron');
+}
+
+/** Is its ground level, inside the map and its own? The rich houses ask the same. */
+export function standsFree(state: State, b: Bld, counts: (other: Pick<Bld, 'id' | 'kind'>) => boolean) {
+  const map = mapOf(state.map);
+  const { size } = BUILDINGS[b.kind];
+  if (!count(b.x, map.size - size) || !count(b.y, map.size - size) || !count(b.site, SITE_TICKS[size]))
     return false;
   const tiles = new Set(tilesIn({ map }, b.x, b.y, size));
   const book = state.freePlay!;
@@ -79,13 +84,13 @@ function soundHouse(state: State, b: Bld) {
     return false;
   return ![...state.blds, ...(state.freePlay?.ruins ?? [])].some(
     (other) =>
-      other.kind !== 'patron' &&
+      counts(other) &&
       (other.id === b.id ||
         tilesIn({ map }, other.x, other.y, BUILDINGS[other.kind].size).some((i) => tiles.has(i))),
   );
 }
 
-/** Before settling groves, remove any stray house. Return whether a public building lost its extra reach. */
+/** Before settling groves and after the rich houses, remove any stray house. Return whether a public building lost its extra reach. */
 export function dropFalsePatron(state: State): boolean {
   if (!Array.isArray(state?.blds)) return false;
   const book = state.freePlay;
@@ -109,6 +114,7 @@ export function dropFalsePatron(state: State): boolean {
   for (const b of state.blds) {
     if (
       b?.portico !== undefined &&
+      !(book?.elite?.walks.includes(b.id) && takesWalk(b.kind) && count(b.portico, MOST_FAMILIES - 1)) &&
       (!patron?.suppliedUntil || !patron.again || b.portico !== patron.family || !takesWalk(b.kind))
     ) {
       if (takesWalk(b.kind)) lostWalk = true;
@@ -143,6 +149,8 @@ export function dropFalsePatron(state: State): boolean {
       (n) =>
         typeof n?.key !== 'string' ||
         !n.key.startsWith('patron-') ||
+        // The walk of a rich house has the same words.
+        (n.key === 'patron-built' && !!book.elite?.walks.length) ||
         (!!book.patron &&
           n.kind === 'news' &&
           typeof n.text === 'string' &&

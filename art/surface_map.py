@@ -44,7 +44,7 @@ APPROVED = {
     'shrine': (1,), 'shrinefine': (1,), 'crossroads': (1, 2), 'offering': (1, 2),
     'godfigure': (1, 2), 'thstatue': (1,), 'trophy': (1,), 'poolrim': (1,), 'poolcorner': (1,), 'walk': (1, 2), 'baths': (1,),
     'gate': (1,), 'gatepier': (1,), 'gatearch': (1,),
-    'largeBaths': (1,), 'domus': (1,), 'temple': (1, 2, 3, 4, 5), 'templew': (1, 2, 3, 4, 5),
+    'largeBaths': (1,), 'domus': (1,), 'elite': (1, 2, 3, 4), 'temple': (1, 2, 3, 4, 5), 'templew': (1, 2, 3, 4, 5),
     'conduit': (1, 2, 3, 4, 5), 'thsite': (2, 3, 4), 'thchair': (1,),
     'propdoor': (1,), 'thscreen': (1,), 'thplank': (1,), 'hallcentre': (1,),
     'thseats': (1, 2), 'thstage': (1, 2), 'tharches': (1,), 'thwall': (1, 2),

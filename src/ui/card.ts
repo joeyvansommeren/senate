@@ -33,6 +33,7 @@ import {
   WEATHER_CARDS,
   WINTER_CARD,
 } from '../data/text/cards';
+import { HOUSE_VOICES, HOUSE_WHO } from '../data/text/elite';
 import { PLATE } from '../data/text/plate';
 import { GROVE_TOOL } from '../data/text/vines';
 import { piecesOf } from '../sim/beautyLayout';
@@ -56,6 +57,7 @@ import {
   weatherCardAt,
 } from './cardSays';
 import { $, blurInside, html, onAction, paint } from './dom';
+import { houseTitle } from './elite';
 import { ruinNote } from './fire';
 import { game, redrawMarks, storage } from './game';
 import { groundFacts, rockFacts } from './groundFacts';
@@ -127,6 +129,7 @@ function wordsOf(met: Met, turn: number): Words | undefined {
       const b = town.bld(met.id);
       if (!b) return undefined;
       if (b.kind === 'plot') return wordsOfPlot(b, turn);
+      if (b.kind === 'elite') return wordsOfHouse(b, turn);
       const buttons: Words['buttons'] = b.beats.length ? ['round', 'panel'] : ['panel'];
       const moments = momentsNow(town, momentOfBuilding(town, b));
       const book = town.state.freePlay?.scenario;
@@ -215,6 +218,20 @@ function wordsOfPerson(id: number, turn: number): Words | undefined {
   return other && vehicle
     ? { ...rest, who: other.who, says: lineOf(other, vehicle, momentsNow(town, momentOfVehicle(w))) }
     : { ...rest, says: walkerSays(town, w) };
+}
+/** Lygdus has every second word. Between them the others of the house speak in turn. */
+function wordsOfHouse(b: Bld, turn: number): Words | undefined {
+  const { town } = game;
+  const own = momentOfBuilding(town, b);
+  const words = told(BUILDING_CARDS.elite, 'elite', momentsNow(town, own), {
+    name: houseTitle(b),
+    buttons: ['panel'],
+  });
+  if (!words) return undefined;
+  if (own && own in HOUSE_WHO) return { ...words, who: HOUSE_WHO[own as keyof typeof HOUSE_WHO] };
+  if (own !== 'works' || turn % 2) return words;
+  const { who, says } = HOUSE_VOICES[(turn / 2) % HOUSE_VOICES.length];
+  return { ...words, who, says: lineOf({ about: '', says: { any: says } }, `elite ${who}`, ['any']) };
 }
 /** The family speaks first, about what is on its mind. Then the neighbour opposite has a word. */
 function wordsOfPlot(home: Bld, turn: number): Words | undefined {

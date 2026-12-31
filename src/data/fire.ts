@@ -41,6 +41,7 @@ const NEVER_BURN: Kind[] = [
   ...([
     'family',
     'patron',
+    'elite',
     'temple',
     'conduit',
     'well',

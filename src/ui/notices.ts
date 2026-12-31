@@ -1,6 +1,7 @@
 // The notices of the sign writer, one at a time. The story says when the next one comes. It counts in game time, which
 // runs faster at speed 4, so this file gives each notice enough real seconds to read it, and no more while others wait.
 
+import { isEliteQuestion } from '../data/elite';
 import { isFavourPriorityNotice } from '../data/favours';
 import { isPatronQuestion } from '../data/patron';
 import { NEWS_LIFE } from '../data/story';
@@ -149,6 +150,7 @@ export function ageNotice(time: number, isCovered: boolean) {
     key.startsWith('news-army-') ||
     isCouncilNotice(key) ||
     isPatronQuestion(key) ||
+    isEliteQuestion(key) ||
     isFavourNotice(key) ||
     isKilnReminder(key) ||
     key.startsWith('order-asked-') ||

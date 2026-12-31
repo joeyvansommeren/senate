@@ -24,6 +24,7 @@ import { OIL_FOR_FOODS } from '../data/vines';
 import { TEMPLE_SETTLES } from '../data/works';
 import { SCHEDULE } from '../data/year';
 import { beautyOf, isPleasant } from './beauty';
+import { peopleInHouses } from './elite';
 import { fullPlace, hasSecondRoom } from './errands';
 import { foodLasts } from './food';
 import { doorsOf, stepsAround } from './ground';
@@ -47,8 +48,9 @@ export function countFloors(t: Town) {
   return floors;
 }
 export const hasPeople = (t: Town) => t.state.blds.some((b) => b.floors > 0);
+/** Rich houses count here and never in the floors: their people give no hands. */
 export const countPeople = (t: Town) =>
-  (countFloors(t) + (t.state.freePlay ? floorsOutside(t) : 0)) * PEOPLE_PER_FLOOR;
+  (countFloors(t) + (t.state.freePlay ? floorsOutside(t) : 0)) * PEOPLE_PER_FLOOR + peopleInHouses(t);
 export function comfortablePeople(t: Town) {
   let people = 0;
   for (const b of t.state.blds) if (b.q >= BEST_QUALITY) people += b.floors * PEOPLE_PER_FLOOR;

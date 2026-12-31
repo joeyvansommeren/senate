@@ -22,6 +22,7 @@ import { wantsMint } from './coin';
 import { crossingAt, onFerry, streetHeight, streetStep } from './crossingLine';
 import { soilAt } from './ditches';
 import { cutAt, dug } from './ditchLine';
+import { eliteLimitWords, eliteProblem, waterOfHouses } from './elite';
 import { hasFields, isField } from './fieldLand';
 import { drinksBelow, hasGold, stretchOf, washerOf } from './gold';
 import { landProblem } from './land';
@@ -221,7 +222,7 @@ const waterOf = (t: Town, { kind, x, y }: Bld) => waterFor(t, kind, x, y);
 export function waterUsed(t: Town) {
   let used = publicWater(t);
   if (t.rules.bigTown) for (const id of dryPlaces(t)) used -= waterOf(t, t.bld(id)!);
-  return used + (t.state.freePlay ? care(t).used : 0);
+  return used + (t.state.freePlay ? waterOfHouses(t) + care(t).used : 0);
 }
 
 /** Water flows down: the tower does not reach higher ground. */
@@ -275,6 +276,7 @@ export function treesNear(t: Town, x: number, y: number, size: number) {
 
 export type PlaceProblem =
   | 'closed'
+  | 'limit'
   | 'noChannel'
   | 'well'
   | 'oldTower'
@@ -333,6 +335,8 @@ export function placeProblem(
   streets?: ReadonlySet<number>,
 ): PlaceProblem | undefined {
   if (kind === 'patron' && !landRequest(t)) return 'closed';
+  const rich = kind === 'elite' && eliteProblem(t);
+  if (rich) return rich;
   if (kind === 'mint') {
     if (t.listOf('mint', ['mint']).length) return 'oneMint';
     if (!wantsMint(t)) return 'closed';
@@ -455,6 +459,7 @@ export function whyNot(t: Town, kind: Kind, x: number, y: number): string {
     if (tiles.some((i) => t.state.roads[i])) return PLACE_PROBLEMS.road;
     if (tiles.some((i) => isField(t, i))) return PLACE_PROBLEMS.crop;
   }
+  if (problem === 'limit') return eliteLimitWords(t);
   if (problem === 'water')
     return PLACE_PROBLEMS.water(waterFor(t, kind, x, y), waterSupply(t) - publicWater(t));
   if (problem === 'trees') return PLACE_PROBLEMS.trees(FORESTER.trees, FORESTER.within);

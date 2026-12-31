@@ -30,13 +30,13 @@ export interface BenchSite {
   splendid: number;
 }
 const homeOf = (t: Town, family: number) =>
-  t.state.blds.find((b) => b.family === family && b.live && !b.site);
+  t.state.blds.find((b) => b.kind === 'plot' && b.family === family && b.live && !b.site);
 /** Not in a tent, and not waiting for a new roof. */
 export const hasDoor = (t: Town, family: number) => !!homeOf(t, family);
 function stillHere(t: Town, family: number) {
   const { ruins, homeless } = t.state.freePlay!;
   return (
-    t.state.blds.some((b) => b.family === family && b.live) ||
+    t.state.blds.some((b) => b.kind === 'plot' && b.family === family && b.live) ||
     ruins?.some((r) => r.family === family && r.floors) ||
     homeless?.some((h) => h.family === family)
   );

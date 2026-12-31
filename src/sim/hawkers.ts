@@ -5,6 +5,7 @@ import { BREAD_KEPT, POTTERY_MONTHS } from '../data/goods';
 import { CLOTH_MONTHS, COMES_ALONG, HANDSOME, HANDSOME_WANTS, MEALS } from '../data/homes';
 import { TABLE } from '../data/text';
 import { PRESS_GOODS } from '../data/vines';
+import { houseTakes } from './elite';
 import { moveOld } from './fresh';
 import { add, countUsed, onTheWay } from './goods';
 import { hasNeed, needsOf } from './homes';
@@ -126,7 +127,8 @@ export const beerWanted = (t: Town, shop: Bld) =>
   homesOf(t, shop).reduce((sum, home) => sum + Number(needsBeer(t, home)), 0);
 /** Units of wine, oil and beer that homes use in a month, if the shops have them. */
 export function jarsAMonth(t: Town) {
-  const use = { wine: 0, oil: 0, beer: 0 };
+  const { wine, oil } = houseTakes(t);
+  const use = { wine, oil, beer: 0 };
   for (const b of t.state.blds) {
     if (b.kind !== 'plot' || !b.live) continue;
     if (b.q >= DECENT) use.wine += 1 / PRESS_GOODS.wineMonths;
@@ -151,7 +153,7 @@ export const clothAMonth = (t: Town) =>
       (b.kind === 'plot' && b.live && takesCloth(t, b)
         ? b.floors / (livesFinely(t, b) ? HANDSOME_WANTS.clothMonths : CLOTH_MONTHS)
         : 0),
-    0,
+    houseTakes(t).cloth,
   );
 
 /** Floors in the whole town that want bread, and floors that cook what there is. */
@@ -181,7 +183,8 @@ export function hasBreadEnough(t: Town) {
   const aMonth = t.rules.meals ? appetiteOf({ bread, grain: 0 }).bread : bread;
   const enough = Math.max(BREAD_KEPT.atLeast, aMonth * BREAD_KEPT.months);
   // Bread in a closed place, or in a shop without anybody who takes it, helps no other street.
-  const isLost = (b: Bld) => !!trouble(t, b) || (sellsFood(b) && !hungryFloors(t, b).bread);
+  const isLost = (b: Bld) =>
+    b.kind === 'elite' || !!trouble(t, b) || (sellsFood(b) && !hungryFloors(t, b).bread);
   const there = t.state.blds.reduce(
     (sum, b) => sum + (has(b, 'bread') && !isLost(b) ? has(b, 'bread') : 0),
     0,

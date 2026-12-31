@@ -8,6 +8,7 @@ import { councilStone } from './council';
 import { crossingHtml, forgetMending } from './crossingPanel';
 import { ditchHtml, ditchUnder } from './ditchPanel';
 import { $, html, onAction, paint, setHidden } from './dom';
+import { houseHtml, houseNote } from './elite';
 import { chosenRuin, ruinHtml } from './fire';
 import { game, redrawMarks } from './game';
 import { buildingTopic, helpButton, walkerTopic } from './handbook/topics';
@@ -188,6 +189,7 @@ function walkButton() {
 }
 function buildingHtml(b: Bld) {
   if (b.kind === 'plot') return homeHtml(b);
+  if (b.kind === 'elite') return houseHtml(b);
   if (b.kind === 'pump') return pumpHtml(b);
   if (b.kind === 'theatre') return theatreHtml(b);
   return b.work ? workHtml(b) : workplaceHtml(b);
@@ -196,6 +198,7 @@ function buildingHtml(b: Bld) {
 /** One line for the note beside the pointer. Empty if there is nothing to say. */
 export function shortNote(b: Bld) {
   if (b.kind === 'plot') return `${homeTitle(b)}. ${causeOf(b).text}`;
+  if (b.kind === 'elite') return houseNote(b);
   const problem = b.work && !b.work.running ? '' : problemOf(b);
   return `${nameOf(b.kind)}${problem && `. ${problem}`}`;
 }

@@ -96,6 +96,7 @@ import { crossingsOf, isOpenCrossing } from './crossingLine';
 import { deckOf, isDeckNotice } from './crossingSites';
 import { ditchesFor } from './ditchSpots';
 import { isDrySpring, isFirstBelowTheAlps, monthsSinceDry } from './drought';
+import { giver, stepEliteGift } from './eliteGift';
 import { doorInReach } from './errands';
 import {
   isNewsNotice,
@@ -235,7 +236,9 @@ export const newFreePlay = (map: MapDef, level: Level = 'roman'): FreePlay => ({
   goodMonths: 0,
   ...(MODES.freePlay.pit && MODES.freePlay.stone && { pit: { floors: {}, since: {}, first: {} } }),
   ...(MODES.freePlay.gold && GOLD_BANKS[map.key] && { gold: { sand: {} } }),
+  // The rich houses took the place of the one patron. An older town keeps him.
   ...(MODES.freePlay.patron &&
+    !MODES.freePlay.elite &&
     MODES.freePlay.vines &&
     MODES.freePlay.fields &&
     MODES.freePlay.water && { patron: { months: {} } }),
@@ -1178,6 +1181,7 @@ const isTrue = (f: Free, notice: Notice) => {
   if (key.startsWith('order-asked-')) return stillOrdering(f.t, key);
   if (key === 'patron-land') return !!landRequest(f.t);
   if (key === 'patron-walk') return !!walkRequest(f.t);
+  if (key === 'elite-gift') return !!giver(f.t);
   if (key === 'plate-offer') {
     const gift = f.book.bench;
     return gift?.offered === f.t.month() && !gift.placed && !gift.ending;
@@ -1223,6 +1227,7 @@ function stepTasks(f: Free) {
   askForCoin(t);
   stepBench(t);
   stepPatron(t);
+  stepEliteGift(t);
   if (!knowsEnough(f)) markDone(f, freePlay, begunCorner(t) ? BEFORE_DECENT : BEFORE_CORNER, RULES);
   else {
     if (!freePlay.seen.includes(stepKey('decent'))) freePlay.seen.push(stepKey('decent'));

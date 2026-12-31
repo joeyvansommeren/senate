@@ -3,6 +3,7 @@ import { BREW, BREW_YEAR, brewCosts } from '../beer';
 import { aqueductStages, FUEL, HALL, MARKET_HALL } from '../bigTown';
 import { BUILDINGS } from '../buildings';
 import { COIN } from '../coin';
+import { ELITE, ELITE_GIFT, ELITE_LEVELS } from '../elite';
 import { CROPS, FIELDS, PUMP } from '../fields';
 import { GOLD } from '../gold';
 import { BREAD_PER_MONTH, FARM, FIRING, FORESTER, GOOD_DEFS, LOAD, ROOM, SPOILS } from '../goods';
@@ -15,6 +16,7 @@ import { DRY_WELL_FLOORS, HAWKER_FLOORS, ROUND_MAX_STEPS, UPKEEP_PER_YEAR, WAGE 
 import { QUARRY } from '../stone';
 import { BUILDING_NAMES, EPISODE_NAMES, exactLoads, GOOD_NAMES, STAGES } from '../text';
 import { BUILDING_CARDS } from '../text/cards';
+import { ELITE_WORDS } from '../text/elite';
 import { CROP_NAMES, fedForYear } from '../text/fields';
 import { MONTH_NAMES } from '../text/rules';
 import { THEATRE, theatreStages } from '../theatre';
@@ -216,6 +218,11 @@ function notes(r: Rules): Record<string, Notes> {
       'In summer nobody works here, and nobody is paid. He buys his barley all year.',
       'g-beer',
     ],
+    elite: [
+      `From the rank of a Forum on, a rich family may build on a plot of yours. It brings no hands and pays high tax. The town may have one house for each ${ELITE.peopleEach} people, and at most ${ELITE.most}.`,
+      `Do not build it when hands are short. A servant fetches what the house needs, but only what the street leaves: with less than ${ELITE.foodFirst} months of food, or half a load of a good in the stores, he goes home with nothing. Three good months add rooms. Three bad ones shut some.`,
+      'growth',
+    ],
     patron: [
       'From the third rank, a family may ask for land after a year in a Comfortable or Handsome home. The house pays no tax. It takes one load each of wine and oil a year.',
       'The family chooses a fountain, shrine or baths. A covered walk lets people walk six steps farther. It adds no room. After either answer the family waits at least three years.',
@@ -238,6 +245,7 @@ const art: Record<string, string> = {
   winePress: building('winepress'),
   olivePress: building('oilpress'),
   family: building('family', 3),
+  elite: building('elite', 2),
   patron: building('home4'),
   theatre: building('theatre', 4),
   marketHall: building('hall', 4),
@@ -350,6 +358,15 @@ function details(k: Kind, r: Rules) {
     add('Barley a year', `up to ${exactLoads(BREW_YEAR.barley * LOAD)}`);
     add('Beer a year', `up to ${exactLoads(BREW_YEAR.beer * LOAD)}`);
     add('Costs a year', `${brewCosts(r.upkeep ?? UPKEEP_PER_YEAR)} coins`);
+  }
+  if (k === 'elite') {
+    for (const [i, level] of ELITE_LEVELS.entries())
+      if (i)
+        add(
+          ELITE_WORDS.levels[i],
+          `${level.people} people · ${level.tax * 12} coins a year · about ${level.notFree} of them are [not-free|not free]`,
+        );
+    add('Gift', `Once in ${ELITE_GIFT.every} months one house gives a supper, coins or a covered walk`);
   }
   if (k === 'patron') {
     add('Covered walk', `The family pays ${PATRON.share} coins. The town pays ${TOWN_SHARE}.`);

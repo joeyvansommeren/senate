@@ -14,8 +14,8 @@ const count = (n: unknown, most = Number.MAX_SAFE_INTEGER) =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most;
 const part = (n: unknown, most: number) => Number.isFinite(n) && (n as number) >= 0 && (n as number) <= most;
 const KEEPERS = {
-  wine: ['patron', 'winePress', 'store', 'food', 'marketHall', 'quay'],
-  oil: ['patron', 'olivePress', 'store', 'goods', 'marketHall', 'quay'],
+  wine: ['patron', 'elite', 'winePress', 'store', 'food', 'marketHall', 'quay'],
+  oil: ['patron', 'elite', 'olivePress', 'store', 'goods', 'marketHall', 'quay'],
 };
 
 /** Tiles on which a plant cannot stand: below houses, ruins, streets, ditches, crops and the pits of a quarry. */

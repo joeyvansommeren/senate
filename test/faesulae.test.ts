@@ -28,16 +28,19 @@ test('adding Faesulae preserves the three free maps and their rock fields', () =
   expect(hashes).toEqual([2372670083, 3034572467, 2544403138]);
 });
 
-test('faesulae: new free towns keep the patron, work year, two streets and contracts across a save', () => {
+test('faesulae: new free towns keep the work year, two streets and contracts across a save', () => {
   for (const level of ['calm', 'roman', 'stern'] as const) {
     const town = new Town(FAESULAE, 'freePlay', level);
     const copy = loadTown(saveTown(town)).town!;
     expect(copy.map.key).toBe(FAESULAE.key);
-    for (const key of ['patron', 'trust', 'twoStreets', 'contracts'] as const) {
+    for (const key of ['trust', 'twoStreets', 'contracts'] as const) {
       expect(town.rules[key]).toBe(true);
       expect(town.state.freePlay![key]).toBeDefined();
       expect(copy.state.freePlay![key]).toEqual(town.state.freePlay![key]);
     }
+    // The rich houses took the place of the one patron.
+    expect(town.rules.elite).toBe(true);
+    expect(town.state.freePlay!.patron).toBeUndefined();
   }
 });
 

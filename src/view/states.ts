@@ -42,6 +42,8 @@ export function stateOf(t: Town, b: Bld): State {
   if (b.site) return 'site';
   if (b.paused) return 'paused';
   if (!doorsOf(t, b).length) return 'cutOff';
+  if (b.house && b.change) return 'site';
+  if (b.house) return b.house.shut !== undefined ? 'nobody' : b.house.level ? 'works' : 'waits';
   if (jobsOf(t, b) && !b.staffed) return 'nobody';
   // Its people have another season: boats in winter. What lies there still stays in the picture.
   if (BUILDINGS[b.kind].jobs && !jobsOf(t, b)) return 'rests';

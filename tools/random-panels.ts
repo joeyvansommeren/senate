@@ -8,6 +8,9 @@ export const PANEL_ACTIONS: string[] = [
   'pay-walk',
   'pass-walk',
   'walk-homes',
+  // The three answers of a rich house have different data-gift values.
+  'take-gift',
+  'move-in',
   'potters', // Hire and release have different data-hire values.
   'visit-garden',
   'save-report',

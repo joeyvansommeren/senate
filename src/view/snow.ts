@@ -36,6 +36,9 @@ const isStraw = (_: number[], number: number) => Number(straw.includes(number));
 
 /** What is painted green has its bits so far behind those of the roofs: see art/roofs.py. */
 const PAINT_FROM = 16;
+/** So many sheets, and pixels of a sheet, on one page of the picture of the roofs. */
+const ON_PAGE = 16;
+const PAGE_HIGH = 2048;
 const PAINTED = 8;
 
 export const snowUniforms = new UniformGroup({ uSnow: { value: 0, type: 'f32' } });
@@ -46,7 +49,7 @@ export function setSnow(depth: number) {
 
 /** People, animals, carts and boats shake it off, and it never lies on a shade, a fire, smoke or somebody at work. */
 const WITHOUT =
-  /^(P|puff|glint|ash|bathers|bathfire|falling|hew|troupe|loose|pile|winetread|winelids)|^(store|granary|food|fold|pighut)_[a-z]|_(s|cloth|fire|work|sign|weeds)(_|$)/;
+  /^(P|puff|glint|ash|bathers|bathfire|falling|hew|troupe|loose|pile|winetread|winelids)|^(store|granary|food|fold|pighut|elite)_[a-z]|_(s|cloth|fire|work|sign|weeds)(_|$)/;
 export const takesSnow = (name: string) => !WITHOUT.test(name);
 const chanceOf = `
 float snowDice(int x, int y) {
@@ -87,18 +90,21 @@ export const sheetSnow = (textures: number) => {
       float numberAt(ivec2 at) { ${look} }
       ivec2 sizeOfSheet() { ${sizes} }
       int kindAt(ivec2 at) { return at.x < 0 || at.y < 0 ? ${SKY} : KIND[int(numberAt(at) * 255.0 + 0.5)]; }
-      // The models themselves say where a roof is: see art/roofs.py. One picture holds all sheets, each of them in one bit.
+      // The models themselves say where a roof is: see art/roofs.py. One picture holds all sheets, each of them in one bit of a page.
       uniform sampler2D uRoofs;
-      bool isRoofAt(ivec2 at, int sheet) {
-        vec4 bits = texelFetch(uRoofs, at / 2, 0);
-        return (int(bits[(sheet - 1) / 8] * 255.0 + 0.5) >> ((sheet - 1) % 8) & 1) == 1;
-      }`,
+      bool isBitAt(ivec2 at, int sheet, int from) {
+        if (at.y < 0 || at.y >= ${PAGE_HIGH}) return false;
+        int page = (sheet - 1) / ${ON_PAGE}, bit = (sheet - 1) % ${ON_PAGE} + from;
+        vec4 bits = texelFetch(uRoofs, ivec2(at.x, at.y + page * ${PAGE_HIGH}) / 2, 0);
+        return (int(bits[bit / 8] * 255.0 + 0.5) >> (bit % 8) & 1) == 1;
+      }
+      bool isRoofAt(ivec2 at, int sheet) { return isBitAt(at, sheet, 0); }`,
     /** "number" is the number of the colour that is there now. */
     main: `if (vSnowy > 0 && uSnow > 0.0 && PALETTE[number].a > 254.0) {
       ivec2 at = ivec2(vUV * vec2(sizeOfSheet()));
       int kind = KIND[number], tone = -1, sheet = vSnowy / 2;
       // Shutters are green too, and no leaves.
-      if (kind == ${LEAF} && sheet > 0 && sheet <= ${PAINTED} && isRoofAt(at, sheet + ${PAINT_FROM})) kind = ${OTHER};
+      if (kind == ${LEAF} && sheet > 0 && (sheet - 1) % ${ON_PAGE} < ${PAINTED} && isBitAt(at, sheet, ${PAINT_FROM})) kind = ${OTHER};
       // Moss and old bronze are green too, so the roofs come before the leaves.
       bool isRoof = sheet > 0 && isRoofAt(at, sheet);
       bool isUnderSky = kindAt(at + ivec2(0, -1)) == ${SKY}, isNearSky = isUnderSky || kindAt(at + ivec2(0, -2)) == ${SKY};

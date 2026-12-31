@@ -53,6 +53,7 @@ import type { Bld, Good } from '../sim/types';
 import { ask } from './ask';
 import { isMintCold, mintHtml, partNow } from './coinPictures';
 import { html, onAction } from './dom';
+import { moveButton } from './elite';
 import { farmHtml, growsOn } from './farmPanel';
 import { cropsUnder } from './fieldTool';
 import { fireHtml, roofRow } from './fire';
@@ -126,6 +127,7 @@ export function workplaceHtml(b: Bld) {
     `<h1>${BUILDING_NAMES[b.kind]}</h1>`,
     stateLine(b, b.kind === 'patron' ? PATRON_WORDS.supplied : WORKPLACE.works),
     patronLine(b),
+    moveButton(b),
     mintHtml(b),
     b.kind === 'watch' && town.rules.fire && `<p>${FIRE_PANEL.firstVisit}</p>`,
     fireHtml(b),
