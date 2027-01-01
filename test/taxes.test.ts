@@ -166,6 +166,30 @@ test('the page counts what homes could pay with one step more, and names what mo
   expect(possible.homes).toBe(12);
   expect(possible.coins).toBe(36 * (t.rules.taxPerFloor[3] - t.rules.taxPerFloor[2]));
   expect(possible.lack.length).toBeGreaterThan(6);
+  // At the rate that they pay. Without a tax there is nothing to win.
+  for (const of of ['small', 'good'] as const) setRate(t, of, 'light');
+  expect(possibleTax(t)!.coins).toBe(possible.coins * TAXES.part.light);
+  for (const of of ['small', 'good'] as const) setRate(t, of, 'none');
+  expect(possibleTax(t)).toBeUndefined();
+});
+
+test('a Decent home that becomes Comfortable pays by the rate of the better homes', () => {
+  for (const [small, good] of [
+    ['usual', 'none'],
+    ['none', 'usual'],
+    ['light', 'usual'],
+  ] as const) {
+    const t = town('roman', 1);
+    setRate(t, 'small', small);
+    setRate(t, 'good', good);
+    const home = t.state.blds.find((b) => b.kind === 'plot' && b.live)!;
+    home.q = 2;
+    t.rebuild();
+    const more = 12 * (monthlyTax(t, { ...home, q: 3 }) - monthlyTax(t, home));
+    const promised = possibleTax(t)?.coins;
+    if (more < 1) expect([small, good, promised]).toEqual([small, good, undefined]);
+    else expect(promised).toBeCloseTo(more);
+  }
 });
 
 test('a save keeps the rates, a wrong book is dropped, and a town from before has none', () => {

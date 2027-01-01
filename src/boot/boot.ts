@@ -1,31 +1,17 @@
-// The code of the game and its pictures stand in the page as text: see bytes.ts and build.ts. This program stands behind them
-// and is not packed. While the code is unpacked, the pictures that every town needs get ready beside the page, and the
-// patterns of the land too (patterns.ts), so that the game waits for nothing.
+// The code of the game and its pictures stand in the page as text: see bytes.ts and build.ts. On a website they lie in files beside
+// a small page: see parts.ts. This program stands behind them and is not packed. While the code is unpacked, the pictures that every
+// town needs get ready beside the page, and the patterns of the land too (patterns.ts), so that the game waits for nothing.
 
 import { PAGE_OPEN } from '../data/text/page-open';
-import { fromText, partSum } from './bytes';
 import { renameAll } from './oldName';
 import { PACKED_PICTURE_ERROR, type PackedSheet, type PageParts, type SheetPicture } from './pageParts';
+import { comesFromFile, isWhole, shareOf, take } from './parts';
 import { problem as reportProblem } from './problems';
-
-/** Takes a part out of the page. Its text is not needed any more after that. */
-function take(name: string) {
-  const element = document.querySelector<HTMLElement>(`script[data-part="${name}"]`);
-  if (!element) throw new Error(`The page has no part "${name}"`);
-  const text = element.textContent!;
-  const size = Number(element.dataset.size);
-  element.remove();
-  if (!Number.isSafeInteger(size) || size <= 0 || size > (text.length * 14) / 8)
-    throw new Error(`The size of "${name}" is invalid`);
-  const bytes = fromText(text, size);
-  if (partSum(bytes) !== Number(element.dataset.sum)) throw new Error(`The part "${name}" is damaged`);
-  return bytes;
-}
 
 /** Chrome and Edge unpack a bitmap beside the page and give it to the graphics card as it is, which saves a quarter of the
  * start. Safari and Firefox unpack a bitmap in the page itself, and there an image is quicker. */
 const isChromium = 'userAgentData' in navigator;
-async function unpack(file: Blob): Promise<SheetPicture> {
+async function unpackNow(file: Blob): Promise<SheetPicture> {
   if (isChromium && typeof createImageBitmap === 'function') return createImageBitmap(file);
   const picture = new Image();
   const url = URL.createObjectURL(file);
@@ -37,13 +23,49 @@ async function unpack(file: Blob): Promise<SheetPicture> {
     URL.revokeObjectURL(url);
   }
 }
+/** An unpacked sheet takes 16 MB until the graphics card has it. So never more than two at a time. */
+const AT_ONCE = 2;
+let busy = 0;
+const inLine: (() => void)[] = [];
+async function unpack(file: Blob): Promise<SheetPicture> {
+  if (busy === AT_ONCE) await new Promise<void>((go) => inLine.push(go));
+  else busy++;
+  try {
+    // A computer with little memory may refuse once.
+    return await unpackNow(file).catch(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return unpackNow(file);
+    });
+  } finally {
+    // The next one takes this place.
+    const next = inLine.shift();
+    if (next) next();
+    else busy--;
+  }
+}
+
+/** Files that are on their way, or here. Each one stays until it is unpacked: nobody can fetch it a second time. */
+const files = new Map<number, Promise<Blob>>();
+function fileOf(number: number) {
+  let file = files.get(number);
+  if (!file) {
+    file = take(`sheet${number}`).then((bytes) => new Blob([bytes], { type: 'image/webp' }));
+    files.set(number, file);
+    // The next one who asks tries again.
+    file.catch(() => files.delete(number));
+  }
+  return file;
+}
 async function readSheet(number: number): Promise<PackedSheet> {
   const name = `sheet${number}`;
   try {
-    const file = new Blob([take(name)], { type: 'image/webp' });
-    return { picture: await unpack(file), file };
+    const file = await fileOf(number);
+    const picture = await unpack(file);
+    files.delete(number);
+    return { picture, file };
   } catch (problem) {
-    document.getElementById('packed-picture-problem')!.hidden = false;
+    // On a website the game itself says what is missing, because it can ask for it again.
+    if (isWhole) document.getElementById('packed-picture-problem')!.hidden = false;
     const error = new Error(`Could not read "${name}"`, { cause: problem });
     error.name = PACKED_PICTURE_ERROR;
     reportProblem('picture', error);
@@ -58,6 +80,21 @@ function takeSheet(number: number) {
   return sheet;
 }
 
+/** Without its code or its first pictures there is no game. */
+function sayNotHere() {
+  const stage = document.getElementById('stage')!;
+  if (isWhole) {
+    stage.textContent = PAGE_OPEN.damagedCode;
+    return;
+  }
+  const again = Object.assign(document.createElement('button'), { textContent: PAGE_OPEN.again });
+  again.addEventListener('click', () => location.reload());
+  const box = Object.assign(document.createElement('div'), { className: 'box' });
+  box.setAttribute('role', 'alert');
+  box.append(Object.assign(document.createElement('p'), { textContent: PAGE_OPEN.notHere }), again);
+  stage.replaceChildren(box);
+}
+
 async function startGame() {
   const stage = document.getElementById('stage')!;
   let inflate: DecompressionStream;
@@ -67,7 +104,7 @@ async function startGame() {
     stage.textContent = PAGE_OPEN.oldBrowser;
     return;
   }
-  const packed = new Blob([take('code')]).stream().pipeThrough(inflate);
+  const packed = new Blob([await take('code')]).stream().pipeThrough(inflate);
   const code = document.createElement('script');
   code.type = 'module';
   code.textContent = await new Response(packed).text();
@@ -75,9 +112,16 @@ async function startGame() {
 }
 
 renameAll();
-globalThis.pageParts = { takeSheet, unpack, ...globalThis.patterns } satisfies PageParts;
+globalThis.pageParts = {
+  takeSheet,
+  unpack,
+  isWhole,
+  isHere: (number) => !comesFromFile(`sheet${number}`),
+  shareOf,
+  ...globalThis.patterns,
+} satisfies PageParts;
 startGame().catch((problem) => {
-  document.getElementById('stage')!.textContent = PAGE_OPEN.damagedCode;
+  sayNotHere();
   reportProblem('window', problem);
 });
 // A reader of the book needs no landscape, and unpacks only the sheets of the pages that it opens.
@@ -86,6 +130,6 @@ if (globalThis.patterns)
     const number = Number(element.dataset.part!.replace('sheet', ''));
     const sheet = readSheet(number);
     // The game hears of it when it takes the sheet.
-    sheet.catch(() => {});
+    sheet.catch(sayNotHere);
     first.set(number, sheet);
   }

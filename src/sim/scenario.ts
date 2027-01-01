@@ -91,24 +91,47 @@ export function rulesOfScenario(id: string): ModeRules {
   const partners = beer ? { ...PARTNER_DEFS, clavenna: BEER_PARTNERS.clavenna } : PARTNER_DEFS;
   const stone = MODES.freePlay.stone && scenarioHas(id, 'stone');
   const fields = MODES.freePlay.fields && MODES.freePlay.water && scenarioFields(id);
+  const now = MODES.freePlay;
+  // Every switch has its line: what "now" says, or what this scenario was written with. So a new one stands nowhere by itself, and the
+  // compiler asks what the scenarios of today do with it.
   const its: ModeRules = {
-    ...MODES.freePlay,
+    sharedRoom: now.sharedRoom,
+    trade: now.trade,
+    wages: now.wages,
+    taxPerFloor: now.taxPerFloor,
+    promises: now.promises,
+    staffGroups: now.staffGroups,
+    treesFall: now.treesFall,
+    meals: now.meals,
+    beauty: now.beauty,
+    handsome: now.handsome,
+    crossings: now.crossings,
+    bathGrant: now.bathGrant,
+    fire: now.fire && def.fire !== false,
+    bigTown: now.bigTown,
+    vines: now.vines,
+    blocks: now.blocks,
+    manyHands: now.manyHands,
+    secondChannel: now.secondChannel,
+    exports: def.exports !== undefined ? [{ people: 0, loads: def.exports }] : now.exports,
     // Their letters speak of carts.
     porters: false,
     stone,
-    pit: stone && MODES.freePlay.pit,
+    pit: stone && now.pit,
     water: fields,
     fields,
     barley: beer,
     beer,
+    flood: scenarioHas(id, 'flood'),
+    gold: now.gold && scenarioHas(id, 'gold'),
+    theatre: now.theatre && scenarioHas(id, 'theatre'),
+    coin: now.coin && scenarioHas(id, 'coin'),
     brick: false,
     brickBills: false,
     greatWorks: false,
     drought: false,
     snow: false,
-    flood: scenarioHas(id, 'flood'),
     storm: false,
-    gold: MODES.freePlay.gold && scenarioHas(id, 'gold'),
     news: false,
     visits: false,
     levels: false,
@@ -128,16 +151,13 @@ export function rulesOfScenario(id: string): ModeRules {
     posts: false,
     shore: false,
     iron: false,
+    evenSmoke: false,
     coast: false,
-    theatre: MODES.freePlay.theatre && scenarioHas(id, 'theatre'),
-    coin: MODES.freePlay.coin && scenarioHas(id, 'coin'),
     goods: stone ? [...GOODS, 'stone'] : GOODS,
     partners: Object.fromEntries(
       (Object.keys(partners) as Partner[]).map((one) => [one, { ...partners[one], ...def.partners?.[one] }]),
     ) as ModeRules['partners'],
-    ...(def.exports !== undefined && { exports: [{ people: 0, loads: def.exports }] }),
     pays: def.pays ?? {},
-    ...(def.fire === false && { fire: false }),
   };
   if (fields) its.goods = goodsWith(its);
   rules.set(def, its);

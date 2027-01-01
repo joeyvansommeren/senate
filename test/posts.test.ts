@@ -2,6 +2,7 @@
 
 import { expect, test } from 'bun:test';
 import { isBlock, LOAD } from '../src/data/goods';
+import { PEOPLE_PER_FLOOR } from '../src/data/homes';
 import { FREE_MAPS, RIVER_MOUTH } from '../src/data/maps';
 import { DUES_OF, GUESTS, PEDLAR, PORT, POST_STAGES, type PostKind } from '../src/data/posts';
 import { EXPORT_STEPS, partnersOf } from '../src/data/trade';
@@ -9,7 +10,8 @@ import { MONTH } from '../src/data/year';
 import { today } from '../src/sim/calendar';
 import { onTheWay, stockOf } from '../src/sim/goods';
 import { placeProblem, xyOf } from '../src/sim/ground';
-import { buyFromPedlar, pedlarOffer } from '../src/sim/pedlar';
+import { countFloors } from '../src/sim/homes';
+import { buyFromPedlar, pedlarFits, pedlarOffer } from '../src/sim/pedlar';
 import {
   asksDues,
   duesAt,
@@ -27,7 +29,7 @@ import { loadTown, saveTown } from '../src/sim/save';
 import { berthOf, closedWater, shoreSpots } from '../src/sim/shoreSide';
 import { jobsOf } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
-import { mostExports, mostLoads, saleLimit, setTrade, tradeRows } from '../src/sim/trade';
+import { mostExports, mostLoads, nextExportStep, saleLimit, setTrade, tradeRows } from '../src/sim/trade';
 import type { Bld, Good } from '../src/sim/types';
 import { openWaresOf } from '../src/sim/wares';
 import { wayToEdge } from '../src/sim/water';
@@ -281,6 +283,40 @@ test('a pedlar comes in May, sits at a shop, sells once and goes', () => {
   expect(buyFromPedlar(t)).toBe(false);
   live(t, 2);
   expect(t.state.walkers.some(({ job }) => job === 'pedlar')).toBe(false);
+});
+
+test('a pedlar sells nothing that finds no place, and says so on his button', () => {
+  const t = harbour();
+  ready(t, 'food', 20, MAIN + 1);
+  const store = ready(t, 'store', 12, 23);
+  const granary = ready(t, 'granary', 15, 23);
+  live(t, 3, () => !!pedlarOffer(t));
+  const { good } = pedlarOffer(t)!;
+  expect(pedlarFits(t)).toBe(true);
+  for (const b of [store, granary]) t.setOrder(b.id, good, { kind: 'refuses', loads: 0 });
+  const { money } = t.state;
+  expect(pedlarFits(t)).toBe(false);
+  expect(buyFromPedlar(t)).toBe(false);
+  expect(t.state.money).toBe(money);
+  expect(stockOf(t, good)).toBe(0);
+  // He is still there for who makes room.
+  for (const b of [store, granary]) t.setOrder(b.id, good, { kind: 'takes', loads: 4 });
+  expect(buyFromPedlar(t)).toBe(true);
+});
+
+test('the next step of the sales counts the inn at that size of the town, also after the last step of the land', () => {
+  for (const people of [700, 1000]) {
+    const t = harbour(4);
+    t.state.blds.find((b) => b.kind === 'plot')!.floors += people / PEOPLE_PER_FLOOR - countFloors(t);
+    stage(t, 'gateInn', 4, MAIN + 1, 2);
+    const now = mostExports(t);
+    const next = nextExportStep(t)!;
+    expect(next.loads).toBeGreaterThan(now);
+    const floors = next.people / PEOPLE_PER_FLOOR - countFloors(t);
+    t.state.blds.find((b) => b.kind === 'plot')!.floors += floors;
+    t.rebuild();
+    expect(mostExports(t)).toBe(next.loads);
+  }
 });
 
 test('a pedlar never brings half a block, also when stone and marble are all that the town lacks', () => {

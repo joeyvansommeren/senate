@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { failures, groups, timings } from '../tools/check-groups';
+import { failures, groups, slower, timings, withWork, workersAt } from '../tools/check-groups';
 
 test('the three workers take the longest batches first and run every file exactly once', () => {
   const ordinary = Array.from({ length: 24 }, (_, i) => `test/${i}.test.ts`);
@@ -43,4 +43,22 @@ test('the two readers of a town run together, even with no previous times', () =
   expect(batches).toHaveLength(2);
   expect(batches[0].files.sort()).toEqual([files[0], files[2]]);
   expect(batches[1].files.sort()).toEqual([files[3], files[1]]);
+});
+
+test('fewer groups run at once when the Mac has much else to do', () => {
+  expect([2, 15, 16, 31, 32, 75].map((load) => workersAt(load, 16))).toEqual([3, 3, 2, 2, 1, 1]);
+});
+
+test('a test that became slower is named, whatever the wall said', () => {
+  const row = (name: string, seconds: number) => ({ file: 'test/a.test.ts', name, seconds });
+  // The wall saw a minute, and the processor worked for two seconds. Two tests may have one name.
+  const lines = [2, 5].map((seconds) => JSON.stringify(['test/a.test.ts', 'one', seconds])).join('\n');
+  expect(withWork([row('one', 60), row('one', 61), row('failed', 9)], lines)).toEqual([
+    row('one', 2),
+    row('one', 5),
+    row('failed', 9),
+  ]);
+  const before = [row('one', 2), row('two', 2), row('small', 0.01), row('gone', 1)];
+  const now = [row('one', 3.9), row('two', 4.1), row('small', 0.5), row('new', 9)];
+  expect(slower(before, now)).toEqual([{ ...row('two', 4.1), was: 2 }]);
 });

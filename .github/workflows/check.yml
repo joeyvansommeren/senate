@@ -22,7 +22,8 @@ jobs:
   # All tests in one process take longer than 45 minutes on a machine of GitHub, so ten machines share them.
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The longest of the ten took 27 minutes. This only stops what hangs.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -32,4 +33,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run build
-      - run: bun test --timeout=120000 $(find ./test -name '*.test.ts' | sort | awk 'NR % 10 == ${{ matrix.part }}')
+      # The limits in the tests are for a quiet Mac: see test/clock.ts. A long game that takes 18 seconds there took 113 on this machine, so
+      # here each test gets eight times its limit. The check on the Mac is the one that sees a test that became slower.
+      - env:
+          TEST_LIMITS_TIMES: 8
+        run: bun test $(find ./test -name '*.test.ts' | sort | awk 'NR % 10 == ${{ matrix.part }}')

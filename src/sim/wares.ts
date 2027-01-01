@@ -1,10 +1,10 @@
 // Goods that a town meets later: its rules know them from that day on, and no rule before it changes. See data/wares.ts.
-import type { ModeRules } from '../data/modes';
+import { MODES, type ModeRules } from '../data/modes';
 import type { PartnerDef } from '../data/trade';
 import { OPENS, WARE_TRADE, WARES, type Ware } from '../data/wares';
 import { countsFish } from './shore';
 import type { Town } from './town';
-import type { FreePlay, Good, Kind, Partner } from './types';
+import type { FreePlay, Good, Kind, Partner, State } from './types';
 
 type Partners = ModeRules['partners'];
 const tables = new WeakMap<Partners, Partners>();
@@ -71,6 +71,13 @@ export const openWaresOf = (t: Town, kind: Kind) => {
   const isForFish = kind === 'landing' || kind === 'weir';
   if (wares && (!isForFish || countsFish(t))) openWares(t, wares);
 };
+/** For a save that is no town yet. The first ports could not buy the iron of their crane, and who fished could not buy salt. A town that
+ * has one learns of it here, before somebody looks at its orders. */
+export function learnWares(state: Pick<State, 'mode' | 'freePlay' | 'blds'>) {
+  const t = { state, rules: MODES[state.mode], revision: 0 } as Town;
+  for (const kind of ['port', 'landing', 'weir'] as const)
+    if (state.blds.some((b) => b.kind === kind)) openWaresOf(t, kind);
+}
 /** Who comes for the first time brings the names of his goods with him. */
 export const openWaresOfPartner = (t: Town, partner: Partner) =>
   openWares(t, Object.keys(WARE_TRADE[partner]?.sells ?? {}) as Ware[]);

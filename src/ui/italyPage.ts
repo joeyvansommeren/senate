@@ -1,6 +1,7 @@
 // "Places": the map of Italy with everything that can be played. A town that is there stands on the land, cut out of its own save.
 // Where none stands, stakes show the room for one. The scenarios are letters at their places, and the story is one road with a
 // plate for each episode. What he points at gets a small label, and what he chooses opens a sheet beside the map.
+import { PACKED_PICTURE_ERROR } from '../boot/pageParts';
 import { EPISODE_LIST, episodeOf } from '../data/episodes';
 import { FREE_MAPS } from '../data/maps';
 import { BOOKS, SCENARIOS, scenarioOf } from '../data/scenarios';
@@ -21,7 +22,7 @@ import { countPeople } from '../sim/homes';
 import { FAMILY, LONGEST_NAME } from '../sim/names';
 import { bookOf } from '../sim/scenario';
 import type { Town } from '../sim/town';
-import { loadArtOf } from '../view/art';
+import { holdArt } from '../view/art';
 import { drawItalyLife, LIFE_STEP } from '../view/italyLife';
 import { MORNING, paintItaly } from '../view/italyPaint';
 import {
@@ -65,7 +66,7 @@ import {
   usedPlaces,
 } from './saves';
 import { closeScreen, isOpen, showScreen } from './screens';
-import { dateOf, look, nameGiven, refreshTitle } from './title';
+import { backHtml, dateOf, look, nameGiven, refreshTitle } from './title';
 
 // ---------- what is there ----------
 /** "isNew": he founds one more town where some stand already. */
@@ -159,10 +160,20 @@ async function cutTowns() {
       const { town } = at(name);
       cuts.set(name, { text, spot });
       if (!town) continue;
-      await loadArtOf(town);
-      if (cuts.get(name)?.text !== text || cuts.get(name)?.spot !== spot) continue;
-      if (!isOpen('places')) return void cuts.delete(name);
-      cuts.set(name, { text, spot, cut: cutTown(game.view, town, site, spot) });
+      const art = holdArt(town);
+      try {
+        await art.ready;
+        if (cuts.get(name)?.text !== text || cuts.get(name)?.spot !== spot) continue;
+        if (!isOpen('places')) return void cuts.delete(name);
+        cuts.set(name, { text, spot, cut: cutTown(game.view, town, site, spot) });
+      } catch (problem) {
+        if (!(problem instanceof Error) || problem.name !== PACKED_PICTURE_ERROR) throw problem;
+        // Its board stands there all the same, and the next look tries again.
+        cuts.delete(name);
+        continue;
+      } finally {
+        art.letGo();
+      }
       commands.refresh();
       showTies();
       // The page stays quick between two of them.
@@ -434,6 +445,7 @@ function rowHtml(save: MainSave, key: string) {
       html(
         '<div class="buttons">',
         town && button('free-play', TITLE.goOn, true, data),
+        backHtml(save, now),
         town && button('write-name', PLACES.rename, false, data),
         town && button('copy-town', PLACES.copy, false, data),
         button('keep-on-disk', DISK.keep, false, data),
@@ -552,6 +564,7 @@ function letterHtml(id: string) {
     plate && plateSvg(plate, 88),
     '<div class="buttons">',
     town && button('go-on-scenario', TITLE.goOn, !isOver, data),
+    backHtml(scenarioSave(id), now),
     isFree && button('begin-scenario', again, !town || isOver, data),
     '</div>',
   );
@@ -574,6 +587,7 @@ function episodeHtml(number: number) {
     problemHtml(story),
     '<div class="buttons">',
     isNow && button('continue-story', TITLE.goOn, true),
+    backHtml('game', story),
     isFree && button('play-episode', again, !isNow, `data-episode="${number}"`),
     '</div>',
   );

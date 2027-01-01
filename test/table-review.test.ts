@@ -13,6 +13,7 @@ import { supper } from '../src/sim/supper';
 import { Town } from '../src/sim/town';
 import type { Bld, Kind } from '../src/sim/types';
 import { bigTown } from './big-town';
+import { watch } from './clock';
 import { coast, put as putOnCoast, ready } from './small-coast';
 
 function put(t: Town, kind: Kind, x: number, y = 25): Bld {
@@ -110,9 +111,9 @@ test('the first warning stands on the wall of a town of 10,000 without a pause',
   const times = Array.from({ length: 20 }, () => {
     // Each change of the town asks again.
     t.revision++;
-    const start = performance.now();
+    const start = watch();
     expect(noticeNow(t, notice)).toContain('Rebuild');
-    return performance.now() - start;
+    return start();
   });
   times.sort((a, b) => a - b);
   expect(times[15]).toBeLessThan(5);

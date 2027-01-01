@@ -177,8 +177,8 @@ export const TOWN_ORDER = {
     `Some of it was bought. That brings ${number(coins)} ${plural(coins, 'coin', 'coins')} less.`,
   less: (coins: number, inTime: number) =>
     `for ${number(coins)} coins. At this pace ${inTime || 'none'} ${inTime === 1 ? 'is' : 'are'} ready.`,
-  thanks: ({ partner, good }: Pick<TownOrder, 'partner' | 'good'>) =>
-    `If it is all there, ${PARTNER_NAMES[partner]} takes up to ${ORDERS.thanks} more loads of ${small(good)} next year.`,
+  thanks: ({ partner, good }: Pick<TownOrder, 'partner' | 'good'>, loads: number) =>
+    `If it is all there, ${PARTNER_NAMES[partner]} takes up to ${loads} more loads of ${small(good)} next year.`,
   amount: ({ units }: TownOrder) => loads(units),
   ordinary: 'We agreed on the usual price. No bonus.',
   thanksNow: ({ partner, good }: Pick<TownOrder, 'partner' | 'good'>, from: number, to: number) =>

@@ -21,7 +21,7 @@ import { PANEL_ACTIONS } from '../tools/random-panels';
 
 // Find calls rather than words in comments, and registrations rather than only buttons that happened to be visible.
 // Non-actions are deliberately named here. A new public method is a command until somebody checks it.
-const queries = ['bld', 'listOf', 'month', 'isFixed', 'familiesInUndo'];
+const queries = ['bld', 'listOf', 'month', 'isFixed', 'familiesInUndo', 'isLate', 'backFor'];
 // Taking down a building uses refundAfterRelief. The clock calls clearUndo after relief,
 // and settleRemovals when a flood or its bill makes a removal final. leaveAltar belongs to the opening of a great temple.
 const internal = [

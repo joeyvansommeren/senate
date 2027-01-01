@@ -1,4 +1,4 @@
-// Saves of an older version get the present shape before anything else looks at them. Nothing in them is trusted yet:
+// Every save gets the present shape here before anything else looks at it, also one of this version. Nothing in it is trusted yet:
 // whole.ts comes after this.
 
 import { FIRST_PIPES, TOWER_STAGE } from '../data/bigTown';
@@ -12,6 +12,7 @@ import { ORDERS } from '../data/townOrder';
 import { partnersOf } from '../data/trade';
 import { FLOOD, STORM, WEATHER_AT, WEATHER_YEARS } from '../data/weather';
 import { MONTH } from '../data/year';
+import { withoutFirstBooks } from './books';
 import { isCoinRecord } from './coins';
 import { hasOpenLetter, lastMonthOf } from './events';
 import { newFreePlay } from './freePlay';
@@ -24,6 +25,7 @@ import { checkRiverYard } from './riverYard';
 import { newFlow, rulesOf } from './town';
 import { forgetOrders } from './trade';
 import type { FreePlay, Good, State, TownEvent } from './types';
+import { learnWares } from './wares';
 import { weddingGifts } from './wedding';
 import { canResumeFavour, isFavourBook, isFavourRecord } from './wholeFavours';
 import { dropStrangeGods } from './wholeGods';
@@ -37,47 +39,12 @@ function fromVersion1(old: State): State {
   return { ...old, mode: 'story', flows: flows as State['flows'], freePlay: null };
 }
 
-/** Free play from before the sign writer spoke there: he has nothing to read out any more. A need that came later is not for
- * a town that is there already. Its rank is worked out when it opens, and so is its first dangerous summer: see
+/** A free town from before one of the books that every town has. He has nothing to read out any more. A need or a rule that came later
+ * is not for a town that is there already: its farms, its bills and its neighbours go on as they always did. Its rank is worked out when it opens, and so is its first dangerous summer: see
  * rankOldTown() and fireOldTown(). */
-function withVoice(state: State): State {
+function withAllBooks(state: State): State {
   if (!state?.freePlay || typeof state.freePlay !== 'object') return state;
-  const {
-    pleasant: _new,
-    fuel: _fuel,
-    evenSmoke: _evenSmoke,
-    // It keeps its farms, its bean fields and its gardens.
-    fields: _fields,
-    barley: _barley,
-    // Its bills keep plates and clay.
-    bricks: _bricks,
-    marble: _marble,
-    drought: _drought,
-    snow: _snow,
-    flood: _flood,
-    storm: _storm,
-    rank: _rank,
-    goodMonths: _months,
-    fireFrom: _fire,
-    // Its neighbours go on as they always did.
-    start: _start,
-    news: _news,
-    favours: _favours,
-    patron: _patron,
-    trust: _trust,
-    twoStreets: _twoStreets,
-    contracts: _contracts,
-    market: _market,
-    taxes: _taxes,
-    loans: _loans,
-    silver: _silver,
-    visits: _visits,
-    pit: _pit,
-    gold: _gold,
-    shore: _shore,
-    iron: _iron,
-    ...fresh
-  } = newFreePlay(mapOf(state.map));
+  const fresh = withoutFirstBooks(newFreePlay(mapOf(state.map)));
   return { ...state, freePlay: { ...fresh, ...state.freePlay } };
 }
 
@@ -165,8 +132,14 @@ function isWeatherBook(one: unknown, id: 'flood' | 'storm', tick: number): boole
 /** Another version of the game knew a good that this town does not know. Nobody can carry out orders for it. */
 function dropStrangeOrders(state: State): State {
   if (!state?.freePlay) return state;
+  learnWares(state);
   const rules = rulesOf(state);
   forgetOrders(state, rules.goods);
+  return dropStrangeScenario(state, rules);
+}
+/** What the book of a scenario cannot hold: a count that it does not have, gifts that no letter promised, goods that no boat took. */
+function dropStrangeScenario(state: State, rules: ReturnType<typeof rulesOf>): State {
+  if (!state.freePlay) return state;
   const book = state.freePlay.scenario;
   if (
     book?.readySince !== undefined &&
@@ -320,7 +293,7 @@ export const upgrade = (state: State, version: number): State =>
           dropStrangeFavours(
             dropStrangeLevel(
               dropStrangeOrders(
-                dropStrangeShips(closeOldNews(mendUndo(dropStrangeWeather(withVoice(state))))),
+                dropStrangeShips(closeOldNews(mendUndo(dropStrangeWeather(withAllBooks(state))))),
               ),
             ),
           ),

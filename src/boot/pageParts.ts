@@ -20,10 +20,16 @@ export interface Patterns {
   patches: Promise<Uint8Array[]>;
 }
 export interface PageParts extends Partial<Patterns> {
-  /** Takes a sheet of the art out of the page. Each one only once. */
+  /** Takes a sheet of the art out of the page, or fetches its file. Each one only once. After a failure one may ask again. */
   takeSheet(number: number): Promise<PackedSheet>;
   /** Unpacks it again. */
   unpack(file: Blob): Promise<SheetPicture>;
+  /** The complete game: nothing has to be fetched. */
+  isWhole: boolean;
+  /** Without a fetch. */
+  isHere(number: number): boolean;
+  /** How much of these sheets is here, from 0 to 1. Without numbers: of what the page needs to begin. */
+  shareOf(numbers?: number[]): number;
 }
 declare global {
   var pageParts: PageParts | undefined;

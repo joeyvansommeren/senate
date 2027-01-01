@@ -43,6 +43,9 @@ export const BAR = {
   turnLeft: 'Turn left',
   turnRight: 'Turn right',
   undo: 'Undo',
+  /** After the first three months it gives less than the price. */
+  undoGives: (coins: number, losesGoods: boolean) =>
+    `Undo: ${coins ? number(coins) : 'no'} ${plural(coins, 'coin', 'coins')} back${losesGoods ? '. What is built in is lost.' : ''}`,
 };
 export const TOOL_NAMES = { street: 'Street', round: 'Draw a round', remove: 'Remove' };
 export const NEW_TOOL = 'New';
@@ -440,7 +443,7 @@ export const TRADE = {
     return loads === 1 ? `${whole} was bought. It brings less.` : `${whole} were bought. They bring less.`;
   },
   more: 'Fill a town order and that partner can buy more next year.',
-  beds: (extra: number) => `Beds at a staffed market hall add ${extra} loads to each buyer’s limit.`,
+  beds: (extra: string) => `Beds at a staffed market hall add ${extra} loads to each buyer’s limit.`,
   sell: (n: number) => `Sell over ${n}`,
   buy: (n: number) => `Buy under ${n}`,
   sellTo: (partner: string) => `Sell to ${partner}`,
@@ -572,7 +575,6 @@ export const SMALL_MAP = 'Map of the town';
 
 // ---------- the ledger ----------
 export const LEDGER = {
-  title: 'Ledger',
   store: 'In store',
   // Bought grain also comes in; sold and spoiled goods also go out.
   made: 'Came in',
@@ -596,7 +598,6 @@ export const LEDGER = {
   pisae: 'Sent to Pisae',
   pisaeOf: (now: number, of: number) => `${now} of ${of}`,
   works: 'Great works',
-  open: 'Open',
   less: (what: string) => `Less: ${what.toLowerCase()}`,
   more: (what: string) => `More: ${what.toLowerCase()}`,
 };

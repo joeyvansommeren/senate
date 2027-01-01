@@ -656,23 +656,25 @@ export function answerNews(t: Town, id: EventId, yes: boolean): boolean {
   }
   t.revision++;
   const after = structuredClone(book.events);
-  t.remember(() => {
+  t.remember(
+    () => {
+      if (!canRestoreNewsAnswer(t)) return false;
+      // Beer that is there does not go back into the kettle.
+      if (yes && EVENTS[id].brings === 'beer' && hasBrewed(t)) return false;
+      // What was drawn from the answer goes too. All other news stays as it is.
+      for (const one of Object.keys(after) as EventKey[]) {
+        if (isSame(before[one], after[one])) continue;
+        if (before[one]) book.events[one] = before[one];
+        else delete book.events[one];
+      }
+      // With his yes the town knew a good, and now it does not any more.
+      forgetOrders(t.state, t.rules.goods);
+      t.revision++;
+      return true;
+    },
     // Later he has gone home, or he has begun.
-    if (t.month() !== month || !isSame(book.events[key], after[key])) return false;
-    if (!canRestoreNewsAnswer(t)) return false;
-    // Beer that is there does not go back into the kettle.
-    if (yes && EVENTS[id].brings === 'beer' && hasBrewed(t)) return false;
-    // What was drawn from the answer goes too. All other news stays as it is.
-    for (const one of Object.keys(after) as EventKey[]) {
-      if (isSame(before[one], after[one])) continue;
-      if (before[one]) book.events[one] = before[one];
-      else delete book.events[one];
-    }
-    // With his yes the town knew a good, and now it does not any more.
-    forgetOrders(t.state, t.rules.goods);
-    t.revision++;
-    return true;
-  });
+    () => t.month() !== month || !isSame(book.events[key], after[key]),
+  );
   return true;
 }
 /** The offer that a notice is about, as long as it is open. */

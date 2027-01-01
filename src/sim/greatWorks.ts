@@ -54,7 +54,7 @@ import type { Town } from './town';
 import { mostLoads } from './trade';
 import type { Bld, Good, Kind, Walker, Work } from './types';
 import { snowNow } from './weather';
-import { waterSupply } from './works';
+import { backOfStage, waterSupply } from './works';
 
 /** The notices of finished stages begin so. */
 export const GREAT_NOTICE = 'great-';
@@ -309,7 +309,13 @@ export function startGreat(t: Town, b: Bld, answer?: string): string {
   if (why) return why;
   const work = b.work!;
   const stage = greatStages(b)[work.done];
-  t.remember(() => takeBack(t, b.id, stage.id));
+  const since = t.state.tick;
+  const gives = () => {
+    const now = t.bld(b.id);
+    return backOfStage(t, coinsUntil(stage, now?.work?.paid ?? 0), since, now);
+  };
+  const undo = () => takeBack(t, b.id, stage.id, since);
+  t.remember(Object.assign(undo, { gives }), () => stageOf(t, b.id)?.id !== stage.id);
   Object.assign(work, { running: true, ticksLeft: workIn(stage), got: {}, bill: billOf(stage) });
   if (stage.sets) {
     work.god = answer as God;
@@ -322,8 +328,12 @@ export function startGreat(t: Town, b: Bld, answer?: string): string {
   t.revision++;
   return '';
 }
+const stageOf = (t: Town, id: number) => {
+  const b = t.bld(id);
+  return b && stageNow(b);
+};
 /** The player takes back that he began: coins and goods come back. What is finished stays, and then false tells that. */
-function takeBack(t: Town, id: number, stageId: string): boolean {
+function takeBack(t: Town, id: number, stageId: string, since: number): boolean {
   const b = t.bld(id);
   const stage = b && stageNow(b);
   if (!b || stage?.id !== stageId) return false;
@@ -335,7 +345,7 @@ function takeBack(t: Town, id: number, stageId: string): boolean {
     treesReturn(t, b, true);
     delete work.trees;
   }
-  const coins = coinsUntil(stage, work.paid ?? 0);
+  const { coins } = backOfStage(t, coinsUntil(stage, work.paid ?? 0), since);
   if (stage.sets) {
     delete work.god;
     delete b.god;
@@ -344,7 +354,7 @@ function takeBack(t: Town, id: number, stageId: string): boolean {
   endStage(t, b);
   // Nobody is called any more. Who is on the road turns round before he is seen.
   t.state.walkers = t.state.walkers.filter((w) => w.job !== 'master' || w.bld !== id || w.left);
-  recallBuilders(t, b, got);
+  recallBuilders(t, b, got, since);
   returnBids(t, 'works', coins);
   t.state.money += coins;
   note(t, 'works', coins);

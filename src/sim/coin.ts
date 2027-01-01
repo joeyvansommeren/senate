@@ -102,13 +102,15 @@ function change(t: Town, coin: Coin) {
   const old = free.coin;
   const before = lastBill(t);
   free.coin = coin;
-  t.remember(() => {
-    if (free.coin !== coin || coin.worked) return false;
-    if (old?.state === 'short' && coin.state === 'halved') keepFullBills(t, before);
-    free.coin = old;
-    t.rebuild();
-    return true;
-  });
+  t.remember(
+    () => {
+      if (old?.state === 'short' && coin.state === 'halved') keepFullBills(t, before);
+      free.coin = old;
+      t.rebuild();
+      return true;
+    },
+    () => free.coin !== coin || coin.worked,
+  );
   t.revision++;
 }
 export function halveCoins(t: Town): boolean {

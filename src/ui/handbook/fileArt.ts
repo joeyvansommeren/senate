@@ -56,7 +56,7 @@ async function picture(key: string) {
 }
 
 const pictures = new Map<string, ReturnType<typeof picture>>();
-export function bookPicture(name: string) {
+export function bookPicture(name: string, _isOpen: () => boolean) {
   if (!pictures.has(name)) pictures.set(name, picture(name));
   return pictures.get(name)!;
 }

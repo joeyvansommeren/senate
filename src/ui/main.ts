@@ -8,7 +8,7 @@ import { GOOD_DEFS, GOODS, ROOM } from '../data/goods';
 import type { Level } from '../data/levels';
 import { ARRETIUM, mapOf } from '../data/maps';
 import { scenarioOf } from '../data/scenarios';
-import { BUILDING_NAMES, DISK, GOOD_ICONS, GOOD_NAMES, MONTH_NAMES } from '../data/text';
+import { BUILDING_NAMES, DISK, GOOD_ICONS, GOOD_NAMES, MONTH_NAMES, NOT_SAVED } from '../data/text';
 import * as cards from '../data/text/cards';
 import { MONTH, TICK_MS } from '../data/year';
 import { today } from '../sim/calendar';
@@ -18,9 +18,20 @@ import { tileAt, xyOf } from '../sim/ground';
 import { countPeople } from '../sim/homes';
 import { watchSuppers } from '../sim/lastSupper';
 import { whyLeft } from '../sim/leaving';
+import { loadTown, saveTown } from '../sim/save';
 import { Town } from '../sim/town';
 import type { Bld, Names, News } from '../sim/types';
-import { loadArtOf, loadTheme } from '../view/art';
+import {
+  type ArtHold,
+  bringArt,
+  holdArt,
+  isArtComing,
+  isArtHere,
+  loadTheme,
+  missingSprites,
+  showArtOf,
+  waitsForArt,
+} from '../view/art';
 import { rectOfTown } from '../view/buildings';
 import { glideTo, middleOf, type Point, project } from '../view/camera';
 import { forgetAnnals, picturedYears, stepAnnals, watchAnnals } from './annals';
@@ -44,6 +55,7 @@ import { refreshGuide } from './guide';
 import { closeInfo, refreshInfo, showInfo } from './info';
 import { livePlaces, prepareLand, refreshPlaces, showPlaces } from './italyPage';
 import { wireKeys } from './keys';
+import { inTime, isPainted, letGoOfTown, refreshLate, wireLate } from './late';
 import { closeLedger, forgetPages, isLedgerOpen, refreshLedger, wireLedger } from './ledger';
 import { refreshLenses, setLens, showPlan } from './lenses';
 import { refreshLetter } from './letter';
@@ -88,15 +100,17 @@ import {
   playsNow,
   readSave,
   type SaveName,
+  saveThere,
   savingProblem,
   scenarioSave,
   staysThere,
   textOf,
   waitingIn,
+  wayBack,
   writeSave,
 } from './saves';
 import { type Departure, firstDay } from './scenarioStart';
-import { showWon } from './scenarios';
+import { firstTownOf, showWon } from './scenarios';
 import { sceneNow } from './scene';
 import { clockStops, closeAllScreens, closeScreen, isOpen, refreshScreens, setCalm } from './screens';
 import { readSettings } from './settings';
@@ -122,6 +136,7 @@ import {
   onTitleChange,
   readTitle,
   refreshTitle,
+  sayNoWay,
   shownSave,
   showTitle,
 } from './title';
@@ -144,6 +159,8 @@ const FAST_TIME = 6;
 const LONGEST_FRAME = 100;
 /** At the end of an episode you look at your town for so long, before the report. */
 const CALM_TIME = 3500;
+/** And at most so much longer, if a picture of the town of before is still on a website. */
+const LATE_PHOTO = 10_000;
 
 const { view } = game;
 /** The month that was saved last. */
@@ -156,7 +173,14 @@ const monthOf = (tick: number) => Math.floor(tick / MONTH);
 let since = '';
 /** When the calm view at the end began, 0 = no end now. */
 let calmFrom = 0;
-let afterCalm = () => {};
+let afterCalm = (_before: Town | null) => {};
+/** The town of before, for its photo, and the pictures that it needs. */
+let beforeCalm: { town: Town | null; art?: ArtHold } = { town: null };
+function endCalm() {
+  calmFrom = 0;
+  beforeCalm.art?.letGo();
+  beforeCalm = { town: null };
+}
 /** The episode whose end was shown last. The browser may not remember it, so this page does. */
 let reported = '';
 /** The town to go back to when the kiln closes. */
@@ -234,7 +258,7 @@ function enter(town: Town, playing = true) {
   closeCard();
   closeAllScreens();
   setCalm(false);
-  calmFrom = 0;
+  endCalm();
   rest = 0;
   game.town = town;
   watchSuppers(town);
@@ -246,7 +270,8 @@ function enter(town: Town, playing = true) {
   since = MONTH_NAMES[today(town).month - 1];
   lastNews.clear();
   view.reset();
-  loadArtOf(town);
+  showArtOf(town);
+  letGoOfTown();
   view.chosen = {};
   view.asked = undefined;
   view.proposed = undefined;
@@ -285,8 +310,9 @@ function beginEpisode() {
   refreshCards();
 }
 
+const storyTown = () => new Town(ARRETIUM);
 function newGame() {
-  const town = new Town(ARRETIUM);
+  const town = storyTown();
   claimSave(town);
   hold();
   enter(town);
@@ -306,8 +332,10 @@ function newFreePlay(mapKey: string, level: Level = 'roman', names?: Names, name
   rememberRank(town);
 }
 /** The first day of a scenario. It takes the place of the town that played it before. */
+const townOfScenario = (id: string, from?: Departure) =>
+  firstDay(scenarioOf(id), { ...from, readSave, isSameGame });
 function newScenario(id: string, from?: Departure) {
-  const town = firstDay(scenarioOf(id), { ...from, readSave, isSameGame });
+  const town = townOfScenario(id, from);
   claimSave(town);
   hold();
   enter(town);
@@ -318,11 +346,15 @@ const askScenario = (id: string, from?: Departure) =>
   askFresh(
     () => townToLose(scenarioSave(id)),
     scenarioOf(id).name,
+    () => townOfScenario(id, from),
     () => newScenario(id, from),
     scenarioSave(id),
   );
 /** Founds a town beside those that stand on this land already. */
 function foundTown(mapKey: string) {
+  const land = () => new Town(mapOf(mapKey), 'freePlay', levelFor(mapKey));
+  // Another window may begin a town on the same land until then. This one takes a place beside it.
+  if (!isPainted(land, () => onlyHere(() => foundTown(mapKey)))) return;
   newFreePlay(mapKey, levelFor(mapKey), namesFor(), newPlace(mapKey));
   forgetFounding();
 }
@@ -341,9 +373,31 @@ function goOnWith(name: MainSave) {
   const town = isAsShown(name) ? readSave(name) : null;
   // The save changed since the title came. The title says what is there now.
   if (!town) return refreshTitle();
+  if (!isPainted(town, () => goOnWith(name))) return;
   hold();
   playsNow(name);
   goOnIn(town);
+}
+/** His town does not open any more, and its last 1 January does. What lies there is put aside first: a later version may open it. */
+async function goBack(name: MainSave, button: HTMLElement) {
+  // Another window may be playing it. That one saves and lets go first, and then nobody else writes here.
+  const isOurs = await takeOver(() => button.isConnected);
+  if (!button.isConnected) return;
+  if (!isOurs) return sayNoWay(name, NOT_SAVED.stays);
+  const back = isAsShown(name) ? wayBack(name) : null;
+  // Nothing is put aside before its pictures are here. Until then the other window has its town back.
+  if (back && !isPainted(back.town, () => goBack(name, button))) return letGo();
+  if (!back || !goOnHere(back.town, back.over)) {
+    letGo();
+    // Something else lies there now, and the title shows it. Or the browser has no room for the copy.
+    return sayNoWay(name, back && saveThere(name) === back.over ? DISK.full : undefined);
+  }
+  const { town } = back;
+  hold();
+  playsNow(name);
+  goOnIn(town);
+  save();
+  rememberRank(town);
 }
 function goOnIn(town: Town) {
   enter(town);
@@ -376,6 +430,12 @@ async function playHere() {
     staysThere(name);
     return refresh();
   }
+  // Until its pictures are here the other window has its town back, and whoever goes back has taken nothing.
+  const waits = () => {
+    letGo();
+    hold();
+  };
+  if (!isPainted(latest, playHere)) return waits();
   // Time also passes for who only looks. What he built here, or a month and more, is not a thing to decide for him.
   if (!town.canUndo && town.month() === monthOf(openedAt)) {
     playsNow(name);
@@ -385,6 +445,11 @@ async function playHere() {
     other: () => {
       // The other window may have played on while he read the question.
       const now = readSave(name);
+      // It has something new since then. He chooses again when that can be seen.
+      if (now && !isPainted(now, playHere)) {
+        waits();
+        return true;
+      }
       if (!now || !leaveAside(town, waitingNotices())) return false;
       playsNow(name);
       goOnIn(now);
@@ -400,11 +465,14 @@ async function playHere() {
       return true;
     },
     // He goes on looking, and the other window has its town back.
-    neither: () => {
-      letGo();
-      hold();
-    },
+    neither: waits,
   });
+}
+/** The same town on the first day of a later episode. Nothing happens to the town itself. */
+function ahead(episode: number, now: Town) {
+  const { town } = loadTown(saveTown(now));
+  town?.startEpisode(episode);
+  return town ?? now;
 }
 /** A later episode in the town of the one before. */
 function goOnInto(episode: number, town: Town) {
@@ -428,7 +496,9 @@ function ownTown() {
 }
 /** Behind the title lives a copy of the town that "Continue" opens, or a village that comes with the game. Nothing that
  * happens there is saved: see save(). */
-function toTitle(own = ownTown()) {
+function toTitle(saved = ownTown()) {
+  // A town whose pictures are still on a website waits for them out of sight.
+  const own = saved && isArtHere(saved) ? saved : undefined;
   letGo();
   enter(own ?? makeVillage(), false);
   showTitle();
@@ -529,7 +599,8 @@ function playFrame(now: number) {
   if (isOpen('places')) livePlaces(now);
   view.begun = performance.now();
   const { town } = game;
-  const speed = speedNow();
+  bringArt();
+  const speed = waitsForArt() ? 0 : speedNow();
   view.speed = speed;
   const passed = Math.min(LONGEST_FRAME, now - last);
   last = now;
@@ -658,6 +729,7 @@ function paintPanels() {
 
 function refreshPanels(now: number) {
   paintPanels();
+  refreshLate(now);
   hear(sceneNow());
   const speed = speedNow();
   hearMusic({
@@ -679,7 +751,7 @@ function refreshPanels(now: number) {
   saveEachMonth();
   watchAnnals();
   if (ask.ruin(game.town)) {
-    calmFrom = 0;
+    endCalm();
     if (!isOpen('ruin')) {
       closeAllScreens();
       closeLedger();
@@ -690,9 +762,14 @@ function refreshPanels(now: number) {
   }
   if (calmFrom) {
     // The player may have opened a screen in the meantime. The card never comes on top of it.
-    if (now - calmFrom >= CALM_TIME && !isOpen()) {
-      calmFrom = 0;
-      afterCalm();
+    // Both photos are taken now, so the town of before must have its pictures too. Without them it has no photo.
+    const { town, art } = beforeCalm;
+    // The complete game only unpacks them, and that takes no tenth of this calm look.
+    const isReady = !!globalThis.pageParts?.isWhole || ((!art || art.isReady()) && !waitsForArt());
+    const passed = now - calmFrom;
+    if ((isReady || passed >= CALM_TIME + LATE_PHOTO) && passed >= CALM_TIME && !isOpen()) {
+      afterCalm(isReady ? town : null);
+      endCalm();
       playPhrase(1);
       setCalm(false);
     }
@@ -702,11 +779,14 @@ function refreshPanels(now: number) {
   watchRank(now);
 }
 
-/** A calm look at the whole town, and then this. */
-function calmDown(now: number, then: () => void) {
+/** A calm look at the whole town, and then this, with the town of before if its photo can be taken. */
+function calmDown(now: number, before: Town | null, then: typeof afterCalm) {
   closeCard();
   const { town } = game;
   calmFrom = now;
+  beforeCalm = { town: before, art: before ? holdArt(before) : undefined };
+  // What does not come has no photo.
+  beforeCalm.art?.ready.catch(() => {});
   afterCalm = then;
   closeAllScreens();
   closeLedger();
@@ -725,9 +805,9 @@ function watchRank(now: number) {
   const { town } = game;
   if (calmFrom || !isCardOwed(town) || isOpen() || isLedgerOpen() || game.drag || game.tool !== 'hand')
     return;
-  calmDown(now, () => {
-    const before = townAtLastRank(town);
-    showRank(town, before, takePhotos(before, town));
+  const last = townAtLastRank(town);
+  calmDown(now, last, (before) => {
+    showRank(town, last, takePhotos(before, town));
     box.change(() => sawCard(town));
     save();
   });
@@ -746,8 +826,8 @@ function watchScenario(now: number): boolean {
     });
     save();
   } else
-    calmDown(now, () => {
-      showWon(town);
+    calmDown(now, firstTownOf(town), (before) => {
+      showWon(town, before);
       box.change(() => {
         book.reported = true;
       });
@@ -769,12 +849,12 @@ function watchEnd(now: number) {
   const name = `${story.episode}-${story.began}`;
   // Another window may show the same end. A calm view that began here always goes on to the report.
   if (reported === name || storage.get('reported') === name) return;
-  calmDown(now, () => {
+  calmDown(now, townBefore(town), (before) => {
     reported = name;
     storage.set('reported', name);
     const next = episodeAfter(story.episode);
     if (next && (!('moments' in next) || !endedOnEntry)) write(endSave(story.episode));
-    showEnd(takePhotos(townBefore(town), town));
+    showEnd(takePhotos(before, town));
   });
 }
 
@@ -788,20 +868,29 @@ function askNewGame() {
   const scenario = town.state.freePlay?.scenario;
   if (!isTitle() && scenario) askScenario(scenario.id);
   else if (!isTitle() && town.state.freePlay) leaveForNew();
-  else askFresh(townToLose, episodeWords(1).name, newGame, 'game', isTitle() ? resumeStory : undefined);
+  else
+    askFresh(
+      townToLose,
+      episodeWords(1).name,
+      storyTown,
+      newGame,
+      'game',
+      isTitle() ? resumeStory : undefined,
+    );
 }
 function askAfterRuin() {
   const { town } = game;
   const scenario = town.state.freePlay?.scenario;
   if (scenario) askScenario(scenario.id);
   else if (town.state.freePlay) leaveForNew();
-  else askFresh(townToLose, episodeWords(1).name, newGame);
+  else askFresh(townToLose, episodeWords(1).name, storyTown, newGame);
 }
 
 // ---------- the ways between the screens ----------
 onAction({
   continue: () => goOnWith(shownSave()),
   'continue-story': () => goOnWith('game'),
+  'back-to-january': (button) => goBack(button.dataset.save as MainSave, button),
   'new-game': () => {
     closeScreen('settings');
     onlyHere(askNewGame);
@@ -816,9 +905,15 @@ onAction({
     if (save()) toTitle();
     else askLeave(toTitle);
   },
-  'to-january': () => {
+  'to-january': function goBack() {
     const town = january;
-    if (!town) return;
+    const before = saveThere(mainSaveOf(game.town));
+    const again = () => {
+      if (saveThere(mainSaveOf(game.town)) === before) goBack();
+      // Another window played on. The page of the ruin comes once more and says what is there.
+      else closeScreen('ruin');
+    };
+    if (!town || !isPainted(town, again)) return;
     passSave(game.town, town);
     // He may have given it another name since then.
     const names = game.town.state.freePlay?.names;
@@ -831,7 +926,7 @@ onAction({
     rememberRank(town);
   },
   'play-here': playHere,
-  'next-episode': () => {
+  'next-episode': function goOn() {
     const { story, freePlay } = game.town.state;
     const book = freePlay?.scenario;
     const after = book?.state === 'won' && scenarioOf(book.id).after;
@@ -847,9 +942,10 @@ onAction({
       else askLeave(travel);
       return;
     }
-    const goOn = () => goOnInto(next.number, game.town);
-    if (write(endSave(episode))) goOn();
-    else askNoReplay(goOn);
+    if (!isPainted(() => ahead(next.number, game.town), goOn)) return;
+    const begin = () => goOnInto(next.number, game.town);
+    if (write(endSave(episode))) begin();
+    else askNoReplay(begin);
   },
   'play-episode': (button) => {
     const { number, name, after } = EPISODES[Number(button.dataset.episode)];
@@ -861,7 +957,14 @@ onAction({
       writeSave(endSave(after!), end, []);
       goOnInto(number, end);
     };
-    onlyHere(() => askFresh(townToLose, name, after ? again : newGame, 'game', resumeStory), button);
+    const firstTown = () => {
+      const end = after && readSave(endSave(after));
+      return end ? ahead(number, end) : after ? null : storyTown();
+    };
+    onlyHere(
+      () => askFresh(townToLose, name, firstTown, after ? again : newGame, 'game', resumeStory),
+      button,
+    );
   },
 });
 
@@ -879,6 +982,7 @@ Object.assign(commands, {
     mapMoved();
   },
   goToStart,
+  /** After a town came from the disk: disk.ts waits for its pictures before it writes anything. */
   openPlace: (name: MainSave) => {
     const town = readSave(name);
     if (!town) return refreshTitle();
@@ -894,6 +998,7 @@ watchProblems(() => {
 });
 readSettings();
 wireActions(() => play('click'), action);
+wireLate(save);
 wireDistricts();
 for (const first of ['pointerdown', 'keydown']) addEventListener(first, startSound, { once: true });
 await view.start($('stage'));
@@ -908,11 +1013,13 @@ wireLedger();
 wireSmallMap();
 wireCard();
 const first = ownTown();
-// The first picture is whole.
-if (first) await loadArtOf(first);
+// The first picture is whole. On a website the last town may still have to come: the title does not wait for it, and it goes on
+// coming while the player reads.
+if (first) await inTime(first);
 toTitle(first);
-// The player reads the title, and meanwhile the pictures of free play get ready. So nothing comes late there.
-setTimeout(() => loadTheme('free'), 1000);
+// The player reads the title, and meanwhile the pictures of free play get ready. So nothing comes late there. On a website nobody
+// knows yet if he wants them.
+if (globalThis.pageParts?.isWhole) setTimeout(() => loadTheme('free'), 1000);
 setTimeout(prepareLand, 1500);
 addEventListener('pagehide', save);
 // A browser may let a page sleep that nobody sees. No time passes there, so nothing is lost if it is saved now.
@@ -971,5 +1078,10 @@ Object.assign(window, {
     isSoundReady,
     soundWork,
     picturedYears,
+    /** Names for which art/ has no picture. */
+    missing: missingSprites,
+    waitsForArt,
+    isArtComing,
+    bringArt,
   },
 });

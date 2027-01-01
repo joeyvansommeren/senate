@@ -54,21 +54,28 @@ export function closeBids(t: Town) {
  * coins are noted. */
 export function returnBids(t: Town, line: Line, coins: number, boughtAt?: number) {
   const bids = t.state.freePlay?.bids;
-  if (!bids || coins <= 0) return;
+  const { part, owed } = bidsOwed(t, line, coins, boughtAt);
+  if (!bids || !part) return;
+  bids.paid -= part;
+  bids.back += part;
+  t.state.money -= owed;
+  note(t, 'rewards', -owed);
+}
+/** What it would take: the part of these coins that the closed books know, and the coins for it. "before" is such a part that goes back
+ * first. */
+export function bidsOwed(t: Town, line: Line, coins: number, boughtAt?: number, before = 0) {
+  const bids = t.state.freePlay?.bids;
+  if (!bids || coins <= 0) return { part: 0, owed: 0 };
   const old =
     boughtAt === undefined
       ? Math.max(0, coins - Math.max(0, paidIn(t, line)))
       : boughtAt < bids.tick && boughtAt >= bids.tick - MONTHS * MONTH
         ? coins
         : 0;
-  const part = Math.min(bids.paid, old);
-  if (!part) return;
-  const due = (paid: number) => Math.round(paid * bids.share);
-  const owed = due(bids.paid) - due(bids.paid - part);
-  bids.paid -= part;
-  bids.back += part;
-  t.state.money -= owed;
-  note(t, 'rewards', -owed);
+  const paid = bids.paid - before;
+  const part = Math.min(paid, old);
+  const due = (of: number) => Math.round(of * bids.share);
+  return { part, owed: due(paid) - due(paid - part) };
 }
 export function stepForum(t: Town, tickOfMonth: number) {
   const b = forumOf(t);

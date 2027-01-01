@@ -191,7 +191,7 @@ function drawYard(v: View, t: Town, b: Bld) {
       x: b.x + 1.5,
       y: b.y + 1.5,
       up: groundAt(t, b.x, b.y),
-      depth: picture.sprite.zIndex + 0.01,
+      depth: picture.depth + 0.01,
     });
   }
   const place = ORE_PLACES[t.map.key]?.find(({ id }) => id === b.ore);

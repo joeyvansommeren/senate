@@ -30,10 +30,12 @@ export function hirePotters(t: Town, hire: boolean) {
   };
   set(hire);
   // Undo changes the order for the rest of this winter. Work and wages stand.
-  t.remember(() => {
-    if (t.state.tick >= march) return false;
-    set(!hire);
-  });
+  t.remember(
+    () => {
+      set(!hire);
+    },
+    () => t.state.tick >= march,
+  );
 }
 
 /** One extra shift, after every ordinary call on the workforce. Never lend the waiting crews of other workshops. */

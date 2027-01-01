@@ -5,6 +5,7 @@ import { afterAll } from 'bun:test';
 import { appendFileSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { workTables } from '../src/view/workTables';
+import { beginFile, workNow } from './clock';
 
 // build.ts gives the game these tables. Here nobody builds it.
 Object.assign(globalThis, { WORK_TABLES: workTables() });
@@ -49,15 +50,16 @@ function check(next: string) {
   if (process.env.CHECK_FILE_TIMES && playing)
     appendFileSync(
       process.env.CHECK_FILE_TIMES,
-      `${JSON.stringify([playing, (performance.now() - started) / 1000])}\n`,
+      `${JSON.stringify([playing, (workNow() - started) / 1000])}\n`,
     );
-  started = performance.now();
+  started = workNow();
   const now = look();
   for (const [i, { file, text }] of now.entries())
     if (text !== before[i].text) guilty.push(`${playing} leaves src/data/${file} changed`);
   // Each file answers for itself only.
   before = now;
   playing = next;
+  beginFile(next);
 }
 
 Bun.plugin({

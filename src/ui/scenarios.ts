@@ -26,11 +26,16 @@ const numbersOf = (town: Town) =>
     lessIsBetter: id === 'months',
   }));
 
-export function showWon(town: Town) {
+/** The first day of the scenario that this town plays. */
+export function firstTownOf(town: Town) {
+  const play = playOf(town);
+  return play ? buildScenario(play.def).town : null;
+}
+export function showWon(town: Town, first: Town | null) {
   const play = playOf(town);
   const report = scenarioReport(town);
   if (!play || !report) return;
-  photos = takePhotos(buildScenario(play.def).town, town);
+  photos = takePhotos(first, town);
   const key = plateKey(play.def);
   before = readBest(key);
   writeBest(key, numbersOf(town));
@@ -79,7 +84,7 @@ function wonHtml() {
     `<ul class="marks">${lamps.map(({ text, lit }) => `<li class="${state(lit)}">${mark(state(lit))}<span>${asText(text)}</span></li>`).join('')}</ul>`,
     `<blockquote>${asText(report.thanks.line)}<small>${asText(report.thanks.who)}</small></blockquote></aside>`,
     `<div class="report"><header><h1>${asText(report.title)}</h1><p>${asText(report.say)} ${asText(report.you)}</p></header>`,
-    `<div class="photos">${photo(photos.before ?? '', whenOf(play.def))}${photo(photos.after, end)}</div>`,
+    `<div class="photos">${photos.before ? photo(photos.before, whenOf(play.def)) : ''}${photo(photos.after, end)}</div>`,
     `<div class="columns"><table>${hasBest ? `<thead><tr><th></th><th scope="col">${END.now}</th><th scope="col">${END.best}</th></tr></thead>` : ''}<tbody>`,
     ...numbersOf(town).map(
       ({ id, value }) =>

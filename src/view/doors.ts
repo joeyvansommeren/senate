@@ -184,14 +184,21 @@ export function characterOf(home: Bld, blds: Bld[]): DoorSign | undefined {
 /** The character of each home, as long as the layout is the same. */
 export interface Streets {
   revision: number;
+  /** The buildings that give a street its character. */
+  givers: Bld[];
   signs: Map<number, DoorSign | undefined>;
 }
-export const newStreets = (): Streets => ({ revision: -1, signs: new Map() });
+export const newStreets = (): Streets => ({ revision: -1, givers: [], signs: new Map() });
 function streetOf(v: View, t: Town, home: Bld) {
   if (v.townLife.streets.revision !== t.revision)
-    v.townLife.streets = { revision: t.revision, signs: new Map() };
-  const { signs } = v.townLife.streets;
-  if (!signs.has(home.id)) signs.set(home.id, characterOf(home, t.state.blds));
+    v.townLife.streets = {
+      revision: t.revision,
+      // Each home looks at all of them, and most buildings of a large town are homes.
+      givers: t.state.blds.filter((b) => CHARACTERS[b.kind]),
+      signs: new Map(),
+    };
+  const { givers, signs } = v.townLife.streets;
+  if (!signs.has(home.id)) signs.set(home.id, characterOf(home, givers));
   return signs.get(home.id);
 }
 

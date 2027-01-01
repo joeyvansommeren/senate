@@ -17,12 +17,21 @@ import {
   type ModeRules,
   NO_BARLEY,
   OLD_FREE_PLAY,
+  rulesOfAge,
   WITH_BEER,
   WITH_BEER_AND_SILVER,
   WITH_SILVER,
 } from '../data/modes';
 import { isPostKind } from '../data/posts';
-import { CREDIT, REFUND, ROUND_MAX_STEPS, START_MONEY, STREET_COST, UNDO_STEPS } from '../data/rules';
+import {
+  CREDIT,
+  REFUND,
+  ROUND_MAX_STEPS,
+  START_MONEY,
+  STREET_COST,
+  UNDO_FULL_MONTHS,
+  UNDO_STEPS,
+} from '../data/rules';
 import { FIRST_PROGRAMME, theatreStages } from '../data/theatre';
 import { partnersOf } from '../data/trade';
 import { WEATHER_AT } from '../data/weather';
@@ -36,8 +45,8 @@ import { hasBrickBills } from './bricks';
 import { clearGround, mapOfTown } from './clearing';
 import { note } from './coins';
 import { currentDeal } from './contracts';
-import { crossingAt, syncDecks } from './crossingLine';
-import { removeCrossing } from './crossingSites';
+import { crossingAt, crossingsOf, syncDecks } from './crossingLine';
+import { refundOfCrossing, removeCrossing } from './crossingSites';
 import { removeDitch } from './ditches';
 import { newHouse, stepElite } from './elite';
 import { layCartWays, shareErrands } from './errands';
@@ -48,7 +57,7 @@ import { clearField } from './fields';
 import { passMonths, stepFields } from './fieldWork';
 import { stepFire } from './fire';
 import { stepFlood } from './flood';
-import { returnBids } from './forum';
+import { bidsOwed, returnBids } from './forum';
 import { newFreePlay } from './freePlay';
 import { ageBasket } from './fresh';
 import { inviteGuests } from './games';
@@ -102,6 +111,7 @@ import type {
   Beat,
   Bld,
   Field,
+  FreePlay,
   Good,
   Grove,
   Kind,
@@ -139,6 +149,8 @@ interface Layout {
   ruins?: number[];
   /** A house or ruin that Undo can put back keeps its name. */
   family?: number;
+  /** The bridges that it built or changed, and what removing them gave before it. */
+  bridges: { id: number; gave: number }[];
   /** Buildings that this action placed. */
   added: Bld[];
   removed?: Bld;
@@ -162,7 +174,24 @@ interface Orders {
 }
 
 /** How to take one thing back. */
-type Undo = Layout | { orders: string } | (() => unknown);
+type Undo = Layout | { orders: string } | UndoWork;
+/** Coins that come back, and if that is less than the price because it is long ago. */
+export interface Back {
+  coins: number;
+  isLess: boolean;
+  /** The tick on which he paid. */
+  since: number;
+  /** In the book of coins. A building, if it says nothing. */
+  line?: 'works';
+  /** Goods are built in. */
+  goods?: boolean;
+}
+/** "gives" are its coins as of now, and "isOver" says that time has made it final. */
+export type UndoWork = (() => unknown) & { gives?: () => Back; isOver?: () => unknown };
+
+/** Time has made it final: Undo passes over it, and takes the step before it. */
+const isOver = (one: Undo) =>
+  typeof one === 'function' ? !!one.isOver?.() : 'isFinal' in one && !!one.isFinal?.();
 
 export class Town {
   state: State;
@@ -563,8 +592,9 @@ export class Town {
     this.undoList.length = 0;
     if (this.stroke) this.stroke.length = 0;
   }
-  /** A small change can keep just its inverse, without copying every building and street. */
-  remember(undo: Undo | Undo[]) {
+  /** A small change can keep just its inverse, without copying every building and street. "isOver" says when time has made it final. */
+  remember(undo: Undo | Undo[], isOver?: () => unknown) {
+    if (isOver) Object.assign(undo, { isOver });
     if (this.stroke && !Array.isArray(undo)) {
       this.stroke.push(undo);
       return;
@@ -599,6 +629,9 @@ export class Town {
   ): T {
     const { roads, blds, beats, money } = this.state;
     const old = new Set(blds);
+    const bridges = new Map(
+      crossingsOf(this).map((c) => [c.id, [JSON.stringify(c), refundOfCrossing(this, c)] as const]),
+    );
     const undo = {
       tick: this.state.tick,
       roads: [...roads],
@@ -613,16 +646,84 @@ export class Town {
       family,
       isFinal,
       removed,
+      bridges: [] as Layout['bridges'],
       added: [] as Bld[],
     };
     this.remember(undo);
     const result = change();
     undo.spent = money - this.state.money;
     undo.added = this.state.blds.filter((b) => !old.has(b));
+    undo.bridges = crossingsOf(this)
+      .filter((c) => bridges.get(c.id)?.[0] !== JSON.stringify(c))
+      .map(({ id }) => ({ id, gave: bridges.get(id)?.[1] ?? 0 }));
     // A new building took its number just before this.
     undo.numbers = [Math.min(undo.numbers[0], ...undo.added.map(({ id }) => id)), this.state.next];
     note(this, 'building', -undo.spent);
     return result;
+  }
+  /** So long ago that Undo gives what removing gives, and no goods. The stories and the scenarios keep the rule with which they were
+   * written. */
+  isLate(since: number) {
+    const { tick, freePlay } = this.state;
+    return !!freePlay && !freePlay.scenario && tick - since >= UNDO_FULL_MONTHS * MONTH;
+  }
+  /** What Undo gives back for something that cost so many coins on this tick. "removed" are the coins for taking it down now, and "had"
+   * those that he got for a part of it already. */
+  backFor(since: number, spent: number, removed: () => number, had = () => 0): Back {
+    if (spent <= 0 || !this.isLate(since)) return { coins: spent - had(), isLess: false, since };
+    return { coins: Math.min(spent, removed()), isLess: true, since };
+  }
+  /** The coins of one step. Undo pays them, and its button says them. */
+  private backOf({ tick, spent, added, bridges }: Layout): Back {
+    const coinsOf = (list: Bld[]) => list.reduce((sum, b) => sum + this.refundOf(b), 0);
+    const isOfWood = crossingsOf(this).some(
+      (c) => c.kind !== 'ferry' && bridges.some(({ id }) => id === c.id),
+    );
+    const back = this.backFor(
+      tick,
+      spent,
+      () => {
+        const there = added.flatMap(({ id }) => this.byId.get(id) ?? []);
+        // A new bridge, or one of stone in the place of timber.
+        const more = bridges.map(({ id, gave }) => {
+          const now = crossingsOf(this).find((c) => c.id === id);
+          return now ? refundOfCrossing(this, now) - gave : 0;
+        });
+        return coinsOf(there) + more.reduce((sum, coins) => sum + Math.max(0, coins), 0);
+      },
+      // What he pulled down before the men cut there gave him some coins already.
+      () => coinsOf(added.filter((b) => !this.byId.has(b.id) && hasLostGround(this, b))),
+    );
+    return { ...back, goods: isOfWood };
+  }
+  /** The coins of the next Undo, if it gives less than the price by now. What time has made final is passed over, as Undo does. */
+  get undoGives(): number | undefined {
+    const back = this.nextBack();
+    if (!back.some((one) => one.isLess)) return undefined;
+    // The last piece of a drag goes first. The forum has given its part of some of these coins already.
+    let [sum, closed] = [0, 0];
+    for (const { coins, since, line } of back.reverse()) {
+      const { part, owed } = bidsOwed(this, line ?? 'building', coins, line ? undefined : since, closed);
+      sum += coins - owed;
+      closed += part;
+    }
+    return sum;
+  }
+  /** The next Undo is late, and wood, stone or plates are in what it takes away. They do not come back. */
+  get undoLoses() {
+    return this.nextBack().some((one) => one.isLess && one.goods);
+  }
+  private nextBack(): Back[] {
+    const steps = [...this.undoList, ...(this.stroke?.length ? [this.stroke] : [])];
+    for (let at = steps.length - 1; at >= 0; at--) {
+      const pieces = [steps[at]].flat().filter((one) => !isOver(one));
+      if (!pieces.length) continue;
+      return pieces.flatMap((one) => {
+        if (typeof one === 'function') return one.gives?.() ?? [];
+        return 'orders' in one ? [] : this.backOf(one);
+      });
+    }
+    return [];
   }
   get canUndo() {
     return this.undoList.length > 0 || !!this.stroke?.length;
@@ -664,9 +765,10 @@ export class Town {
     // The last piece of a stroke goes first.
     const pieces = Array.isArray(last) ? last.reverse() : [last];
     // What time has made final leaves nothing to take back. Only if that is all of it, the step before it is meant.
-    const back = pieces.map((one) =>
-      typeof one === 'function' ? one() !== false || 'final' : this.takeBack(one),
-    );
+    const back = pieces.map((one) => {
+      if (isOver(one)) return 'final';
+      return typeof one === 'function' ? one() !== false || 'final' : this.takeBack(one);
+    });
     if (back.every((one) => one === 'final')) {
       this.lastUndo.skipped++;
       return this.undoLast();
@@ -674,17 +776,14 @@ export class Town {
     this.lastUndo.took = true;
     return back.includes(true);
   }
-  private takeBack(last: Exclude<Undo, () => unknown>): boolean | 'final' {
+  private takeBack(last: Exclude<Undo, () => unknown>): boolean {
     if ('orders' in last) {
       this.orderAgain(JSON.parse(last.orders));
       return false;
     }
-    if (last.isFinal?.()) return 'final';
     // A street that became better stays better.
     this.state.roads = last.roads.map((level, tile) => level && Math.max(level, this.state.roads[tile]));
-    // What he pulled down before the men cut there gave him some coins already.
-    const gone = last.added.filter((b) => !this.byId.has(b.id) && hasLostGround(this, b));
-    const spent = last.spent - gone.reduce((sum, b) => sum + this.refundOf(b), 0);
+    const spent = this.backOf(last).coins;
     returnBids(this, 'building', spent, last.tick);
     this.state.money += spent;
     note(this, 'building', spent);
@@ -922,8 +1021,11 @@ export function rulesOf(state: Pick<State, 'mode' | 'freePlay'>): ModeRules {
 }
 function firstRulesOf({ mode, freePlay }: Pick<State, 'mode' | 'freePlay'>): ModeRules {
   if (freePlay?.scenario) return rulesOfScenario(freePlay.scenario.id);
+  return freePlay ? rulesOfAge(openRules(mode, freePlay), freePlay) : MODES[mode];
+}
+function openRules(mode: Mode, freePlay: FreePlay): ModeRules {
   // A town keeps the land that it was begun with: farmhouses and ditches come only with a new town.
-  if (!freePlay || !MODES.freePlay.fields) return MODES[mode];
+  if (!MODES.freePlay.fields) return MODES[mode];
   if (!freePlay.fields) return OLD_FREE_PLAY;
   if (!MODES.freePlay.barley) return MODES.freePlay;
   if (!freePlay.barley) return NO_BARLEY;

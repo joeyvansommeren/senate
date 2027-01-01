@@ -87,6 +87,7 @@ pre{font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;ba
   #stories ol{columns:1}
   .file{grid-template-columns:1fr;gap:18px}
 }
+@media (max-width:820px){#watch{display:none}}
 @media (max-width:389px){#bar dl{display:none}#bar a{margin-left:auto;padding-right:16px}}
 @media (prefers-reduced-motion:reduce){#town>*{transition:none}}
 </style>
@@ -106,7 +107,7 @@ pre{font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;ba
 <section data-month="june"><div class="sheet">
   <h1>Senate</h1>
   <p>Build a Roman town. Somebody will want bread by winter.</p>
-  <nav class="by-mouse"><a class="key main" href="play{ext}">Play</a><a class="key" href="play{ext}?keep" download="Senate.html">Download <small>{size} MB</small></a></nav>
+  <nav class="by-mouse"><a class="key main" href="{play}">Play</a><a class="key" href="{offline}" download="Senate.html">Keep a copy <small>{size} MB, works offline</small></a><button class="key" id="watch" aria-pressed="false">See the town move <small>{film} MB</small></button></nav>
   <div class="by-hand"><p>You need a mouse and a large screen to play.</p><button class="key main" id="send">Send yourself the link</button></div>
 </div></section>
 <section data-month="september"><div class="sheet">
@@ -145,21 +146,32 @@ async function show(month){
   // The old month stays until the new one is here.
   await img.decode().catch(()=>{});
   if(shown!==month)return;
-  for(const one of town.children)one.classList.toggle('now',one.dataset.month===month);
+  for(const one of town.children)one.classList.toggle('now',one.dataset.month===month&&(one.tagName==='IMG'||watch.getAttribute('aria-pressed')==='true'));
   const next=months[months.indexOf(month)+1];
   if(next)load(next);
 }
 const seen=new IntersectionObserver((list)=>{for(const one of list)if(one.isIntersecting)show(one.target.dataset.month)},{rootMargin:'-50% 0px -50% 0px'});
 document.querySelectorAll('section').forEach((one)=>seen.observe(one));
 show('june');
-// People walk about in June, on a large screen that may move.
-if(matchMedia('(min-width:821px) and (prefers-reduced-motion:no-preference)').matches&&!navigator.connection?.saveData){
-  const film=Object.assign(document.createElement('video'),{src:'media/town.mp4',muted:true,loop:true,playsInline:true});
-  film.dataset.month='june';
-  film.addEventListener('canplaythrough',()=>{town.children[0].after(film);film.classList.toggle('now',shown==='june');film.play().catch(()=>film.remove())},{once:true});
-  new IntersectionObserver(([one])=>{if(film.isConnected)one.isIntersecting?film.play().catch(()=>{}):film.pause()}).observe(document.querySelector('section'));
-  film.load();
-}
+// People walk about in June, for who asks. Until then the film costs nothing.
+const watch=document.getElementById('watch'),still=watch.innerHTML;
+let film;
+const stand=()=>{film?.pause();film?.classList.remove('now');watch.innerHTML=still;watch.setAttribute('aria-pressed','false')};
+watch.addEventListener('click',async()=>{
+  if(watch.getAttribute('aria-pressed')==='true')return stand();
+  watch.textContent='Stand still';
+  watch.setAttribute('aria-pressed','true');
+  if(!film){
+    film=Object.assign(document.createElement('video'),{src:'media/town.mp4',muted:true,loop:true,playsInline:true});
+    film.dataset.month='june';
+    town.children[0].after(film);
+    // Out of sight it rests.
+    new IntersectionObserver(([one])=>{if(watch.getAttribute('aria-pressed')==='true')one.isIntersecting?film.play().catch(()=>{}):film.pause()}).observe(document.querySelector('section'));
+  }
+  // The picture stays until the film runs.
+  try{await film.play()}catch{return stand()}
+  if(watch.getAttribute('aria-pressed')==='true')film.classList.toggle('now',shown==='june');
+});
 document.getElementById('send').addEventListener('click',async({currentTarget})=>{
   const link={title:'Senate',url:location.href};
   if(navigator.share)return navigator.share(link).catch(()=>{});

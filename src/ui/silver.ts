@@ -2,7 +2,7 @@
 // the copper that is still out there.
 
 import { MIXES, SILVER } from '../data/silver';
-import { PARTNER_NAMES } from '../data/text';
+import { loadCount, PARTNER_NAMES } from '../data/text';
 import { SILVER_WORDS as words } from '../data/text/money';
 import {
   askMore,
@@ -14,6 +14,7 @@ import {
   runOf,
   silverOf,
   silverSeller,
+  silverToBuy,
   startRun,
   stopRun,
   takeBack,
@@ -50,7 +51,7 @@ function choiceHtml(): string {
   return html(
     `<fieldset class="mix"><legend>${words.how}</legend>${choices.join('')}</fieldset>`,
     `<p>${SILVER.mixes[mix].copper ? words.copper : words.full(SILVER.nameMonths / 12)}</p>`,
-    `<p class="dim">${words.costs(costs, PARTNER_NAMES[seller])}</p>`,
+    `<p class="dim">${words.costs(loadCount(silverToBuy(town)), costs, PARTNER_NAMES[seller])}</p>`,
     short > 0 && `<p class="warn">${words.poor(short)}</p>`,
     `<button class="main" data-do="start-silver"${short > 0 ? ' disabled' : ''}>${words.start}</button>`,
   );

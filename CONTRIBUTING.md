@@ -25,9 +25,9 @@ What does not fit: ads, payments, accounts, anything that calls a server, timers
 
 ## The rules that never bend
 
-1. **Older towns open.** A saved town, a town file and every present story play on exactly as before.
+1. **Older towns open.** A saved town, a town file and every present story play on exactly as before. Real towns of every released version are in `test/released.test.ts`. After a release that changed the rules, `bun tools/pack-towns.ts "Coast, 3 January"` adds its towns.
 2. **The same town, the same result.** Rules in `src/sim` use no clock, no `Math.random` and no picture.
-3. **One file, no internet.** The built game stays below 40 MB and asks nothing from anywhere.
+3. **One file, no internet.** The complete game stays below 64 MB and asks nothing from anywhere. The website plays the same game in parts, and a first visit costs less than 8 MB.
 4. **People are people.** Slavery and other peoples are shown honestly and with respect. Never as a tool, a reward or a joke. No skin colour belongs to a kind of work.
 5. **Everybody can read it.** Status is never colour alone: a mark, a word and a colour. Contrast at least 4.5 to 1. Every control works with the keyboard.
 6. **Calm on the eye.** Nothing flickers, shakes or drifts. The camera moves when the player moves it.
@@ -51,7 +51,10 @@ bun run lint
 bun run check          # types
 bun test               # all rules, about 2,600 tests
 bun run check-page     # plays the built game in a hidden browser
+bun run check-small    # the same for the form on the website, when you touched src/boot, src/view/art.ts or the build
 ```
+
+A limit in a test counts the work of the processor on a quiet Mac, not the time on the wall: see `test/clock.ts`. A test of speed uses `watch()` from there. `bun tools/check-all.ts` runs everything and names each test that needs more than twice the work of the last check.
 
 The page check needs a browser once: `bunx playwright install chromium-headless-shell`.
 

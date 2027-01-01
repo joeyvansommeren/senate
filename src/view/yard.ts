@@ -170,6 +170,8 @@ interface Crane {
 }
 /** By yard, so that the arm goes on where it is when the yard gets a new picture. */
 const cranes = new Map<number, Crane>();
+/** Another town comes, and a yard there can have the same number. */
+export const forgetCranes = () => cranes.clear();
 /** The seed of a yard in a panel or in the hand of the player: nobody works there. */
 const NOBODY = 0;
 /** Milliseconds of one picture of the arm. */

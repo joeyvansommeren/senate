@@ -74,19 +74,23 @@ export function clearGround(t: Town, tile: number) {
   t.map = groundOf(t.map, t.state.cleared);
   t.state.money -= CLEAR_COST;
   note(t, 'building', -CLEAR_COST);
-  const { tick } = t.state;
-  t.remember(() => {
+  const since = t.state.tick;
+  // Nobody gets coins for a tree that he puts back.
+  const gives = () => t.backFor(since, CLEAR_COST, () => 0);
+  const undo = () => {
+    const { coins } = gives();
     const list = t.state.cleared!;
     list.splice(list.indexOf(tile), 1);
     if (!list.length) delete t.state.cleared;
     t.map = groundOf(t.map, list);
     if (felled && cut !== undefined) felled[tile] = cut;
     if (tree && cut === undefined) treeChanged(t, tile, 1);
-    returnBids(t, 'building', CLEAR_COST, tick);
-    t.state.money += CLEAR_COST;
-    note(t, 'building', CLEAR_COST);
+    returnBids(t, 'building', coins, since);
+    t.state.money += coins;
+    note(t, 'building', coins);
     t.rebuild();
-  });
+  };
+  t.remember(Object.assign(undo, { gives }));
   t.rebuild();
   return true;
 }

@@ -96,6 +96,7 @@ export interface Figure {
   household?: Household[];
   /** The round sign above a hawker, in the colour of his round. */
   mark?: Container;
+  markColour?: number;
   /** What shows now. */
   pose: string;
   trip?: Trip;
@@ -503,14 +504,20 @@ function drawWalker(v: View, t: Town, walker: Walker, partOfTick: number, screen
     figure = newFigure(v, role, role, lookOfWalker(t, w, job));
     Object.assign(figure, { along, turning });
     v.figures.set(w.id, figure);
-    if (w.job === 'round') {
-      figure.mark = roundMark(v, colourOfBeat(t, w.beat), kind);
-      figure.box.addChild(figure.mark);
-    }
     figure.household = newHousehold(w);
     if (figure.household.length) {
       figure.box.sortableChildren = true;
       figure.box.addChild(...figure.household.map(({ body }) => body));
+    }
+  }
+  if (w.job === 'round') {
+    // When an older round goes, all later ones move up and get another colour.
+    const colour = colourOfBeat(t, w.beat);
+    if (figure.markColour !== colour) {
+      figure.mark?.destroy({ children: true });
+      figure.mark = roundMark(v, colour, kind);
+      figure.markColour = colour;
+      figure.box.addChild(figure.mark);
     }
   }
   if (w.job === 'cart') figure.trip = trip;

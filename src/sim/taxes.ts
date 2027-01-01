@@ -186,12 +186,14 @@ export function setRate(t: Town, of: TaxClass, rate: Rate): boolean {
   taxes.rate[of] = rate;
   t.revision++;
   // What was paid is paid, so only the same month gives the old rate back.
-  t.remember(() => {
-    if (t.month() !== month || taxes.rate[of] !== rate) return false;
-    taxes.rate[of] = old;
-    t.revision++;
-    return true;
-  });
+  t.remember(
+    () => {
+      taxes.rate[of] = old;
+      t.revision++;
+      return true;
+    },
+    () => t.month() !== month || taxes.rate[of] !== rate,
+  );
   return true;
 }
 
@@ -215,15 +217,19 @@ export interface PossibleTax {
 /** What the small homes could pay if they had what they miss. Undefined if there is nothing to win. */
 export function possibleTax(t: Town): PossibleTax | undefined {
   const lacks = new Map<Need, number[]>();
+  const rates = ratesNow(t);
+  const taxAt = (home: Bld) => usualTax(t, [home]) * TAXES.part[rates?.[taxClassOf(home)] ?? 'usual'];
   let coins = 0;
   let homes = 0;
   for (const home of homesOfClass(t, 'small')) {
     const [need] = missingNeeds(t, home, home.q + 1);
     if (!need) continue;
     homes++;
-    coins += home.floors * (t.rules.taxPerFloor[home.q + 1] - t.rules.taxPerFloor[home.q]);
+    // A Decent home that becomes better pays by the rate of the better ones.
+    coins += taxAt({ ...home, q: home.q + 1 }) - taxAt(home);
     lacks.set(need, [...(lacks.get(need) ?? []), home.id]);
   }
+  if (coins < 1) return undefined;
   const [most] = [...lacks].sort((a, b) => b[1].length - a[1].length);
   return most && { homes, coins, need: most[0], lack: most[1] };
 }

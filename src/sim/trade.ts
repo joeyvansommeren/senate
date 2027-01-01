@@ -4,9 +4,10 @@
 import { BEDS, MARKET_HALL } from '../data/bigTown';
 import { CROPS } from '../data/fields';
 import { OFFERING } from '../data/gods';
-import { ALL_GOODS, FARM, FIRED, GOOD_DEFS, isBlock, LOAD, SMALLEST_TRIP } from '../data/goods';
+import { ALL_GOODS, FARM, FIRED, GOOD_DEFS, isBlock, LOAD, ROOM, SMALLEST_TRIP } from '../data/goods';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import { BRINGS, FETCHES } from '../data/making';
+import { POST_EXPORTS } from '../data/posts';
 import { TRADE_PROBLEMS, TRADE_WAITS } from '../data/text';
 import { NEWS_WORDS } from '../data/text/events';
 import { MARBLE, STONE } from '../data/text/stone';
@@ -40,7 +41,19 @@ import { trouble } from './staff';
 import { availableAt, has, isOpenStore, roomFor } from './stores';
 import type { Town } from './town';
 import { heldForOrder, thanksOf } from './townOrder';
-import type { Bld, Good, Partner, State, Stock, Trade, TradeOrder, TradeRow, TradeTrip } from './types';
+import type {
+  Bld,
+  Good,
+  Kind,
+  Partner,
+  State,
+  Stock,
+  TownOrder,
+  Trade,
+  TradeOrder,
+  TradeRow,
+  TradeTrip,
+} from './types';
 
 const forEach = <T>(partners: Partner[], one: () => T) =>
   Object.fromEntries(partners.map((partner) => [partner, one()])) as Record<Partner, T>;
@@ -82,6 +95,18 @@ export const loadsWith = (t: Town, partner: Partner, good: Good, way: Way, year 
           t,
           (saleLimit(t, partner, good) + thanksOf(t, partner, good, year)) * needsMore(t, partner),
         );
+/** What an order that was kept adds to the limit of its partner in the next year. */
+export const thanksAdd = (t: Town, { partner, good }: Pick<TownOrder, 'partner' | 'good'>) => {
+  const before = saleLimit(t, partner, good);
+  return takes(t, partner, before + ORDERS.thanks) - takes(t, partner, before);
+};
+/** What beds at a market hall add to the limit of this partner, whether they stand there or not. */
+export const bedsAdd = (t: Town, partner: Partner, good: Good) => {
+  const before = saleLimit(t, partner, good) - bedLoads(t, good) + thanksOf(t, partner, good, today(t).year);
+  return takes(t, partner, before + BEDS.loads) - takes(t, partner, before);
+};
+/** Loads a year of a need of so many. He needs more when he works with our coins, and takes more where prices move. */
+const takes = (t: Town, partner: Partner, loads: number) => mostToTake(t, loads * needsMore(t, partner));
 /** The usual price of a load. What a partner really names is priceNow() in prices.ts. */
 export const priceOf = ({ rules }: Pick<Town, 'rules'>, good: Good, way: Way) =>
   (way === 'sell' ? (rules.pays[good] ?? GOOD_DEFS[good].sells) : GOOD_DEFS[good].costs) ?? 0;
@@ -205,19 +230,23 @@ const doneThisYear = (t: Town, partner: Partner, way: Way, good: Good) =>
   doneIn(t)[partner][listOf(way)][good] ?? 0;
 /** Loads a year that a town of this size may sell. */
 export function mostExports(t: Town): number {
-  const people = countFloors(t) * PEOPLE_PER_FLOOR;
-  const usual = Math.max(...t.rules.exports.map((step) => (people >= step.people ? step.loads : 0)));
-  return usual + extraExports(t);
+  return exportsAt(t, countFloors(t) * PEOPLE_PER_FLOOR);
 }
-const extraExports = (t: Town) =>
+const exportsAt = (t: Town, people: number) =>
+  Math.max(...t.rules.exports.map((step) => (people >= step.people ? step.loads : 0))) +
   (hasBeds(t) ? BEDS.loads * BEDS.goods.length * partnersOf(t.map).length : 0) +
   (favourRuns(t, 'mercury') ? OFFERING.sales.all : 0) +
-  postExports(t, countFloors(t) * PEOPLE_PER_FLOOR);
+  postExports(t, people);
 
 export function nextExportStep(t: Town) {
   const people = countFloors(t) * PEOPLE_PER_FLOOR;
-  const next = t.rules.exports.find((step) => step.people > people);
-  return next && { people: next.people, loads: next.loads + extraExports(t) };
+  const now = exportsAt(t, people);
+  // The land has its steps, and an inn or a port has its own.
+  const [next] = [...t.rules.exports, ...Object.values(POST_EXPORTS).flat()]
+    .map((step) => ({ people: step.people, loads: exportsAt(t, step.people) }))
+    .filter((step) => step.people > people && step.loads > now)
+    .sort((a, b) => a.people - b.people);
+  return next as { people: number; loads: number } | undefined;
 }
 /** Units that count for the limit of the town. Jars have places of their own. */
 export const countedFor = (sold: Stock) =>
@@ -250,6 +279,8 @@ export const isWorkingQuay = (b: Bld) =>
 export const onQuays = (t: Town, good: Good) =>
   t.listOf('posts', POSTS).reduce((sum, b) => sum + has(b, good) + comingTo(t, b.id, good), 0);
 
+/** A shop sells what it has a shelf for. */
+const hasShelf = (kind: Kind, good: Good) => ROOM[kind]?.[good] !== undefined;
 /** Does this building use up the good itself? A hall feeds the same homes as a food shop.
  * Their meals are counted below, once for the town. */
 const uses = (t: Town, b: Bld, good: Good) =>
@@ -258,8 +289,8 @@ const uses = (t: Town, b: Bld, good: Good) =>
     : b.work
       ? !b.paused && !(t.state.freePlay?.visits && b.kind === 'marketHall' && GOOD_DEFS[good].family)
       : b.kind === 'goods'
-        ? (good === FIRED || good === 'cloth' || good === 'oil' || good === 'sauce') && !trouble(t, b)
-        : (b.kind === 'food' && (good === 'wine' || good === 'beer') && !trouble(t, b)) ||
+        ? hasShelf(b.kind, good) && !trouble(t, b)
+        : (b.kind === 'food' && hasShelf(b.kind, good) && !GOOD_DEFS[good].family && !trouble(t, b)) ||
           (b.staffed && !!FETCHES[b.kind]?.includes(good));
 
 /** Food that traders carry or were promised. It is still in the town, but nobody here will eat it. */

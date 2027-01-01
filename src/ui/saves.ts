@@ -187,6 +187,18 @@ function readAt(name: SaveName): Found {
   return found;
 }
 export const readSave = (name: SaveName) => findSave(name).town;
+/** The last 1 January of this town, if the town itself is damaged, and the damaged text "over" which it would go. Only when both have the
+ * same number: the January of an older game can lie beside a new one. And only an earlier day: after he opened a town that was put aside,
+ * a later January may still be there. */
+export function wayBack(name: MainSave): { town: Town; over: string } | null {
+  const over = saveThere(name);
+  const january = textAt(januaryOf(name)) ?? '';
+  const [stamp, then] = [readStamp(over), readStamp(january)];
+  if (!stamp?.town || then?.town !== stamp.town || then.revision > stamp.revision) return null;
+  const town = readSave(januaryOf(name));
+  const tick: unknown = JSON.parse(over).state?.tick;
+  return town && !(typeof tick === 'number' && town.state.tick > tick) ? { town, over } : null;
+}
 
 // ---------- which town may write ----------
 /** The player chose this new game: it takes the place of the save that is there now. A new town of free play gets a place of its
@@ -199,10 +211,12 @@ export function claimSave(town: Town, name = placeOf(town)) {
 /** The town of January goes on in the place of the present one. */
 export const passSave = (from: Town, to: Town) =>
   papers.set(to, { ...papersOf(from), waiting: papersOf(to).waiting });
-/** This town goes on in its place, and the later one that lies there is put aside. False if there is no room for that. */
-export function goOnHere(town: Town): boolean {
+/** This town goes on in its place, and the later one that lies there is put aside. False if there is no room for that, or if another
+ * text lies there than the one that he saw. */
+export function goOnHere(town: Town, over?: string): boolean {
   const name = mainSaveOf(town);
   const there = saveThere(name);
+  if (over !== undefined && there !== over) return false;
   if (there && !keepAside(storage, name, there)) return false;
   const { revision } = readStamp(there) ?? NO_PAPERS;
   papers.set(town, {

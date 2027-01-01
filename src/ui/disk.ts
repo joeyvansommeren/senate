@@ -8,6 +8,7 @@ import type { Town } from '../sim/town';
 import { keepPicture, keptYears, readPictures } from './annalPictures';
 import { download, html, onAction } from './dom';
 import { commands, game, storage } from './game';
+import { isPainted } from './late';
 import { sayNow, waitingNotices } from './notices';
 import { isAway, takeOver } from './oneWindow';
 import { asides, deleteTown, exchange, hasRoom, readStoredTown, showTown } from './places';
@@ -298,6 +299,14 @@ async function openOne(row: Row): Promise<void> {
     if (!page.isConnected) return;
     if (!held) return say(NOT_SAVED.stays);
     if (saveThere(name) !== there) return openOne(row);
+    // All of this comes again when its pictures are here. Nothing is written before that.
+    if (
+      !isPainted(
+        () => row.found,
+        () => void restore(goIn),
+      )
+    )
+      return;
     return goInto(row, page);
   };
   // Among the towns of free play there is always room for one more.

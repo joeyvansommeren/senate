@@ -38,6 +38,7 @@ beforeAll(() => {
   Object.assign(globalThis, {
     document: { createElement },
     pageParts: {
+      isHere: () => true,
       takeSheet: () => new Promise((resolve) => waiting.push(() => resolve(SHEET()))),
     },
     Path2D: class {
@@ -47,7 +48,12 @@ beforeAll(() => {
     },
   });
 });
-afterAll(() => {
+afterAll(async () => {
+  // Another test file in the same process may ask for one of these sheets, and would wait for ever.
+  for (let i = 0; i < 10; i++) {
+    for (const send of waiting.splice(0)) send();
+    await Bun.sleep(1);
+  }
   for (const [key, own] of before)
     if (own) Object.defineProperty(globalThis, key, own);
     else Reflect.deleteProperty(globalThis, key);

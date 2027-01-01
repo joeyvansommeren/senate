@@ -91,7 +91,7 @@ function cardHtml() {
     `<blockquote>${thanks.line}<small>${thanks.who}</small></blockquote></aside>`,
     `<div class="report"><header>${helpButton(`rank-${def.id}`)}<h1>${roman} <small>${plain}</small></h1>`,
     `<p>${asText(say(RULED_BY[town.map.key] ?? RULED_BY_ANOTHER, town.state.freePlay?.names?.town))}</p></header>`,
-    `<div class="photos">${photo(before)}${photo(after)}</div>`,
+    `<div class="photos">${before.src && photo(before)}${photo(after)}</div>`,
     `<footer><p>${next ? `<b>${RANK_PAGE.next(RANK_CARDS[next.id])}.</b> ${RANK_PAGE.asks(next)}` : RANK_PAGE.top}</p>`,
     `<button class="main" data-do="stay">${RANK_PAGE.stay}</button></footer></div>`,
   );

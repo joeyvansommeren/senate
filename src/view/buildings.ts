@@ -335,6 +335,8 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
     great?.what === 'theatre' ? keyOfTheatre(great) : JSON.stringify(great, withoutArm),
     ...things,
     won,
+    // The water tower is a picture of its own, and this one has to know how high it is.
+    b.kind === 'aqueduct' && b.work?.done,
   ].join();
   if (picture?.key !== key) {
     const old = picture;

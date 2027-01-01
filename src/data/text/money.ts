@@ -1,8 +1,11 @@
 // The words about money: why a price is what it is today.
 import type { Good, Need, Partner, Rate, SilverMix, TaxClass } from '../../sim/types';
 import type { EventId } from '../events';
+import { LOAD } from '../goods';
 import { PEOPLE_PER_FLOOR } from '../homes';
-import { number } from './format';
+import { LENDS, LOANS } from '../lenders';
+import { SILVER } from '../silver';
+import { number, plural, share, spelled, yearsOf } from './format';
 import { MONTH_NAMES, PARTNER_NAMES } from './rules';
 import { NEED_NAMES } from './ui';
 
@@ -93,11 +96,6 @@ export const TAX_WORDS = {
   rates: { none: 'None', light: 'Light', usual: 'Usual', heavy: 'Heavy' } satisfies Record<Rate, string>,
   people: (n: number) => `${number(n)} people`,
   year: (coins: number) => `${number(coins)} coins a year`,
-  /** Which homes these are. */
-  about: { small: 'Bare, Plain and Decent', good: 'Comfortable and Handsome', great: '' } satisfies Record<
-    TaxClass,
-    string
-  >,
   /** Below the rates, before somebody chooses Heavy, and in it. */
   before: (of: TaxClass, coins: number, rooms: number, leave?: number) =>
     `Heavy: ${number(coins)} coins more a year. No new rooms from ${month(rooms)}.${leaves(of, leave)}`,
@@ -138,11 +136,10 @@ export const TAX_WORDS = {
 export const LOAN_NOTICES = {
   missed:
     'The lender stood at the chest and found too little. If it happens again, he takes a part of our taxes himself.',
-  holds:
-    'The lender takes a quarter of our taxes now, until he has his coins. No other lender comes for five years.',
+  holds: `The lender takes ${share(LOANS.takes)} of our taxes now, until he has his coins. No other lender comes for ${yearsOf(LOANS.again)}.`,
   paid: 'The loan is paid. The lender asked for the tablet back, and broke it on his knee.',
   late: (partner: Partner) =>
-    `It rained on the wheat of ${PARTNER_NAMES[partner]}. They pay our coins back a year later, and the interest in January.`,
+    `It rained on the wheat of ${PARTNER_NAMES[partner]}. They pay our coins back ${yearsOf(LENDS.late)} later, and the interest in January.`,
   back: (partner: Partner, coins: number) =>
     `${PARTNER_NAMES[partner]} has paid back our ${number(coins)} coins. The driver counted them twice, and so did we.`,
 };
@@ -150,11 +147,11 @@ export const LOAN_WORDS = {
   borrow: 'Borrow',
   ask: (coins: number) => `Borrow ${number(coins)} coins`,
   plan: (part: number, all: number) =>
-    `${number(part)} on the first of each month, for two years. In all ${number(all)} coins.`,
+    `${number(part)} on the first of each month, for ${yearsOf(LOANS.parts)}. In all ${number(all)} coins.`,
   owe: (coins: number) => `We owe ${number(coins)} coins`,
   part: (part: number, date: string) => `${number(part)} on the first of each month, until ${date}.`,
-  missed: 'One part is missing. After one more the lender takes a quarter of our taxes.',
-  holds: 'The lender takes a quarter of our taxes until he has it all.',
+  missed: `One part is missing. After ${spelled(LOANS.fails - 1)} more the lender takes ${share(LOANS.takes)} of our taxes.`,
+  holds: `The lender takes ${share(LOANS.takes)} of our taxes until he has it all.`,
   payAll: (coins: number) => `Pay all ${number(coins)}`,
   again: (date: string) => `No lender comes before ${date}.`,
   less: 'Borrow less',
@@ -163,13 +160,13 @@ export const LOAN_WORDS = {
   to: (partner: Partner) => `Lend to ${PARTNER_NAMES[partner]}`,
   sum: (coins: number) => number(coins),
   gives: (interest: number, date: string) =>
-    `They pay ${number(interest)} each January, and buy a quarter more from us. All of it comes back in ${date}.`,
-  give: (coins: number) => `Lend ${number(coins)} coins`,
+    `They pay ${number(interest)} each January, and buy ${share(LENDS.needs - 1)} more from us. All of it comes back in ${date}.`,
   lent: (partner: Partner, coins: number) => `${PARTNER_NAMES[partner]} has ${number(coins)} coins of ours`,
   keeps: (coins: number) => `The chest must keep ${number(coins)} coins.`,
 };
 
 // ---------- silver ----------
+const WOOD = `${SILVER.needs.wood / LOAD} ${plural(SILVER.needs.wood / LOAD, 'load', 'loads')}`;
 export const SILVER_NOTICES = {
   full: (coins: number) =>
     `${number(coins)} silver coins are out, and all of them are silver. The driver bit one, and nodded.`,
@@ -184,10 +181,12 @@ export const SILVER_WORDS = {
   gives: (coins: number) => `${number(coins)} coins`,
   /** What the chosen mixture means. */
   full: (years: number) => `Partners pay a little more for ${number(years)} years, and ask a little less.`,
-  copper: 'In a year somebody bites one. Then everybody asks more.',
+  copper: `In ${yearsOf(SILVER.secret)} somebody bites one. Then everybody asks more.`,
   /** The bill: silver, wood and work. */
-  costs: (coins: number, partner: string) =>
-    `2 loads of silver from ${partner}, about ${number(coins)} coins. 1 load of wood.`,
+  costs: (silver: string, coins: number, partner: string) =>
+    coins
+      ? `${silver} ${silver === '1' ? 'load' : 'loads'} of silver from ${partner}, about ${number(coins)} coins. ${WOOD} of wood.`
+      : `The silver is here already. ${WOOD} of wood.`,
   start: 'Strike silver',
   stop: 'Do not strike',
   poor: (coins: number) => `${number(coins)} coins short`,

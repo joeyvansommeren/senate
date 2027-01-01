@@ -40,11 +40,16 @@ export function mintLacks(t: Town, mint: Bld): [good: Good, units: number][] {
 /** The hands come when all is there. */
 export const mintStrikes = (t: Town, mint: Bld) => !!runOf(t) && !mintLacks(t, mint).length;
 
-/** What the silver of a run costs today, if nothing of it is there. */
+/** Units of silver that a run still has to buy. What lies at the mint was paid when it came, also for a run that the player stopped. */
+export function silverToBuy(t: Town): number {
+  const [mint] = t.listOf('mint', ['mint']);
+  return Math.max(0, SILVER.needs.silver - (mint ? has(mint, 'silver') : 0));
+}
+/** What that silver costs today. */
 export function costOfRun(t: Town): number {
   const seller = silverSeller(t);
   const price = seller ? priceNow(t, seller, 'silver', 'buy') : GOOD_DEFS.silver.costs!;
-  return (price * SILVER.needs.silver) / LOAD;
+  return (price * silverToBuy(t)) / LOAD;
 }
 /** While a run waits for silver the town buys it, whatever stands on the page of orders. It ends with the last box, so nobody has to
  * think of it, and Undo finds the orders of the player as he left them. */
@@ -61,7 +66,10 @@ export function startRun(t: Town, mix: SilverMix): boolean {
   if (!book || !mayStrike(t) || book.run || !mint || mint.site || !MIXES.includes(mix)) return false;
   book.run = { mix, worked: 0 };
   t.rebuild();
-  t.remember(() => stopRun(t));
+  t.remember(
+    () => stopRun(t),
+    () => !book.run || book.run.worked > 0,
+  );
   return true;
 }
 /** Only before the first blow. What lies at the mint stays there for the next time. */

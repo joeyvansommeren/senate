@@ -32,7 +32,7 @@ import { isFavourNotice, isKilnReminder } from '../sim/favours';
 import { idleAfterHarvest } from '../sim/fields';
 import { tileAt } from '../sim/ground';
 import { answerLoaf, loafAsked } from '../sim/loaf';
-import { buyFromPedlar, pedlarOffer } from '../sim/pedlar';
+import { buyFromPedlar, pedlarFits, pedlarOffer } from '../sim/pedlar';
 import type { Town } from '../sim/town';
 import type { Notice } from '../sim/types';
 import { answerButtons } from './answers';
@@ -244,8 +244,8 @@ function loafButtons(key: string): string {
 function pedlarButtons(key: string): string {
   const offer = key.startsWith('pedlar-') && pedlarOffer(game.town);
   if (!offer) return '';
-  const isPoor = game.town.state.money < offer.coins;
-  return `<button class="main" data-do="buy-pedlar"${isPoor ? ' disabled' : ''}>${POST_WORDS.pedlar.buy(offer.coins)}</button><button data-do="close-notice">${POST_WORDS.pedlar.no}</button>`;
+  const isOff = game.town.state.money < offer.coins || !pedlarFits(game.town);
+  return `<button class="main" data-do="buy-pedlar"${isOff ? ' disabled' : ''}>${POST_WORDS.pedlar.buy(offer.coins)}</button><button data-do="close-notice">${POST_WORDS.pedlar.no}</button>`;
 }
 
 /** A street writes, or Hilarus sends a cart. That is good news, but nobody earned a milestone with it. */

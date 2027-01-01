@@ -125,6 +125,9 @@ export function stormAtSea(t: Town) {
       for (const one of trip.resold?.[good] ?? [])
         for (const what of ['units', 'coins'] as const) one[what] *= 1 - lost / units;
       countUsed(t, good, lost);
+      // What he never gets is not sold. The order of the year stands outside the limits, and its goods are the last to go.
+      const ordered = trip.ordered?.good === good ? trip.ordered.units : 0;
+      countTrade(t, trip, 'sell', good, -Math.min(lost, Math.max(0, units - ordered)));
     }
     // What she bought far away is not counted as ours before she is home.
     for (const stop of trip.stops) {

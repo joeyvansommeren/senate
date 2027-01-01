@@ -4,6 +4,7 @@ import { beautyAt, recountBeauty } from '../src/sim/beauty';
 import { buildDesign, placePiece } from '../src/sim/beautyBuildings';
 import { countPeople } from '../src/sim/homes';
 import { Town } from '../src/sim/town';
+import { watch } from './clock';
 import { SMALL } from './small-valley';
 
 function largeTown() {
@@ -38,15 +39,15 @@ test('192 by 192, 10,000 people and 1,000 beds: one building under 1 ms, full co
   const added: number[] = [],
     full: number[] = [];
   for (let i = 0; i < 25; i++) {
-    const start = performance.now();
+    const start = watch();
     recountBeauty(t);
-    full.push(performance.now() - start);
+    full.push(start());
     expect(beautyAt(t, mid)).toBe(0);
     for (let n = 0; n < 10; n++) {
-      const before = performance.now();
+      const before = watch();
       const p = placePiece(t, 'herbs', mid);
       const points = beautyAt(t, mid);
-      added.push(performance.now() - before);
+      added.push(before());
       expect(p).toBeTruthy();
       expect(points).toBe(1);
       t.undo();
@@ -77,10 +78,10 @@ test('extending an existing group of 8,000 trees stays local', () => {
   const added: number[] = [];
   for (let y = 80; y < 160; y++) {
     const tile = y * t.map.size + 110;
-    const start = performance.now();
+    const start = watch();
     const p = placePiece(t, 'plane', tile);
     const points = beautyAt(t, tile + 5);
-    added.push(performance.now() - start);
+    added.push(start());
     expect(p).toBeTruthy();
     expect(points).toBe(2);
   }

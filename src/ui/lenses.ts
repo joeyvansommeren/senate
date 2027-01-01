@@ -41,6 +41,7 @@ export function refreshLenses() {
     (name, i) =>
       `<button class="flat" data-do="lens" data-lens="${name}" aria-pressed="${lens === name}" title="${LENS_NAMES[name]} (${i + 1})"><kbd>${i + 1}</kbd>${LENS_NAMES[name]}</button>`,
   );
+  const gives = game.town.undoGives;
   const button = (what: string, name: string, key: string, off = false) =>
     `<button class="flat icon" data-do="${what}" aria-label="${name}" title="${name} (${key})"${off ? ' disabled' : ''}>${svg(what)}</button>`;
   paint(
@@ -49,7 +50,12 @@ export function refreshLenses() {
       `<div>${plans.join('')}</div><div>`,
       button('left', BAR.turnLeft, 'Q'),
       button('right', BAR.turnRight, 'E'),
-      button('undo', BAR.undo, '⌘Z', !game.town.canUndo),
+      button(
+        'undo',
+        gives === undefined ? BAR.undo : BAR.undoGives(gives, game.town.undoLoses),
+        '⌘Z',
+        !game.town.canUndo,
+      ),
       '</div>',
     ),
   );

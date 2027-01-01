@@ -62,14 +62,16 @@ export function borrow(t: Town, coins: number): boolean {
   t.state.money += coins;
   note(t, 'debt', coins);
   t.revision++;
-  t.remember(() => {
-    if (t.month() !== month || loans.owe !== owe) return false;
-    delete loans.owe;
-    t.state.money -= coins;
-    note(t, 'debt', -coins);
-    t.revision++;
-    return true;
-  });
+  t.remember(
+    () => {
+      delete loans.owe;
+      t.state.money -= coins;
+      note(t, 'debt', -coins);
+      t.revision++;
+      return true;
+    },
+    () => t.month() !== month || loans.owe !== owe,
+  );
   return true;
 }
 /** All at once, on any day. False if the chest does not hold it. */
@@ -107,14 +109,16 @@ export function lend(t: Town, partner: Partner, coins: number): boolean {
   t.state.money -= coins;
   note(t, 'debt', -coins);
   t.revision++;
-  t.remember(() => {
-    if (t.month() !== month || loans.lent !== lent) return false;
-    delete loans.lent;
-    t.state.money += coins;
-    note(t, 'debt', coins);
-    t.revision++;
-    return true;
-  });
+  t.remember(
+    () => {
+      delete loans.lent;
+      t.state.money += coins;
+      note(t, 'debt', coins);
+      t.revision++;
+      return true;
+    },
+    () => t.month() !== month || loans.lent !== lent,
+  );
   return true;
 }
 /** He works with our coins, so he needs more of our goods. */

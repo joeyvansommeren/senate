@@ -10,6 +10,7 @@ import { FREE_MAPS } from '../data/maps';
 import { scenarioFields } from '../data/scenarios';
 import type { ScenarioDef } from '../data/scenarios/form';
 import { BUILDING_NAMES, GOOD_NAMES, QUALITY_NAMES } from '../data/text';
+import { keepBooks } from './books';
 import { whyNot } from './ground';
 import { homeCount } from './homeCount';
 import { giveBack } from './places';
@@ -40,34 +41,18 @@ export function buildScenario(def: ScenarioDef, previous?: Town): { town: Town; 
   if (!map) throw new Error(`Choose a free play map instead of "${def.map}".`);
   const t = new Town(map, 'freePlay');
   const { state } = t;
-  if (!def.features?.includes('stone')) delete state.freePlay!.pit;
+  const has = (feature: NonNullable<ScenarioDef['features']>[number]) => !!def.features?.includes(feature);
+  // A scenario keeps the rules with which it was written. A new book is none of them, unless it has its line here.
+  keepBooks(state.freePlay!, [
+    ...(['pleasant', 'fuel', 'rank', 'goodMonths', 'fireFrom'] as const),
+    ...(scenarioFields(def.id) ? (['fields'] as const) : []),
+    ...(has('stone') ? (['pit'] as const) : []),
+    ...(has('beer') ? (['barley'] as const) : []),
+    ...(has('gold') ? (['gold'] as const) : []),
+    ...(has('flood') ? (['flood'] as const) : []),
+  ]);
+  if (has('flood')) state.freePlay!.flood = {};
   state.money = TO_BUILD;
-  // A scenario keeps the farms with which it was written.
-  if (!scenarioFields(def.id)) delete state.freePlay!.fields;
-  if (!def.features?.includes('beer')) delete state.freePlay!.barley;
-  delete state.freePlay!.bricks;
-  delete state.freePlay!.marble;
-  delete state.freePlay!.news;
-  delete state.freePlay!.visits;
-  delete state.freePlay!.start;
-  delete state.freePlay!.drought;
-  delete state.freePlay!.snow;
-  if (def.features?.includes('flood')) state.freePlay!.flood = {};
-  else delete state.freePlay!.flood;
-  delete state.freePlay!.storm;
-  delete state.freePlay!.favours;
-  delete state.freePlay!.patron;
-  delete state.freePlay!.trust;
-  delete state.freePlay!.twoStreets;
-  delete state.freePlay!.contracts;
-  delete state.freePlay!.market;
-  delete state.freePlay!.taxes;
-  delete state.freePlay!.shore;
-  delete state.freePlay!.iron;
-  delete state.freePlay!.evenSmoke;
-  delete state.freePlay!.loans;
-  delete state.freePlay!.silver;
-  if (!def.features?.includes('gold')) delete state.freePlay!.gold;
   for (const b of state.blds) b.stock = {};
 
   def.town.forEach((line, i) => {

@@ -14,8 +14,8 @@ import { drawScene } from './drawScene';
 type GameDoor = { rules?: Rules; showFor: (id: string) => (() => void) | undefined };
 
 async function illustrate(img: HTMLImageElement, name: string) {
-  const picture = await bookPicture(name);
-  if (!img.isConnected) return;
+  const picture = await bookPicture(name, () => img.isConnected);
+  if (!picture || !img.isConnected) return;
   const scale = Math.max(1, Math.min(6, Math.floor(Math.min(320 / picture.width, 200 / picture.height))));
   img.width = picture.width * scale;
   img.src = picture.url;
@@ -29,7 +29,7 @@ function showArt(target: HTMLElement, drawing: Promise<void>) {
       const notice = document.createElement('p');
       notice.setAttribute('role', 'status');
       notice.setAttribute('data-picture-problem', '');
-      notice.textContent = PAGE_OPEN.damagedPicture;
+      notice.textContent = globalThis.pageParts?.isWhole ? PAGE_OPEN.damagedPicture : PAGE_OPEN.latePicture;
       article.prepend(notice);
     }
   });

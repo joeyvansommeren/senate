@@ -51,6 +51,7 @@ declare const game: {
   setLens(lens: string): void;
   refresh(): void;
   frame(now: number): void;
+  missing: Set<string>;
 };
 declare const act: typeof helpers.act;
 declare const step: typeof helpers.step;
@@ -119,6 +120,18 @@ const helpers = {
       real.call(this, key, value);
     };
   },
+};
+
+/** The build leaves out the sheets of what no player can have yet: see tools/neededSheets.ts. */
+const sheetsInPage = [
+  ...readFileSync(new URL(GAME_PAGE), 'utf8').matchAll(/<script[^>]* data-part="sheet(\d+)"/g),
+].map(([, n]) => Number(n));
+/** Pictures that a page asked for, that the artist drew, and that the build left out. */
+const leftOut = async (page: Page) => {
+  const missing = await page.evaluate(() => [
+    ...((typeof game === 'undefined' ? undefined : game)?.missing ?? []),
+  ]);
+  return missing.filter((name) => name in sprites);
 };
 
 const browser = await openBrowser();
@@ -1160,6 +1173,54 @@ const checks: Record<string, () => Promise<void>> = {
       ok(below >= 0, `${width} × ${height}: the title is ${-below}px too high`);
     }
   },
+  'old name: the towns and the pictures of the years from before 31 December 2026 come over': async () => {
+    const page = await open(await newVisitor());
+    await freeTownOn(page, 'arretium-open');
+    ok(await june(page));
+    await newYear(page);
+    await rest(page);
+    const pictures = await picturesIn(page);
+    equal(pictures.length, 1);
+    await toTitle(page);
+    const key = 'free-arretium-open';
+    const town = await saved(page, key);
+    // As that version left them.
+    await page.evaluate(async () => {
+      for (const [name, text] of Object.entries(localStorage)) {
+        localStorage.removeItem(name);
+        localStorage.setItem(name.replace('senate-', 'emperor-'), text);
+      }
+      const done = <T>(request: IDBRequest<T>) =>
+        new Promise<T>((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      const now = await done(indexedDB.open('senate-annals', 1));
+      const rows = await done(now.transaction('pictures').objectStore('pictures').getAll());
+      now.close();
+      const making = indexedDB.open('emperor-annals', 1);
+      making.onupgradeneeded = () =>
+        making.result.createObjectStore('pictures', { keyPath: ['game', 'year'] });
+      const old = await done(making);
+      for (const row of rows)
+        await done(old.transaction('pictures', 'readwrite').objectStore('pictures').put(row));
+      old.close();
+      indexedDB.deleteDatabase('senate-annals');
+    });
+    await reload(page);
+    ok((await saved(page, key)) === town, 'the save has the new name');
+    ok(!(await page.locator('[data-do=continue]').isDisabled()), 'the town opens');
+    await goOn(page);
+    await page.evaluate(() => {
+      if (document.getElementById('ledger')!.hidden) act('ledger');
+      document.querySelector<HTMLButtonElement>('#ledger [data-page=annals]')!.click();
+    });
+    await rest(page);
+    await page.waitForSelector('.stamps img', { state: 'attached', timeout: 5000 });
+    deepEqual(await picturesIn(page), pictures);
+    const names = await page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name));
+    ok(!names.includes('emperor-annals'), 'the old one goes when all of them are safe');
+  },
   'save 4: a damaged save does not stop the game': async () => {
     const page = await newTown();
     await toTitle(page);
@@ -1176,6 +1237,57 @@ const checks: Record<string, () => Promise<void>> = {
       await openEpisode(page, 1);
       await page.evaluate((text) => localStorage.setItem('senate-save-game', text), good);
     }
+  },
+  'save 4: from a damaged save the last 1 January goes on, and the damaged one lies aside': async () => {
+    const page = await newTown();
+    await page.evaluate(() => {
+      game.town.state.money = 1234;
+    });
+    await toTitle(page);
+    const set = (name: string, text: string) =>
+      page.evaluate(([key, value]) => localStorage.setItem(`senate-save-${key}`, value), [
+        name,
+        text,
+      ] as const);
+    const good = await saved(page);
+    await set('january', good);
+    await spoilSave(page, 'state.policy = null');
+    const bad = await saved(page);
+    await reload(page);
+    ok(await page.locator('[data-do=continue]').isDisabled(), 'Continue cannot open it');
+    ok((await words(page, '[data-do=back-to-january]')).startsWith('Back to 1 '), 'the way back');
+    // The January of another game is no way back for this one.
+    await set('january', JSON.stringify({ ...JSON.parse(good), town: 'another' }));
+    await reload(page);
+    equal(await page.locator('[data-do=back-to-january]').count(), 0);
+    await set('january', good);
+    await reload(page);
+    // A full browser has no room for the copy. He hears why, both saves stay, and he can try again.
+    await page.evaluate(() => {
+      const real = Storage.prototype.setItem;
+      (window as unknown as { real: Storage['setItem'] }).real = real;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith('senate-aside-')) throw new DOMException('Full', 'QuotaExceededError');
+        real.call(this, key, value);
+      };
+    });
+    await press(page, 'back-to-january');
+    await page.waitForSelector('#screen-title .warn:has-text("This browser is full")');
+    deepEqual([await saved(page), await saved(page, 'january')], [bad, good]);
+    await page.evaluate(() => {
+      Storage.prototype.setItem = (window as unknown as { real: Storage['setItem'] }).real;
+    });
+    await press(page, 'back-to-january');
+    await page.waitForFunction(() => game.town.state.money === 1234, undefined, { polling: 50 });
+    equal(await page.evaluate(() => game.town.state.money), 1234);
+    const now = JSON.parse(await saved(page));
+    deepEqual([now.state.money, now.town], [1234, JSON.parse(good).town]);
+    const asides = await page.evaluate(() =>
+      Object.entries(localStorage).flatMap(([key, text]) => (key.startsWith('senate-aside-') ? [text] : [])),
+    );
+    ok(asides.includes(bad), 'the damaged one is kept');
+    await reload(page);
+    ok(!(await page.locator('[data-do=continue]').isDisabled()), 'and it opens again');
   },
   'save: a save from before the revision numbers still opens': async () => {
     const page = await newTown();
@@ -7229,7 +7341,7 @@ Object.assign(checks, {
       });
     });
     /** So many sheets stay packed when these themes are open. A new theme is packed until a town asks for it. */
-    const without = (...opened: string[]) => themes.filter((one) => !opened.includes(one)).length;
+    const without = (...opened: string[]) => sheetsInPage.filter((n) => !opened.includes(themes[n]!)).length;
     equal(
       await page.evaluate(() => (window as unknown as { packedAtStart: number }).packedAtStart),
       without('town'),
@@ -12283,6 +12395,8 @@ async function runOne(name: string, check: () => Promise<void>) {
   try {
     await check();
     deepEqual(errors, [], 'errors in the page');
+    for (const page of contexts.flatMap((context) => context.pages()))
+      deepEqual(await leftOut(page), [], 'pictures that the build left out');
     console.log(`good  ${secondsSince(began).padStart(5)} s  ${name}`);
   } catch (e) {
     failed++;

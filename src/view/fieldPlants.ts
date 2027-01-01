@@ -228,7 +228,15 @@ function forget({ plants }: Shown) {
 export function forgetFields(v: View) {
   for (const one of v.fields.shown.values()) forget(one);
   v.fields.shown.clear();
+  clearSoil(v);
   v.fields.news = v.fields.soilKey = '';
+}
+/** The next town may have no fields at all, and then nobody looks at the soil again. */
+function clearSoil({ fields }: View) {
+  for (const old of fields.soil.removeChildren()) old.destroy();
+  // Its box may be gone already, with all that lay in it.
+  for (const old of fields.onHills) if (!old.destroyed) old.destroy();
+  fields.onHills = [];
 }
 
 // ---------- the soil ----------
@@ -238,12 +246,9 @@ function drawSoil(v: View, t: Town, plots: Map<number, Plot>) {
   const key = `${v.turn} ${t.revision} ${[...plots].map(([tile, one]) => tile * 4 + Number(one.isWet) * 2 + Number(one.isAlone)).join()}`;
   if (key === fields.soilKey) return;
   fields.soilKey = key;
-  for (const old of fields.soil.removeChildren()) old.destroy();
+  clearSoil(v);
   const tiles = soilTiles(v, t, plots);
   if (tiles.length) fields.soil.addChild(landMesh(v, t, tiles));
-  // Its box may be gone already, with all that lay in it.
-  for (const old of fields.onHills) if (!old.destroyed) old.destroy();
-  fields.onHills = [];
   if (!tiles.length) return;
   const soilAt = new Map(tiles.map((tile) => [tileAt(t, tile.x, tile.y), tile]));
   for (const { hills } of v.ground.blocks)

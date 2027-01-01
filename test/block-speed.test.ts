@@ -5,6 +5,7 @@ import { proposeBeds, proposeFountains } from '../src/sim/districtPlans';
 import { districtsOf, nameDistrict, suggestDistrict } from '../src/sim/districts';
 import { countPeople } from '../src/sim/homes';
 import { bigTown } from './big-town';
+import { watch } from './clock';
 
 test('a block and a district in a 192 by 192 town of 10,000 people take less than 20 ms to propose', () => {
   const t = bigTown(192, 10000)!;
@@ -21,14 +22,14 @@ test('a block and a district in a 192 by 192 town of 10,000 people take less tha
   const before = JSON.stringify(t.state);
   let most = 0;
   for (let i = 0; i < 30; i++) {
-    const start = performance.now();
+    const proposes = watch();
     const proposal = proposeBlock(t, block, 192 * 30 + 50 + i, i % 4)!;
-    const middle = performance.now();
+    times.push(proposes());
+    const names = watch();
     suggestDistrict(t);
     proposeFountains(t, district);
     proposeBeds(t, district);
-    districtTimes.push(performance.now() - middle);
-    times.push(middle - start);
+    districtTimes.push(names());
     most = Math.max(most, proposal.homes);
   }
   expect(most).toBeGreaterThan(0);

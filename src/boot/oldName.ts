@@ -5,22 +5,34 @@ import { problem } from './problems';
 const OLD = 'emperor-';
 const NEW = 'senate-';
 
+function move(store: Storage, key: string, now: string) {
+  const value = store.getItem(key);
+  if (value === null || store.getItem(now) !== null) return;
+  // A full browser has no room for both. So the old one goes first, and comes back when the new one does not fit.
+  store.removeItem(key);
+  try {
+    store.setItem(now, value);
+  } catch (error) {
+    store.setItem(key, value);
+    throw error;
+  }
+}
 /** The saves, the settings and the last report. */
 export function renameSaves(store: Storage) {
-  const names = Array.from({ length: store.length }, (_, i) => store.key(i)!);
-  for (const key of names.filter((name) => name.startsWith(OLD))) {
-    const now = NEW + key.slice(OLD.length);
-    const value = store.getItem(key);
-    if (value === null || store.getItem(now) !== null) continue;
-    // A full browser has no room for both. So the old one goes first, and comes back when the new one does not fit.
-    store.removeItem(key);
-    try {
-      store.setItem(now, value);
-    } catch (error) {
-      store.setItem(key, value);
-      throw error;
-    }
+  const old = Array.from({ length: store.length }, (_, i) => store.key(i)!).filter((key) =>
+    key.startsWith(OLD),
+  );
+  const taken = new Set<string>();
+  // A town from a file lies in a set of its own, and a key points to it. Where a town stands already, the set would come without its
+  // key, and the next cleaning would delete it. So that town goes aside, where the player finds it.
+  for (const key of old.filter((one) => one.startsWith(`${OLD}place-`))) {
+    const name = key.slice(`${OLD}place-`.length);
+    if (['place-', 'save-'].every((start) => store.getItem(NEW + start + name) === null)) continue;
+    const set = `${OLD}set-${store.getItem(key)}-`;
+    move(store, set + name, `${NEW}aside-${name}-20261231-old`);
+    for (const one of old) if (one === key || one.startsWith(set)) taken.add(one);
   }
+  for (const key of old) if (!taken.has(key)) move(store, key, NEW + key.slice(OLD.length));
 }
 export function renameAll() {
   try {

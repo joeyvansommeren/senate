@@ -93,28 +93,38 @@ export function orderHull(t: Town, id: number, kind: HullKind): string {
   const { coins } = HULLS[kind];
   const home = homeFor(t, kind, launchTile(t, b), true)!;
   const { tick } = t.state;
-  const pay = (sign: 1 | -1) => {
-    if (sign < 0) returnBids(t, 'building', coins, tick);
-    t.state.money -= sign * coins;
-    note(t, 'building', -sign * coins);
+  const pay = (price: number) => {
+    t.state.money -= price;
+    note(t, 'building', -price);
   };
+  const gives = () => ({
+    ...t.backFor(tick, coins, () => 0),
+    goods: Object.values(t.bld(id)?.work?.got ?? {}).some((units) => units > 0),
+  });
   const hull: Bld['hull'] = { kind, ...(kind === 'boat' && { home: home.id }) };
   b.hull = hull;
   b.work = { done: 0, running: false, ticksLeft: 0, got: {} };
-  pay(1);
+  pay(coins);
   begin(t, b);
   settle(t);
-  t.remember(() => {
+  // From the first finished step on it is a ship.
+  const isShip = () => {
     const now = t.bld(id);
-    // From the first finished step on it is a ship.
-    if (!now?.hull || now.hull !== hull || now.work!.done) return false;
+    return now?.hull !== hull || !!now.work!.done;
+  };
+  const undo = () => {
+    const now = t.bld(id);
+    if (!now || isShip()) return false;
     const { got } = now.work!;
     clear(now);
-    recallBuilders(t, now, got);
-    pay(-1);
+    recallBuilders(t, now, got, tick);
+    const { coins: back } = gives();
+    returnBids(t, 'building', back, tick);
+    pay(-back);
     t.rebuild();
     return true;
-  });
+  };
+  t.remember(Object.assign(undo, { gives }), isShip);
   return '';
 }
 function clear(b: Bld) {

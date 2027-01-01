@@ -16,7 +16,7 @@ import { BARGAIN } from '../data/text/contracts';
 import { JARS, MOST_IN_ORDER } from '../data/trade';
 import { currentDeal } from '../sim/contracts';
 import { isWinterBreak } from '../sim/levelRules';
-import { mostExports, nextExportStep, ownGoods, priceOf, tradeRows } from '../sim/trade';
+import { bedsAdd, mostExports, nextExportStep, ownGoods, priceOf, tradeRows } from '../sim/trade';
 import type { Good, Partner, TradeRow } from '../sim/types';
 import { ask } from './ask';
 import { html, onAction } from './dom';
@@ -114,6 +114,16 @@ function goodRows(good: Good, rows: TradeRow[], lasts: string) {
   );
 }
 
+/** What would let a partner buy more. No scenario has an order of the year. */
+function moreHtml(good: Good, rows: TradeRow[]) {
+  const { town } = game;
+  // For who takes a few loads and for who takes many it can be one load apart.
+  const adds = rows.filter((row) => row.way === 'sell').map((row) => bedsAdd(town, row.partner, good));
+  const [least, most] = [Math.min(...adds), Math.max(...adds)];
+  const beds = BEDS.goods.includes(good) && TRADE.beds(least === most ? `${most}` : `${least} or ${most}`);
+  const says = [!town.state.freePlay?.scenario && TRADE.more, beds].filter(Boolean).join(' ');
+  return says && `<p class="dim">${says}</p>`;
+}
 function detail(good: Good, rows: TradeRow[], place: number | undefined) {
   const winter = good === 'grain' && currentDeal(game.town);
   const first = rows.find(isOn);
@@ -138,8 +148,7 @@ function detail(good: Good, rows: TradeRow[], place: number | undefined) {
     ),
     resold && `<p class="dim">${TRADE.resold(resold.units)}</p>`,
     `<p class="dim">${TRADE.counted}</p>`,
-    rows.some((row) => row.way === 'sell') &&
-      `<p class="dim">${TRADE.more}${BEDS.goods.includes(good) ? ` ${TRADE.beds(BEDS.loads)}` : ''}</p>`,
+    rows.some((row) => row.way === 'sell') && moreHtml(good, rows),
     first &&
       `<div class="limit"><span>${name}</span><div class="stepper">${step(first.order.loads - 1, 'less')}<output>${first.order.loads}</output>${step(first.order.loads + 1, 'more')}</div></div>`,
     first && priceWish(good, first.way, first.order),

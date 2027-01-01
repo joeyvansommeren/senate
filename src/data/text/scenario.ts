@@ -105,7 +105,6 @@ export const LOAN = {
   street: (homes: number, coins: number) =>
     `${homes} ${plural(homes, 'home pays', 'homes pay')} ${number(coins)} coins a month`,
   buy: (coins: number) => `Buy the street: ${number(coins)}`,
-  show: 'Show',
   /** On the panel of a home. */
   home: (name: string) => `This home pays its tax to ${name}.`,
   /** In the list of coins. */

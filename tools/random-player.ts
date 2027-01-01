@@ -254,6 +254,7 @@ function checkBack(t: Town, stack: Back[], auto: number, index: number) {
   const programme = structuredClone(programmeOf(t));
   const last = stack.at(-1);
   const isOver = !!last && (isFinal(t, last) || isOverRock(t, last));
+  const says = t.undoGives;
   t.undo();
   // The town says how many steps it skipped. This list only follows, and asks if that was right.
   const { skipped, took } = t.lastUndo;
@@ -268,7 +269,12 @@ function checkBack(t: Town, stack: Back[], auto: number, index: number) {
   const { days = [] } = step ?? {};
   for (const { month, old } of days) if (isFree(t, month)) programme![SHOW_MONTHS.indexOf(month)] = old;
   const cost = (step?.cost ?? 0) + (step ? keptRefund(t, step) : 0);
-  if (Math.abs(t.state.money - money - cost) > 1e-6)
+  const gives = t.state.money - money;
+  // Long after the step it gives less, and then the button says how much.
+  const isLate = !!step && cost > 0 && t.isLate(step.before.tick);
+  if (says !== undefined && Math.abs(gives - says) > 1e-6)
+    throw Error(`Undo ${step?.move}: the button says ${says}, and it gives ${gives}`);
+  if (isLate ? says === undefined || gives > cost + 1e-6 : Math.abs(gives - cost) > 1e-6)
     throw Error(`Undo ${step?.move}: expected ${money} + ${cost}, got ${t.state.money}`);
   if (!step) return;
   const after = programmeOf(t);

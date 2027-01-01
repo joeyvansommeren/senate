@@ -1,7 +1,6 @@
 // Goods: how much is made, stored, carried and sold.
 import type { FoodFamily, Good, Kind, Stock, StoreOrder } from '../sim/types';
 import { ELITE_ROOM } from './elite';
-import { WARES } from './wares';
 
 /** Units in one load. */
 export const LOAD = 20;
@@ -57,22 +56,17 @@ export const GOOD_DEFS: Record<Good, GoodDef> = {
   sauce: { keepers: ['store'], sells: 78, costs: 105, share: 3 },
 };
 export const ALL_GOODS = Object.keys(GOOD_DEFS) as Good[];
-/** Goods that came later. Each opens its books on first use. */
-const LATER: Good[] = [
-  ...WARES,
-  'stone',
-  'vegetables',
-  'barley',
-  'wine',
-  'oil',
-  'beer',
-  'brick',
-  'bronze',
-  'marble',
-  'silver',
-];
-/** The ten original goods keep their order in all old towns and saves. */
-export const GOODS: Good[] = ALL_GOODS.filter((good) => !LATER.includes(good));
+/** The ten original goods. Every town has their books from its first day, so this list never grows: with an eleventh one no older
+ * town would open. */
+const FIRST_GOODS = [
+  ...(['grain', 'bread', 'beans', 'pork', 'fish'] as const),
+  ...(['clay', 'wood', 'pottery', 'wool', 'cloth'] as const),
+] as const satisfies readonly Good[];
+export const GOODS: Good[] = [...FIRST_GOODS];
+/** Goods that came later. Each opens its books on first use, and goodsWith() in modes.ts says which towns know it: the compiler asks
+ * there for every new one. */
+export type LaterGood = Exclude<Good, (typeof FIRST_GOODS)[number]>;
+export const LATER_GOODS = ALL_GOODS.filter((good) => !GOODS.includes(good));
 /** These come in great blocks: whole loads only, and one of them fills an ox cart. */
 export const BLOCKS: Good[] = ['stone', 'marble'];
 export const isBlock = (good: Good | undefined) => good === 'stone' || good === 'marble';
@@ -196,6 +190,16 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
   port: { ...POST_SHELF, grain: 24 * LOAD },
   gateInn: POST_SHELF,
 };
+
+/** Everywhere that this good can lie: where it has room, and where it is kept for everybody. A save is asked against this, so whoever
+ * gives a building a new shelf has nothing else to remember. Once a list beside it was forgotten, and a town with wine in its port
+ * did not open any more. */
+export const placesOfGood = (good: Good): Kind[] => [
+  ...new Set([
+    ...(Object.keys(ROOM) as Kind[]).filter((kind) => ROOM[kind]![good] !== undefined),
+    ...GOOD_DEFS[good].keepers,
+  ]),
+];
 
 /** Units a month with all workers. */
 export const CLAY_PER_MONTH = 30;

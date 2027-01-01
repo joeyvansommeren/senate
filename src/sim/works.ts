@@ -30,7 +30,7 @@ import { hullStepDone, stepsOf } from './slip';
 import { shareWorkers } from './staff';
 import { oldChannel } from './streetWater';
 import { lacksPeople, markTheatreStage, theatreChoice } from './theatre';
-import type { Town } from './town';
+import type { Back, Town } from './town';
 import type { Bld, Good, Kind } from './types';
 
 const CONDUIT = [...WORKS.conduit, SECOND_CHANNEL];
@@ -140,11 +140,21 @@ export const isWorkOpen = ({ state: { story } }: Town, b: Bld) =>
   !story || !EPISODES[story.episode].closed.includes(b.kind);
 
 const LARGE_WORKS: Kind[] = ['aqueduct', 'marketHall', 'theatre', ...GOD_IDS, ...POST_KINDS];
+function isRunning(t: Town, id: number, stage: StageDef) {
+  const b = t.bld(id);
+  return !!b?.work?.running && runningStage(b)?.id === stage.id;
+}
+/** Who takes a work down gets nothing for its stages, and neither does a late Undo. */
+export const backOfStage = (t: Town, coins: number, since: number, b?: Bld): Back => ({
+  ...t.backFor(since, coins, () => 0),
+  line: 'works',
+  goods: Object.values(b?.work?.got ?? {}).some((units) => units > 0),
+});
 /** The player takes back that he began a stage: coins and goods come back, and a hall goes on selling. What is finished
  * stays. Then there is nothing to take back, and false tells that. */
-function takeBackStage(t: Town, id: number, stage: StageDef): boolean {
+function takeBackStage(t: Town, id: number, stage: StageDef, since: number): boolean {
   const b = t.bld(id);
-  if (!b?.work?.running || runningStage(b)?.id !== stage.id) return false;
+  if (!b?.work || !isRunning(t, id, stage)) return false;
   const { got } = b.work;
   Object.assign(b.work, { running: false, ticksLeft: 0, got: {} });
   // The answer to an earlier stage stays.
@@ -158,10 +168,11 @@ function takeBackStage(t: Town, id: number, stage: StageDef): boolean {
   delete b.work.crew;
   delete b.work.second;
   delete b.work.came;
-  recallBuilders(t, b, got);
-  returnBids(t, 'works', stage.coins);
-  t.state.money += stage.coins;
-  note(t, 'works', stage.coins);
+  recallBuilders(t, b, got, since);
+  const { coins } = backOfStage(t, stage.coins, since);
+  returnBids(t, 'works', coins);
+  t.state.money += coins;
+  note(t, 'works', coins);
   t.rebuild();
   return true;
 }
@@ -191,7 +202,14 @@ export function startStage(t: Town, id: number, name?: string, answer?: string):
   if (stage.asks && !(answer && stage.asks.includes(answer))) return STAGE_PROBLEMS.answer;
   if (t.state.money - stage.coins < t.creditLimit)
     return STAGE_PROBLEMS.money(stage.coins, Math.floor(t.state.money));
-  if (LARGE_WORKS.includes(b.kind)) t.remember(() => takeBackStage(t, id, stage));
+  if (LARGE_WORKS.includes(b.kind)) {
+    const since = t.state.tick;
+    const undo = () => takeBackStage(t, id, stage, since);
+    t.remember(
+      Object.assign(undo, { gives: () => backOfStage(t, stage.coins, since, t.bld(id)) }),
+      () => !isRunning(t, id, stage),
+    );
+  }
   t.state.money -= stage.coins;
   note(t, 'works', -stage.coins);
   Object.assign(b.work, { running: true, ticksLeft: stage.months * MONTH, got: {} });

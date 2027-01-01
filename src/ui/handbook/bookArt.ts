@@ -19,9 +19,11 @@ export function bookParts(name: string): { name: string; at: Point; tint?: numbe
     emptyParts(name) ?? [part(groundPart(name)), ...partsAbove(name, MAY).map((p) => part(p.name, p.up))]
   );
 }
-export async function bookPicture(name: string) {
+/** "isOpen": whether the page with this picture is still there. Undefined when it is not. */
+export async function bookPicture(name: string, isOpen: () => boolean) {
   const parts = bookParts(name);
-  await Promise.all(parts.map((p) => preparePicture(p.name)));
+  await Promise.all(parts.map((p) => preparePicture(p.name, isOpen)));
+  if (!isOpen()) return undefined;
   const picture =
     parts.length === 1 && parts[0].name === name ? pictureOf(name) : pictureOfAll(`book ${name}`, parts);
   const table = sprites as Record<string, number[]>;

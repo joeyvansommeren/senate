@@ -11,6 +11,7 @@ import { sitesFor } from './beautySites';
 import { buildsInBrick } from './bricks';
 import { note } from './coins';
 import { isField } from './fieldLand';
+import { returnBids } from './forum';
 import { add, countUsed } from './goods';
 import { canPave, streetReason } from './ground';
 import { shareLand } from './herds';
@@ -140,14 +141,29 @@ export function buildDesign(t: Town, design: Design): BeautyBuilding[] | null {
   }
   pay(t, price.coins);
   updatePieces(t, built, [], !!roads.size);
-  t.remember(() => {
+  const since = t.state.tick;
+  const gone = () => built.filter((p) => hasPieceLostGround(t, p));
+  const gives = () => ({
+    goods: goods.length > 0,
+    ...t.backFor(
+      since,
+      price.coins,
+      () => {
+        const there = new Set(all);
+        return built.reduce((sum, p) => sum + (there.has(p) ? refundOf(t, p) : 0), 0);
+      },
+      () => gone().reduce((sum, p) => sum + refundOf(t, p), 0),
+    ),
+  });
+  const undo = () => {
+    const back = gives().coins;
     // Some of it he took away, and then the men cut there. That part is over, and gave its coins already.
-    const gone = built.filter((p) => hasPieceLostGround(t, p));
-    if (gone.length) for (const p of built) if (all.includes(p)) all.splice(all.indexOf(p), 1);
-    if (!gone.length) all.splice(all.length - built.length, built.length);
+    const lost = gone();
+    if (lost.length) for (const p of built) if (all.includes(p)) all.splice(all.indexOf(p), 1);
+    if (!lost.length) all.splice(all.length - built.length, built.length);
     for (const tile of roads) t.state.roads[tile] = 0;
     if (rounds) t.state.beats = JSON.parse(rounds);
-    for (const { store, good, units } of goods) {
+    for (const { store, good, units } of t.isLate(since) ? [] : goods) {
       const b = t.bld(store);
       const back = b ? Math.min(units, roomToReturn(t, b, good)) : 0;
       if (b) add(b, good, back);
@@ -155,14 +171,16 @@ export function buildDesign(t: Town, design: Design): BeautyBuilding[] | null {
       const lost = back < units ? giveBack(t, good, units - back, b) : 0;
       countUsed(t, good, lost - units);
     }
-    pay(t, gone.reduce((sum, p) => sum + refundOf(t, p), 0) - price.coins);
+    returnBids(t, 'building', back, since);
+    pay(t, -back);
     updatePieces(
       t,
       [],
-      built.filter((p) => !gone.includes(p)),
+      built.filter((p) => !lost.includes(p)),
       !!roads.size,
     );
-  });
+  };
+  t.remember(Object.assign(undo, { gives }));
   return built;
 }
 
@@ -182,12 +200,14 @@ export function removePieceAt(t: Town, tile: number, across?: number) {
   pieces.splice(index, 1);
   pay(t, -refund);
   updatePieces(t, [], [piece], false);
-  t.remember(() => {
-    if (hasPieceLostGround(t, piece)) return false;
-    pieces.splice(index, 0, piece);
-    pay(t, refund);
-    updatePieces(t, [piece], [], false, true);
-    return true;
-  });
+  t.remember(
+    () => {
+      pieces.splice(index, 0, piece);
+      pay(t, refund);
+      updatePieces(t, [piece], [], false, true);
+      return true;
+    },
+    () => hasPieceLostGround(t, piece),
+  );
   return true;
 }

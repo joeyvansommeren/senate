@@ -12,7 +12,6 @@ import { rankOldTown } from './rank';
 import { goals, guide, report, tools } from './story';
 import { Town } from './town';
 import { upgrade } from './upgrade';
-import { openWaresOf } from './wares';
 import { isWhole } from './whole';
 import { settleContracts } from './wholeContracts';
 import { dropFalseElite } from './wholeElite';
@@ -21,7 +20,8 @@ import { settleMoney } from './wholeMoney';
 import { settleVisits } from './wholeNews';
 import { dropFalsePatron } from './wholePatron';
 
-/** Grows when the state gets another shape. Older saves are changed to the present shape in upgrade.ts. */
+/** It stays 2, also when the state gets something new: upgrade.ts gives older saves the present shape, and a new thing is an optional
+ * book. With a higher number every older game would refuse the save, and the black box all reports of before. */
 export const SAVE_VERSION = 2;
 
 /** What stands beside the town in a save. Saves from before this was there have the empty values. */
@@ -82,9 +82,6 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     rankOldTown(town);
     if (save.bathGrant === true) newBathGrant(town);
     fireOldTown(town);
-    // The first ports could not buy the iron of their crane, and who fished could not buy salt. A town that has one learns of it now.
-    for (const kind of ['port', 'landing', 'weir'] as const)
-      if (town.state.blds.some((b) => b.kind === kind)) openWaresOf(town, kind);
     return { town, stamp: stampOf(save) };
   } catch (error) {
     onError?.(error);

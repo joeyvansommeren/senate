@@ -22,7 +22,7 @@ import {
   sentInTime,
   thanksIn,
 } from '../sim/townOrder';
-import { loadsWith, saleLimit } from '../sim/trade';
+import { loadsWith, thanksAdd } from '../sim/trade';
 import type { TownOrder } from '../sim/types';
 import { answerButtons } from './answers';
 import { sealHtml } from './coinPictures';
@@ -61,7 +61,7 @@ function terms(order: TownOrder, { less, two }: ReturnType<typeof orderChoices>)
       `<p><b>${TOWN_ORDER.amount(less.pledge)}</b> ${TOWN_ORDER.less(coinsOfOrder(less.pledge), Math.round((less.inTime * 10) / LOAD) / 10)}</p>`,
     `<p>${order.state === 'refused' ? TOWN_ORDER.refused : whyOf(order)}${order.good === 'fish' && !less ? ` ${TOWN_ORDER.fish}` : ''}</p>`,
     // Who can send all of it thinks of next year. Who cannot must know what half of it costs him.
-    `<p>${less && mayLeave ? NEWS_WORDS.halfOnly : TOWN_ORDER.thanks(order)}</p>`,
+    `<p>${less && mayLeave ? NEWS_WORDS.halfOnly : TOWN_ORDER.thanks(order, thanksAdd(town, order))}</p>`,
   );
 }
 function question(order: TownOrder) {
@@ -161,7 +161,7 @@ function thanksHtml(order: TownOrder) {
   const { partner, good } = thanks;
   const words = TOWN_ORDER.thanksNow(
     thanks,
-    saleLimit(town, partner, good),
+    loadsWith(town, partner, good, 'sell') - thanksAdd(town, thanks),
     loadsWith(town, partner, good, 'sell'),
   );
   return `<p>${words}${isWinterBreak(town) ? ` ${WINTER_WORDS.carts}` : ''}</p>`;

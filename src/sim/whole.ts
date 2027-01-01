@@ -1,6 +1,7 @@
 // Is a saved town whole? Everything that the rules look up without a question must be there: each field, and each
 // building, round and tile that something else points at. So a town that opens cannot stop the game later.
 
+import { allOf } from '../data/allOf';
 import { BENCH_RETURN } from '../data/annals';
 import { FUEL, LARGE_BUILDINGS } from '../data/bigTown';
 import { BUILDINGS, FIRST_STAFF_ORDER } from '../data/buildings';
@@ -12,7 +13,7 @@ import { FIRE as FIRE_RULES } from '../data/fire';
 import { isOblong, sidesOf } from '../data/footprint';
 import { isGod, isTemple } from '../data/gods';
 import { GOLD } from '../data/gold';
-import { ALL_GOODS, GOODS, isBlock, LOAD, ROOM } from '../data/goods';
+import { ALL_GOODS, GOODS, isBlock, LATER_GOODS, LOAD, placesOfGood, ROOM } from '../data/goods';
 import { isGreat } from '../data/greatWorks';
 import { BEST_QUALITY, HANDSOME } from '../data/homes';
 import { WATER } from '../data/irrigation';
@@ -26,12 +27,12 @@ import { annualHands, BANKS, PAVING, QUARRY } from '../data/stone';
 import { PAVABLE, TERRAIN } from '../data/terrain';
 import { ORDERS, REASONS } from '../data/townOrder';
 import { PARTNER_DEFS, partnersOf, STONE_TRADE } from '../data/trade';
-import { WARES } from '../data/wares';
 import { SHARES_WORK, type StageDef } from '../data/works';
 import { MONTH } from '../data/year';
 import { areAnnals, familyInBoth } from './annals';
 import { areLinesWhole } from './aqueduct';
 import { wholeBeauty } from './beautySites';
+import { withoutFirstBooks } from './books';
 import { mapOfTown, validClearings } from './clearing';
 import { isCoinRecord } from './coins';
 import { errandOf } from './errands';
@@ -142,18 +143,22 @@ const ORDERED = { good: '', units: 0 };
 const RESULT = { months: 0, people: 0, coins: 0, food: 0 };
 
 // The words that a field may have. Some of them become a part of the page, so another word is never let in.
-const JOBS: Job[] = [
-  ...(['round', 'cart', 'resident', 'mover', 'merchant', 'hand'] as const),
-  ...(['herder', 'woodman', 'ox', 'farmer', 'boat', 'barge', 'stranger', 'master', 'pedlar'] as const),
-];
-const STORE_ORDERS: StoreOrder['kind'][] = ['takes', 'fetches', 'refuses', 'clears'];
-const TRADE_ORDERS: TradeOrder['kind'][] = ['none', 'sell', 'buy'];
-const NOTICE_KINDS: Notice['kind'][] = ['important', 'deed', 'hint', 'news'];
-const GOAL_STATES: Goal['state'][] = ['open', 'done', 'lost'];
-const TOWN_ORDERS: TownOrder['state'][] = ['asked', 'taken', 'refused', 'done', 'late'];
-const HARVESTS: Policy['harvest'][] = ['help', 'work'];
-const PAVING_WAYS: PavingWay[] = ['gate', 'homes'];
-const ERRANDS: Errand[] = ['water', 'shrine', 'baths'];
+const JOBS = allOf<Job>({
+  ...{ round: true, cart: true, resident: true, mover: true, merchant: true, hand: true },
+  ...{ herder: true, woodman: true, ox: true, farmer: true, boat: true, barge: true },
+  ...{ stranger: true, master: true, pedlar: true },
+});
+const STORE_ORDERS = allOf<StoreOrder['kind']>({ takes: true, fetches: true, refuses: true, clears: true });
+const TRADE_ORDERS = allOf<TradeOrder['kind']>({ none: true, sell: true, buy: true });
+const NOTICE_KINDS = allOf<Notice['kind']>({ important: true, deed: true, hint: true, news: true });
+const GOAL_STATES = allOf<Goal['state']>({ open: true, done: true, lost: true });
+const TOWN_ORDERS = allOf<TownOrder['state']>({
+  ...{ asked: true, taken: true, refused: true, done: true, late: true },
+});
+const HARVESTS = allOf<Policy['harvest']>({ help: true, work: true });
+const PAVING_WAYS = allOf<PavingWay>({ gate: true, homes: true });
+const STONE_PLACES = placesOfGood('stone');
+const ERRANDS = allOf<Errand>({ water: true, shrine: true, baths: true });
 
 export function isWhole(state: State, map: MapDef): boolean {
   if (!map.modes.includes(state?.mode) || !validClearings(state, map)) return false;
@@ -170,8 +175,8 @@ export function isWhole(state: State, map: MapDef): boolean {
     roads.length === map.size * map.size &&
     areNumbers(roads) &&
     Object.keys(flows).every((key) => isGood(key as Good)) &&
-    [flows.stone, flows.marble, flows.wine, flows.oil, flows.beer, ...WARES.map((ware) => flows[ware])].every(
-      (flow) => isMaybe(flow, (row) => !!row && isYear(row.made) && isYear(row.used)),
+    LATER_GOODS.every((good) =>
+      isMaybe(flows[good], (row) => !!row && isYear(row.made) && isYear(row.used)),
     ) &&
     GOODS.every((good) => isYear(flows[good].made) && isYear(flows[good].used)) &&
     // The buildings of a new town have every field that all buildings have.
@@ -314,7 +319,7 @@ function wholeStone({ mode, freePlay, blds, roads, flows, walkers, tick }: State
     }
     if (
       b.stock.stone !== undefined &&
-      (!on || !['store', 'quarry'].includes(b.kind) || !isWholeNumber(b.stock.stone, 0, storeRoom))
+      (!on || !STONE_PLACES.includes(b.kind) || !isWholeNumber(b.stock.stone, 0, storeRoom))
     )
       return false;
     if (
@@ -530,39 +535,7 @@ const isCornerWhole = ({ act, month, plots, kept }: NonNullable<FreePlay['corner
   [plots, kept].every((one) => isMaybe(one, (n) => isWholeNumber(n, 0, 1e6)));
 
 function isFreePlay(now: FreePlay | null, fresh: FreePlay, map: MapDef) {
-  const {
-    pleasant: _new,
-    fuel: _fuel,
-    evenSmoke: _evenSmoke,
-    fields: _fields,
-    barley: _barley,
-    bricks: _bricks,
-    marble: _marble,
-    drought: _drought,
-    snow: _snow,
-    flood: _flood,
-    storm: _storm,
-    rank: _rank,
-    goodMonths: _months,
-    fireFrom: _fire,
-    start: _start,
-    news: _news,
-    favours: _favours,
-    patron: _patron,
-    trust: _trust,
-    twoStreets: _twoStreets,
-    contracts: _contracts,
-    market: _market,
-    taxes: _taxes,
-    loans: _loans,
-    silver: _silver,
-    visits: _visits,
-    pit: _pit,
-    gold: _gold,
-    shore: _shore,
-    iron: _iron,
-    ...always
-  } = fresh;
+  const always = withoutFirstBooks(fresh);
   if (!now || !isLike(now, always)) return false;
   const isTile = isTileOf(map);
   const { trade, staffOrder, felled, fished = {}, card, seen, deeds, queue, wall } = now;

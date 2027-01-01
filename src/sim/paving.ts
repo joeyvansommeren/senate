@@ -6,6 +6,7 @@ import { TILE_TICKS } from '../data/year';
 import { note } from './coins';
 import { crossingAt } from './crossingLine';
 import { layCartWays } from './errands';
+import { returnBids } from './forum';
 import { doorsOf, linked, neighbours } from './ground';
 import { landAt } from './pitLand';
 import { openPlaces, payGoods } from './places';
@@ -72,9 +73,14 @@ export function paveWithStone(t: Town, street: number[]) {
     t.revision++;
   };
   change(coins);
-  t.remember(() => {
+  const since = t.state.tick;
+  const gives = () => ({ ...t.backFor(since, coins, () => 0), goods: units > 0 });
+  const undo = () => {
     returnGoods();
-    change(-coins, old);
-  });
+    const { coins: back } = gives();
+    returnBids(t, 'building', back, since);
+    change(-back, old);
+  };
+  t.remember(Object.assign(undo, { gives }));
   return true;
 }

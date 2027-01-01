@@ -7,6 +7,7 @@ import { dryPlaces, tileAt } from '../src/sim/ground';
 import { countPeople } from '../src/sim/homes';
 import { stagesOf } from '../src/sim/works';
 import { bigTown } from './big-town';
+import { watch } from './clock';
 import { playWith } from './switches';
 
 playWith({ bigTown: true });
@@ -49,9 +50,9 @@ test('10,000 people on 192 tiles at speed four: the rules fit inside a frame at 
   const frame = 1000 / 60;
   let leftOver = 0;
   for (let n = 0; n < 300; n++) {
-    const start = performance.now();
+    const start = watch();
     for (leftOver += frame * 4; leftOver >= TICK_MS; leftOver -= TICK_MS) t.step();
-    times.push(performance.now() - start);
+    times.push(start());
     t.news.length = 0;
   }
   times.sort((a, b) => a - b);

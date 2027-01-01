@@ -1,9 +1,9 @@
 // bun tools/check-all.ts, from the project root. As in checks.sh, run the page once after the tests.
 import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpus, loadavg, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { failures, groups, type Timing, timings } from './check-groups';
+import { failures, groups, slower, type Timing, timings, withWork, workersAt } from './check-groups';
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
 function snapshot() {
@@ -28,10 +28,15 @@ console.log(`Checking ${label}. Logs in ${logs}`);
 const files = [...new Bun.Glob('test/**/*.test.ts').scanSync('.')].sort();
 if (!files.length) throw Error('No test files found');
 const report = Bun.file('dist/check-times.json');
-const { apart, walks, batches } = groups(files, (await report.exists()) ? (await report.json()).files : {});
+const last: { files?: Record<string, number>; tests?: Timing[]; counts?: string } = (await report.exists())
+  ? await report.json()
+  : {};
+const { apart, walks, batches } = groups(files, last.files ?? {});
 const tests: Timing[] = [];
 const times: Record<string, number> = {};
 const retry = new Set<string>();
+/** A test of speed gets so many more tries alone. A core that had something else to do is not slow three times. */
+const TRIES = 3;
 let ok = true;
 
 async function run(name: string, args: string[], env = {}) {
@@ -50,20 +55,16 @@ async function run(name: string, args: string[], env = {}) {
   return { code, log };
 }
 
-async function check(name: string, group: string[], alone = false) {
+/** Gives true if all of it passed. "isLast" says that a failure now is one. */
+async function check(name: string, group: string[], alone = false, isLast = alone): Promise<boolean> {
   const xml = join(logs, `${name}.xml`);
   const clock = join(logs, `${name}.times`);
+  const work = join(logs, `${name}.work`);
   const { code, log } = await run(
     name,
-    // Bun stops a test after 5 seconds, and on a busy Mac that proves nothing. Tests of speed have limits of their own.
-    [
-      'test',
-      '--timeout=30000',
-      '--reporter=junit',
-      `--reporter-outfile=${xml}`,
-      ...group.map((f) => `./${f}`),
-    ],
-    { CHECK_FILE_TIMES: clock },
+    // The limits of the tests count work and no time on the wall: see test/clock.ts.
+    ['test', '--reporter=junit', `--reporter-outfile=${xml}`, ...group.map((f) => `./${f}`)],
+    { CHECK_FILE_TIMES: clock, CHECK_TEST_TIMES: work },
   );
   const failed = failures(log);
   if (code || failed.length) console.error(log);
@@ -75,11 +76,11 @@ async function check(name: string, group: string[], alone = false) {
     total !== failed.length ||
     failed.some((f) => !group.includes(f)) ||
     /^ *[1-9]\d* errors?$/m.test(log) ||
-    (alone && failed.length)
+    (isLast && failed.length)
   )
     ok = false;
   try {
-    const rows = timings(readFileSync(xml, 'utf8'));
+    const rows = withWork(timings(readFileSync(xml, 'utf8')), await Bun.file(work).text());
     const elapsed: Record<string, number> = Object.fromEntries(
       readFileSync(clock, 'utf8')
         .trim()
@@ -106,18 +107,38 @@ async function check(name: string, group: string[], alone = false) {
     console.error(name, error);
     ok = false;
   }
+  return !failed.length;
 }
 let batch = 0;
-async function worker(first: string[] = []) {
-  for (const file of first) await check(basename(file), [file]);
-  for (let next = batches.shift(); next; next = batches.shift()) await check(`group-${++batch}`, next.files);
+/** Other work on this Mac goes on too. The first worker always works, and the others wait while there is more to do than cores. */
+async function turn(number: number) {
+  while (number > workersAt(loadavg()[0], cpus().length)) await Bun.sleep(10_000);
 }
-await Promise.all([worker(walks), worker(), worker()]);
+async function worker(number: number, first: string[] = []) {
+  for (const file of first) await check(basename(file), [file]);
+  while (batches.length) {
+    await turn(number);
+    const next = batches.shift();
+    if (next) await check(`group-${++batch}`, next.files);
+  }
+}
+console.log(`Load ${loadavg()[0].toFixed(0)} on ${cpus().length} cores`);
+await Promise.all([worker(1, walks), worker(2), worker(3)]);
 if (apart.length) await check('apart', apart);
-for (const file of retry) await check(`alone-${basename(file)}`, [file], true);
+for (const file of retry) {
+  const tries = apart.includes(file) ? TRIES : 1;
+  for (let i = 1; i <= tries; i++)
+    if (await check(`alone-${i}-${basename(file)}`, [file], true, i === tries)) break;
+}
 console.log(`${tests.length} tests in ${Object.keys(times).length} files. Slowest 40 tests:`);
 for (const { file, name, seconds } of tests.sort((a, b) => b.seconds - a.seconds).slice(0, 40))
   console.log(`${seconds.toFixed(2)} s  ${file}  ${name}`);
+// A first report of this kind has nothing to compare with: before, the times were those on the wall.
+const grown = last.counts === 'work' ? slower(last.tests ?? [], tests) : [];
+if (grown.length)
+  console.log(`SLOWER: ${grown.length} tests need more than twice the work of the last check:`);
+for (const { file, name, seconds, was } of grown)
+  console.log(`${was.toFixed(2)} -> ${seconds.toFixed(2)} s  ${file}  ${name}`);
 console.log('Slowest 40 files, including setup:');
 for (const [file, time] of Object.entries(times)
   .sort((a, b) => b[1] - a[1])
@@ -125,7 +146,7 @@ for (const [file, time] of Object.entries(times)
   console.log(`${time.toFixed(2)} s  ${file}`);
 if (Object.keys(times).length === files.length) {
   mkdirSync('dist', { recursive: true });
-  await Bun.write(report, JSON.stringify({ label, files: times, tests }, null, 2));
+  await Bun.write(report, JSON.stringify({ label, counts: 'work', files: times, tests }, null, 2));
   console.log('All times in dist/check-times.json');
 } else ok = false;
 const page = await run('page', ['run', 'check-page']);
@@ -139,6 +160,12 @@ if (page.code || !/^0 bad,/m.test(page.log) || /^BAD/m.test(page.log)) {
       .filter((line) => /^(size |handbook |0 bad,)/.test(line))
       .join('\n'),
   );
+// The form of the website, from the same build.
+const small = await run('small', ['tools/check-small.ts']);
+if (small.code || !/^0 bad$/m.test(small.log)) {
+  ok = false;
+  console.error(small.log);
+} else console.log('The small form of the website: 0 bad');
 if (snapshot() !== before) {
   console.error('The files changed during the check. Run it again.');
   ok = false;

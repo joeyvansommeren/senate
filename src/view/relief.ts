@@ -1303,8 +1303,9 @@ export function reliefSheet(v: View, { pixels, ...picture }: ReliefPicture): Rel
     },
   });
   const destroy = () => {
-    texture.destroy();
+    // The program goes first, or Pixi warns that it still holds the picture.
     shader.destroy();
+    texture.destroy();
   };
   return { shader, picture, destroy };
 }

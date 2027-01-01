@@ -29,26 +29,31 @@ const LIMITS = [
   { from: 7, to: 10, minimum: 63 },
 ];
 
-test('wanted years on Steady across three starts, before and after year six', async () => {
-  const good = LIMITS.map((): number[] => []);
-  for (const start of STARTS) {
-    // The ten towns of the original two maps, and the one that the lake is made for. bun tools/wanted.ts plays every map.
-    const towns = await wantedTowns(
-      10,
-      (map, plan) => map === VALLEY || map === RIVER_MOUTH || (map === COMUM && plan === 'mixed'),
-      start,
+test(
+  'wanted years on Steady across three starts, before and after year six',
+  async () => {
+    const good = LIMITS.map((): number[] => []);
+    for (const start of STARTS) {
+      // The ten towns of the original two maps, and the one that the lake is made for. bun tools/wanted.ts plays every map.
+      const towns = await wantedTowns(
+        10,
+        (map, plan) => map === VALLEY || map === RIVER_MOUTH || (map === COMUM && plan === 'mixed'),
+        start,
+      );
+      expect(towns).toHaveLength(11);
+      const years = towns.flatMap(({ years }) => years);
+      expect(years).toHaveLength(110);
+      for (const [i, { from, to }] of LIMITS.entries())
+        good[i].push(years.filter(({ year, dead }) => year >= from && year <= to && !dead.length).length);
+    }
+    console.info(
+      `Good years from each start: ${JSON.stringify(good)}. See bun tools/wanted.ts for the town ledgers.`,
     );
-    expect(towns).toHaveLength(11);
-    const years = towns.flatMap(({ years }) => years);
-    expect(years).toHaveLength(110);
-    for (const [i, { from, to }] of LIMITS.entries())
-      good[i].push(years.filter(({ year, dead }) => year >= from && year <= to && !dead.length).length);
-  }
-  console.info(
-    `Good years from each start: ${JSON.stringify(good)}. See bun tools/wanted.ts for the town ledgers.`,
-  );
-  for (const [i, { from, to, minimum }] of LIMITS.entries()) {
-    const total = good[i].reduce((sum, years) => sum + years, 0);
-    expect(total, `wanted years from ${from} to ${to}`).toBeGreaterThanOrEqual(minimum);
-  }
-}, 300_000);
+    for (const [i, { from, to, minimum }] of LIMITS.entries()) {
+      const total = good[i].reduce((sum, years) => sum + years, 0);
+      expect(total, `wanted years from ${from} to ${to}`).toBeGreaterThanOrEqual(minimum);
+    }
+    // Three threads play the towns, and the limit counts the work of all three.
+  },
+  3 * 300_000,
+);

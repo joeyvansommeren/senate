@@ -530,6 +530,14 @@ body:has(#screen-title .phone) #hud{display:none}
 #opening [role=progressbar]{height:12px;border:1px solid var(--cut);background:var(--soft);padding:1px}
 #opening [role=progressbar]::before{content:"";display:block;height:100%;width:calc(var(--share,0)*100%);background:var(--roof-red)}
 @keyframes opening{from{opacity:0}}
+/* On a website the pictures of a town come when it needs them. Mostly they are there before anybody reads this. */
+#screen-late{width:420px;padding:28px 32px;animation:opening .2s .4s backwards}
+#screen-late p{margin:10px 0 0}
+.coming{height:12px;margin-top:18px;border:1px solid var(--cut);background:var(--soft);padding:1px}
+.coming::before{content:"";display:block;height:100%;width:calc(var(--share,0)*100%);background:var(--roof-red)}
+#screen-late .buttons,#late .buttons{margin-top:16px}
+#late{position:absolute;left:50%;top:calc(var(--beam) + 16px);transform:translateX(-50%);width:max-content;max-width:min(420px,calc(100% - 32px));padding:14px 18px;z-index:3}
+#stage>.box{position:absolute;left:0;top:clamp(24px,16vh,160px);width:370px;padding:34px 48px 36px;border-left:0;display:grid;gap:20px;justify-items:start;font-size:18px}
 #screen-title nav button{min-height:52px;padding:0 20px;justify-content:space-between;font-size:19px}
 #screen-title nav small{font-weight:400;font-size:15px}
 #screen-title .main small{color:var(--papyrus)}
@@ -1116,6 +1124,7 @@ td.end svg{margin-left:auto}
 </div>
 <div id="crossing" class="box" hidden></div>
 <button id="rock-way" class="box" data-do="show-place" hidden></button>
+<div id="late" class="box" role="status" hidden></div>
 <div id="tip" hidden></div>
 <!--PARTS-->
 </body>

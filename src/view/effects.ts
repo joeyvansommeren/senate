@@ -229,6 +229,13 @@ function drawHaze(v: View, now: number) {
     return true;
   });
 }
+/** Another town comes, and nobody built there just now. */
+export function forgetDust(v: View) {
+  for (const { sprite: puff } of v.dust) puff.destroy();
+  for (const { drawing } of v.haze) drawing.destroy();
+  v.dust = [];
+  v.haze = [];
+}
 export function drawDust(v: View, now: number) {
   drawHaze(v, now);
   v.dust = v.dust.filter(({ sprite: puff, start, x, y, drift }) => {

@@ -1,11 +1,12 @@
 // Are the favours of a saved town whole? Their names lead to words and rules, so an unknown one is never let in.
+import { allOf } from '../data/allOf';
 import { COLD_KILNS, DOORS, FAVOUR_IDS, favourAnswerUntil, TABLE } from '../data/favours';
 import { MAX_FLOORS, PEOPLE_PER_FLOOR } from '../data/homes';
 import { FREE_PLAY_START } from '../data/modes';
 import { MONTH } from '../data/year';
 import type { Favour, FavourBook, FavourOutcome, State } from './types';
 
-const OUTCOMES: FavourOutcome[] = ['done', 'missed', 'refused', 'gone'];
+const OUTCOMES = allOf<FavourOutcome>({ done: true, missed: true, refused: true, gone: true });
 const isObject = (now: unknown) => typeof now === 'object' && now !== null && !Array.isArray(now);
 const isCount = (now: unknown, from = 0) => Number.isSafeInteger(now) && (now as number) >= from;
 

@@ -1,11 +1,12 @@
 // What is different in the story, in free play and on the test maps. The rules ask for one of these lines and never for
 // the name of the mode, so that a rule can move from one mode to another without a change of the code.
-import type { Good, Kind, Mode, Partner, Stock, TownStart } from '../sim/types';
+import type { Book } from '../sim/books';
+import type { FreePlay, Good, Kind, Mode, Partner, Stock, TownStart } from '../sim/types';
 import { withBrickTrade } from './bricks';
-import { ALL_GOODS, LOAD } from './goods';
+import { ALL_GOODS, GOODS, type LaterGood, LOAD } from './goods';
 import { FREE_TAX_PER_FLOOR, TAX_PER_FLOOR } from './homes';
 import { BEER_PARTNERS, EXPORT_STEPS, FIELD_PARTNERS, PARTNER_DEFS, type PartnerDef } from './trade';
-import { WARES } from './wares';
+import { WARES, type Ware } from './wares';
 
 export interface ModeRules {
   /** The goods that this town knows, in the order of the panels. */
@@ -141,7 +142,7 @@ const FIVE_GOODS: Good[] = ['grain', 'bread', 'clay', 'wood', 'pottery'];
 /** What an open town knows: the ten old goods, stone where it may be cut, vegetables where there are ditches, barley where
  * somebody may sow it, and wine and oil where he may plant. The same list each time, so that nobody makes a new one in each
  * month. */
-const NOT_YET = Object.fromEntries(WARES.map((good) => [good, false]));
+const NOT_YET = Object.fromEntries(WARES.map((good) => [good, false])) as Record<Ware, false>;
 const lists = new Map<string, Good[]>();
 export function goodsWith(
   rules: Pick<ModeRules, 'barley' | 'beer' | 'brick' | 'fields' | 'stone' | 'water' | 'vines' | 'minting'>,
@@ -151,7 +152,8 @@ export function goodsWith(
   const key = [stone, water, vines, barley, beer, brick, minting].join();
   const known = lists.get(key);
   if (known) return known;
-  const has: Partial<Record<Good, boolean>> = {
+  // Every good but the first ten needs its line here, or an older town would suddenly know it.
+  const has: Record<LaterGood, boolean> = {
     // These come with the town itself: see sim/wares.ts.
     ...NOT_YET,
     stone,
@@ -165,7 +167,7 @@ export function goodsWith(
     marble: brick,
     silver: minting,
   };
-  const list = ALL_GOODS.filter((good) => has[good] ?? true);
+  const list = ALL_GOODS.filter((good) => GOODS.includes(good) || has[good as LaterGood]);
   lists.set(key, list);
   return list;
 }
@@ -366,6 +368,57 @@ export const MODES: Record<Mode, ModeRules> = {
     taxPerFloor: TAX_PER_FLOOR,
   },
 };
+
+/** All that is on or off in a town. */
+export type Switch = {
+  [K in keyof ModeRules]: ModeRules[K] extends boolean ? K : never;
+}[keyof ModeRules];
+/** What a switch of free play does in an open town that is there already.
+ * - The name of a book: it is on only in a town with that book of its first day, so no running town is surprised. This is for a new rule.
+ * - "all": it is on in every open town. Most of these still ask their own book before they do anything, or only add something to build.
+ * - "see rulesOf": the land and the goods of its first day say it, in town.ts.
+ * The compiler asks here for every new one. */
+export const RUNNING_TOWNS: Record<Switch, 'all' | 'see rulesOf' | Book> = {
+  evenSmoke: 'evenSmoke',
+  ...{ water: 'see rulesOf', fields: 'see rulesOf', barley: 'see rulesOf', beer: 'see rulesOf' },
+  ...{ brick: 'see rulesOf', greatWorks: 'see rulesOf', vines: 'see rulesOf', elite: 'see rulesOf' },
+  ...{ minting: 'see rulesOf' },
+  ...{ promises: 'all', staffGroups: 'all', treesFall: 'all', meals: 'all' },
+  ...{ beauty: 'all', handsome: 'all', stone: 'all', bathGrant: 'all' },
+  ...{ pit: 'all', theatre: 'all', coin: 'all', gold: 'all' },
+  ...{ crossings: 'all', fire: 'all', bigTown: 'all', brickBills: 'all' },
+  ...{ drought: 'all', snow: 'all', flood: 'all', storm: 'all' },
+  ...{ blocks: 'all', porters: 'all', news: 'all', visits: 'all' },
+  ...{ levels: 'all', favours: 'all', patron: 'all', trust: 'all' },
+  ...{ twoStreets: 'all', contracts: 'all', prices: 'all', taxes: 'all' },
+  ...{ lenders: 'all', silver: 'all', manyHands: 'all', gods: 'all' },
+  ...{ ships: 'all', posts: 'all', shore: 'all', iron: 'all' },
+  // What an older town built at a brook stays and works: see isFromBefore() in sim/shoreSide.ts.
+  ...{ secondChannel: 'all', coast: 'all' },
+};
+const BY_BOOK = (Object.entries(RUNNING_TOWNS) as [Switch, Book][]).filter(
+  ([, book]) => !['all', 'see rulesOf'].includes(book),
+);
+const older = new WeakMap<ModeRules, Map<string, ModeRules>>();
+/** These rules without the switches that came after the first day of this town. The same object each time. Everybody asks for the rules in
+ * every tick, so a town with all of these books costs nothing more, and another one as little as it can. */
+export function rulesOfAge(rules: ModeRules, free: FreePlay): ModeRules {
+  let key = '';
+  for (const [one, book] of BY_BOOK) if (free[book] === undefined) key += `${one} `;
+  if (!key) return rules;
+  let known = older.get(rules);
+  if (!known) {
+    known = new Map();
+    older.set(rules, known);
+  }
+  let mine = known.get(key);
+  if (!mine) {
+    const off = BY_BOOK.filter(([, book]) => free[book] === undefined);
+    mine = Object.create(rules, Object.fromEntries(off.map(([one]) => [one, { value: false }]))) as ModeRules;
+    known.set(key, mine);
+  }
+  return mine;
+}
 
 /** An open town that began before there were farmhouses. It keeps the farms and the dry land that it was built with. */
 export const OLD_FREE_PLAY: ModeRules = Object.create(MODES.freePlay, {

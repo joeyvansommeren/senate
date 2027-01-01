@@ -102,10 +102,10 @@ export function guides(r: Rules): Page[] {
   guide(
     'remove',
     'Undo or Remove?',
-    'Built in the wrong place? Press Command Z or Ctrl Z to undo the last building. You get the full price back.',
+    'Built in the wrong place? Press Command Z or Ctrl Z to undo the last building. In the first three months you get the full price back.',
     {
       paragraphs: [
-        `Choose ${TOOL_NAMES.remove} to take down an ordinary building. You get ${REFUND === 0.5 ? 'half' : `${REFUND * 100}%`} the price back, rounded down. Goods inside are lost.`,
+        `Choose ${TOOL_NAMES.remove} to take down an ordinary building. You get ${REFUND === 0.5 ? 'half' : `${REFUND * 100}%`} the price back, rounded down. Goods inside are lost. After three months Undo gives no more than this.`,
         `Clearing a tree or loose rock costs ${CLEAR_COST} coins. You cannot clear a bank of stone this way.`,
       ],
       tip: 'Press Escape to put the tool down.',

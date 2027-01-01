@@ -1,6 +1,7 @@
 // The basilica: builders offer their prices there, so a part of what the town paid for building comes back on the last day of the year.
 import { expect, test } from 'bun:test';
 import { FORUM, GREAT } from '../src/data/greatWorks';
+import { REFUND } from '../src/data/rules';
 import { MONTH, SCHEDULE } from '../src/data/year';
 import { today } from '../src/sim/calendar';
 import { coinTotal } from '../src/sim/coins';
@@ -89,13 +90,13 @@ test('what is bought a tick before the books close and a tick after it earns its
   untilEve(t);
   const year = paid(b, t);
   expect(year).toBeGreaterThanOrEqual(cost / 10);
-  // A purchase of two years ago owes nothing any more.
+  // A purchase of two years ago owes nothing any more. So late it gives what removing gives.
   tick(t);
   untilEve(t);
   tick(t);
   const now = t.state.money;
   t.undo();
-  expect(t.state.money - now).toBe(cost);
+  expect(t.state.money - now).toBe(cost * REFUND);
 });
 
 test('before its hall stands nothing comes back, and before its opening half of it', () => {

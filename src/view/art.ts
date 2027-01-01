@@ -1,24 +1,32 @@
 // Loads the sprite sheets that art/make.sh draws. Each sprite knows where its middle stands on the ground.
 
-import { ImageSource, Rectangle, Sprite, Texture, type WebGLRenderer } from 'pixi.js';
+import {
+  type Container,
+  ImageSource,
+  Rectangle,
+  Sprite,
+  Texture,
+  type TextureSource,
+  type WebGLRenderer,
+} from 'pixi.js';
 import themes from '../../art/out/sheets.json';
 import table from '../../art/out/sprites.json';
-import { SHORE_KINDS } from '../data/shore';
-import { hasOre } from '../sim/ironworks';
-import { knowsWare } from '../sim/wares';
-import { cutArchFront } from './archFront';
-import { LEVEL } from './camera';
-import '../boot/pageParts';
+import type { SheetPicture } from '../boot/pageParts';
 import { isGod } from '../data/gods';
-import { type Great, isGreat } from '../data/greatWorks';
+import { GREAT_WORKS, type Great, isGreat } from '../data/greatWorks';
+import { SHORE_KINDS } from '../data/shore';
 import { eventOf } from '../sim/events';
 import { isFinished } from '../sim/greatWorks';
+import { hasOre } from '../sim/ironworks';
 import { usesMarble } from '../sim/marble';
 import { hasPits } from '../sim/pitLand';
 import { canHaveClerks } from '../sim/taxes';
 import type { Town } from '../sim/town';
 import type { Kind } from '../sim/types';
-import { artName } from './artName';
+import { knowsWare } from '../sim/wares';
+import { cutArchFront } from './archFront';
+import { artName, isPictureOf } from './artName';
+import { LEVEL } from './camera';
 import { hasFieldWater } from './ditchLook';
 import {
   answersOf,
@@ -88,7 +96,7 @@ type Theme =
   | 'theatre'
   | 'stone'
   | `stone${number}`
-  // Two for each great work: see loadArtOf().
+  // Two for each great work: see themesOf().
   | `${string}_${string}`;
 interface Sheet {
   source: SheetSource;
@@ -96,17 +104,40 @@ interface Sheet {
   loading?: Promise<void>;
   isReady: boolean;
   file?: Blob;
+  /** Its file did not come, or the browser could not unpack it. This was the moment, and a new try waits a little. */
+  lateAt?: number;
+  /** When somebody asked for a picture of it the last time who is no sprite: a panel, which asks again as long as it is open. */
+  askedAt: number;
+  /** Who waits for all of it, as long as this is true. */
+  askers: Set<Asker>;
+  /** Sprites that show a picture of it, or wait for it in a picture that is laid from more sheets, each with that picture. */
+  shownBy: Map<Sprite, Texture>;
+  /** Who goes on as soon as it is there, also after a second try. */
+  waiting: (() => void)[];
+  /** Pictures that were shown before the sheet came. The sprites listen to them for the news. */
+  early: Texture[];
 }
+type Asker = () => boolean;
+/** Milliseconds. A panel that is open asks more often than this. */
+const ASKS_FOR = 1000;
 const sheets: Sheet[] = [];
 function sheetAt(number: number): Sheet {
-  sheets[number] ??= { source: emptySource(), isReady: false };
+  sheets[number] ??= {
+    source: emptySource(),
+    isReady: false,
+    waiting: [],
+    shownBy: new Map(),
+    askedAt: -ASKS_FOR,
+    askers: new Set(),
+    early: [],
+  };
   return sheets[number];
 }
 /** Stands there until the picture is unpacked. */
+const emptyPaper = () => Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
 function emptySource() {
-  const resource = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
   const source = new SheetSource({
-    resource,
+    resource: emptyPaper(),
     scaleMode: 'nearest',
     // One number for each pixel: see sheetBatcher.ts.
     format: 'r8unorm',
@@ -119,9 +150,17 @@ function emptySource() {
 }
 
 let card: WebGLRenderer | undefined;
+let scene: Container | undefined;
+/** The sheets and other sources of every sprite in this box. */
+function sourcesIn(box: Container, found = new Set<TextureSource>()) {
+  if (box instanceof Sprite) found.add(box.texture.source);
+  for (const child of box.children) sourcesIn(child, found);
+  return found;
+}
 /** From now on each sheet goes to the graphics card as soon as it is there. */
-export function giveArtTo(renderer: WebGLRenderer) {
+export function giveArtTo(renderer: WebGLRenderer, stage: Container) {
   card = renderer;
+  scene = stage;
   for (const sheet of sheets) if (sheet?.isReady) giveToCard(sheet);
 }
 /** Milliseconds. The start has better things to do, and still reads the land. */
@@ -134,35 +173,181 @@ function giveToCard(sheet: Sheet) {
 /** The page forgets the pixels and keeps the packed file. When the card loses its pictures, or a panel wants one, the
  * browser unpacks it again. */
 async function forgetPixels({ source, file }: Sheet) {
+  const pixels = source.resource;
+  // Another town has come since then, and did not want this sheet.
+  if (isEmpty(source)) return;
   const packed = new Image();
   packed.src = URL.createObjectURL(file!);
   await new Promise((resolve) => {
     packed.onload = resolve;
   });
-  const pixels = source.resource;
+  if (source.resource !== pixels) return URL.revokeObjectURL(packed.src);
   source.keep(packed);
   if ('close' in pixels) pixels.close();
 }
+const isEmpty = ({ resource }: SheetSource) => resource instanceof HTMLCanvasElement;
+/** Nothing of this sheet stays but its packed file: not on the card, and not in the page. The next one who asks for a picture of it
+ * waits a moment, as at the first time. Nothing on the screen may show it now. */
+function rest(number: number) {
+  const sheet = sheetAt(number);
+  const { source } = sheet;
+  const old = source.resource;
+  sheet.isReady = false;
+  sheet.loading = undefined;
+  source.unload();
+  source.keep(emptyPaper());
+  source.update();
+  if ('close' in old) old.close();
+  else if (old instanceof HTMLImageElement) URL.revokeObjectURL(old.src);
+  // A new one hears when the sheet is back. An old one would not tell its sprite.
+  for (const [name, texture] of textures)
+    if (texture.source === source) {
+      textures.delete(name);
+      texture.destroy();
+    }
+}
+
+// ---------- who needs a sheet ----------
+/** The layer of what the player has in his hand. */
+export const IN_HAND = 'in the hand';
+/** The town on the screen, and the sheets of its themes at this moment of it. */
+let townNow: Town | undefined;
+let needs: { at: string; sheets: number[] } = { at: '', sheets: [] };
+function needsOfTown() {
+  if (!townNow) return [];
+  const at = `${townNow.revision} ${Math.floor(townNow.state.tick / 60)}`;
+  if (needs.at !== at) needs = { at, sheets: sheetsOfTown(townNow) };
+  return needs.sheets;
+}
+/** Where somebody sees this sprite now, if anywhere. */
+function placeOf(s: Sprite, picture: Texture): 'town' | 'hand' | undefined {
+  if (s.destroyed || s.texture !== picture || !s.parent) return undefined;
+  for (let box: Container | null = s; box; box = box.parent) {
+    if (!box.visible) return undefined;
+    if (box.label === IN_HAND) return 'hand';
+  }
+  return 'town';
+}
+/** Is this sheet in sight there, or would it be? */
+function isSeen({ shownBy }: Sheet, place: 'town' | 'hand') {
+  for (const [s, picture] of shownBy) {
+    if (s.destroyed || s.texture !== picture) shownBy.delete(s);
+    else if (placeOf(s, picture) === place) return true;
+  }
+  return false;
+}
+/** What the town on the screen needs and has not. Nobody keeps a list of wishes: a temple that is gone again, or that leaves the hand,
+ * needs nothing from that moment on. The complete game unpacks a theme with its first picture, so there only what is in sight counts. */
+function missingFor(place: 'town' | 'hand'): number[] {
+  const own = place === 'town' && !globalThis.pageParts!.isWhole ? needsOfTown() : [];
+  const missing = own.filter((number) => !sheetAt(number).isReady);
+  for (const [number, sheet] of sheets.entries())
+    if (sheet && !sheet.isReady && sheet.shownBy.size && !missing.includes(number) && isSeen(sheet, place))
+      missing.push(number);
+  return missing;
+}
+/** Does anybody need this sheet now: the town, the hand, a panel, a page of the handbook, a photo, or a town that is about to open? */
+function isWanted(number: number) {
+  const sheet = sheetAt(number);
+  return (
+    needsOfTown().includes(number) ||
+    isSeen(sheet, 'town') ||
+    isSeen(sheet, 'hand') ||
+    performance.now() - sheet.askedAt < ASKS_FOR ||
+    [...sheet.askers].some((isWaiting) => isWaiting())
+  );
+}
+/** For automatic checks: is any sheet still being fetched or unpacked? */
+export const isArtComing = () => sheets.some((sheet) => sheet?.loading && !sheet.isReady);
+/** Time stands still as long as this is true. The complete game never waits. What is damaged there stays so, and the page says it. */
+export const waitsForArt = () => !globalThis.pageParts!.isWhole && missingFor('town').length > 0;
+/** Something in sight did not come, and the player can try again. */
+export const isArtLate = () =>
+  !globalThis.pageParts!.isWhole &&
+  [...missingFor('town'), ...missingFor('hand')].some((number) => sheets[number].lateAt !== undefined);
+/** Milliseconds until a sheet that did not come is asked for once more without a word of the player. */
+const TRIES_AFTER = 10_000;
+const mayAsk = ({ loading, lateAt }: Sheet) =>
+  !loading &&
+  (lateAt === undefined || (!globalThis.pageParts!.isWhole && performance.now() - lateAt > TRIES_AFTER));
+/** Calls for all that is missing. "isAgain": the player asks, so now. */
+export function bringArt(isAgain = false) {
+  const missing = [...missingFor('town'), ...missingFor('hand')].filter(
+    (number) => mayAsk(sheets[number]) || (isAgain && !sheets[number].loading),
+  );
+  if (missing.length) load(missing).catch(() => {});
+}
 
 async function loadSheet(sheet: Sheet, number: number) {
-  const { picture, file } = await globalThis.pageParts!.takeSheet(number);
-  sheet.file = file;
+  const parts = globalThis.pageParts!;
+  let picture: SheetPicture;
+  try {
+    if (sheet.file) picture = await parts.unpack(sheet.file);
+    else {
+      const taken = await parts.takeSheet(number);
+      sheet.file = taken.file;
+      picture = taken.picture;
+    }
+  } catch (problem) {
+    sheet.lateAt = performance.now();
+    sheet.loading = undefined;
+    throw problem;
+  }
+  sheet.lateAt = undefined;
+  if (!isWanted(number)) {
+    // Its file stays, so it is quickly there when somebody needs it after all.
+    sheet.loading = undefined;
+    if ('close' in picture) picture.close();
+    return;
+  }
   sheet.source.keep(picture);
+  sheet.shownBy.clear();
   sheet.source.update();
+  // That was the only news. Pixi lets each sprite listen to such a picture, and a sprite that is gone never stops: so thousands of
+  // dead plants stayed in memory until the page was closed.
+  for (const texture of sheet.early.splice(0)) {
+    texture.dynamic = false;
+    texture.removeAllListeners('update');
+  }
   sheet.isReady = true;
+  for (const goOn of sheet.waiting.splice(0)) goOn();
   giveToCard(sheet);
 }
-export async function loadTheme(theme: Theme) {
-  const loading = themes.map((one, i) => {
-    const sheet = sheetAt(i);
-    if (one === theme) sheet.loading ??= loadSheet(sheet, i);
-    return one === theme ? sheet.loading : undefined;
-  });
-  await Promise.all(loading);
+/** "isWaiting": as long as this is true somebody needs them, also if nothing in the town does. */
+async function load(numbers: number[], isWaiting: Asker = () => false) {
+  for (const number of numbers) sheetAt(number).askers.add(isWaiting);
+  try {
+    await Promise.all(
+      numbers.map((number) => {
+        const sheet = sheetAt(number);
+        sheet.loading ??= loadSheet(sheet, number);
+        return sheet.loading;
+      }),
+    );
+  } finally {
+    for (const number of numbers) sheetAt(number).askers.delete(isWaiting);
+  }
 }
+/** Before a town needs it. */
+export const loadTheme = (theme: Theme) => load(sheetsOf(theme), () => true);
 const workTheme = (kind: Great) => artName(kind) as `${string}_${string}`;
-/** The other pictures that this town may show, and no more than those. Call it when the town opens. */
-export async function loadArtOf(t: Town) {
+const themeSheets = new Map<Theme, number[]>();
+/** Follows the pictures, and not only the names of the sheets. Two great works may share a picture, and then it lies with the
+ * first of them. Sheets that the build left out have no pictures here: see tools/neededSheets.ts. */
+function sheetsOf(theme: Theme) {
+  let numbers = themeSheets.get(theme);
+  if (!numbers) {
+    const isWork = GREAT_WORKS.some((kind) => workTheme(kind) === theme);
+    const found = new Set<number>();
+    for (const [name, [number]] of Object.entries(rows))
+      if (themes[number] === theme || (isWork && isPictureOf(name, theme))) found.add(number);
+    numbers = [...found].sort((a, b) => a - b);
+    themeSheets.set(theme, numbers);
+  }
+  return numbers;
+}
+/** The themes of all pictures that this town may show, and no more than those. */
+export function themesOf(t: Town): Theme[] {
   const { state, rules } = t;
   const wanted: Theme[] = ['town'];
   if (state.freePlay) wanted.push('free');
@@ -211,28 +396,95 @@ export async function loadArtOf(t: Town) {
   // Each great work has sheets of its own, and all of them share the kit while they are built.
   for (const b of state.blds)
     if (isGreat(b.kind)) wanted.push(workTheme(b.kind), ...(isFinished(b) ? [] : ['great_kit' as const]));
-  // The card gives the others back. If one comes into sight all the same, it goes there again.
-  for (const [i, theme] of themes.entries())
-    if (!wanted.includes(theme as Theme) && sheetAt(i).isReady) sheetAt(i).source.unload();
-  await Promise.all(wanted.map(loadTheme));
+  return wanted;
+}
+const sheetsOfTown = (t: Town) => [...new Set(themesOf(t).flatMap(sheetsOf))];
+export interface ArtHold {
+  /** Everything that these towns may show is on the card. */
+  ready: Promise<void>;
+  isReady(): boolean;
+  /** Nobody needs it any more. What nothing on the screen shows goes at once. */
+  letGo(): void;
+}
+/** For who shows a town soon, or only once: a town that is about to open, a photo, a town on the map of Italy. */
+export function holdArt(...towns: Town[]): ArtHold {
+  const numbers = [...new Set(towns.flatMap(sheetsOfTown))];
+  const isHeld = () => holds.has(hold);
+  const hold: ArtHold = {
+    ready: Promise.resolve(),
+    isReady: () => numbers.every((number) => sheetAt(number).isReady),
+    letGo() {
+      if (!holds.delete(hold)) return;
+      const shown = scene ? sourcesIn(scene) : new Set();
+      for (const number of numbers) {
+        const sheet = sheetAt(number);
+        const isNeeded = isWanted(number) || [...holds].some((one) => holdsOf.get(one)?.includes(number));
+        if (sheet.isReady && !isNeeded && !shown.has(sheet.source)) rest(number);
+      }
+    },
+  };
+  holds.add(hold);
+  holdsOf.set(hold, numbers);
+  hold.ready = load(numbers, isHeld);
+  return hold;
+}
+const holds = new Set<ArtHold>();
+const holdsOf = new WeakMap<ArtHold, number[]>();
+export const isArtHere = (t: Town) =>
+  globalThis.pageParts!.isWhole || sheetsOfTown(t).every(globalThis.pageParts!.isHere);
+/** From 0 to 1. */
+export const shareOfArt = (t: Town) => globalThis.pageParts!.shareOf(sheetsOfTown(t));
+/** This town is on the screen now. Call it after the old one has left. */
+export function showArtOf(t: Town) {
+  townNow = t;
+  needs.at = '';
+  const wanted = needsOfTown();
+  load(wanted).catch(() => {});
+  const held = [...holds].flatMap((hold) => holdsOf.get(hold)!);
+  for (const number of themes.keys())
+    if (sheets[number]?.isReady && !wanted.includes(number) && !held.includes(number)) rest(number);
+  // Sprites of the last town that wait for a sheet which may never come now. They are gone, and nothing may keep them.
+  for (const sheet of sheets) {
+    if (!sheet || sheet.isReady) continue;
+    sheet.shownBy.clear();
+    const early = new Set(sheet.early.splice(0));
+    for (const [name, texture] of textures)
+      if (early.has(texture)) {
+        textures.delete(name);
+        texture.destroy();
+      }
+  }
+  // The largest works of the last town, as numbers.
+  wholes.clear();
+  laid = undefined;
 }
 export async function loadArt() {
   await Promise.all([loadFaces(), loadGroundNoise(), loadGroundPatches(), loadTheme('town')]);
 }
 /** If no town called for the theme, the first picture of it does, and shows a moment later. */
-function sheetOf([number]: Row) {
+function sheetOf(name: string, [number]: Row, isSprite = false) {
   const sheet = sheetAt(number);
-  if (!sheet.loading) loadTheme(themes[number] as Theme);
+  if (sheet.isReady) return sheet;
+  if (!isSprite) sheet.askedAt = performance.now();
+  if (!mayAsk(sheet)) return sheet;
+  const work = GREAT_WORKS.find((kind) => isPictureOf(name, artName(kind)));
+  load(sheetsOf(work ? workTheme(work) : (themes[number] as Theme))).catch(() => {});
   return sheet;
 }
 
-/** A reader may open any page before a town needs this theme. Only unpack the sheet it uses. */
-export function preparePicture(name: string) {
+/** A reader may open any page before a town needs this theme. Only unpack the sheet it uses, and only as long as he reads there. */
+export function preparePicture(name: string, isWaiting: Asker) {
   const [number] = rowOf(name);
-  const sheet = sheetAt(number);
-  sheet.loading ??= loadSheet(sheet, number);
-  return sheet.loading;
+  return sheetAt(number).isReady ? Promise.resolve() : load([number], isWaiting);
 }
+
+/** Calls for it, and goes on when it is there. */
+const untilThere = (name: string) =>
+  new Promise<void>((done) => {
+    const sheet = sheetOf(name, rowOf(name));
+    if (sheet.isReady) done();
+    else sheet.waiting.push(done);
+  });
 
 /** Pictures that art/ has not drawn. The game never stops on a missing picture. */
 export const missingSprites = new Set<string>();
@@ -262,12 +514,13 @@ function textureOf(name: string) {
   if (!texture) {
     const [, x, y, width, height] = row;
     // A sprite drawn before the sheet arrives must hear about its new size, even when the map is still.
-    const sheet = sheetOf(row);
+    const sheet = sheetOf(name, row);
     texture = new Texture({
       source: sheet.source,
       dynamic: !sheet.isReady,
       frame: new Rectangle(x, y, width, height),
     });
+    if (!sheet.isReady) sheet.early.push(texture);
     if (takesSnow(name)) letSnowOn(texture, row[0]);
     textures.set(name, texture);
   }
@@ -278,7 +531,7 @@ function textureOf(name: string) {
 const isThere = (name: string): boolean => {
   const great = readGreatName(name);
   if (great) return picturesOf(great).every(isThere);
-  return missingSprites.has(name) || sheetOf(rowOf(name)).isReady;
+  return missingSprites.has(name) || sheetOf(name, rowOf(name)).isReady;
 };
 
 // ---------- a great work, laid from its patches ----------
@@ -371,6 +624,8 @@ function wholeOf(table: PartsTable, great: GreatName) {
   return whole;
 }
 const NOTHING = { data: new Uint8ClampedArray(), width: 1, at: [0, 0] as [number, number] };
+/** Works of which some pictures are still on their way. */
+const unlaid = new Map<string, string[]>();
 /** The last work that was laid, without what lies over it. The next state only adds a patch to it. */
 let laid: { key: string; canvas: HTMLCanvasElement; layers: Layer[] } | undefined;
 /** The whole work in one picture. It gives the same in a town that was just opened, where it is laid from the first patch on. */
@@ -447,14 +702,17 @@ function greatTexture(name: string, great: GreatName): Texture {
   const front = great.kind === 'greatArch' ? archFront(canvas, great.side, [footX, footY]) : undefined;
   if (front) fronts.set(name, front.texture);
   const missing = names.filter((one) => !isThere(one));
-  if (missing.length)
-    Promise.all(missing.map(preparePicture)).then(() => {
+  if (missing.length) {
+    unlaid.set(name, missing);
+    Promise.all(missing.map(untilThere)).then(() => {
+      unlaid.delete(name);
       // The work grew on while the sheet was on its way, and nobody shows this picture any more.
       if (texture.destroyed) return;
       lay();
       texture.source.update();
       front?.lay();
     });
+  }
   greats.set(name, texture);
   for (const [old, gone] of greats) {
     if (greats.size <= GREAT_LIMITS.picturesKept) break;
@@ -543,10 +801,7 @@ function drawStakes(
 
 /** The pixels of a picture in its colours, and where its foot is. Undefined as long as its sheet is packed: then it is asked for. */
 export function pixelsOf(name: string) {
-  if (!isThere(name)) {
-    void preparePicture(name);
-    return undefined;
-  }
+  if (!isThere(name)) return undefined;
   const row = rowOf(name);
   return { ...drawAlone(name), x: row[5], y: row[6] };
 }
@@ -670,13 +925,24 @@ function softEdge(name: string) {
   return texture;
 }
 
+/** This sprite has an empty picture until the sheet of "name" is there, also if somebody else asked for that sheet first. */
+function waitFor(name: string, s: Sprite) {
+  const row = rowOf(name);
+  if (sheetAt(row[0]).isReady) return;
+  // First the sprite, then the question: what comes at once must find it.
+  sheetAt(row[0]).shownBy.set(s, s.texture);
+  sheetOf(name, row, true);
+}
 /** Changes the picture and keeps the ground point in the same place. */
 export function show(s: Sprite, name: string) {
   const row = rowOf(name);
   s.texture =
     name.startsWith('smoke_') || name.startsWith('yard_smoke_work_') ? softEdge(name) : textureOf(name);
   s.pivot.set(row[5], row[6]);
-  if (greats.has(name)) holdGreat(name, s);
+  if (greats.has(name)) {
+    holdGreat(name, s);
+    for (const one of unlaid.get(name) ?? []) waitFor(one, s);
+  } else if (!missingSprites.has(name)) waitFor(name, s);
   return s;
 }
 export function sprite(name: string, x = 0, y = 0) {

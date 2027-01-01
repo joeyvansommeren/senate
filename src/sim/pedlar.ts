@@ -8,11 +8,11 @@ import { POST_WORDS } from '../data/text/posts';
 import { IN_A_BOX } from '../data/trade';
 import { today } from './calendar';
 import { note } from './coins';
-import { countMade, countUsed, onTheWay, stockOf } from './goods';
+import { countMade, onTheWay, stockOf } from './goods';
 import { doorsOf, pathBetween } from './ground';
 import { countPeople } from './homes';
 import { send, setOff } from './people';
-import { giveBack, nearest, openPlaces } from './places';
+import { giveBack, nearest, openPlaces, placesToReturn } from './places';
 import { rememberBought } from './resale';
 import { roomFor } from './stores';
 import { addNotice } from './story/wall';
@@ -85,14 +85,20 @@ export function pedlarOffer(t: Town): Offer | undefined {
   if (!offer || offer.taken || t.month() !== offer.month) return undefined;
   return t.state.walkers.some(({ job }) => job === 'pedlar') ? offer : undefined;
 }
+/** Is there a place for all that he has? A store can refuse it or fill up while he sits there. */
+export function pedlarFits(t: Town): boolean {
+  const offer = pedlarOffer(t);
+  if (!offer) return false;
+  const room = placesToReturn(t, offer.good).reduce((sum, b) => sum + roomFor(t, b, offer.good), 0);
+  return room >= offer.units;
+}
 /** False if that is not possible now. */
 export function buyFromPedlar(t: Town): boolean {
   const offer = pedlarOffer(t);
-  if (!offer || t.state.money - offer.coins < t.creditLimit) return false;
+  if (!offer || !pedlarFits(t) || t.state.money - offer.coins < t.creditLimit) return false;
   countMade(t, offer.good, offer.units);
-  const left = giveBack(t, offer.good, offer.units);
-  if (left) countUsed(t, offer.good, left);
-  rememberBought(t, offer.good, offer.units - left);
+  giveBack(t, offer.good, offer.units);
+  rememberBought(t, offer.good, offer.units);
   t.state.money -= offer.coins;
   note(t, 'bought', -offer.coins);
   offer.taken = true;

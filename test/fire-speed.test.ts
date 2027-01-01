@@ -3,6 +3,7 @@ import { MONTH } from '../src/data/year';
 import { stepFire, watchAt } from '../src/sim/fire';
 import { countPeople } from '../src/sim/homes';
 import { bigTown } from './big-town';
+import { watch } from './clock';
 
 test('fire in a 192 by 192 town of 10,000 takes under a millisecond a month', () => {
   const t = bigTown(192, 10000)!;
@@ -12,10 +13,10 @@ test('fire in a 192 by 192 town of 10,000 takes under a millisecond a month', ()
   // Charge every step of every round to one month, even when a post would alternate between two.
   for (let month = 0; month < 80; month++) {
     t.state.tick = (27 + month) * MONTH;
-    const start = performance.now();
+    const start = watch();
     for (const tile of tiles) watchAt(t, tile);
     stepFire(t);
-    const time = performance.now() - start;
+    const time = start();
     if (month >= 12) walked.push(time);
   }
   const bare = bigTown(192, 10000)!;
@@ -26,9 +27,9 @@ test('fire in a 192 by 192 town of 10,000 takes under a millisecond a month', ()
     for (let i = 0; i < 12; i++) {
       bare.state.tick = (year * 12 + i) * MONTH;
       const before = bare.state.blds.length;
-      const start = performance.now();
+      const start = watch();
       stepFire(bare);
-      const time = performance.now() - start;
+      const time = start();
       if (year < 6) continue;
       if (bare.state.blds.length < before) losses.push(time);
       if (i >= 3 && i <= 5) samples.push(time);

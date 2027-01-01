@@ -4,6 +4,7 @@ import { buildCrossing, crossingOffers } from '../src/sim/crossings';
 import { countPeople } from '../src/sim/homes';
 import { Town } from '../src/sim/town';
 import { bigTown } from './big-town';
+import { watch } from './clock';
 
 test('offers and changes on a 192 by 192 map with 10,000 people', () => {
   const big = bigTown(192, 10000)!;
@@ -25,19 +26,18 @@ test('offers and changes on a 192 by 192 map with 10,000 people', () => {
     'timberHigh',
     'ferry',
   ] as const) {
-    const start = performance.now();
+    const asks = watch();
     const choices = crossingOffers(t, from, to);
-    const asked = performance.now();
+    offers.push(asks());
+    const builds = watch();
     const c = buildCrossing(t, from, to, kind);
-    const built = performance.now();
+    adding.push(builds());
+    const removes = watch();
     const removed = t.remove(from + 1);
-    const end = performance.now();
+    removing.push(removes());
     expect(choices).toHaveLength(4);
     expect(c).not.toBeNull();
     expect(removed).toBe(true);
-    offers.push(asked - start);
-    adding.push(built - asked);
-    removing.push(end - built);
     t.undo();
     t.undo();
   }

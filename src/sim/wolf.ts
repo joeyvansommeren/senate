@@ -107,16 +107,18 @@ export function callNeighbours(t: Town): string {
   pay(t, WOLF.coins);
   Object.assign(event, { taken: t.month(), tick });
   t.revision++;
-  t.remember(() => {
+  t.remember(
+    () => {
+      pay(t, -WOLF.coins);
+      delete event.taken;
+      delete event.tick;
+      if (event.state === 'over') event.outcome = 'passed';
+      t.revision++;
+      return true;
+    },
     // Later the roof is wet.
-    if (event.tick !== tick || t.state.tick >= tick + WOLF.arrives) return false;
-    pay(t, -WOLF.coins);
-    delete event.taken;
-    delete event.tick;
-    if (event.state === 'over') event.outcome = 'passed';
-    t.revision++;
-    return true;
-  });
+    () => event.tick !== tick || t.state.tick >= tick + WOLF.arrives,
+  );
   return '';
 }
 /** Called at each look of the sign writer. Settle this call once, when the water or the end of the danger comes first. */

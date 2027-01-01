@@ -179,21 +179,23 @@ export function giveOffering(t: Town, id: number): string {
   const { favour } = gods;
   const stranger = sendStranger(t, temple);
   t.revision++;
-  t.remember(() => {
+  t.remember(
+    () => {
+      delete gods.favour;
+      // No whole loaf came of it, but the part of one that it gave goes back as well.
+      if (crumbs === undefined) delete gods.rest.bread;
+      else gods.rest.bread = crumbs;
+      if (before) gods.last = before;
+      else delete gods.last;
+      pay(t, -OFFERING.coins);
+      giveBack();
+      t.state.walkers = t.state.walkers.filter((w) => w !== stranger);
+      t.revision++;
+      return true;
+    },
     // It has given something, or it is a month old: then it is spent.
-    if (HAPPENS[god] || favour!.used || gods.favour !== favour || t.month() !== month) return false;
-    delete gods.favour;
-    // No whole loaf came of it, but the part of one that it gave goes back as well.
-    if (crumbs === undefined) delete gods.rest.bread;
-    else gods.rest.bread = crumbs;
-    if (before) gods.last = before;
-    else delete gods.last;
-    pay(t, -OFFERING.coins);
-    giveBack();
-    t.state.walkers = t.state.walkers.filter((w) => w !== stranger);
-    t.revision++;
-    return true;
-  });
+    () => HAPPENS[god] || favour!.used || gods.favour !== favour || t.month() !== month,
+  );
   return '';
 }
 /** For the panel: the work that Hercules would help. */

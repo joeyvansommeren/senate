@@ -67,7 +67,35 @@ export function groups(files: string[], measured: Record<string, number>) {
 export interface Timing {
   file: string;
   name: string;
+  /** Work of the processor: see test/clock.ts. */
   seconds: number;
+}
+
+/** How many groups may run at once. Each of them wants a core of its own, and so does all else that runs on this Mac. */
+export const workersAt = (load: number, cores: number) => (load < cores ? 3 : load < 2 * cores ? 2 : 1);
+
+/** Puts the work that each test did in the place of its time on the wall. */
+export function withWork(rows: Timing[], lines: string): Timing[] {
+  const work = new Map<string, number[]>();
+  for (const line of lines.split('\n').filter(Boolean)) {
+    const [file, name, seconds] = JSON.parse(line) as [string, string, number];
+    const key = `${file} ${name}`;
+    work.set(key, [...(work.get(key) ?? []), seconds]);
+  }
+  // One that failed has no line, and keeps the time that Bun saw.
+  return rows.map((row) => ({
+    ...row,
+    seconds: work.get(`${row.file} ${row.name}`)?.shift() ?? row.seconds,
+  }));
+}
+
+/** Tests that need much more work than at the last check. Nobody sees that in a limit that is wide enough. */
+export function slower(before: Timing[], now: Timing[]) {
+  const old = new Map(before.map((one) => [`${one.file} ${one.name}`, one.seconds]));
+  return now.flatMap((one) => {
+    const was = old.get(`${one.file} ${one.name}`);
+    return was !== undefined && one.seconds > 2 * was && one.seconds > was + 1 ? [{ ...one, was }] : [];
+  });
 }
 
 // Bun hides passing test names when its output is piped. Read its JUnit report, including tests

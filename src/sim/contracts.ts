@@ -47,20 +47,20 @@ export function signContract(t: Town) {
   book.deal = { partner, good, units, firstDue, received: [0, 0] };
   t.revision++;
   // Give the player this month, until a trader reserves the first load.
-  t.remember(() => {
-    if (
+  t.remember(
+    () => {
+      order.state = state;
+      if (old) book.deal = old;
+      else delete book.deal;
+      t.revision++;
+    },
+    () =>
       t.month() !== month ||
       order.state !== 'taken' ||
       order.sent ||
       promisedForOrder(t, order) ||
-      !canRestoreNewsAnswer(t)
-    )
-      return false;
-    order.state = state;
-    if (old) book.deal = old;
-    else delete book.deal;
-    t.revision++;
-  });
+      !canRestoreNewsAnswer(t),
+  );
 }
 
 /** Only a kept first order earns the second. It needs no new answer or quiet day. */

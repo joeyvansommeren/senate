@@ -14,6 +14,8 @@ export const UPKEEP_PER_YEAR = 0.05;
 export const LEAN_SEASON = 350;
 /** Part of the price that comes back when you remove a building. */
 export const REFUND = 0.5;
+/** So long Undo gives the full price back. After that it is no mistake any more, and gives what removing gives. */
+export const UNDO_FULL_MONTHS = 3;
 
 // Streets and rounds
 /** One round may be this many steps long. A step uphill counts as two. */

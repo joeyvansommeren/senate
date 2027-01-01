@@ -139,8 +139,9 @@ function loseCart(t: Town, w: Walker) {
   forgetPromises(t);
   if (units) countUsed(t, carry, giveBack(t, carry, units, undefined, owner ? [owner] : [], w));
 }
-/** The player takes back a stage: what was built in and what is still on its way goes to the stores. */
-export function recallBuilders(t: Town, site: Bld, builtIn: Stock) {
+/** The player takes back a stage: what was built in and what is still on its way goes to the stores. Of a stage that began on a tick "since"
+ * long ago, what was built in is lost, as when he takes the work down. */
+export function recallBuilders(t: Town, site: Bld, builtIn: Stock, since: number) {
   const isForShop = (good: Good) =>
     (site.kind === 'marketHall' && onSale(site, good)) || (isPostKind(site.kind) && !builtIn[good]);
   t.state.walkers = t.state.walkers.filter((w) => {
@@ -149,6 +150,7 @@ export function recallBuilders(t: Town, site: Bld, builtIn: Stock) {
     return false;
   });
   forgetPromises(t);
+  if (t.isLate(since)) return;
   for (const good of ALL_GOODS) {
     const units = builtIn[good];
     if (units) countUsed(t, good, giveBack(t, good, units, site) - units);

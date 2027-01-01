@@ -11,7 +11,7 @@ import { snowNow } from '../sim/weather';
 import { ICONS, iconCanvas } from '../ui/icons';
 import { loadPaint } from '../ui/paint';
 import { type AqueductPictures, aqueductUnder, drawAqueducts, forgetAqueducts } from './aqueducts';
-import { giveArtTo, loadArt } from './art';
+import { giveArtTo, IN_HAND, loadArt } from './art';
 import { type BuildingPicture, buildingUnder, drawBuildings, forgetAllBuildings, pop } from './buildings';
 import {
   centre,
@@ -36,7 +36,7 @@ import { newCarts } from './carts';
 import { type CrossingPicture, crossingUnder, drawCrossings, forgetCrossings } from './crossings';
 import type { CrossingPlan } from './decks';
 import type { Line } from './ditchLook';
-import { type Dust, drawDust, type Haze } from './effects';
+import { type Dust, drawDust, forgetDust, type Haze } from './effects';
 import { fadeHills, findHidingBuildings } from './fade';
 import { drawFeast, forgetFeast, newFeastPicture } from './feast';
 import { drawFerries, type Raft } from './ferry';
@@ -56,6 +56,7 @@ import { useSheetBatcher } from './sheetBatcher';
 import { drawSky, newSky } from './sky';
 import { setSnow } from './snow';
 import { drawTownLife, forgetTownLife, newLife, newTownLife, stepLife } from './townLife';
+import { forgetCranes } from './yard';
 
 /** The plans of the town, and none. */
 export type Lens = 'none' | 'rounds' | 'errands' | 'missing' | 'busy' | 'beauty' | 'safety';
@@ -169,7 +170,8 @@ export class View {
     things: new Container(),
     top: new Graphics(),
     /** The building in your hand. */
-    ghost: new Container(),
+    /** What the player has in his hand. Its name tells art.ts that the town does not wait for it. */
+    ghost: new Container({ label: IN_HAND }),
     signs: new Container(),
     labels: new Container(),
   };
@@ -285,7 +287,7 @@ export class View {
       preference: 'webgl',
       preserveDrawingBuffer: true,
     });
-    giveArtTo(this.app.renderer as WebGLRenderer);
+    giveArtTo(this.app.renderer as WebGLRenderer, this.app.stage);
     await art;
     host.appendChild(this.app.canvas);
     this.app.canvas.addEventListener('webglcontextrestored', () => forgetGround(this));
@@ -335,6 +337,9 @@ export class View {
     forgetFields(this);
     forgetGroves(this);
     forgetFlood(this);
+    forgetDust(this);
+    // The view that takes the pictures of the years looks at the same town.
+    if (!this.isPhoto) forgetCranes();
     this.marks.key = '';
     this.glide = undefined;
     this.follow = undefined;

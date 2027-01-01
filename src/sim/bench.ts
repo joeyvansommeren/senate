@@ -137,16 +137,18 @@ export function answerBench(t: Town, key: string) {
   gift.placed = { id: piece.id, tile, by, month: t.month() };
   updatePieces(t, [piece], [], false);
   t.revision++;
-  t.remember(() => {
+  t.remember(
+    () => {
+      book.pieces!.splice(book.pieces!.indexOf(piece), 1);
+      // Undo can move the gift until the sign writer has recorded its fate.
+      if (!gift.ending) delete gift.placed;
+      updatePieces(t, [], [piece], false);
+      t.revision++;
+      return true;
+    },
     // He took it away, and then the men cut the rock there.
-    if (hasPieceLostGround(t, piece)) return false;
-    book.pieces!.splice(book.pieces!.indexOf(piece), 1);
-    // Undo can move the gift until the sign writer has recorded its fate.
-    if (!gift.ending) delete gift.placed;
-    updatePieces(t, [], [piece], false);
-    t.revision++;
-    return true;
-  });
+    () => hasPieceLostGround(t, piece),
+  );
   return true;
 }
 

@@ -1,6 +1,7 @@
 // Only the cuts and the months belong in a save. Wet tiles and the order along a line follow from the layout.
 
 import { sidesOf } from '../data/footprint';
+import { placesOfGood } from '../data/goods';
 import { HANDSOME_WANTS } from '../data/homes';
 import { WATER } from '../data/irrigation';
 import { MODES } from '../data/modes';
@@ -13,6 +14,7 @@ import { beside, plankStride, soundLine } from './ditchLine';
 import type { MapDef, State } from './types';
 import { allowsFarmhouses } from './wholeFields';
 
+const PLACES = placesOfGood('vegetables');
 const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const ageFits = (old: number | undefined, units = 0) =>
   count(units) && (old === undefined || (count(old) && old > 0 && old <= units));
@@ -53,8 +55,7 @@ export function wholeIrrigation(state: State, map: MapDef, year: (list: number[]
         b.pantry?.vegetables !== undefined)
     )
       return false;
-    if (b.stock.vegetables !== undefined && !['farmhouse', 'granary', 'food', 'marketHall'].includes(b.kind))
-      return false;
+    if (b.stock.vegetables !== undefined && !PLACES.includes(b.kind)) return false;
     if (b.pantry?.vegetables !== undefined && (b.kind !== 'plot' || !b.live || !b.floors)) return false;
     if (!ageFits(age, b.kind === 'plot' ? b.pantry?.vegetables : b.stock.vegetables)) return false;
   }

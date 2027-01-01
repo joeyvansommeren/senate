@@ -281,7 +281,7 @@ function orderLines() {
     `4 loads ${words.TOWN_ORDER.offer('fish', 141)}`,
     `3 loads ${words.TOWN_ORDER.less(96, 2)}`,
     words.TOWN_ORDER.fish,
-    words.TOWN_ORDER.thanks({ partner: 'cortona', good: 'fish' }),
+    words.TOWN_ORDER.thanks({ partner: 'cortona', good: 'fish' }, 3),
     words.TOWN_ORDER.tooSlow(2, 4),
   ];
 }

@@ -89,8 +89,8 @@ function pattern(hills: Hills[], grains?: [much: number, seed: number]) {
   return evenly(values);
 }
 
-/** The order of the four colours of the noise picture. The programs of the ground call them 15 to 18, see PATTERNS in land.ts. */
-export const NOISES = ['ripple', 'wave', 'cloud', 'grain'] as const;
+/** The four colours of the noise picture, in this order: ripple, wave, cloud and grain. The programs of the ground call them 15 to 18,
+ * see PATTERNS in land.ts. */
 export function makeNoises(): Uint8Array[] {
   return [
     // Short thin lines along the stream. The water lets two of these glide over each other.

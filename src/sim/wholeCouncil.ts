@@ -1,12 +1,13 @@
 // Is the council of a saved town whole? Its names and works lead to words and rules, so an unknown one is never let in.
+import { allOf } from '../data/allOf';
 import { aqueductStages, MARKET_HALL } from '../data/bigTown';
 import { COUNCIL_MEMBERS } from '../data/council';
 import { WORKS } from '../data/works';
 import { COUNCIL_FORMS, COUNCIL_WORKS } from './councilWorks';
 import type { Council, CouncilAsk, CouncilMemory, CouncilStone } from './types';
 
-const STATES: Council['state'][] = ['quiet', 'asked', 'taken', 'refused', 'done'];
-const GOT: CouncilMemory['got'][] = ['done', 'refused', 'passed'];
+const STATES = allOf<Council['state']>({ quiet: true, asked: true, taken: true, refused: true, done: true });
+const GOT = allOf<CouncilMemory['got']>({ done: true, refused: true, passed: true });
 const isObject = (now: unknown) => typeof now === 'object' && now !== null && !Array.isArray(now);
 const isCount = (now: number, from = 0) => Number.isInteger(now) && now >= from;
 const areIds = (ids: number[]) => Array.isArray(ids) && ids.every((id) => isCount(id, 1));

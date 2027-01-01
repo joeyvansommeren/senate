@@ -14,7 +14,7 @@ You need [Bun](https://bun.sh).
 
 ```sh
 bun install
-bun run build               # dist/index.html, the whole game
+bun run build               # dist/index.html, the whole game, and dist/small, the same in parts
 bun web/build.ts            # dist/web, the website around it
 ```
 

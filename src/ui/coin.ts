@@ -28,13 +28,14 @@ function openCoin() {
   showScreen({
     id: 'coin',
     label: words.title,
-    html: screenHtml,
+    html: coinScreen,
     escape: close,
     light: true,
     stopsClock: true,
   });
 }
-function screenHtml(): string {
+/** Petronius asks. Empty when he has nothing to ask. */
+export function coinScreen(): string {
   const question = coinQuestion(game.town);
   if (!question) return '';
   const { name } = COUNCIL_NAMES.petronius;

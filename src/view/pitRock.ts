@@ -16,7 +16,6 @@ export const PIT_ROWS = 23;
 const WALL = { dark: 0, light: 8 };
 const FLOOR = { dark: 9, light: 13 };
 const MOSS = 14;
-const WET = 15;
 /** Paint that is no rock. */
 export const PAINT = { grass: -1, water: -2, dark: -3 } as const;
 
@@ -172,7 +171,6 @@ export function pondNumber({ wall, cloud, grain, quarters, x, y, chance }: Floor
   if (grain > 0.965 && chance(Math.floor(x * 9), Math.floor(y * 9)) > 0.7) return 9;
   return clamp(Math.round(1 + 4 * soft(from, 0.05, 0.75) + (cloud - 0.5) * 2 + (grain - 0.5) * 0.9), 0, 5);
 }
-export const wetRock = WET;
 
 // ---------- rock that nobody cuts yet ----------
 const chanceIn = (x: number, y: number, more: number) => (tileHash(x * 3 + more, y * 7 - more) % 1000) / 1000;

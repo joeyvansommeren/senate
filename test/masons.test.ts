@@ -4,7 +4,7 @@ import { aqueductStages, pierCount, WATER_BRIDGE, WATER_PARTS } from '../src/dat
 import { CROSSINGS, TIMBER_LASTS } from '../src/data/crossings';
 import { GOOD_DEFS, LOAD } from '../src/data/goods';
 import { MONTH } from '../src/data/year';
-import { stepCrossings } from '../src/sim/crossingSites';
+import { refundOfCrossing, stepCrossings } from '../src/sim/crossingSites';
 import {
   closeCrossing,
   crossingAt,
@@ -85,14 +85,22 @@ test('undo brings back the timber, its age, the coins and the blocks, before and
   for (const late of [false, true]) {
     const { t, c, store, work, book } = old();
     const before = { money: t.state.money, stock: { ...store.stock } };
+    const timber = refundOfCrossing(t, c);
     expect(callMasons(t, c)).toBe('');
+    const spent = before.money - t.state.money;
     if (late) work(12 * MONTH);
+    // A year later he gets what the stone bridge gives more than the timber one, when somebody takes it down. That is nothing.
+    if (late) before.money -= spent;
+    // And the blocks stay in the stone bridge that he takes down.
+    const blocks = flow(t, 'stone').used;
+    if (late) before.stock.stone = store.stock.stone;
+    expect(refundOfCrossing(t, book())).toBeLessThanOrEqual(timber);
     expect(book().kind).toBe(late ? 'stone' : 'timberHigh');
     expect(t.undo()).toBe(true);
     expect(book()).toMatchObject({ kind: 'timberHigh', since: 0 });
     expect(book().masons).toBeUndefined();
     expect({ money: t.state.money, stock: store.stock }).toEqual(before);
-    expect(flow(t, 'stone').used).toBe(0);
+    expect(flow(t, 'stone').used).toBe(late ? blocks : 0);
     // The clock jumped over New Year without the merchants, so only the bridge is looked at.
     expect(areCrossingsWhole(t.state, t.map)).toBe(true);
   }

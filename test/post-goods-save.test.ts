@@ -1,11 +1,15 @@
 // What a quay, a port or an inn can hold for a trader, a saved town can hold too: no town is lost over a jar of wine.
 import { expect, test } from 'bun:test';
 import { LOAD, ROOM } from '../src/data/goods';
-import { POST_KINDS } from '../src/data/posts';
+import { PORT, POST_KINDS } from '../src/data/posts';
+import { partnersOf } from '../src/data/trade';
 import { countMade } from '../src/sim/goods';
 import { joinPartner, postStageDone } from '../src/sim/posts';
-import { setTrade } from '../src/sim/trade';
+import { SAVE_VERSION } from '../src/sim/save';
+import { rulesOf } from '../src/sim/town';
+import { mostLoads, setTrade } from '../src/sim/trade';
 import type { Good } from '../src/sim/types';
+import { upgrade } from '../src/sim/upgrade';
 import { isWhole } from '../src/sim/whole';
 import { wholeBarley } from '../src/sim/wholeBarley';
 import { GUEST_HARBOUR, harbour, live, MAIN, ready, SEA } from './water-town';
@@ -62,4 +66,23 @@ test('a town that sells wine by ship opens again on every day of two years', () 
   }
   expect(lay).toBeGreaterThan(30);
   expect(sold).toBeGreaterThan(0);
+});
+
+test('a port of before its iron keeps the order for it when it opens', () => {
+  const t = harbour(24, GUEST_HARBOUR);
+  const port = ready(t, 'port', 30, SEA - 2);
+  for (let i = 0; i < PORT.store; i++) {
+    port.work!.done++;
+    postStageDone(t, port);
+  }
+  const [partner] = partnersOf(t.map).filter((one) => mostLoads(t, one, 'iron', 'buy'));
+  expect(setTrade(t, partner, 'iron', { kind: 'buy', loads: 2 })).toBe('');
+  port.stock.iron = LOAD;
+  // Its map is one of the tests, so only the step that gives an older save its present shape is asked.
+  const old = structuredClone(t.state);
+  delete old.freePlay!.wares;
+  const now = upgrade(old, SAVE_VERSION);
+  expect(rulesOf(now).goods).toContain('iron');
+  expect(now.freePlay!.trade.orders[partner].iron).toEqual({ kind: 'buy', loads: 2 });
+  expect(now.blds.find(({ id }) => id === port.id)!.stock.iron).toBe(LOAD);
 });

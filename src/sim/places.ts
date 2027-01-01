@@ -141,6 +141,11 @@ function findPartner(t: Town, b: Bld): Trip | undefined {
   return undefined;
 }
 
+/** Where goods go that somebody gives back: what keeps them for everybody, and the places "from" which they came. */
+export const placesToReturn = (t: Town, good: Good, from: Bld[] = []) =>
+  t.state.blds.filter(
+    (b) => !b.site && (keepersOf(good).includes(b.kind) || (from.includes(b) && !hasOrders(t, b))),
+  );
 // ---------- goods without a place ----------
 /** Goods from a cart or a building that goes away: to stores with room, or else back where they came from. "from" takes them
  * back also when its order is another one by now. */
@@ -153,9 +158,8 @@ export function giveBack(
   basket: Bld | Walker | undefined = except,
 ) {
   let left = units;
-  const isPlace = (b: Bld) => keepersOf(good).includes(b.kind) || (from.includes(b) && !hasOrders(t, b));
-  const places = t.state.blds.filter((b) => b !== except && !b.site && isPlace(b));
-  for (const place of places) {
+  for (const place of placesToReturn(t, good, from)) {
+    if (place === except) continue;
     const room = from.includes(place) ? roomToReturn(t, place, good) : roomFor(t, place, good);
     const moved = Math.min(left, room);
     if (moved) {
@@ -168,9 +172,10 @@ export function giveBack(
 }
 
 /** The player pays with goods from these stores. Gives the way back for Undo: time does not go back, so the same store may be
- * full, or gone. */
+ * full, or gone. A late Undo brings nothing back, as when somebody takes the work down. */
 export function payGoods(t: Town, good: Good, units: number, sources: { store: Bld; units: number }[]) {
   if (!units) return () => {};
+  const since = t.state.tick;
   const paid: { id: number; units: number }[] = [];
   let owed = units;
   for (const source of sources) {
@@ -182,6 +187,7 @@ export function payGoods(t: Town, good: Good, units: number, sources: { store: B
   }
   countUsed(t, good, units);
   return () => {
+    if (t.isLate(since)) return;
     let left = units;
     for (const payment of paid) {
       const store = t.bld(payment.id);

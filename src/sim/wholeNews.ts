@@ -1,5 +1,6 @@
 // Is the news of a saved town whole? Each event belongs to a partner of this map, its months fit its state, and what follows
 // from something else names the good that it is about.
+import { allOf } from '../data/allOf';
 import { EVENTS, type EventId, type Outcome } from '../data/events';
 import { canBurn } from '../data/fire';
 import { GOOD_DEFS } from '../data/goods';
@@ -11,22 +12,13 @@ import type { MapDef, State, TownEvent } from './types';
 
 const isWhole = (n: unknown, from: number, to: number) =>
   Number.isInteger(n) && (n as number) >= from && (n as number) <= to;
-const OUTCOMES: Outcome[] = ['done', 'late', 'letDown', 'refused', 'taken', 'passed'];
-const FIELDS = [
-  'cycle',
-  'state',
-  'at',
-  'until',
-  'partner',
-  'good',
-  'about',
-  'bld',
-  'tick',
-  'arrivalTick',
-  'taken',
-  'saved',
-  'outcome',
-];
+const OUTCOMES = allOf<Outcome>({
+  ...{ done: true, late: true, letDown: true, refused: true, taken: true, passed: true },
+});
+const FIELDS = allOf<keyof TownEvent>({
+  ...{ cycle: true, state: true, at: true, until: true, partner: true, good: true, about: true, bld: true },
+  ...{ tick: true, arrivalTick: true, taken: true, saved: true, outcome: true },
+});
 const YEARS = { from: -100, to: 1e6 };
 
 /** An old town keeps its own rules. A stray visit entry or notice is safe to leave behind at loading. */
@@ -91,7 +83,7 @@ function isKey(key: string, event: TownEvent | undefined): boolean {
 function isEvent(id: EventId, event: TownEvent | undefined, tick: number, map: MapDef): boolean {
   const now = Math.floor(tick / MONTH);
   if (!event || typeof event !== 'object') return false;
-  if (!Object.keys(event).every((field) => FIELDS.includes(field))) return false;
+  if (!Object.keys(event).every((field) => (FIELDS as string[]).includes(field))) return false;
   const { cycle, state, at, until, partner, good, about, bld, taken, saved, outcome } = event;
   const { change, after, offer, maps, isVisit, cause } = EVENTS[id];
   const isKnown = state === 'said' || state === 'over';

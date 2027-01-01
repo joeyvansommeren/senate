@@ -87,14 +87,16 @@ export function lightLamp(t: Town): string {
   pay(t, BOATMAN.coins);
   event.taken = month;
   t.revision++;
-  t.remember(() => {
+  t.remember(
+    () => {
+      pay(t, -BOATMAN.coins);
+      delete event.taken;
+      t.revision++;
+      return true;
+    },
     // Later the oil is bought.
-    if (t.month() !== month || event.taken !== month) return false;
-    pay(t, -BOATMAN.coins);
-    delete event.taken;
-    t.revision++;
-    return true;
-  });
+    () => t.month() !== month || event.taken !== month,
+  );
   return '';
 }
 export function pay(t: Town, coins: number) {

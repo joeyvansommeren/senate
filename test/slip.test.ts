@@ -213,7 +213,11 @@ test('she stays at home in October, unless the player lets her go, and a storm t
   const { t, ship, w } = inOctober(true);
   const loaded = w()!.trip!.load.pottery!;
   expect(loaded).toBeGreaterThan(0);
+  const sold = () => t.state.freePlay!.trade.done.pisae.sold.pottery;
+  expect(sold()).toBe(loaded);
   stormAtSea(t);
+  // He never had what lies in the sea, so it counts for no limit.
+  expect(sold()).toBe(loaded - Math.floor(loaded / 2));
   expect(w()!.trip!.load.pottery).toBe(loaded - Math.floor(loaded / 2));
   expect(ship.torn).toBe(true);
   live(t, 2, () => !w());

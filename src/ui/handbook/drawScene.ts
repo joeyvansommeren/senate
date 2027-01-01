@@ -27,8 +27,10 @@ function surface(patch: number) {
   patterns.set(patch, pattern);
   return pattern;
 }
-async function stamp(name: string) {
-  const { url, left, top } = await bookPicture(name);
+async function stamp(name: string, isOpen: () => boolean) {
+  const picture = await bookPicture(name, isOpen);
+  if (!picture) return undefined;
+  const { url, left, top } = picture;
   const img = new Image();
   img.src = url;
   await img.decode();
@@ -37,12 +39,12 @@ async function stamp(name: string) {
 export async function drawScene(canvas: HTMLCanvasElement, id: string, ladder?: Page['ladder']) {
   const plan = scene(id, ladder);
   const names = [...new Set(plan.pieces.map(([name]) => name))];
-  const stamps = await Promise.all(names.map(stamp));
+  const stamps = await Promise.all(names.map((name) => stamp(name, () => canvas.isConnected)));
   if (!canvas.isConnected) return;
   const parts = plan.pieces
     .sort((a, b) => a[1] + a[2] - b[1] - b[2])
     .map(([name, x, y]) => {
-      const { img, left, top } = stamps[names.indexOf(name)];
+      const { img, left, top } = stamps[names.indexOf(name)]!;
       const [u, v] = point(x, y);
       return { img, x: u - left, y: v - top };
     });

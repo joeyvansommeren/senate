@@ -1,10 +1,12 @@
-// Makes the website of the game in dist/web: the page, the game itself and its pictures. Use: bun run build && bun web/build.ts
-// [base] [address]. The base is the folder on the website, such as /senate/. Without it the page also opens from the disk.
-import { cp, mkdir, rm } from 'node:fs/promises';
+// Makes the website of the game in dist/web: the page, the game itself and its pictures. The game is there twice: a small page that
+// fetches its files when a town needs them, and the complete game in one file, to keep. Use: bun run build && bun web/build.ts
+// [base] [address] [--release=first|next]. The base is the folder on the website, such as /senate/. Without it the page also opens from the disk.
+import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { EPISODE_LIST } from '../src/data/episodes';
 import { SCENARIOS } from '../src/data/scenarios';
+import { type FileList, keepFiles, siteToKeep } from '../tools/keepFiles';
 
-const [base = './', address = 'https://www.joeyvansommeren.com/senate/'] = process.argv.slice(2);
+const [base = './', address = 'https://www.joeyvansommeren.com/senate/'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const onSite = base !== './';
 // On the website the files lie in the folder of that name, so that one set of links works everywhere.
 const out = `dist/web${onSite ? base.replace(/\/$/, '') : ''}`;
@@ -52,10 +54,13 @@ const letter = `<b>${safe(writer.name)}, ${safe(writer.who)}</b><p>${safe(says)}
 const words: Record<string, string> = {
   base,
   address,
-  ext: onSite ? '' : '.html',
+  // A page from the disk may not fetch a file beside it. There the complete game plays.
+  play: onSite ? 'play' : 'offline.html',
+  offline: onSite ? 'offline' : 'offline.html',
   github: GITHUB,
   home: 'https://www.joeyvansommeren.com',
   size: String(Math.round(Bun.file('dist/index.html').size / 1e6)),
+  film: String(Math.round(Bun.file('web/media/town.mp4').size / 1e6)),
   count: String(stories.length),
   stories: stories.join('\n'),
   yaml: safe(yaml),
@@ -83,6 +88,18 @@ const page = (await Bun.file('web/page.html').text()).replace(/\{(\w+)\}/g, (all
 await rm('dist/web', { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await cp('web/media', `${out}/media`, { recursive: true });
-await cp('dist/index.html', `${out}/play.html`);
+await cp('dist/small/index.html', `${out}/play.html`);
+await cp('dist/small/files', `${out}/files`, { recursive: true });
+await cp('dist/index.html', `${out}/offline.html`);
+const files = await readdir(`${out}/files`);
+// The setting stands in vercel.json. See tools/keepFiles.ts.
+const release = process.argv.find((arg) => arg.startsWith('--release='))?.split('=')[1];
+const site = siteToKeep(release, process.env);
+const { list, old, left } = site
+  ? await keepFiles(`${site}${base}`, files, new Date().toISOString().slice(0, 10), release === 'first')
+  : { list: { now: files, gone: {} } satisfies FileList, old: new Map<string, Uint8Array>(), left: 0 };
+if (left) console.warn(`${left} older files had no room. Pages that are open for a long time may miss them.`);
+for (const [file, bytes] of old) await Bun.write(`${out}/files/${file}`, bytes);
+await Bun.write(`${out}/files.json`, JSON.stringify(list));
 await Bun.write(`${out}/index.html`, page);
-console.log('page', Math.round(page.length / 1024), 'KB,', stories.length, 'stories');
+console.log('page', Math.round(page.length / 1024), 'KB,', stories.length, 'stories,', files.length, 'files and', old.size, 'of older releases');

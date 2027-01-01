@@ -32,6 +32,7 @@ import { stagesOf } from '../src/sim/works';
 import { LEVEL } from '../src/view/camera';
 import { spriteName } from '../src/view/pictures';
 import { portFloorAt, postCrew } from '../src/view/port';
+import { watch } from './clock';
 import { touches, view } from './hulls';
 
 test('five kinds of water on a small map that one can read', () => {
@@ -320,9 +321,9 @@ test('the tool finds good water near the pointer, and not farther than two tiles
   expect(slideToWater(t, 'port', 44, 11)).toBeUndefined();
   expect(hasCoastTool(t, 'quay')).toBe(false);
   for (const map of FREE_MAPS) {
-    const began = performance.now();
+    const began = watch();
     coastFronts(fresh(map), 'slip');
-    expect(performance.now() - began, map.key).toBeLessThan(1500);
+    expect(began(), map.key).toBeLessThan(1500);
   }
 });
 

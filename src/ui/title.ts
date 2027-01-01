@@ -2,6 +2,7 @@ import { BOOK } from '../data/handbook/reader';
 import { FREE_MAPS } from '../data/maps';
 import { BOOKS } from '../data/scenarios';
 import {
+  backTo,
   dateName,
   FRESH,
   LEAVE,
@@ -19,6 +20,7 @@ import type { Town } from '../sim/town';
 import { episodeWords } from './ask';
 import { forgetDisk, keepHtml } from './disk';
 import { asText, html, onAction } from './dom';
+import { isPainted } from './late';
 import { onlyHere } from './oneWindow';
 import {
   type Found,
@@ -31,6 +33,7 @@ import {
   savingProblem,
   scenarioSave,
   usedPlaces,
+  wayBack,
 } from './saves';
 import { closeScreen, showScreen } from './screens';
 import { changeSettings, settings } from './settings';
@@ -54,14 +57,31 @@ let last: MainSave = 'game';
 let primary = '';
 let story = '';
 let canResume = false;
+/** A town that does not open has a way back to its last 1 January. Empty if it has none. */
+export function backHtml(save: MainSave, saved: Found, isMain = true) {
+  const town = !saved.town && saved.problem === 'damaged' ? wayBack(save)?.town : null;
+  if (!town) return '';
+  const why = noWay?.save === save && `<p class="warn" role="status">${noWay.why}</p>`;
+  const { month } = today(town);
+  return `<button class="${isMain ? 'main' : 'flat'} goes-on" data-do="back-to-january" data-save="${save}"><span>${backTo(MONTH_NAMES[month - 1])}</span><small>${TITLE.town(dateOf(town), countPeople(town))}</small></button>${why || ''}`;
+}
+/** Why the last try to go back did not work. */
+let noWay: { save: MainSave; why: string } | undefined;
+/** Says it beside the button, and the player can try again. Without a reason the last one goes. */
+export function sayNoWay(save: MainSave, why?: string) {
+  noWay = why ? { save, why } : undefined;
+  refreshTitle();
+}
 export const shownSave = () => last;
 /** Keep the labels from the save. The town behind them goes on living from this moment. */
 export function readTitle() {
   last = lastSave();
   const saved = look(last);
-  primary = continueHtml(last, saved, true);
-  story = last === 'game' ? '' : continueHtml('game', look('game'), false);
-  canResume = !!saved.town;
+  const back = backHtml(last, saved);
+  primary = html(continueHtml(last, saved, true), back);
+  const home = last === 'game' ? undefined : look('game');
+  story = home ? html(continueHtml('game', home, false), backHtml('game', home, false)) : '';
+  canResume = !!saved.town || !!back;
   return saved.town;
 }
 /** Reads all saves again and says what is there now. */
@@ -148,11 +168,12 @@ function startHtml() {
 }
 
 // ---------- before a town is lost ----------
-/** Asks only if there is a save to lose. "look" tells what the new town "name" would replace now in this save. A town of free
- * play never comes here: it gets a place of its own. */
+/** Asks only if there is a save to lose. "look" tells what the new town "name" would replace now in this save, and "town" makes
+ * that town, for its pictures. A town of free play never comes here: it gets a place of its own. */
 export function askFresh(
   look: () => Found,
   name: string,
+  town: () => Town | null,
   begin: () => void,
   save: MainSave = 'game',
   resume?: () => void,
@@ -160,17 +181,14 @@ export function askFresh(
   const found = look();
   const asked = saveThere(save);
   if (resume) shown.set(save, asked);
-  if (!found.town && found.problem === 'missing') {
-    begin();
-    return;
-  }
-  const { town } = found;
-  const loses = town ? FRESH.loses(dateOf(town), countPeople(town)) : FRESH.losesOther;
   const check = () => {
     // Another window saved in the meantime. The player said yes to the loss of another town.
-    if (saveThere(save) === asked) begin();
-    else askFresh(look, name, begin, save, resume);
+    if (saveThere(save) !== asked) askFresh(look, name, town, begin, save, resume);
+    else if (isPainted(town, () => onlyHere(check))) begin();
   };
+  if (!found.town && found.problem === 'missing') return check();
+  const old = found.town;
+  const loses = old ? FRESH.loses(dateOf(old), countPeople(old)) : FRESH.losesOther;
   // It may play again since the question came: then it saves first, and only after that the two texts are compared.
   const goOn = () => onlyHere(check);
   askLoss(
@@ -179,7 +197,7 @@ export function askFresh(
     FRESH.yes,
     goOn,
     () => keepHtml(save),
-    town && resume ? resume : undefined,
+    old && resume ? resume : undefined,
   );
 }
 /** The town cannot be saved, and the player wants to go to the title. */

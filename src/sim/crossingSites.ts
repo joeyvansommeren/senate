@@ -23,6 +23,10 @@ import { addNotice } from './story/wall';
 import type { Town } from './town';
 import type { Crossing } from './types';
 
+export const refundOfCrossing = (t: Town, c: Crossing) => {
+  const { water } = crossingLine(t.map, c.from, c.to, c.kind)!;
+  return t.refundAfterRelief(c.id, Math.floor(crossingCost(c.kind, water.length) * REFUND));
+};
 /** A crossing comes down as one piece, including the approaches that went up with it. */
 export function removeCrossing(t: Town, c: Crossing) {
   const book = t.state.freePlay;
@@ -33,7 +37,7 @@ export function removeCrossing(t: Town, c: Crossing) {
     () => {
       book.crossings = before.filter((other) => other !== c);
       for (const tile of [...c.laid, ...water]) t.state.roads[tile] = 0;
-      t.state.money += t.refundAfterRelief(c.id, Math.floor(crossingCost(c.kind, water.length) * REFUND));
+      t.state.money += refundOfCrossing(t, c);
     },
     () => {
       book.crossings = before;
