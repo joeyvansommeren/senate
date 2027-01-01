@@ -17,6 +17,7 @@ const FROM_STAGE: Partial<Record<Good, number>> = {
   vegetables: 2,
   pork: 2,
   fish: 3,
+  shellfish: 3,
   pottery: 4,
   cloth: 4,
   wine: 1,

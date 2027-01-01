@@ -33,6 +33,7 @@ import { sellAtDoor } from './hawkers';
 import { countFloors } from './homes';
 import { arrivesFromLand, goesOnOverLand, leavesStreet } from './land';
 import { approach, onSale } from './market';
+import { FOODS } from './meals';
 import { mealWatch } from './mealWatch';
 import { pedlarArrives } from './pedlar';
 import { giveBack } from './places';
@@ -165,7 +166,7 @@ export function sendFamily(t: Town, home: Bld) {
 /** The hawker, watchman or builder starts at his own door. With two rounds he takes them in turn. */
 export function sendRound(t: Town, b: Bld, month: number) {
   if (b.kind === 'marketHall') {
-    const carry = SOLD_AT_DOORS.find((good) => has(b, good));
+    const carry = shownBy(b);
     if (!carry) return;
     for (const id of b.beats) {
       if (t.state.walkers.some((w) => w.bld === b.id && w.beat === id)) continue;
@@ -192,14 +193,16 @@ export function sendRound(t: Town, b: Bld, month: number) {
   const more: Partial<Walker> = { beat: beat.id, left: HAWKER_FLOORS };
   if (!t.isTest && carriesGoods(b.kind)) {
     // The goods stay in the shop until a home takes them. "carry" is only what the picture shows.
-    more.carry = SOLD_AT_DOORS.find((good) => has(b, good));
+    more.carry = shownBy(b);
     if (!more.carry) return;
   }
   const walk = [...beat.tiles.slice(at), ...beat.tiles.slice(0, at), beat.tiles[at]];
   visitHomes(t, send(t, 'round', b.id, walk, more));
 }
 
-const SOLD_AT_DOORS: Good[] = [
+/** What the picture shows first. The order is as old as the saves, and a food that came later stands behind them: a shop that
+ * has any food must send its seller. */
+const SHOWN_FIRST: Good[] = [
   'bread',
   'grain',
   'pottery',
@@ -214,6 +217,8 @@ const SOLD_AT_DOORS: Good[] = [
   'beer',
   'sauce',
 ];
+const shownBy = (shop: Bld) =>
+  SHOWN_FIRST.find((good) => has(shop, good)) ?? FOODS.find((good) => has(shop, good));
 const carriesGoods = (kind: Kind) => kind === 'food' || kind === 'goods' || kind === 'marketHall';
 
 /** Test maps only: a cart goes to the store or the gate and comes back. All other carts are in carts.ts. */

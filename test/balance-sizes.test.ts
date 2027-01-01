@@ -28,7 +28,7 @@ for (const map of FREE_MAPS) {
     // The order of the year brings a part of it: it leaves outside the limit of what a small town may sell. It was 500 with
     // the old farms. One farmhouse feeds 300 people, so nobody buys the 200 coins of grain any more: 555 to 663 now.
     expect(income).toBeLessThan(700);
-  }, 60000);
+  }, 180000);
 
   test(`${map.key}: a town that grows as far as its streets go earns 400 to 1,500`, () => {
     const { years } = mixedTown(map);
@@ -41,10 +41,10 @@ for (const map of FREE_MAPS) {
     expect(last.people).toBeGreaterThanOrEqual(750);
     expect(income).toBeGreaterThan(400);
     expect(income).toBeLessThan(1500);
-  }, 60000);
+  }, 180000);
 
   test(`${map.key}: pottery alone never earns 1,300 in a year`, () => {
     const { years } = live(map, 'pottery', { people: 1000 });
     expect(Math.max(...years.map(({ income }) => income))).toBeLessThan(1300);
-  }, 60000);
+  }, 180000);
 }

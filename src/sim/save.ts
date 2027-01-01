@@ -11,6 +11,7 @@ import { rankOldTown } from './rank';
 import { goals, guide, report, tools } from './story';
 import { Town } from './town';
 import { upgrade } from './upgrade';
+import { openWaresOf } from './wares';
 import { isWhole } from './whole';
 import { settleContracts } from './wholeContracts';
 import { dropFalseElite } from './wholeElite';
@@ -78,6 +79,8 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     rankOldTown(town);
     if (save.bathGrant === true) newBathGrant(town);
     fireOldTown(town);
+    // The first ports could not buy the iron of their crane. A town that has one learns of it now.
+    if (town.state.blds.some(({ kind }) => kind === 'port')) openWaresOf(town, 'port');
     return { town, stamp: stampOf(save) };
   } catch (error) {
     onError?.(error);

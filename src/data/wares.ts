@@ -23,6 +23,8 @@ export const WARE_TRADE: Partial<Record<Partner, Pick<PartnerDef, 'buys' | 'sell
 /** What building opens which goods. */
 export const OPENS: Partial<Record<Kind, Ware[]>> = {
   slip: ['iron'],
+  // Its crane stands on iron.
+  port: ['iron'],
   shorehut: ['shellfish'],
   pans: ['salt'],
   sauceyard: ['salt', 'sauce'],

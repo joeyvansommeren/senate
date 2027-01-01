@@ -29,8 +29,10 @@ import { jobsOf } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
 import { mostExports, mostLoads, saleLimit, setTrade, tradeRows } from '../src/sim/trade';
 import type { Bld, Good } from '../src/sim/types';
+import { openWaresOf } from '../src/sim/wares';
 import { wayToEdge } from '../src/sim/water';
 import { isWhole as isWholeTown } from '../src/sim/whole';
+import { put } from './elite-town';
 import { type FreeLog, followGuide } from './players/free';
 import { GUEST_HARBOUR, harbour, live, MAIN, ready, SEA } from './water-town';
 
@@ -90,6 +92,31 @@ test('builders take their loads, and the port works while its next part goes up'
   live(t, 8, () => port.work!.done === 2);
   expect(port.work!.done).toBe(2);
   expect(isWhole(t, 'clay')).toBe(true);
+});
+
+test('a town that places a port or an inn can get every good that its stages need', () => {
+  for (const kind of ['port', 'gateInn'] as const)
+    for (const map of FREE_MAPS) {
+      const t = new Town(map, 'freePlay');
+      openWaresOf(t, kind);
+      for (const { id, goods } of POST_STAGES[kind])
+        for (const good of Object.keys(goods) as Good[]) {
+          const sold = partnersOf(t.map).some((partner) => t.rules.partners[partner].sells[good]);
+          const made = ['clay', 'wood', 'stone', 'pottery'].includes(good);
+          expect(t.rules.goods, `${map.key}: ${id} needs ${good}`).toContain(good);
+          expect(sold || made, `${map.key}: ${id} needs ${good}`).toBe(true);
+        }
+    }
+});
+
+test('a saved town whose port waits for iron can buy it after it opens', () => {
+  const t = new Town(RIVER_MOUTH, 'freePlay');
+  t.state.freePlay!.card = -1;
+  const [x, y] = shoreSpots(t, 'port').find(([x, y]) => !!wayToEdge(t, { id: 1, kind: 'port', x, y }))!;
+  put(t, 'port', x, y);
+  expect(t.rules.goods).not.toContain('iron');
+  const { town } = loadTown(saveTown(t));
+  expect(town!.rules.goods).toContain('iron');
 });
 
 test('every map has places for its port and its inn, and its guests are known there', () => {
