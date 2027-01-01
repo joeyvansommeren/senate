@@ -282,6 +282,18 @@ export function resetZoom(v: View) {
   takeStep(v, { scale: 1, resolution: screenResolution() });
 }
 
+/** The window went to a finer or a coarser screen: the same size of the town, in the pixels of that screen. */
+export function followScreen(v: View) {
+  const middle = screenMiddle(v);
+  const p = toPicture(v, middle.x, middle.y);
+  const near = zoomSteps().sort(
+    (a, b) => Math.abs(a.scale - v.world.scale.x) - Math.abs(b.scale - v.world.scale.x),
+  );
+  takeStep(v, near[0]);
+  const { scale } = near[0];
+  v.world.position.set(middle.x - p.x * scale, middle.y - p.y * scale);
+}
+
 export function zoom(v: View, factor: number, screenX = screenMiddle(v).x, screenY = screenMiddle(v).y) {
   v.pull *= factor;
   if (v.pull < 1.16 && v.pull > 1 / 1.16) return;

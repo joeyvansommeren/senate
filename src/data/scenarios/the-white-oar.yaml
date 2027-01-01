@@ -78,7 +78,7 @@ guide:
   - say: Buy grain from Mediolanum when under 6 loads. The fish cart leaves us at least 3 months of food.
     task: Sell fish to Mediolanum. Set Keep at home to 0.
     until: { at least: { fish sent: 1 } }
-  - say: "Fish sent, {fishSent} loads of 30. Washing gold halves the catch below. A Landing further along the lake can help."
+  - say: "Loads of fish sent, {fishSent} of 30. Washing gold halves the catch below. A Landing further along the lake can help."
     task: Check the catch at each Landing. Keep grain coming.
     tool: landing
     until: { at least: { fish sent: 30 } }
@@ -135,7 +135,7 @@ moments:
   - id: thin
     when: { date: August 23 BCE }
     from: bassa
-    says: "Fish sent, {fishSent} loads of 30. In November the boats come out of the water, and we eat what we kept. Mediolanum sends grain all winter."
+    says: "Loads of fish sent, {fishSent} of 30. In November the boats come out of the water, and we eat what we kept. Mediolanum sends grain all winter."
   - id: scales
     when: { date: December 23 BCE, until: December 23 BCE, at least: { washed gold: 1 } }
     from: sura

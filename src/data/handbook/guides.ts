@@ -259,7 +259,7 @@ export function guides(r: Rules): Page[] {
     guide(
       'dry-spring',
       'A dry spring',
-      `In some years no rain falls from ${span([DROUGHT.from, DROUGHT.from + DROUGHT.months - 1])}. The town hears it on the first of ${MONTH_NAMES[DROUGHT.from - 1]}. It never comes in the first ${DROUGHT.after} years, nor in two years in a row. A town with fewer than ${DROUGHT.coins} coins is spared.`,
+      `In some years no rain falls from ${span([DROUGHT.from, DROUGHT.from + DROUGHT.months - 1])}. The town hears it on the first of ${MONTH_NAMES[DROUGHT.from - 1]}. It never comes in the first ${DROUGHT.after} years, nor in two years in a row, and never on Calm. A town with fewer than ${DROUGHT.coins} coins is spared.`,
       {
         paragraphs: [
           `At Comum, below the Alps, it is one spring in ${DROUGHT.below.comum}. On the other maps it is one in ${DROUGHT.every}.`,
@@ -289,7 +289,7 @@ export function guides(r: Rules): Page[] {
     guide(
       'river',
       'The river and the low ground',
-      `In some years the river covers the low ground for two weeks in ${MONTH_NAMES[10]}. The sign writer warns you in ${MONTH_NAMES[8]}. The first ${FLOOD.after / 12} years are free of floods.`,
+      `In some years the river covers the low ground for two weeks in ${MONTH_NAMES[10]}. The sign writer warns you in ${MONTH_NAMES[8]}. The first ${FLOOD.after / 12} years are free of floods, and so is every town on Calm.`,
       {
         paragraphs: [
           `Low ground lies at most ${FLOOD.reach['arretium-open']} steps from the river, on its own level. Hold a building over the land. Waves mark the low ground and the price tells you what to keep for repairs.`,
@@ -312,7 +312,7 @@ export function guides(r: Rules): Page[] {
     guide(
       'storm',
       'Wind in October',
-      `In some years a storm blows for a few days in ${MONTH_NAMES[9]}. The first ${STORM.after / 12} years are calm. The gulls come inland before the storm. Fishing boats wait on the bank.`,
+      `In some years a storm blows for a few days in ${MONTH_NAMES[9]}. It never comes in the first ${STORM.after / 12} years, or on the level Calm. The gulls come inland before the storm. Fishing boats wait on the bank.`,
       {
         paragraphs: [
           `At most ${STORM.trees} trees near the town fall. A store with room keeps their wood, and they grow again. One in ${STORM.every} homes in the open loses roof tiles, for ${STORM.tiles} coins each. All of it costs ${STORM.most} coins at most.`,
@@ -455,6 +455,11 @@ export function guides(r: Rules): Page[] {
             ]
           : []),
         `An ox cart takes up to ${exactLoads(OX_CART)}. With a clear way to the quay, a partner with a barge can carry ${exactLoads(BARGE)} from ${span(BARGE_MONTHS)}.`,
+        ...(r.posts && r.bigTown
+          ? [
+              'The list below counts the people alone. A port or a gate inn brings more sales, and so do beds above a Market hall.',
+            ]
+          : []),
       ],
       headings: [0],
       facts: [
@@ -811,7 +816,9 @@ export function guides(r: Rules): Page[] {
           'G then T, P, D, F, G, M or A',
           'Open Town, People, Districts, Food, Goods and trade, Money or Annals when available.',
         ],
+        ['1 to 6', 'The plans, in the order of their buttons. The same key closes one.'],
         ['N', 'Look for the next trouble.'],
+        ['Comma', 'Open and close the settings.'],
         ['Command Z or Ctrl Z', 'Undo.'],
       ],
       more: ['first', 'streets'],

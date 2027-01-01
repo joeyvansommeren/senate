@@ -55,7 +55,13 @@ import {
 } from '../src/sim/council';
 import { crossingAt, crossingsOf } from '../src/sim/crossingLine';
 import { deckOf, isWorn } from '../src/sim/crossingSites';
-import { buildCrossing, closeCrossing, crossingOffers, mendCrossing } from '../src/sim/crossings';
+import {
+  buildCrossing,
+  closeCrossing,
+  crossingOffers,
+  mendCrossing,
+  removeCrossing,
+} from '../src/sim/crossings';
 import { buildBeds, buildFountains, proposeBeds, proposeFountains } from '../src/sim/districtPlans';
 import { districtsOf, nameDistrict, removeDistrict, suggestDistrict } from '../src/sim/districts';
 import { buildTrough, digDitch, layPlanks } from '../src/sim/ditches';
@@ -122,6 +128,7 @@ import { answerOrder, canAnswer, orderOfYear, smallerPledge } from '../src/sim/t
 import { tradeRows } from '../src/sim/trade';
 import { hirePotters, winterWork } from '../src/sim/trust';
 import type { BeautyBuilding, Bld, Good, Kind, MapDef, State, TownEvent } from '../src/sim/types';
+import { closeHole, isHoleOpen } from '../src/sim/visits';
 import { setOctober } from '../src/sim/voyages';
 import { dealPieces, dropBand, formBand } from '../src/sim/war/bands';
 import { finishFight, tellBands } from '../src/sim/war/battle';
@@ -914,6 +921,7 @@ export function randomPlayer(
       }
       const pedlar = pedlarOffer(t);
       if (pedlar && !roll(3) && buyFromPedlar(t)) return 'pedlar';
+      if (isHoleOpen(t) && !roll(3) && !closeHole(t)) return 'hole';
       // An inn fits only near the gate, and a port only on some banks. Without this most towns would never see one.
       const post = pick([...POST_KINDS]);
       if (!t.listOf(post, [post]).length && !roll(25)) {
@@ -1132,7 +1140,8 @@ export function randomPlayer(
             closeCrossing(t, c, !c.closed);
             return 'close';
           }
-          if (t.remove(c.from)) return 'demolish';
+          // By its own button, or with the tool on the map. Both do the same.
+          if (c.id % 2 ? removeCrossing(t, c) : t.remove(c.from)) return 'demolish';
         }
         if (pairs.length)
           for (let i = 0; i < 10; i++) {

@@ -3,7 +3,7 @@ import { MONTH } from '../src/data/year';
 import { stepFire, watchAt } from '../src/sim/fire';
 import { countPeople } from '../src/sim/homes';
 import { bigTown } from './big-town';
-import { watch } from './clock';
+import { atMost, watch } from './clock';
 
 test('fire in a 192 by 192 town of 10,000 takes under a millisecond a month', () => {
   const t = bigTown(192, 10000)!;
@@ -46,6 +46,6 @@ test('fire in a 192 by 192 town of 10,000 takes under a millisecond a month', ()
     console.log(
       `Fire ${name} (ms), median ${values[Math.floor(values.length / 2)].toFixed(3)}, p95 ${p95.toFixed(3)}`,
     );
-    expect(p95).toBeLessThan(1);
+    expect(p95).toBeLessThan(atMost(1));
   }
 });

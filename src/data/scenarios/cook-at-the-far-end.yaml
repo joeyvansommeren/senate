@@ -71,7 +71,7 @@ guide:
     task: Place a Landing. Under Fish, choose Sell to Pisae.
     tool: landing
     until: { at least: { food sent: 1 } }
-  - say: "Fish, beans and pork for the road, {sentOther} loads so far. We need 18. The cook will take any mix."
+  - say: "Loads of fish, beans and pork for the road, {sentOther} of 18. The cook will take any mix."
     task: Add another Landing or grow beans. Sell the extra food to Pisae.
     tool: landing
     until: { at least: { other food sent: 18 } }
@@ -91,7 +91,7 @@ moments:
     from: chreste
     says: I passed a wax tablet round the fire. Put down what you want with your bread, I said. A man who cannot write has pressed a fish bone into the wax. I should like you to see how carefully he did it.
   - id: term
-    when: { date: August 21 BCE }
+    when: { date: August 21 BCE, until: December 21 BCE }
     from: chreste
     says: I have 350 coins to spend before winter. Take them now and finish by 1 November 19 BCE, four months early. Or keep 1 March 18 BCE and I shall spend the coins in the next town. I need the same 30 loads either way.
     answers:

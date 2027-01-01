@@ -199,10 +199,10 @@ moments:
 
   - id: autumn
     when: { date: September 24 BCE }
-    says: "Six months to the count. We have {settledHomes} settled homes. Open Missing to find the doors that still need water or food."
+    says: "Six months to the count. Settled homes, {settledHomes} of 12. Open Missing to find the doors that still need water or food."
   - id: count
     when: { date: December 24 BCE }
-    says: "Three months left. I have marked {kilns} kilns and {settledHomes} settled homes. Keep the town fed before selling any food."
+    says: "Three months left. Kilns, {kilns}. Settled homes, {settledHomes} of 12. Keep the town fed before selling any food."
 
 won:
   title: The name underneath

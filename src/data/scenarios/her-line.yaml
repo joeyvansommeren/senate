@@ -72,7 +72,7 @@ guide:
   - say: "All loose grain below will spoil in the middle of November. Extra hands for the beds, {handsShort}."
     task: Open Fire risk. In each low Granary set Grain to Clears out.
     until: { at least: { floods past: 2 } }
-  - say: "Grain on dry ground, {dryGrain} loads. I count on {lastDay} if you need the time."
+  - say: "Loads of grain on dry ground, {dryGrain} of 5. I count on {lastDay} if you need the time."
     task: Keep 10 homes settled and 5 loads dry.
     until: { date: May 22 BCE }
 
@@ -169,4 +169,4 @@ won:
     line: They call it Vara’s line now. I can leave the telling to them.
 lost:
   title: The key stays with Laeta
-  say: "I counted {settledHomes} settled homes and {dryGrain} dry loads. We needed 10 and 5. Labeo left Vara’s name for next winter."
+  say: "Settled homes, {settledHomes} of 10. Loads on dry ground, {dryGrain} of 5. Labeo left Vara’s name for next winter."

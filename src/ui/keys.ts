@@ -130,14 +130,17 @@ function keyDown(e: KeyboardEvent) {
   if (key === '-') view.zoom(1 / ZOOM_STEP);
   if ('qe+=-'.includes(key)) mapMoved();
   // By the place of the key: on a Belgian or French keyboard the first row gives & and é without Shift.
-  const lens = lensesNow()[Number(/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]) - 1];
-  if (lens) setLens(lens);
   const arrow = ARROWS[key];
+  // There the sign minus stands in that row too, and without NumLock the pad has arrows. Such a key has done its work.
+  const isFree = !arrow && !'+=-'.includes(key);
+  const lens = lensesNow()[Number(/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]) - 1];
+  if (lens && isFree) setLens(lens);
   // In the annals the years go by, and the map stands still.
   if (arrow?.[0] && isPageOpen('annals')) {
     e.preventDefault();
     turnYear(key === 'arrowleft' ? -1 : 1);
-  } else if (arrow && target.tagName !== 'INPUT') {
+    // In the ledger an arrow goes through the page.
+  } else if (arrow && !target.closest('input, #ledger')) {
     view.world.position.set(view.world.x + arrow[0], view.world.y + arrow[1]);
     mapMoved();
   }

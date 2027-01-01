@@ -4,6 +4,7 @@
 // {month} its name, {district} the name that the player gave to this part of the town. The rules: dry, warm, true for this town now, and no joke that is only funny once. Who is not free
 // has a name and a wish, as anybody else. A list of all lines for the reader is in docs/plan/voices.md.
 import { GOD_VOICES } from './godVoices';
+import { SHOW_VOICES } from './showVoices';
 import { WAR_VOICES } from './warVoices';
 import { WATER_VOICES } from './waterVoices';
 
@@ -893,6 +894,7 @@ export const VOICES = {
   ...GOD_VOICES,
   ...WAR_VOICES,
   ...WATER_VOICES,
+  ...SHOW_VOICES,
 } as const satisfies Record<string, readonly string[]>;
 export type Voice = keyof typeof VOICES;
 

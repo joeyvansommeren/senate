@@ -70,8 +70,10 @@ export function lookBlock(tile: number): string {
   if (block) {
     lookPlan(tile);
     if (!plan) return words.none;
-    if (plan.problem && plan.problem !== BLOCK.empty) return plan.problem;
-    return plan.skipped.find((s) => s.tile === tile)?.why ?? plan.skipped[0]?.why ?? plan.problem;
+    const isWrong = plan.problem && plan.problem !== BLOCK.empty;
+    const here = plan.skipped.find((s) => s.tile === tile) ?? plan.skipped[0];
+    const why = isWrong ? plan.problem : (here?.why ?? plan.problem);
+    return linesOf(plan).some((line) => line.includes(why)) ? '' : why;
   }
   return drag && drag.from !== tile ? lookFrame(drag.from, tile) : words.frame;
 }
@@ -138,18 +140,23 @@ function wrongs(p: BlockPlan) {
 /** More lines are a list, and nobody reads it. The marks on the map show all of it. */
 const MOST = 3;
 
+/** What is wrong, as the card says it. */
+function linesOf(plan: BlockPlan) {
+  const { town } = game;
+  const { cost, problem } = plan;
+  const short = Math.ceil(cost.coins - (town.state.money - town.creditLimit));
+  const bad = [hasChanged && words.changed, problem && (short > 0 ? words.short(short) : problem)];
+  return [...bad.filter((line): line is string => !!line), ...wrongs(plan)].slice(0, MOST);
+}
 function paintCard() {
   const box = $('block');
   box.hidden = !plan;
   if (!plan) return;
-  const { town } = game;
   const { cost, problem } = plan;
-  const short = Math.ceil(cost.coins - (town.state.money - town.creditLimit));
   const goods = (['brick', 'pottery', 'wood'] as const)
     .filter((good) => cost[good])
     .map((good) => `${exactLoads(cost[good])} of ${GOOD_NAMES[good].toLowerCase()}`);
-  const bad = [hasChanged && words.changed, problem && (short > 0 ? words.short(short) : problem)];
-  const lines = [...bad.filter((line) => line !== false && line !== ''), ...wrongs(plan)].slice(0, MOST);
+  const lines = linesOf(plan);
   box.classList.toggle('bad', !!problem);
   paint(
     box,

@@ -31,6 +31,13 @@ const CORNERS: Point[] = [
   [-1, -1],
 ];
 const BESIDE = 22;
+/** A finger hides more than a mouse, and the hand below it hides the rest. So for a finger the card stands above it. */
+let forFinger = false;
+export function liftCard(isFinger: boolean) {
+  forFinger = isFinger;
+  if (isFinger) corner = CORNERS[2];
+}
+const FINGER = 46;
 /** So near to the middle of the ghost the card hides it. */
 const HIDES = 34;
 /** So many more points of the ghost must come free before the card goes to another corner. */
@@ -46,14 +53,15 @@ export function placeCard(points: Point[], isPinned: boolean, beside = BESIDE) {
   const isTurned = isPinned && (anchor.turn !== turn || anchor.scale !== world.scale.x);
   if (isTurned) pinCard(...points.at(-1)!);
   const [x, y] = isPinned ? [world.x + anchor.x, world.y + anchor.y] : [anchor.x, anchor.y];
+  const aside = forFinger ? Math.max(beside, FINGER) : beside;
   const box = $('crossing');
   const { offsetWidth: w, offsetHeight: h } = box;
   const right = $('tools').getBoundingClientRect().left - 8 - w;
   const top = $('bar').getBoundingClientRect().bottom + 8;
   const floor = $('plans').getBoundingClientRect().top || innerHeight;
   const place = ([dx, dy]: Point) => ({
-    left: Math.max(8, Math.min(right, dx > 0 ? x + beside : x - beside - w)),
-    top: Math.max(top, Math.min(floor - 8 - h, dy > 0 ? y + BESIDE : y - BESIDE - h)),
+    left: Math.max(8, Math.min(right, dx > 0 ? x + aside : x - aside - w)),
+    top: Math.max(top, Math.min(floor - 8 - h, dy > 0 ? y + BESIDE : y - (forFinger ? FINGER : BESIDE) - h)),
   });
   const all = [...points, [x, y] as Point];
   const hidden = (at: Point) => {
@@ -65,7 +73,7 @@ export function placeCard(points: Point[], isPinned: boolean, beside = BESIDE) {
   };
   // It does not jump away from a hand that comes for it.
   if (!isPinned || isTurned) {
-    const best = [...CORNERS].sort((a, b) => hidden(a) - hidden(b))[0];
+    const best = CORNERS.filter(([, dy]) => !forFinger || dy < 0).sort((a, b) => hidden(a) - hidden(b))[0];
     if (hidden(corner) - hidden(best) >= WORTH_A_JUMP) corner = best;
   }
   const at = place(corner);

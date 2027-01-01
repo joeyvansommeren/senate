@@ -145,6 +145,7 @@ import {
   showTitle,
 } from './title';
 import { closeFind, knowTools, refreshTools, setTool, wireTools } from './tools';
+import { placeShade } from './touch';
 import { troublesNow } from './troubles';
 import { makeVillage, VILLAGE_MIDDLE } from './village';
 import { fightWaits, watchFight } from './war/battle';
@@ -672,6 +673,7 @@ function draw(town: Town, now: number, speed: number) {
   placeQuarryCard();
   placeFieldNote();
   placeTheatreCard();
+  placeShade();
 }
 
 /** What you hear. How often a sound may come is decided in sound.ts. */

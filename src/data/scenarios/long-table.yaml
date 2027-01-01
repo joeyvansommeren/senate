@@ -76,14 +76,15 @@ guide:
   - say: I have a list of the boat families. Nobody thought to leave a space for the names of their streets.
     task: Place 4 House plots near a well and a Food shop’s round.
     tool: plot
-    until: { date: September 24 BCE }
+    # Fourteen stand there on the first day.
+    until: { at least: { house plots: 18 } }
   - say: A Decent home needs a fountain, a shrine, pottery and bread. The Old conduit needs wood and clay before the water will run.
     task: Check the Forester and Clay pit. Mend the conduit. Open Missing.
     until: { at least: { Decent homes: 8 } }
   - say: "There are {people} of us. Paulla can feed more if we give her a little warning."
     task: Buy grain from Pisae. Let homes grow or add House plots.
     until: { at least: { people: 400 } }
-  - say: "I count {people} people and {decentHomes} Decent homes or better. The last dinner is on 1 March 20 BCE."
+  - say: "I count {people} people. Decent homes or better, {decentHomes}. The last dinner is on 1 March 20 BCE."
     task: Check Missing. Keep the Food shops’ rounds going until March.
     until: { date: March 20 BCE }
 

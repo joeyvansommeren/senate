@@ -3,9 +3,7 @@
 import type { Good, Kind } from '../../sim/types';
 import type { RankDef } from '../rank';
 import { plural } from './format';
-import { BUILDING_NAMES, GOOD_NAMES } from './rules';
-
-const low = (kind: Kind) => BUILDING_NAMES[kind].toLowerCase();
+import { aBuilding, GOOD_NAMES, inSentence, verbOf } from './rules';
 
 export const RANK_ACT_WORDS = {
   tasks: {
@@ -32,10 +30,10 @@ export const RANK_ACT_WORDS = {
   /** No free place is left beside a street. */
   newStreet: (n: number) => `No room for new homes. Draw a side street of ${n} tiles here.`,
   /** The marker stands where the building fits, and no street goes there yet. */
-  streetFor: (kind: Kind) =>
-    `Draw a street to this place. There is room for ${kind === 'baths' ? 'baths' : `a ${low(kind)}`} at its end.`,
+  streetFor: (kind: Kind) => `Draw a street to this place. There is room for ${aBuilding(kind)} at its end.`,
   granary: 'Place a granary close to the homes.',
-  closer: (shop: Kind, keeper: Kind) => `The ${low(shop)} is empty. Place a ${low(keeper)} closer to it.`,
+  closer: (shop: Kind, keeper: Kind) =>
+    `The ${inSentence(shop)} ${verbOf(shop, 'is', 'are')} empty. Place ${aBuilding(keeper)} closer to it.`,
   grain: (loads: number) => `The bakery needs grain. Open Goods and trade. Buy grain under ${loads}.`,
   /** Nobody can do without grain, so of that he buys a little. */
   less: (good: Good, loads: number) => {
@@ -48,15 +46,17 @@ export const RANK_ACT_WORDS = {
   keepWool: 'Stop selling wool under Goods and trade. The weaver needs it.',
   sell: (good: Good) => `Open Goods and trade. Sell your ${GOOD_NAMES[good].toLowerCase()}.`,
   buy: (good: Good) => `Open Goods and trade. Buy ${GOOD_NAMES[good].toLowerCase()} for the homes.`,
-  sideStreet: (kind: Kind) => `Carts of the ${low(kind)} pass these homes. Draw them a shorter street.`,
+  sideStreet: (kind: Kind) =>
+    `Carts of the ${inSentence(kind)} pass these homes. Draw them a shorter street.`,
   keeper: (kind: Kind, from: Kind) =>
-    `Carts of the ${low(from)} pass these homes. Place a ${low(kind)} closer to it.`,
+    `Carts of the ${inSentence(from)} pass these homes. Place ${aBuilding(kind)} closer to it.`,
   /** No street and no store that he knows of would help. The plan shows who passes. */
   carts: 'Carts pass these homes. Open Carts to see whose.',
+  cold: (help: string) => `The baths have no wood. ${help}`,
   /** What helps is there, and people have to find it. */
   settles: 'Check Missing again next month.',
   /** No free place beside a street helps these homes. */
-  noRoom: (kind: Kind) => `No room for the ${low(kind)} here. Check Missing.`,
+  noRoom: (kind: Kind) => `No room for the ${inSentence(kind)} here. Check Missing.`,
   noGarden: 'There is no free ground near these homes. Make room for a garden.',
   time: 'Wait. A good month takes a month.',
 };
@@ -71,5 +71,5 @@ export const RANK_ACT_SAYS: Record<RankDef['id'], string> = {
 export const CUT_OFF = {
   say: 'I wrote it in the ledger as ours. Nobody has reached it yet, and it is not for want of trying.',
   task: (kind: Kind) =>
-    `No street joins ${kind === 'family' ? 'your house' : `the ${low(kind)}`} to the gate. Draw one.`,
+    `No street joins ${kind === 'family' ? 'your house' : `the ${inSentence(kind)}`} to the gate. Draw one.`,
 };

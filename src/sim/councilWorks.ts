@@ -144,6 +144,12 @@ const hasGoods = (t: Town, b: Bld | undefined, goods: Stock) =>
   (Object.entries(goods) as [Good, number][]).every(
     ([good, units]) => withinReach(t, b ? doorsOf(t, b) : [t.map.gate], good) + flow(t, good).made >= units,
   );
+/** Its first two stages are only for homes that can walk there. The later ones help the whole town. */
+function helpsHomes(t: Town, doors: number[], stage: number): boolean {
+  if (stage > 1) return true;
+  const near = stepsAround(t, doors, stage === 0 ? ALTAR.reach : TEMPLE_SETTLES.reach);
+  return homesOf(t).some((home) => !home.site && doorsOf(t, home).some((door) => near.has(door)));
+}
 const temple: WorkDef = {
   find: (t) => {
     const b = templeOf(t);
@@ -161,6 +167,9 @@ const temple: WorkDef = {
       return undefined;
     if (!hasGoods(t, b, def.goods)) return undefined;
     const isPoor = t.state.money - def.coins < t.creditLimit;
+    // The wish may have waited for months, and the street may be another one now.
+    const doors = b ? doorsOf(t, b) : doorsAt(t, ...xyOf(t, place), BUILDINGS.temple.size);
+    const isUseless = !helpsHomes(t, doors, stage);
     return {
       gives: STAGES[def.id].gives.replace(/\.$/, ''),
       worth: 1,
@@ -168,7 +177,11 @@ const temple: WorkDef = {
       goods: def.goods,
       hands: def.hands,
       bears: burdenOf(t, def),
-      why: isPoor ? PLACE_PROBLEMS.money(def.coins, Math.floor(t.state.money)) : '',
+      why: isUseless
+        ? words.noHomes
+        : isPoor
+          ? PLACE_PROBLEMS.money(def.coins, Math.floor(t.state.money))
+          : '',
     };
   },
   build: (t, { place }) => {
@@ -187,12 +200,8 @@ const temple: WorkDef = {
   },
   isIdle: (t, { stage = 0 }) => {
     const b = templeOf(t);
-    // Later stages help the whole town.
-    if (!b || stage > 1 || templeStage(t) <= stage) return false;
-    // A family keeps its old shrine even with the new altar next door. Count the
-    // occupied doors with a walk to the temple.
-    const near = stepsAround(t, doorsOf(t, b), stage === 0 ? ALTAR.reach : TEMPLE_SETTLES.reach);
-    return !homesOf(t).some((home) => !home.site && doorsOf(t, home).some((door) => near.has(door)));
+    // A family keeps its old shrine even with the new altar next door. So this counts the occupied doors with a walk to the temple.
+    return !!b && templeStage(t) > stage && !helpsHomes(t, doorsOf(t, b), stage);
   },
 };
 /** The site of the temple is ready, and nobody has begun the altar yet. */

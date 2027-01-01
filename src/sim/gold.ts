@@ -75,6 +75,41 @@ function isWorth(t: Town, sand: number) {
   const goesOn = last !== undefined && t.month() - last <= 1 && isGoldSeason(today(t).month);
   return sand >= (goesOn ? GOLD.ends : GOLD.begins);
 }
+export interface GoldMonth {
+  /** What the money changer pays on the first day after this month. */
+  coins: number;
+  /** People at the hut, for the part of the month that is left. */
+  hands: number;
+}
+/** The next months at the hut, this one first. In its season the hands of today go on. Before it the town can hope for all of them. */
+export function goldAhead(t: Town, count: number): GoldMonth[] {
+  const gold = hasGold(t) ? goldOf(t) : undefined;
+  const list = Array.from({ length: count }, (): GoldMonth => ({ coins: 0, hands: 0 }));
+  if (!gold) return list;
+  const worth = strikesGold(t) ? SILVER.goldPieces : 1;
+  if (list.length) list[0].coins = (gold.dust ?? 0) * worth;
+  const hut = washerOf(t);
+  const stretch = hut && stretchOf(t, hut);
+  if (!hut || stretch === undefined || hut.site || hut.paused || !hasNeighbours(t, hut)) return list;
+  const full = banksOfGold(t.map)[stretch].sand;
+  const now = today(t).month;
+  const hands = isGoldSeason(now) ? (hut.helpers ?? 0) : GOLD.hands;
+  let sand = sandIn(t, stretch);
+  let goesOn = gold.last !== undefined && t.month() - gold.last <= 1;
+  for (const [i, one] of list.entries()) {
+    const month = ((now - 1 + i) % 12) + 1;
+    // The flood comes on the day on which he pays.
+    if (month === 3 && (i || t.state.tick % MONTH < SCHEDULE.taxes)) sand = Math.min(full, sand + GOLD.flood);
+    goesOn = isGoldSeason(month) && sand >= (goesOn ? GOLD.ends : GOLD.begins);
+    if (!goesOn) continue;
+    const part = i ? 1 : 1 - (t.state.tick % MONTH) / MONTH;
+    const dust = sand * (1 - (1 - GOLD_TICK) ** (hands * part * MONTH));
+    sand -= dust;
+    one.coins += dust * worth;
+    one.hands = hands * part;
+  }
+  return list;
+}
 /** The people that this hut can use now. It has no crew of its own. */
 export function goldHands(t: Town): number {
   const hut = hasGold(t) ? washerOf(t) : undefined;

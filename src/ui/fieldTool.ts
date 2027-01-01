@@ -159,6 +159,8 @@ interface Stroke {
   clears: number[];
 }
 let stroke: Stroke | undefined;
+/** What the crops cost that the brush would sow now. */
+export const brushPrice = () => stroke?.preview?.cost ?? 0;
 function sowingOf(house: number | undefined, more: Partial<Sowing>): Sowing {
   const { reach, open } = reachNow();
   const own = house === undefined ? undefined : game.town.bld(house);

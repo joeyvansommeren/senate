@@ -3,7 +3,9 @@ import { COUNCIL } from '../src/data/council';
 import { ALL_GOODS, GOOD_DEFS, LOAD } from '../src/data/goods';
 import { VALLEY } from '../src/data/maps';
 import { councilAsk } from '../src/data/text/council';
-import { SHOW_SPEECH, THEATRE_WORDS } from '../src/data/text/theatre';
+import { SHOW_VOICES } from '../src/data/text/showVoices';
+import { THEATRE_WORDS } from '../src/data/text/theatre';
+import { VOICES } from '../src/data/text/voices';
 import { DAY, priceOfShow, reachOfShow, SHOW_MONTHS, SHOWS, type Show, THEATRE } from '../src/data/theatre';
 import { ORDERS } from '../src/data/townOrder';
 import { MONTH } from '../src/data/year';
@@ -30,8 +32,8 @@ import {
   setShow,
   showDay,
   showOffer,
-  showSpeech,
   showToday,
+  showTopic,
   stepShows,
   streetHopes,
   theatreWish,
@@ -39,9 +41,10 @@ import {
 import { theatreAt, theatreBeauty, theatreFamilies, theatreOf, theatreProgress } from '../src/sim/theatre';
 import { newBuilding, Town } from '../src/sim/town';
 import { answerOrder, orderOfYear, sentInTime } from '../src/sim/townOrder';
-import type { Bld } from '../src/sim/types';
+import type { Bld, Walker } from '../src/sim/types';
 import { isWhole } from '../src/sim/whole';
 import { stepWorks } from '../src/sim/works';
+import { topicOf, walkerSays } from '../src/ui/speech';
 import { Books, run, runTo, SMALL, village } from './small-valley';
 import { playWith } from './switches';
 
@@ -146,7 +149,14 @@ test('one afternoon, including a save during rehearsal, actual sales and the wal
   expect(showToday(t)!.days.map((d) => d.show)).toEqual(['play', 'nothing', 'nothing', 'nothing']);
   for (let i = 0; i < afternoon - 60; i++) t.step();
   expect(showToday(t)?.phase).toBe('rehearsing');
-  expect(showSpeech(t)).toBe(SHOW_SPEECH.before);
+  // Who is on the way there speaks of it, and so does every second one in the street.
+  const says = (line: readonly string[]) => {
+    const guest = t.state.walkers.find((w) => w.job === 'resident' && w.show !== undefined);
+    if (guest) expect(line).toContain(walkerSays(t, guest));
+    const home = { id: 900, job: 'resident', bld: near.id, path: [tile], i: 0, t: 0, wait: 0 } as Walker;
+    expect(line).toContain(VOICES[topicOf(t, home, 1)][0]);
+  };
+  says(SHOW_VOICES.showBefore);
   expect(setShow(t, 3, 'nothing')).not.toBe('');
   expect(t.state.walkers.some((w) => w.job === 'resident' && w.show === afternoon)).toBeTrue();
   const other = loadTown(saveTown(t)).town!;
@@ -160,6 +170,7 @@ test('one afternoon, including a save during rehearsal, actual sales and the wal
   expect(other.state).toEqual(t.state);
   const now = showToday(t)!;
   expect(now.phase).toBe('playing');
+  says(SHOW_VOICES.showGlad);
   expect(now.last).toMatchObject({ locals: 8, strangers: 4, sales: 16, feeling: 'glad', hoped: true });
   expect(now.last!.districts).toContainEqual({ name: 'Olive Street', people: 4 });
   expect(now.came).toBe(12);
@@ -181,7 +192,8 @@ test('one afternoon, including a save during rehearsal, actual sales and the wal
   expect(beautyAt(t, tile)).toBe(beauty);
   expect(showToday(t)!.phase).toBe('playing');
   for (let i = DAY; i < THEATRE.stays; i++) t.step();
-  expect(showSpeech(t)).toBe(SHOW_SPEECH.after);
+  Object.assign(near, { hungry: 0, got: { ...near.got, food: 3 } });
+  says(SHOW_VOICES.showAfter);
   walkTo(t, 2 * MONTH);
   expect(t.state.walkers.some((w) => w.show !== undefined)).toBeFalse();
 });
@@ -268,7 +280,7 @@ test('fields rest for one day, hungry and unpaid people still go and remember le
     }
     setShow(t, 3, 'play');
     walkTo(t, afternoon);
-    expect(showSpeech(t)).toBe(SHOW_SPEECH[feeling]);
+    expect(showTopic(t)).toBe(feeling === 'hungry' ? 'showHungry' : 'showUnpaid');
     expect(near.joyUntil).toBe(afternoon + 6 * MONTH);
     const field = newBuilding(t.state.next++, 'farm', 4, 8);
     t.state.blds.push(field);

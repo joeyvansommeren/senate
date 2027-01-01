@@ -1,11 +1,11 @@
 // What stands on the ground and is no building: trees, rocks, plants, reeds, small gardens, the old channel, the gate
 // and the ready water tower of the test maps. All of it belongs to one block of the ground.
 
-import type { Container, Sprite } from 'pixi.js';
+import { type Container, Graphics, type Sprite } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { tileHash } from '../data/hash';
 import { TREES } from '../data/land';
-import { MOTION } from '../data/look';
+import { COLOURS, MOTION } from '../data/look';
 import { waves } from '../data/maps/shape';
 import { PLANTS, type PlantKind } from '../data/plants';
 import { BUILDABLE, TERRAIN, TREE } from '../data/terrain';
@@ -74,6 +74,8 @@ export interface Scenery {
     start: number;
     /** Other pictures, as long as this is true. */
     other?: { frames: string[]; when: () => boolean };
+    /** Pale water below the fish, while a landing is in the hand. */
+    bed?: Graphics;
   }[];
 }
 export const newScenery = (): Scenery => ({
@@ -430,7 +432,11 @@ function drawWater(v: View, t: Town, block: Block, x: number, y: number, seen: n
   const shores = banks.filter((next) => t.map.height[next] === t.map.height[tile]);
   if (terrain === TERRAIN.fish) {
     const fish = sprite('shoal_0', cx - 40, cy - 20);
-    block.box.addChild(fish);
+    const bed = new Graphics()
+      .poly([cx, cy - 20, cx + 40, cy, cx, cy + 20, cx - 40, cy])
+      .fill({ color: COLOURS.white, alpha: 0.3 });
+    bed.visible = false;
+    block.box.addChild(bed, fish);
     const names = (name: string) => [0, 1, 2, 3].map((n) => `${name}_${n}`);
     const ground = fishGrounds(t).find(({ tiles }) => tiles.includes(tile));
     const isFew = () => !!ground && countsFish(t) && isThin(t, ground.tiles[0]);
@@ -438,6 +444,7 @@ function drawWater(v: View, t: Town, block: Block, x: number, y: number, seen: n
       sprite: fish,
       frames: names('shoal'),
       time: MOTION.fish,
+      bed,
       start: chance % 4,
       // Few are left, and everybody can see it.
       other: { frames: names('shoalthin'), when: isFew },

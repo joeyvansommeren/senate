@@ -89,7 +89,7 @@ guide:
   - say: "Months of food, {foodMonths} of 4. Check what the carts can still bring this year."
     task: Open Goods and trade. Check Grain and Beans.
     until: { at least: { months of food: 4 } }
-  - say: "Beer at {beerTables} doors. The Food shop brings it to Plain and Decent homes without wine. Brewing runs from October to March."
+  - say: "Doors with beer, {beerTables} of 4. The Food shop brings it to Plain and Decent homes without wine. Brewing runs from October to March."
     task: Check the Brewhouse and the Food shop round by each bench.
     until: { at least: { beer tables: 4 } }
   - say: "The last count is on {lastDay}. I look at all 4 main goals together."
@@ -179,7 +179,7 @@ moments:
     when: { date: February 23 BCE }
     from: rufina
     says: >-
-      Three months left. I count {beerTables} homes with beer by the benches and {breadHomes} eating bread.
+      Three months left. Homes with beer by the benches, {beerTables}. Homes eating bread, {breadHomes}.
       We need 4 of each, food for 4 months and 10 families on the old side. My brother has taken my chair apart again.
 
 won:

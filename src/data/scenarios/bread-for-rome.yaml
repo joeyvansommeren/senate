@@ -110,7 +110,7 @@ moments:
 
   - id: count1
     when: { date: January 21 BCE }
-    says: "First winter. Rome has {sent} of 55 loads. We have {foodMonths} months of food. I look at the second number more often."
+    says: "First winter. Rome has {sent} of 55 loads. Months of food here, {foodMonths}. I look at the second number more often."
 
   - id: walkers
     when: { date: April 21 BCE }

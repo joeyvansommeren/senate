@@ -11,6 +11,7 @@ import { enabled, type Rules, references } from '../src/data/handbook/page';
 import { BOOK, indexOfPages } from '../src/data/handbook/reader';
 import { scene } from '../src/data/handbook/scenes';
 import { MAX_FLOORS } from '../src/data/homes';
+import { IRON } from '../src/data/iron';
 import { COMUM, VALLEY } from '../src/data/maps';
 import { MODES, OLD_FREE_PLAY } from '../src/data/modes';
 import { RANKS } from '../src/data/rank';
@@ -118,7 +119,8 @@ test('the first checks, ladder and supplies follow the same rules as the panels'
   expect(text('g-grain')).toContain('b-food');
   expect(text('g-cloth')).toContain('b-goods');
   expect(text('g-wood')).toContain('b-baths');
-  for (const id of ['b-yard', 'p-yard']) if (byId.has(id)) expect(text(id)).not.toContain('keep the walls');
+  // The builders do other work. No page may say that again, whatever its name.
+  for (const page of pages) expect(JSON.stringify(page), page.id).not.toContain('keep the walls');
   expect(text('money')).toContain('−1,000');
   expect(text('fields')).toContain('April');
   const months = byId.get('fields')!.facts!;
@@ -377,4 +379,15 @@ test('the handbook offers the warnings and winter journeys of this town', () => 
   expect(mark.has('event-free-quayWinter')).toBe(false);
   expect(mark.get('event-free-foodFirst')!.intro).toContain('quay');
   expect(mark.get('event-free-foodLast')!.intro).toContain('beans');
+});
+
+// docs/review/49-code-stories.md, the small findings.
+test('the book knows the port, the beach, the beds and the level Calm', () => {
+  const text = (id: string) => JSON.stringify(byId.get(id));
+  for (const id of ['dry-spring', 'river', 'storm'])
+    expect(JSON.stringify(everything.get(id)), id).toContain('Calm');
+  expect(text('b-ironworks')).toContain(`${IRON.hands} on a beach, ${BUILDINGS.ironworks.jobs} at a mine`);
+  expect(text('trade')).toContain('beds above a Market hall');
+  // A partner with a barge who moors at a pier pays it too: see moorsAtPort in sim/posts.ts.
+  expect(text('posts')).not.toContain('Partners who come only to a port pay');
 });

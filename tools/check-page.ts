@@ -34,11 +34,13 @@ import { GAME_PAGE, openBrowser } from './browser';
 import { blackBoxChecks } from './check-blackbox';
 import { eliteChecks } from './check-elite';
 import { eveningChecks, height, width } from './check-evenings';
+import { fishChecks } from './check-fish';
 import { godChecks } from './check-gods';
 import { greatChecks } from './check-great';
 import { fullItaly, ITALY_SIZES } from './check-italy';
 import { mendedChecks } from './check-mended';
 import { patronChecks } from './check-patron';
+import { touchChecks } from './check-touch';
 import { twoStreetChecks } from './check-two-streets';
 import { warChecks } from './check-war';
 
@@ -4070,6 +4072,8 @@ Object.assign(
   checks,
   eveningChecks(() => newTown({ viewport: { width, height } })),
   patronChecks(() => newTown({ viewport: { width, height } })),
+  fishChecks(newTown),
+  touchChecks(newTown),
   mendedChecks(newTown),
   godChecks(() => newTown({ viewport: { width, height } })),
   warChecks(() => newTown({ viewport: { width, height } })),
@@ -9121,7 +9125,7 @@ async function checkTouchButtons(page: Page, selector: string) {
         const { left, right, top, bottom, height } = button.getBoundingClientRect();
         const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
         if (
-          height < 40 ||
+          height < 44 ||
           left < 0 ||
           top < 0 ||
           right > document.documentElement.clientWidth ||
@@ -12447,6 +12451,11 @@ const atOnce = Number(args.find((a) => a.startsWith('--at-once='))?.split('=')[1
 const wanted = args.find((a) => !a.startsWith('--')) ?? '';
 const waiting = Object.entries(checks).filter(([name]) => name.includes(wanted));
 let failed = 0;
+// A word that fits nothing checks nothing, and that is not good.
+if (!waiting.length) {
+  failed++;
+  console.error(`BAD   No check has "${wanted}" in its name.`);
+}
 
 async function runOne(name: string, check: () => Promise<void>) {
   const { contexts, errors } = runs.getStore()!;

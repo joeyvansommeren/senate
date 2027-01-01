@@ -1,11 +1,11 @@
 // The panel about a round.
-import { ROUND_SERVICES } from '../data/buildings';
 import { roundColour } from '../data/look';
 import { ROUND_MAX_STEPS } from '../data/rules';
 import { BUILDING_NAMES, ROUND, TIPS } from '../data/text';
+import { missingOn } from '../sim/market';
 import { betterRound, homesOn, roundSteps } from '../sim/rounds';
 import type { Town } from '../sim/town';
-import type { Beat } from '../sim/types';
+import type { Beat, ToolName } from '../sim/types';
 import { html, onAction } from './dom';
 import { commands, game, redrawMarks } from './game';
 import { svg } from './icons';
@@ -29,9 +29,8 @@ export function roundHtml(beat: Beat) {
   const { town } = game;
   const index = town.state.beats.indexOf(beat);
   const colour = `#${roundColour(index).toString(16).padStart(6, '0')}`;
-  const crew = town.state.blds.filter((b) => b.beats.includes(beat.id));
   // Only services that the player can have.
-  const lacking = ROUND_SERVICES.filter((kind) => hasTool(kind) && !crew.some((b) => b.kind === kind));
+  const lacking = missingOn(town, beat).filter((kind) => hasTool(kind as ToolName));
   const services = lacking.length
     ? ROUND.nobodyFrom(lacking.map((kind) => BUILDING_NAMES[kind]))
     : ROUND.complete;

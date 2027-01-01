@@ -1,9 +1,9 @@
 import type { Kind } from '../../sim/types';
 import { familyName } from '../families';
 import { PATRON, TOWN_SHARE } from '../patron';
-import { BUILDING_NAMES } from './rules';
+import { inSentence } from './rules';
 
-const place = (kind: Kind) => BUILDING_NAMES[kind].toLowerCase();
+const place = inSentence;
 export const PATRON_WORDS = {
   landNews: (name: number) => `The ${familyName(name)} ask for land beside a street.`,
   walkNews: (name: number, kind: Kind) =>

@@ -10,7 +10,7 @@ import { CREDIT, RUIN } from '../rules';
 import { BARGE, OX_CART } from '../trade';
 import { number, plural, storedMonths } from './format';
 import { WINTER_WORDS } from './levels';
-import { BUILDING_NAMES } from './rules';
+import { aBuilding, BUILDING_NAMES } from './rules';
 import type { StepWords } from './story';
 import { LENS_NAMES } from './ui';
 
@@ -172,10 +172,9 @@ export const FREE_SELL = (good: string) => `Open Goods and trade. Sell your ${go
 /** "Mend the tower", after the first stage. */
 export const FREE_STAGE = (stage: string) => `Click the Old conduit. Now ${stage}.`;
 /** The best place has no street yet. */
-export const FREE_STREET = (what: string) => `Draw a street first. The ${what} goes at its end.`;
+export const FREE_STREET = (what: string) => `Draw a street first. Its end is for the ${what}.`;
 /** The same, when the place lies behind the river. */
-export const FREE_STREET_OVER = (what: string) =>
-  `Draw a street over the river. The ${what} goes at its end.`;
+export const FREE_STREET_OVER = (what: string) => `Draw a street over the river. Its end is for the ${what}.`;
 /** The street to the thing that he chose is there. */
 export const FREE_CHOSEN = (what: string) => `Now place the ${what}.`;
 /** What he makes has no place to lie. */
@@ -213,8 +212,7 @@ export const FREE_POOR = {
   field: {
     say: (coins: number) =>
       `A field costs ${number(coins)} coins now. The grain that we buy costs more each year.`,
-    task: (kind: Kind) =>
-      `Place a ${BUILDING_NAMES[kind].toLowerCase()}. It can feed more homes from our own land.`,
+    task: (kind: Kind) => `Place ${aBuilding(kind)}. It can feed more homes from our own land.`,
   },
 };
 
@@ -254,6 +252,10 @@ const bargeLoads = BARGE / LOAD;
 export const FOOD_BY_CART = 'Food for less than one month. Open Goods and trade. Try beans from {second}.';
 export const QUAY_WINTER_WITH_LAMP = `In November the lamp can bring a barge with room for ${bargeLoads} loads. From December to February, carts carry up to ${oxLoads} loads a month.`;
 export const STERN_WINTER_WITH_LAMP = `In November the lamp can bring a barge with room for ${bargeLoads} loads. Partner carts stop in December and return in March.`;
+
+/** His temple keeps the barges sailing, until the end of this month. */
+export const WINTER_BY_PORTUNUS = (month: string, isStern: boolean) =>
+  `Portunus keeps the way open. Barges sail until the end of ${month}, each with room for ${bargeLoads} loads.${isStern ? ' Partner carts stop in December.' : ''}`;
 
 export const FREE_LINES: Record<FreeEventId, FreeLine> = {
   foodFirst: ({ food, grainSeller, springGrain }) => {

@@ -83,12 +83,12 @@ export const STREETS = {
   ) => {
     const name = familyName(family);
     if (!occupied)
-      return `I went to the street that got no square. Nobody lives at the ${doors} doors of the ${name} and their neighbours now.`;
+      return `I went to the street that got no square. Nobody lives behind the doors of the ${name} and their neighbours now.`;
     const view = better
       ? `Still, ${better} ${plural(better, 'home has', 'homes have')} a better view.`
       : 'Our stools still follow the shade.';
     if (now === undefined)
-      return `The ${name} have left the street that got no square. ${occupied} of its ${doors} homes are lived in. ${better ? view : 'The view is no better.'}`;
+      return `The ${name} have left the street that got no square. ${occupied} of its ${doors} ${plural(doors, 'home', 'homes')} ${plural(occupied, 'is', 'are')} lived in. ${better ? view : 'The view is no better.'}`;
     const home =
       now === before
         ? `Our house is still ${QUALITY_NAMES[now]}.`

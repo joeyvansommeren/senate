@@ -2,7 +2,8 @@
 // not the invitations. The cart and the audience use the same streets as everyone else.
 import { familyName } from '../data/families';
 import { BEST_QUALITY } from '../data/homes';
-import { SHOW_SPEECH, THEATRE_WORDS as words } from '../data/text/theatre';
+import type { ShowTopic } from '../data/text/showVoices';
+import { THEATRE_WORDS as words } from '../data/text/theatre';
 import {
   DAY,
   mostForStreet,
@@ -392,11 +393,15 @@ export function showToday(t: Town) {
   };
 }
 
-export function showSpeech(t: Town) {
+/** What the street says about the show of these weeks. */
+export function showTopic(t: Town): ShowTopic | undefined {
   const b = theatreOf(t);
-  if (!b) return;
+  if (!b) return undefined;
   const phase = showPhase(t, b);
-  if (phase === 'coming' || phase === 'rehearsing') return SHOW_SPEECH.before;
-  if (phase === 'playing') return SHOW_SPEECH[b.theatre!.last!.feeling];
-  if (since(t, b) < MONTH) return SHOW_SPEECH.after;
+  if (phase === 'coming' || phase === 'rehearsing') return 'showBefore';
+  if (phase === 'playing')
+    return ({ glad: 'showGlad', hungry: 'showHungry', unpaid: 'showUnpaid' } as const)[
+      b.theatre!.last!.feeling
+    ];
+  return since(t, b) < MONTH ? 'showAfter' : undefined;
 }

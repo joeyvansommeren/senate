@@ -4,7 +4,7 @@ import { buildCrossing, crossingOffers } from '../src/sim/crossings';
 import { countPeople } from '../src/sim/homes';
 import { Town } from '../src/sim/town';
 import { bigTown } from './big-town';
-import { watch } from './clock';
+import { atMost, watch } from './clock';
 
 test('offers and changes on a 192 by 192 map with 10,000 people', () => {
   const big = bigTown(192, 10000)!;
@@ -48,6 +48,6 @@ test('offers and changes on a 192 by 192 map with 10,000 people', () => {
   ] as const) {
     const measured = times.slice(1).sort((a, b) => a - b);
     console.log(what, 'ms', measured.map((ms) => ms.toFixed(2)).join(' '));
-    expect(measured.at(-1)!).toBeLessThanOrEqual(limit);
+    expect(measured.at(-1)!).toBeLessThanOrEqual(atMost(limit));
   }
 });

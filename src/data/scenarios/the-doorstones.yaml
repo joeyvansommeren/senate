@@ -140,9 +140,9 @@ moments:
     when: { after: shared + 3 months, chosen: shared/wait }
     says: Neria took her turn at the oven. Her neighbour came round to see how she gets the loaves out in one piece.
   - id: keysBack
-    when: { date: February 24 BCE }
+    when: { date: February 24 BCE, until: June 24 BCE }
     from: neria
-    says: The carriers want the shed where we fit new doors. They offer 220 coins today if we give it back four months early. That gives us until 1 November 24 BCE to finish the street. Shall I take it? We have {pavedHomes} homes on stone so far.
+    says: The carriers want the shed where we fit new doors. They offer 220 coins today if we give it back four months early. That gives us until 1 November 24 BCE to finish the street. Shall I take it? Homes on stone so far, {pavedHomes}.
     answers:
       - {
           id: early,

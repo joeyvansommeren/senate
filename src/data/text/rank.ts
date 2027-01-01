@@ -71,7 +71,7 @@ const ASKS: Record<RankDeed, (wants: number) => string> = {
   food: (wants) => `Our own land can feed ${number(wants)}.`,
   trade: (wants) => `Earn ${number(wants)} coins from sales in 12 months.`,
   table: (wants) =>
-    `Feed ${number(wants)}. In ${MEALS.kept} meals, serve bread twice and beans, pork or fish once.`,
+    `Feed ${number(wants)}. In ${MEALS.kept} meals, serve bread twice, and once beans, pork, fish or another food.`,
   comfort: (wants) =>
     `Reach ${wants} good months. Any ${COMFORTABLE_HOMES} Comfortable or better homes add one. Fewer cost one.`,
 };

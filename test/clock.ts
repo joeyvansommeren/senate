@@ -50,6 +50,8 @@ export function watch() {
 }
 /** A machine of GitHub is slower still, and check.yml gives more. */
 const SLOW_CORES = Number(process.env.TEST_LIMITS_TIMES ?? 2);
+/** A limit in milliseconds for a test that compares a time itself. Strict on a Mac, and wider on a machine of GitHub, which is slower. */
+export const atMost = (ms: number) => ms * Number(process.env.TEST_LIMITS_TIMES ?? 1);
 /** For a test without a limit of its own. */
 const USUAL = 15_000;
 const HANGS = 30 * 60_000;

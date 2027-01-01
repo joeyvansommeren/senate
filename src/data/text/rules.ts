@@ -89,6 +89,23 @@ export const BUILDING_NAMES: Record<Kind, string> = {
   clerks: 'Clerks’ house',
   largeBaths: 'Large baths',
 };
+/** The name inside a sentence. A god keeps the capital, and "The great arch" keeps its "the" for the sentence. */
+export const inSentence = (kind: Kind) => {
+  const name = BUILDING_NAMES[kind].replace(/^The /, '');
+  return name[0].toLowerCase() + name.slice(1);
+};
+/** The names that speak of more than one thing: the baths have, the salt pans have. */
+const MANY: Kind[] = ['baths', 'largeBaths', 'pans', 'goldWasher'];
+/** "has" with a building, or another word that changes with more than one. */
+export const verbOf = (kind: Kind, one: string, many: string) => (MANY.includes(kind) ? many : one);
+/** "a well", "an aqueduct", "baths". */
+export const aBuilding = (kind: Kind) => {
+  const name = inSentence(kind);
+  return MANY.includes(kind) ? name : `${/^[aeio]/.test(name) ? 'an' : 'a'} ${name}`;
+};
+/** Why a home has no clean air. */
+export const SMOKE_FROM = (kind: Kind) =>
+  `${kind === 'quarry' ? 'The dust' : 'The smoke'} of the ${inSentence(kind)} comes in.`;
 export const QUALITY_NAMES = ['Bare', 'Plain', 'Decent', 'Comfortable', 'Handsome'];
 export const MONTH_NAMES = [
   'January',
@@ -288,7 +305,7 @@ export const WAITING = {
   beer: 'The town has beer enough',
   /** An order of the player stands in the way, so the sentence names the place. */
   refuses: (keeper: Kind, good: Good) =>
-    `The ${BUILDING_NAMES[keeper].toLowerCase()} refuses ${GOOD_NAMES[good].toLowerCase()}`,
+    `The ${inSentence(keeper)} refuses ${GOOD_NAMES[good].toLowerCase()}`,
   full: (good: Good) => `No store has room for the ${GOOD_NAMES[good].toLowerCase()}`,
   field: 'The field rests until March',
 };

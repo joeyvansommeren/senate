@@ -32,7 +32,7 @@ import { guide } from '../../src/sim/story';
 import type { Town } from '../../src/sim/town';
 import { answerOrder, orderOfYear } from '../../src/sim/townOrder';
 import { tradeRows } from '../../src/sim/trade';
-import type { Bld, Good, Kind } from '../../src/sim/types';
+import type { Bld, Good, GuideStep, Kind } from '../../src/sim/types';
 import { stagesOf } from '../../src/sim/works';
 import { fillFarm, followLesson } from './farmer';
 import { whoSells } from './steward';
@@ -75,14 +75,16 @@ function buy(t: Town, good: Good, loads: number) {
   t.setTrade(whoSells(t, good)!, good, { kind: 'buy', loads });
 }
 
-/** The nearest place to this tile where the building may stand and does its work. */
-export function placeNear(t: Town, kind: Kind, near: number): Bld | null {
+type IsFree = (x: number, y: number) => boolean;
+const anywhere: IsFree = () => true;
+/** The nearest place to this tile where the building may stand and does its work. A careful player says what he keeps free. */
+export function placeNear(t: Town, kind: Kind, near: number, isFree = anywhere): Bld | null {
   const serves = servesHomeAt(t, kind, near);
   let best: { x: number; y: number; value: number } | undefined;
   for (let tile = 0; tile < t.map.terrain.length; tile++) {
     const [x, y] = xyOf(t, tile);
     if (placeProblem(t, kind, x, y)) continue;
-    if (!serves(x, y)) continue;
+    if (!serves(x, y) || !isFree(x, y)) continue;
     const gives = yieldAt(t, kind, x, y);
     const value = far(t, tile, near) - (gives ? gives.units / 4 : 0);
     if (!best || value < best.value) best = { x, y, value };
@@ -164,16 +166,17 @@ function streetToMarker(t: Town, marker: number) {
   return ways.tiles.has(marker) && t.pave(newStreetTo(t, ways, marker));
 }
 /** As one click in the game: a farmhouse comes with its first field. */
-const click = (t: Town, kind: Kind, x: number, y: number) =>
+export const click = (t: Town, kind: Kind, x: number, y: number) =>
   kind === 'farmhouse' ? layFarm(t, x, y) : t.place(kind, x, y);
 /** Draws a street to a place near this tile, and puts the building at its end. */
-export function reachAndPlace(t: Town, kind: Kind, goal: number): Bld | null {
+export function reachAndPlace(t: Town, kind: Kind, goal: number, isFree = anywhere): Bld | null {
   const { size } = BUILDINGS[kind];
   const { reached, wayTo } = waysFromStreets(t);
   reached.sort((a, b) => far(t, a, goal) - far(t, b, goal));
   for (const end of reached.slice(0, 400)) {
     const isPaved = t.pave(wayTo(end));
-    const b = besides(t, kind, size, end, servesHomeAt(t, kind, goal));
+    const serves = servesHomeAt(t, kind, goal);
+    const b = besides(t, kind, size, end, (x, y) => serves(x, y) && isFree(x, y));
     if (b) return b;
     if (isPaved) t.undo();
   }
@@ -192,7 +195,7 @@ function besides(t: Town, kind: Kind, size: number, end: number, serves: (x: num
 }
 
 /** Drags a small garden from the marker. */
-function plantGarden(t: Town, corner: number, build?: (plan: Proposal) => boolean) {
+export function plantGarden(t: Town, corner: number, build?: (plan: Proposal) => boolean) {
   const [x, y] = xyOf(t, corner);
   const plan = proposeGarden(t, corner, tileAt(t, x + 2, y + 2), 'formal');
   return !plan.problem && (build ? build(plan) : !!buildDesign(t, plan));
@@ -227,6 +230,16 @@ export function followGuide(t: Town, offer: number, log: FreeLog, buildGarden?: 
   if (now.task !== log.tasks.at(-1)?.text) log.tasks.push({ month: t.month(), id: now.id, text: now.task });
   // What found no place now finds none in five seconds either.
   if (now.task === log.failed && t.state.tick % 2000) return;
+  doTask(t, now, offer, log, buildGarden);
+}
+/** One task of the sign writer, as somebody does it who reads the words and uses the button below them. */
+export function doTask(
+  t: Town,
+  now: GuideStep,
+  offer: number,
+  log: FreeLog,
+  buildGarden?: (plan: Proposal) => boolean,
+) {
   const build = (kind: Kind, near: number) => {
     const b =
       (((kind === 'food' || kind === 'goods') && placeShop(t, kind, near)) || placeNear(t, kind, near)) ??

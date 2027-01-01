@@ -5,13 +5,14 @@ import { isBlock, LOAD } from '../src/data/goods';
 import { PEOPLE_PER_FLOOR } from '../src/data/homes';
 import { FREE_MAPS, RIVER_MOUTH } from '../src/data/maps';
 import { DUES_OF, GUESTS, PEDLAR, PORT, POST_STAGES, type PostKind } from '../src/data/posts';
+import { POST_WORDS } from '../src/data/text/posts';
 import { EXPORT_STEPS, partnersOf } from '../src/data/trade';
 import { MONTH } from '../src/data/year';
 import { today } from '../src/sim/calendar';
 import { onTheWay, stockOf } from '../src/sim/goods';
 import { placeProblem, xyOf } from '../src/sim/ground';
 import { countFloors } from '../src/sim/homes';
-import { buyFromPedlar, pedlarFits, pedlarOffer } from '../src/sim/pedlar';
+import { buyFromPedlar, pedlarFits, pedlarOffer, pedlarProblem } from '../src/sim/pedlar';
 import {
   asksDues,
   duesAt,
@@ -317,6 +318,28 @@ test('the next step of the sales counts the inn at that size of the town, also a
     t.rebuild();
     expect(mostExports(t)).toBe(next.loads);
   }
+});
+
+test('a pedlar gives no credit, and the button says why it is off', () => {
+  const t = harbour();
+  ready(t, 'food', 20, MAIN + 1);
+  const store = ready(t, 'store', 12, 23);
+  const granary = ready(t, 'granary', 15, 23);
+  live(t, 3, () => !!pedlarOffer(t));
+  const { good, coins } = pedlarOffer(t)!;
+  // Everybody else gives credit.
+  expect(t.creditLimit).toBeLessThan(0);
+  t.state.money = coins - 1;
+  expect(pedlarProblem(t)).toBe(POST_WORDS.pedlar.poor);
+  expect(buyFromPedlar(t)).toBe(false);
+  expect(t.state.money).toBe(coins - 1);
+  t.state.money = coins;
+  expect(pedlarProblem(t)).toBe('');
+  for (const b of [store, granary]) t.setOrder(b.id, good, { kind: 'refuses', loads: 0 });
+  expect(pedlarProblem(t)).toBe(POST_WORDS.pedlar.full);
+  for (const b of [store, granary]) b.orders = undefined;
+  expect(buyFromPedlar(t)).toBe(true);
+  expect(t.state.money).toBe(0);
 });
 
 test('a pedlar never brings half a block, also when stone and marble are all that the town lacks', () => {

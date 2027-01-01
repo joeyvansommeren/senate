@@ -283,7 +283,8 @@ function meet(t: Town, council: Council, isNewYear: boolean) {
   // Who got a "no" has it in his memory now, and does not get it twice.
   if (council.state !== 'quiet') Object.assign(council, { state: 'quiet', asks: [], made: [] });
   if (!asks.length) return;
-  const isFirst = council.met < 0;
+  // A first wish that went away gives its year back, and still they have met.
+  const isFirst = council.met < 0 && !council.asked?.length;
   Object.assign(council, {
     met: meetingNow(t, council),
     asks,

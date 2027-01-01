@@ -5,7 +5,7 @@ import { BEAUTY } from '../data/beauty';
 import { godOf } from '../data/gods';
 import { BEST_QUALITY, HANDSOME, MAX_FLOORS } from '../data/homes';
 import { TERRAIN } from '../data/terrain';
-import { BUILDING_NAMES, GOOD_NAMES, MONTH_NAMES, PARTNER_NAMES, VOICES, type Voice } from '../data/text';
+import { GOOD_NAMES, inSentence, MONTH_NAMES, PARTNER_NAMES, VOICES, type Voice } from '../data/text';
 import { firstName } from '../data/text/war';
 import { JARS, partnersOf } from '../data/trade';
 import { beautyOf } from '../sim/beauty';
@@ -25,6 +25,7 @@ import { isMixing } from '../sim/loaf';
 import { OTHER_FOOD, PORRIDGE } from '../sim/meals';
 import { isPorter } from '../sim/porters';
 import { ruinsOf } from '../sim/ruins';
+import { showTopic } from '../sim/shows';
 import { askMore } from '../sim/silver';
 import { isStormNear, windNow } from '../sim/storm';
 import { isHeavyNow, savesOnRooms } from '../sim/taxes';
@@ -173,7 +174,8 @@ function inTown(t: Town, home: Bld): Voice[] {
     ['largeTown', people >= LARGE_TOWN],
     ['river', isNearWater(t, home)],
   ];
-  return topics.filter(([, isTrue]) => isTrue).map(([topic]) => topic);
+  const show = showTopic(t);
+  return [...(show ? [show] : []), ...topics.filter(([, isTrue]) => isTrue).map(([topic]) => topic)];
 }
 
 /** How often somebody was asked. It chooses the topic, so that a street does not speak with one voice. */
@@ -195,6 +197,9 @@ export function topicOf(t: Town, w: Walker, turn = asked): Voice {
     if (place?.kind === 'amphitheatre') return 'guestsHere';
     return place?.kind === 'circus' ? 'races' : (godOf(place) ?? 'feast');
   }
+  const show = showTopic(t);
+  // He goes to the theatre, or comes from there.
+  if (w.show !== undefined && show) return show;
   const home = t.bld(w.bld);
   if (!home?.live) return 'stranger';
   const mind = atHome(t, home);
@@ -230,7 +235,7 @@ function fill(topic: Voice, line: string, t: Town, w: Walker): string {
   const words: Record<string, string> = {
     people: String(countPeople(t)),
     good: good ? small(GOOD_NAMES[good]) : 'goods',
-    place: small(BUILDING_NAMES[place?.kind ?? 'well']),
+    place: inSentence(place?.kind ?? 'well'),
     partner: PARTNER_NAMES[w.trip?.partner ?? partnersOf(t.map)[0]],
     coin: coinSaid(t),
     month: MONTH_NAMES[today(t).month - 1],

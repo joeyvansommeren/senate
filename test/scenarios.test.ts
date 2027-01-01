@@ -6,9 +6,11 @@ import { PLAYS } from '../src/data/plays';
 import { hasLocalGoals, SCENARIOS, scenarioOf } from '../src/data/scenarios';
 import creditorFile from '../src/data/scenarios/creditor.yaml';
 import { readScenario } from '../src/data/scenarios/read';
+import { STREETS } from '../src/data/text/twoStreets';
 import { MONTH } from '../src/data/year';
 import { today } from '../src/sim/calendar';
 import { stockOf } from '../src/sim/goods';
+import { placeProblem } from '../src/sim/ground';
 import { closeMonth, lenderTax } from '../src/sim/money';
 import { loadTown, saveTown } from '../src/sim/save';
 import {
@@ -82,20 +84,73 @@ test('The Creditor: who empties the sunny side late hears nothing of a last day 
   expect(book(t).state).toBe('open');
 }, 60000);
 
-test('no letter of a story can name a last day that is over when it comes', () => {
-  const moments = (file: Record<string, unknown>) =>
-    file.moments as { id: string; when: Record<string, unknown> }[];
-  const without = (name: string) =>
+test('a town that was saved with such a letter open loses nothing: the letter goes, and the last day stays', () => {
+  // April and July 22 BCE: each a month after its own last one.
+  for (const [id, month] of [
+    ['empty', 61],
+    ['sold', 64],
+  ] as const) {
+    const t = begin('creditor');
+    goTo(t, month);
+    const { ends } = book(t);
+    // As the game of 1 January 2027 wrote it: the letter lies there, and the clock waits.
+    book(t).letter = id;
+    delete book(t).told[id];
+    const { town } = loadTown(saveTown(t));
+    expect(letterNow(town!), id).toBeNull();
+    for (let i = 0; i < MONTH; i++) {
+      if (letterNow(town!)) answerLetter(town!, letterNow(town!)!.choices.at(-1)?.id);
+      town!.step();
+    }
+    expect(book(town!)).toMatchObject({ state: 'open', ends });
+    expect(id in book(town!).told).toBe(false);
+  }
+  // One that comes in its time is still there.
+  const t = begin('creditor');
+  goTo(t, 20);
+  book(t).letter = 'empty';
+  expect(letterNow(loadTown(saveTown(t)).town!)?.id).toBe('empty');
+}, 60000);
+
+test('a letter that makes the last day earlier has a last month of its own, before that day', () => {
+  type Moment = { id: string; when: Record<string, unknown> };
+  const change = (name: string, until?: string) =>
     changed((file) => {
-      delete moments(file).find(({ id }) => id === name)!.when.until;
+      const { when } = (file.moments as Moment[]).find(({ id }) => id === name)!;
+      if (until) when.until = until;
+      else delete when.until;
     }).problems.join('\n');
-  for (const name of ['empty', 'sold'])
-    expect(without(name)).toContain('This letter can come after the last day that it names.');
-  const late = changed((file) => {
-    moments(file).find(({ id }) => id === 'empty')!.when.until = 'April 22 BCE';
+  const says = 'A letter that makes the last day earlier needs an "until" before that day.';
+  for (const name of ['empty', 'sold']) expect(change(name)).toContain(says);
+  expect(change('empty', 'April 22 BCE')).toContain(says);
+  // Also one with only a date: another letter can hold it up for four months.
+  const dated = changed((file) => {
+    const [first] = file.moments as (Moment & { does?: object })[];
+    Object.assign(first, { does: { ends: 'July 27 BCE' } });
   });
-  expect(late.problems.join('\n')).toContain('This letter can come after the last day that it names.');
+  expect(dated.problems.join('\n')).toContain(says);
 });
+
+test('a letter that another one held up too long never comes, and the last day stays', () => {
+  const t = begin('the-doorstones');
+  const at = (month: string) => scenarioOf('the-doorstones').moments.find(({ id }) => id === month)!.when;
+  const { from, until } = at('keysBack');
+  expect(until).toBe(from! + 4);
+  goTo(t, from! - 1);
+  const { ends } = book(t);
+  const [other] = scenarioOf('the-doorstones').moments.filter((one) => one.from && one.id !== 'keysBack');
+  while (t.month() <= until! + 2) {
+    // Somebody else has just written, month after month.
+    if (t.month() <= until!) book(t).told[other.id] = t.month();
+    if (letterNow(t)) {
+      expect(letterNow(t)!.id).not.toBe('keysBack');
+      answerLetter(t, letterNow(t)!.choices.at(-1)?.id);
+    }
+    t.step();
+  }
+  expect('keysBack' in book(t).told).toBe(false);
+  expect(book(t).ends).toBe(ends);
+}, 60000);
 
 test('the check says each mistake in plain words, and where it stands', () => {
   const problemsOf = (change: (file: Record<string, unknown>) => void) => changed(change).problems.join('\n');
@@ -410,4 +465,77 @@ test('at least two different plans win each scenario without counting the guide 
     expect((PLANS[id] ?? []).filter(({ wins, byGuide }) => wins && !byGuide).length).toBeGreaterThanOrEqual(
       2,
     );
+});
+
+// docs/review/49-code-stories.md: "1 kilns", "1 homes", "1 months".
+test('a number that can be one stands behind its word in the texts of a story', () => {
+  const late: string[] = [];
+  /** A text that waits for so many of them, or that tells of a goal that was reached, never says "1". */
+  const isSure = (path: string) =>
+    /\.won\.|bottom-of-a-bowl.*aunt|long-table.*elbow|the-empty-chair.*chalk|bread-for-rome\.guide\.2/.test(
+      path,
+    );
+  const sure = new Set(['people', 'homePeople', 'debt', 'backing']);
+  const walk = (value: unknown, path: string) => {
+    if (typeof value === 'string')
+      for (const [all, name] of value.matchAll(/\{(\w+)\} (?:[A-Z]?[a-z]+ )?[a-z]+s\b/g))
+        if (!sure.has(name) && !isSure(`${path} ${all}`)) late.push(`${path}: ${all}`);
+    if (value && typeof value === 'object')
+      for (const [key, one] of Object.entries(value))
+        walk(one, `${path}.${(one as { id?: string })?.id ?? key}`);
+  };
+  for (const book of PLAYS) walk(book, book.id);
+  expect(late).toEqual([]);
+});
+
+test('a street with one door has one home', () => {
+  const { visit } = STREETS;
+  expect(visit(1, 2, undefined, 1, 1, 0)).toContain('1 of its 1 home is lived in');
+  expect(visit(1, 2, undefined, 4, 3, 0)).toContain('3 of its 4 homes are lived in');
+  expect(visit(1, 2, undefined, 1, 0, 0)).not.toContain('1 doors');
+});
+
+test('after Cominius sold his loan, he speaks of it no more', () => {
+  const t = begin('creditor');
+  const { told, loan } = book(t);
+  const quiet = () => {
+    for (const b of t.state.blds) if (b.kind === 'plot') b.live = false;
+  };
+  // He asks for coins, hears no, and sells. Both names are off his list, so that letter does not come back.
+  for (let i = 0; i < 56 * MONTH; i++) {
+    t.state.money = 5000;
+    const letter = letterNow(t);
+    if (letter) answerLetter(t, letter.id === 'list' ? 'strike' : letter.choices.at(-1)?.id);
+    // Then his old street empties, and the town pays the new lenders.
+    if (told.sold !== undefined) quiet();
+    t.step();
+  }
+  expect(told.sold).toBeDefined();
+  expect(loan!.left).toBeGreaterThan(0);
+  expect(told.empty).toBeUndefined();
+  const about = (id: string) => scenarioOf('creditor').moments.find((one) => one.id === id)!;
+  expect(about('half').says).not.toContain('Cominius');
+  // Letters stand four months apart, so this one can come in February.
+  expect(about('offer').says).not.toContain('January');
+});
+
+test('who placed the homes that a story asks for, hears the next thing', () => {
+  const addPlots = (t: Town, count: number) => {
+    t.state.money = 20_000;
+    const { size } = t.map;
+    for (let tile = 0; tile < size * size && count; tile++) {
+      const [x, y] = [tile % size, Math.floor(tile / size)];
+      if (!placeProblem(t, 'plot', x, y) && t.place('plot', x, y)) count--;
+    }
+    expect(count).toBe(0);
+  };
+  const table = begin('long-table');
+  expect(guide(table)?.task).toContain('4 House plots');
+  addPlots(table, 4);
+  expect(guide(table)?.task).not.toContain('House plots');
+});
+
+test('nobody asks for two families by the island well who live there already', () => {
+  const letter = scenarioOf('the-island-cart').moments.find(({ id }) => id === 'neighbours')!;
+  expect(letter.when.most?.islandHomes).toBe(1);
 });

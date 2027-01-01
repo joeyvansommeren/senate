@@ -21,7 +21,7 @@ declare function step(ms?: number): void;
 declare function turnPage(name: string): void;
 
 /** A town of 400 people that knows raids, with an armoury, and 16 men on their way. "months" until the day. */
-const prepare = (page: Page, months: number) =>
+export const prepare = (page: Page, months: number) =>
   page.evaluate((after) => {
     const { town } = freeTown();
     const book = town.state.freePlay!;
@@ -52,7 +52,7 @@ const prepare = (page: Page, months: number) =>
   }, months);
 
 /** A fight of so many bands of ours, each with five men, and the clock stands. */
-const manyBands = async (page: Page, count: number) => {
+export const manyBands = async (page: Page, count: number) => {
   await prepare(page, 1);
   await page.evaluate((many) => {
     const { town } = game;

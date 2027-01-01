@@ -4,7 +4,7 @@
 import { FOOD_KINDS, FOOD_OFFERS } from '../data/freePlay';
 import { BEST_QUALITY } from '../data/homes';
 import { COMFORTABLE_HOMES } from '../data/rank';
-import { BUILDING_NAMES, GOOD_NAMES, NEED_REASONS, RANK_PAGE, RANK_WHY } from '../data/text';
+import { BUILDING_NAMES, GOOD_NAMES, inSentence, NEED_REASONS, RANK_PAGE, RANK_WHY } from '../data/text';
 import { missingNeeds } from '../sim/homes';
 import { comfortableHomes, hasGoodTable, isComfortable, nextRank, type RankStep } from '../sim/rank';
 import { spotFor } from '../sim/spots';
@@ -146,7 +146,7 @@ function moreLand(): Reason[] {
       commands.setTool(spot.street ? 'street' : tool);
       showPlace(spot.tile);
     };
-    return [{ text: RANK_WHY.land(lower(BUILDING_NAMES[tool as Kind])), go }];
+    return [{ text: RANK_WHY.land(inSentence(tool as Kind)), go }];
   }
   return [];
 }

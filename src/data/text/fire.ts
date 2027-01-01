@@ -2,7 +2,7 @@
 import type { Kind } from '../../sim/types';
 import { FIRE } from '../fire';
 import { number, plural } from './format';
-import { BUILDING_NAMES, loads } from './rules';
+import { inSentence, loads } from './rules';
 
 export const HEAT_WORDS = ['Cool', 'Warm', 'Hot', 'Very hot'] as const;
 type Price = { coins: number; wood: number };
@@ -22,7 +22,7 @@ export const FIRE_WORDS = {
   visited: 'The watchman was here.',
   homes: (count: number) =>
     count > 1 ? `${count} homes stand wall to wall with it.` : 'Another home stands wall to wall with it.',
-  hearth: (kind: Kind) => `The fire of the ${BUILDING_NAMES[kind].toLowerCase()} is next door.`,
+  hearth: (kind: Kind) => `The fire of the ${inSentence(kind)} is next door.`,
   help: (reach: number) => `A watchman at the door helps, or water within ${reach} tiles.`,
   keep: 'Keep the watchman on this round.',
   wet: 'Keep the water running.',
@@ -63,7 +63,7 @@ export const RUIN = {
   title: (name: string) => `Burnt ${name.toLowerCase()}`,
   stood: (what: string, date: string) => `${what} stood here until ${date}.`,
   home: (quality: string) => `A ${quality} home`,
-  other: (name: string) => `The ${name.toLowerCase()}`,
+  other: (kind: Kind) => `The ${inSentence(kind)}`,
   tents: 'In the tents',
   people: (n: number) => `${n} people`,
   lost: 'Lost inside',
@@ -86,7 +86,7 @@ export const BURNT_PLACE = {
     bakery: 'That corner smells of smoke, and never of bread. Somebody asked me where to queue now.',
   },
   task: (kind: Kind, coins: number) =>
-    `Click the burnt ${BUILDING_NAMES[kind].toLowerCase()}. Build again costs ${number(coins)} coins.`,
+    `Click the burnt ${inSentence(kind)}. Build again costs ${number(coins)} coins.`,
 };
 /** The notices on the wall. */
 export const FIRE_DEADLINE = {

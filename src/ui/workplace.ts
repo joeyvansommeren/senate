@@ -17,6 +17,7 @@ import {
   FIRE_PANEL,
   GOOD_ICONS,
   GOOD_NAMES,
+  inSentence,
   LARGE_PANEL,
   loadCount,
   MONTH_NAMES,
@@ -267,7 +268,7 @@ export function cartsHtml(b: Bld) {
     remedy?.what === 'street' &&
       `<button class="main" data-do="quiet-street"${isPoor ? ' disabled' : ''}>${svg('street')}${CARTS.street(remedy.coins)}</button>`,
     remedy?.what === 'keeper' &&
-      `<button class="main" data-do="quiet-keeper">${svg(remedy.kind)}${CARTS.keeper(BUILDING_NAMES[remedy.kind].toLowerCase())}</button>`,
+      `<button class="main" data-do="quiet-keeper">${svg(remedy.kind)}${CARTS.keeper(inSentence(remedy.kind))}</button>`,
     has &&
       `<button${remedy ? '' : ' class="main"'} data-do="lay-stone">${svg('stone')}${PAVING_TOOL.take}</button>`,
   );

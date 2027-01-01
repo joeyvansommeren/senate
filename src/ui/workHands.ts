@@ -1,13 +1,5 @@
 // In the panel of a great work: which good is late and from where it comes, and twice the hands for half the time.
-import {
-  BUILDING_NAMES,
-  dateName,
-  GOOD_NAMES,
-  loadCount,
-  loadsOf,
-  MANY_HANDS,
-  MONTH_NAMES,
-} from '../data/text';
+import { dateName, GOOD_NAMES, inSentence, loadCount, loadsOf, MANY_HANDS, MONTH_NAMES } from '../data/text';
 import { today } from '../sim/calendar';
 import { monthsLeft as monthsToGo } from '../sim/greatWorks';
 import { type Late, lateGoods, secondCrewAt } from '../sim/manyHands';
@@ -28,7 +20,7 @@ function lateSays({ coming, goesTo, isNowhere, came }: Late) {
   const { onWay, goes, nowhere, last } = MANY_HANDS;
   return [
     coming > 0 && onWay(loadsOf(Number(loadCount(coming)))),
-    goesTo && goes(BUILDING_NAMES[goesTo].toLowerCase()),
+    goesTo && goes(inSentence(goesTo)),
     isNowhere && nowhere,
     came !== undefined && last(whenName(came)),
   ]

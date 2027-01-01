@@ -3,7 +3,6 @@
 import { BUILDINGS } from '../data/buildings';
 import { RETURN } from '../data/episodes/four';
 import { familyName, familyOf } from '../data/families';
-import { GOD_HOUSES } from '../data/gods';
 import {
   BEST_QUALITY,
   FOOD_FOR_NEWCOMERS,
@@ -19,6 +18,7 @@ import {
   FAMILY_LINES,
   GOOD_NAMES,
   HOME,
+  inSentence,
   NEED_CAUSES,
   NEED_NAMES,
   PIN,
@@ -26,6 +26,7 @@ import {
   QUIET_BY_STONE,
   REMEMBERS,
   RUIN,
+  SMOKE_FROM,
   TABLE,
   WORKPLACE,
 } from '../data/text';
@@ -46,22 +47,19 @@ import { placeAtSupper } from '../sim/beerTables';
 import { doorShop, stillHungry } from '../sim/doorShop';
 import { isSupperJoy } from '../sim/eliteGift';
 import { fullPlace } from '../sim/errands';
-import { drinks, isEveningJoy } from '../sim/fountains';
-import { doorsOf, stepsAround } from '../sim/ground';
+import { isEveningJoy } from '../sim/fountains';
 import { tableCause } from '../sim/hawkers';
-import { hasNeed, isSettled, missingNeeds, needsOf } from '../sim/homes';
+import { hasNeed, isSettled, missingNeeds, needsOf, smokerAt } from '../sim/homes';
 import { lastSupper } from '../sim/lastSupper';
 import { isPoetRoom, poetRoad } from '../sim/poet';
 import { hasRock, knowsStone } from '../sim/quarryPlan';
-import { homesOn } from '../sim/rounds';
 import { shortWalks } from '../sim/shortWalk';
 import { remembersRace, remembersShow } from '../sim/shows';
 import { trouble } from '../sim/staff';
-import { moreSteps } from '../sim/sundial';
 import { supper } from '../sim/supper';
 import { savesOnAll, savesOnRooms } from '../sim/taxes';
 import { monthsToWait } from '../sim/trust';
-import type { Bld, Kind, Need, ToolName } from '../sim/types';
+import type { Bld, Need, ToolName } from '../sim/types';
 import { mournedAt } from '../sim/war/book';
 import { pensionAt } from '../sim/war/pension';
 import { lampWindow } from '../sim/wedding';
@@ -73,6 +71,7 @@ import { lower, upper } from './conclusions';
 import { asText, html, onAction } from './dom';
 import { fireHtml, roofRow } from './fire';
 import { commands, game } from './game';
+import { GIVERS, giversNear } from './givers';
 import { mark, svg } from './icons';
 import { lenderOf } from './loan';
 import { riverRow } from './river';
@@ -91,24 +90,6 @@ export interface Cause {
   isFine?: boolean;
 }
 
-/** Who gives it. The first one is the tool that we offer. */
-const GIVERS: Partial<Record<Need, Kind[]>> = {
-  water: ['well', 'fountain', 'fountainWall'],
-  variety: ['food'],
-  cloth: ['goods'],
-  thirdFood: ['food'],
-  newCloth: ['goods'],
-  moreWater: ['fountain', 'fountainWall'],
-  fountain: ['fountain', 'fountainWall'],
-  shrine: ['shrine', 'temple', ...GOD_HOUSES],
-  baths: ['baths'],
-  food: ['food'],
-  bread: ['food'],
-  goods: ['goods'],
-  repair: ['yard'],
-  watch: ['watch'],
-};
-
 /** Why this does nothing now, as a sentence. Empty if it works. */
 export function problemOf(b: Bld): string {
   const { town } = game;
@@ -122,9 +103,11 @@ function whyMissing(home: Bld, need: Need): Cause {
   if (need === 'pleasant' || need === 'fine') return { ...homeWants(town, home), lens: 'beauty' };
   if ((need === 'cloth' || need === 'newCloth') && !ask.stockOf(town, 'cloth'))
     return { text: TABLE.noCloth };
+  const smoker = need === 'air' && smokerAt(town, home);
+  if (smoker) return { text: SMOKE_FROM(smoker.kind), show: smoker.id };
   const kinds = GIVERS[need] ?? [];
   const tool = kinds.find((kind) => hasTool(kind)) as ToolName | undefined;
-  const near = town.state.blds.filter((b) => kinds.includes(b.kind) && isGiver(b) && serves(b, home));
+  const near = giversNear(town, home, need);
   if (need === 'quiet' && hasRock(town))
     return { text: QUIET_BY_STONE, tool: knowsStone(town) ? undefined : 'quarry', lens: 'busy' };
   if (!near.length)
@@ -143,21 +126,6 @@ function whyMissing(home: Bld, need: Need): Cause {
   }
   if (BUILDINGS[near[0].kind].rounds) return { text: HOME.onTheWay };
   return { text: HOME.full(BUILDING_NAMES[near[0].kind]), tool };
-}
-
-/** The temple is a shrine only when its altar stands. */
-const isGiver = (b: Bld) => (!b.work || b.work.done > 0) && drinks(b);
-
-/** Does this place lie near enough, or does its hawker walk past? */
-function serves(b: Bld, home: Bld) {
-  const { town } = game;
-  const { reach = 16, rounds } = BUILDINGS[b.kind];
-  if (rounds)
-    return town.state.beats.some(
-      (beat) => b.beats.includes(beat.id) && homesOn(town, beat.tiles).has(home.id),
-    );
-  const near = stepsAround(town, doorsOf(town, b), reach + moreSteps(town, b));
-  return doorsOf(town, home).some((door) => near.has(door));
 }
 
 /** The one thing that matters most for this home now. */
@@ -201,7 +169,7 @@ export function causeOf(home: Bld): Cause {
     const [wanted] = missingNeeds(town, home, home.q + 1);
     if (!wanted) return { text: savesOnAll(town, home) ? TAX_WORDS.homeBetter : HOME.improves, isFine: true };
     const why = whyMissing(home, wanted);
-    const fullText = full && HOME.full(BUILDING_NAMES[full.kind]);
+    const fullText = full && HOME.full(inSentence(full.kind));
     // Two things hold it back: it cannot grow, and it cannot become better.
     if (fullText && fullText !== why.text) return { ...why, text: `${fullText} ${why.text}` };
     // A Comfortable home may stay as it is. No rank waits for it, and nobody has to help.
@@ -213,7 +181,7 @@ export function causeOf(home: Bld): Cause {
   if (savesOnRooms(town, home)) return { text: TAX_WORDS.homeRooms, isFine: true };
   if (!full) return { text: HOME.grows, isFine: true };
   return {
-    text: HOME.full(BUILDING_NAMES[full.kind]),
+    text: HOME.full(inSentence(full.kind)),
     tool: hasTool(full.kind) ? (full.kind as ToolName) : undefined,
   };
 }

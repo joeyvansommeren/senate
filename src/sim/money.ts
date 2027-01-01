@@ -23,7 +23,7 @@ import { houseTax } from './elite';
 import { farmYear } from './fieldWork';
 import { closeBids } from './forum';
 import { taxGift } from './gods';
-import { closeGold } from './gold';
+import { closeGold, goldAhead } from './gold';
 import { foodMonths, isKiln, stockOf } from './goods';
 import { isPress, pressYear } from './groves';
 import { countFloors } from './homes';
@@ -151,6 +151,10 @@ function wagesEvenedOut(t: Town) {
       if (b.site || b.paused) return sum;
       const year = pressYear(t, b).reduce((all, hands) => all + hands, 0) / 12;
       return sum + ((b.staffed ? jobsOf(t, b) : 0) - year) * wage;
+    }
+    if (b.kind === 'goldWasher') {
+      const year = goldAhead(t, 12).reduce((all, { hands }) => all + hands, 0) / 12;
+      return sum + ((b.helpers ?? 0) - year) * wage;
     }
     if ((b.kind === 'brewhouse' || b.kind === 'brickyard') && !b.site && !b.paused) {
       const { months } = b.kind === 'brewhouse' ? BREW : BRICKS;

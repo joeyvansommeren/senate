@@ -249,6 +249,8 @@ function placed([x, y]: Point) {
   const [left, top] = frame().corner;
   return `style="left:${x - left}px;top:${y - top}px;--dx:${CAPTION[0] - x}px;--dy:${CAPTION[1] - y}px"`;
 }
+/** The words under a picture are hidden until somebody points at it, so a screen reader gets them from here. */
+const named = (name: string, about: string) => `aria-label="${[name, about].filter(Boolean).join('. ')}"`;
 const label = (name: string, about: string) =>
   `<span class="label"><b>${name}</b>${about ? `<span>${about}</span>` : ''}</span>`;
 
@@ -302,7 +304,7 @@ function siteHtml(key: string) {
       const { town } = at(scenarioSave(id));
       const says = state === 'open' ? `${PLACES.letter.open}. ${dateOf(town!)}` : PLACES.letter[state];
       const place = letterPlace(board, i);
-      return `<button class="on-land letter ${state}" data-key="letter-${id}" data-do="letter" data-scenario="${id}" aria-expanded="${isSame({ letter: id }, chosen)}" ${placed(place)}>${painted(TABLETS[state], !isFirst)}${label(asText(title), says)}</button>`;
+      return `<button class="on-land letter ${state}" data-key="letter-${id}" data-do="letter" data-scenario="${id}" aria-expanded="${isSame({ letter: id }, chosen)}" ${named(asText(title), says)} ${placed(place)}>${painted(TABLETS[state], !isFirst)}${label(asText(title), says)}</button>`;
     }),
   );
 }
@@ -355,7 +357,7 @@ function storyHtml() {
         'moments' in play ? [false, ...play.goals.filter((g) => !g.main).map(() => false)] : EMPTY_PLATE;
       const dish = isFree ? plateSvg(readPlate(number) ?? empty, 44) : BACK;
       const place = STORY.plates[i];
-      return `<button class="on-land dish${isFree ? '' : ' shut'}" data-key="episode-${number}" data-do="episode" data-episode="${number}" aria-expanded="${isSame({ episode: number }, chosen)}" ${placed(place)}>${dish}${label(episodeWords(number).name, about)}</button>`;
+      return `<button class="on-land dish${isFree ? '' : ' shut'}" data-key="episode-${number}" data-do="episode" data-episode="${number}" aria-expanded="${isSame({ episode: number }, chosen)}" ${named(episodeWords(number).name, about)} ${placed(place)}>${dish}${label(episodeWords(number).name, about)}</button>`;
     }),
   );
 }

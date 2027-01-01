@@ -32,6 +32,9 @@ export const PANEL_ACTIONS: string[] = [
   'save-annal',
   'spring',
   'build-aqueduct',
+  // Only a finger sees these two: see tools/check-touch.ts.
+  'build-shade',
+  'turn-shade',
   'speed',
   'left',
   'right',

@@ -11,6 +11,8 @@ import { goldHands, goldWait, goldYear, isBrown, landingsBelow, stretchOf, washe
 import { doorsOf, gapTo, placeProblem, tileAt, tilesIn } from '../src/sim/ground';
 import { landYear } from '../src/sim/land';
 import { shareFish } from '../src/sim/landing';
+import { monthlyBalance } from '../src/sim/money';
+import { yearAhead } from '../src/sim/outlook';
 import { buildQuarry, facesNow, proposeQuarry, yardNear } from '../src/sim/quarryPlan';
 import { loadTown, saveTown } from '../src/sim/save';
 import { shareWorkers } from '../src/sim/staff';
@@ -327,4 +329,31 @@ test('Calm pays for real December dust just once after a save on the first day o
   expect(opened.state.freePlay!.annals).toEqual(t.state.freePlay!.annals);
   opened.step();
   expect(coinTotal(opened, 'gold')).toBeCloseTo(dust);
+});
+
+// docs/review/49-code-stories.md, 4.
+test('the top bar and the look ahead know what a hut brings in a year, in each season', () => {
+  for (const month of [12, 1, 5, 10]) {
+    const pair = [false, true].map((isBuilt) => {
+      const t = townWith();
+      until(t, month);
+      if (isBuilt) hutAt(t, 0);
+      else t.state.money = 100_000;
+      t.rebuild();
+      for (let i = 0; i < 2; i++) t.step();
+      shareWorkers(t);
+      t.step();
+      const said = monthlyBalance(t) * 12;
+      const purse = yearAhead(t).purse;
+      const before = t.state.money;
+      for (let i = 0; i < 12 * MONTH; i++) t.step();
+      return { said, came: t.state.money - before, purse: purse.at(-1)! - before };
+    });
+    const [said, came, purse] = (['said', 'came', 'purse'] as const).map(
+      (what) => pair[1][what] - pair[0][what],
+    );
+    expect(came, `month ${month}`).toBeGreaterThan(20);
+    expect(Math.abs(said - came), `month ${month}: said ${said}, came ${came}`).toBeLessThan(15);
+    expect(Math.abs(purse - came), `month ${month}: purse ${purse}, came ${came}`).toBeLessThan(15);
+  }
 });

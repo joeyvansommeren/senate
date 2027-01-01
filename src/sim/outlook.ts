@@ -49,6 +49,7 @@ import { hasFields } from './fieldLand';
 import { cutsIn, fieldsAhead, helpersByMonth } from './fieldWork';
 import { floodBill, floodDue } from './flood';
 import { giftOf, isHuntMonth, powerOf, templeOfGod } from './gods';
+import { goldAhead } from './gold';
 import { isKiln, onTheWay, spoilsOf, unitsOfFood } from './goods';
 import { goodAtRest } from './greatWorks';
 import { doorsOf } from './ground';
@@ -484,7 +485,8 @@ export function balanceAhead(t: Town) {
   const shift = (t.state.freePlay?.trust?.shift ?? 0) + shiftAhead(t);
   const loans = [...loansAhead(t, YEAR)].reduce((sum, coins) => sum + coins, 0);
   const days = paymentsAhead(t, YEAR).reduce((sum, { coins }) => sum + coins, 0);
-  return income + (year.coins + loans + days - shiftPay(shift) * (1 + askMore(t))) / YEAR;
+  const gold = goldAhead(t, YEAR).reduce((sum, { coins }) => sum + coins, 0);
+  return income + (year.coins + loans + days + gold - shiftPay(shift) * (1 + askMore(t))) / YEAR;
 }
 
 function forecast(
@@ -565,7 +567,8 @@ function forecast(
 
   const struck = runAhead(t, count);
   const days = paymentsAhead(t, count);
-  const loans = loansAhead(t, count).map((coins, i) => coins + struck[i]);
+  const gold = goldAhead(t, count);
+  const loans = loansAhead(t, count).map((coins, i) => coins + struck[i] + gold[i].coins);
   const waited = goodAtRest(t);
   const roomToBuy = buyingRoom(t, (good) => Math.max(0, stock[good] - outside[good]));
   // The orders and their order of loading stay fixed for this forecast. Roads, prices and limits can change each month.

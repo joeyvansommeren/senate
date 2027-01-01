@@ -8,9 +8,10 @@ export const GAME_PAGE = `file://${resolve(import.meta.dir, '../dist/index.html'
 
 export async function openBrowser() {
   const cache = `${homedir()}/Library/Caches/ms-playwright`;
-  const shells = [
-    ...new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell').scanSync(cache),
-  ].sort();
+  // A clean Mac has no such folder yet, and Linux keeps it elsewhere. To look into it would throw before the advice below.
+  const shells = existsSync(cache)
+    ? [...new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell').scanSync(cache)].sort()
+    : [];
   const args = ['--allow-file-access-from-files'];
   // Playwright knows its own place on Linux and Windows. Only a Mac draws with Metal.
   const executablePath = shells.length ? `${cache}/${shells.at(-1)}` : undefined;

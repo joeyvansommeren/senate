@@ -128,7 +128,7 @@ function posts(): Page {
       'New partners stand in Goods and trade beside the old ones. The town buys a good or sells it, never both.',
       `Coasters sail from ${span([4, 10])}. The grain ship of Africa comes in June and in August with ${VESSELS.grainship.loads} loads. A timber bridge below the port stops every ship with a mast.`,
       `With a harbour office, or with the scales of the town at the inn, you ask dues. The usual ones are ${DUES_OF.usual.coins} coins a load. Heavy dues bring ${DUES_OF.heavy.coins} and send a quarter of the trade away. Without dues they take a tenth more.`,
-      `Partners who come only to a port pay about ${BY_SHIP * 100} coins more on each hundred, because a ship carries a load for far less than an ox.`,
+      `Whoever moors at the port pays about ${BY_SHIP * 100} coins more on each hundred, also a partner from the first days, because a ship carries a load for far less than an ox.`,
       'A new partner stays a partner. If his place is shut, he waits, and your orders wait with him.',
     ],
     facts: guests,

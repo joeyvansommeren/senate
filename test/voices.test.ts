@@ -1,5 +1,6 @@
 // What people say, the gap in a street, and the free offer of episode 1.
 import { expect, test } from 'bun:test';
+import { BUILDINGS } from '../src/data/buildings';
 import { PAVING } from '../src/data/episodes/one';
 import { CLOTH_MONTHS, HANDSOME_WANTS, NEEDS_WITH_MEALS } from '../src/data/homes';
 import { ARRETIUM, VALLEY } from '../src/data/maps';
@@ -7,7 +8,7 @@ import { TERRAIN } from '../src/data/terrain';
 import { VOICES, type Voice } from '../src/data/text';
 import { GAP_TASK, PAVING_WORDS } from '../src/data/text/story';
 import { MONTH } from '../src/data/year';
-import { doorsOf, gapTo, missingStreet, tileAt, xyOf } from '../src/sim/ground';
+import { doorsOf, gapTo, missingStreet, tilesIn, xyOf } from '../src/sim/ground';
 import { loadTown, saveTown } from '../src/sim/save';
 import { guide, openingCard } from '../src/sim/story';
 import { factsOf } from '../src/sim/story/facts';
@@ -182,18 +183,14 @@ test('a gap before your house is named too, and an undrawn street is no gap', ()
   while (openingCard(t)) t.nextCard();
   const { task } = guide(t)!;
   const house = t.state.blds.find((b) => b.kind === 'family')!;
-  const way = gapTo(t, new Set(doorTiles(t, house)))!;
+  const way = gapTo(t, new Set(tilesIn(t, house.x, house.y, BUILDINGS.family.size)))!;
   expect(way.length).toBeGreaterThan(2);
   t.pave(way.filter((_, i) => i !== 1));
-  if (doorsOf(t, house).length) {
-    expect(guide(t)).toMatchObject({ task: GAP_TASK(1), place: way[1] });
-    t.undo();
-  }
+  expect(doorsOf(t, house).length).toBeGreaterThan(0);
+  expect(guide(t)).toMatchObject({ task: GAP_TASK(1), place: way[1] });
+  t.undo();
   expect(guide(t)!.task).toBe(task);
 });
-function doorTiles(t: Town, { x, y }: Bld) {
-  return [0, 1, 2].flatMap((i) => [tileAt(t, x + i, y - 1), tileAt(t, x + i, y + 3)]);
-}
 
 test('the number of missing tiles is the length of the gap', () => {
   const t = new Town(VALLEY);

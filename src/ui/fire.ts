@@ -134,7 +134,7 @@ function dateOfRuin(t: Town, { month }: Ruin) {
 function stood(t: Town, r: Ruin) {
   const family = familyOf(r);
   const home = family === undefined ? RUIN.home(QUALITY_NAMES[r.q]) : FAMILY_HOUSE(familyName(family));
-  return RUIN.stood(r.kind === 'plot' ? home : RUIN.other(BUILDING_NAMES[r.kind]), dateOfRuin(t, r));
+  return RUIN.stood(r.kind === 'plot' ? home : RUIN.other(r.kind), dateOfRuin(t, r));
 }
 
 export function ruinHtml(r: Ruin) {

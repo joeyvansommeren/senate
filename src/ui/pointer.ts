@@ -29,11 +29,13 @@ import { FIELD_TOOL } from '../data/text/fields';
 import { DITCH_CARD, FIELD_WORDS, TROUGH_TIP } from '../data/text/fieldWater';
 import { GOD_PLACE } from '../data/text/gods';
 import { GREAT_FOR, GREAT_TIPS, GREAT_WORDS } from '../data/text/greatWorks';
+import { FISH_WORDS } from '../data/text/shore';
+import { TOUCH } from '../data/text/touch';
 import { GROVE_TOOL } from '../data/text/vines';
 import { removePieceAt } from '../sim/beautyBuildings';
 import { border, pieceAt, piecesOf, pieceTiles } from '../sim/beautyLayout';
 import { lossByWater } from '../sim/beautyLosses';
-import type { Proposal } from '../sim/beautyPlans';
+import { type Proposal, previewBeauty } from '../sim/beautyPlans';
 import { hallPlan, leftForBaths, wantsBaths, waterLeft } from '../sim/bigPlans';
 import { canClear } from '../sim/clearing';
 import { crossingAt } from '../sim/crossingLine';
@@ -41,11 +43,24 @@ import { cropsOn } from '../sim/ditchCrops';
 import { buildTrough, ditchCrossings, layPlanks, troughProblem, wetTiles } from '../sim/ditches';
 import { cutAt } from '../sim/ditchLine';
 import { fieldAt, withoutFarm } from '../sim/fields';
+import { nearestBank } from '../sim/fishBanks';
 import { bathsBelow, overflowGives, tooLittleForBaths } from '../sim/fountains';
 import { landingsBelow } from '../sim/gold';
 import { treesUnder } from '../sim/greatTrees';
 import { peopleFor, servesStakes } from '../sim/greatWorks';
-import { doorsAt, isJoined, neighbours, path, tilesIn, tilesOf, whyNot } from '../sim/ground';
+import {
+  doorsAt,
+  isJoined,
+  neighbours,
+  type PlaceProblem,
+  path,
+  placeProblem,
+  priceAt,
+  tilesIn,
+  tilesOf,
+  whyNot,
+  xyOf,
+} from '../sim/ground';
 import { groveAt, isPress, plantOf, plantsOf, yearsOf } from '../sim/groves';
 import { losersOf, yieldAt } from '../sim/land';
 import { closesLastRock } from '../sim/lastRock';
@@ -60,6 +75,7 @@ import { homesByHour } from '../sim/sundial';
 import type { Town } from '../sim/town';
 import { isOak } from '../sim/trees';
 import type { Kind, PlaceYield } from '../sim/types';
+import type { Point } from '../view/camera';
 import { closed, elbow, firstWay, frontInHand, goodsLost, missingStore, snap } from './aim';
 import { clickTower, holdTower, markSprings, pinTower } from './aqueductCard';
 import { finishBlock, hideBlockCard, holdsBlock, lookBlock } from './blockTool';
@@ -105,6 +121,17 @@ import { play } from './sound';
 import { pieceNote, placeSays } from './surroundings';
 import { dropTheatre, holdTheatre, placeTheatre } from './theatreCard';
 import { closeDrawer, hasTool, isBuilding, kindToCopy, setTool, takePiece } from './tools';
+import {
+  fingerDown,
+  fingerLost,
+  fingerMove,
+  fingerUp,
+  type Hands,
+  isTouch,
+  saysPrice,
+  wireTouch,
+  wordsAt,
+} from './touch';
 import { dropFightDrag, fightDown, fightMove, fightUp } from './war/command';
 import { buildAt, isWallTool, lookWall } from './war/wallTool';
 import { wheelGesture } from './wheel';
@@ -136,6 +163,13 @@ function showTip(words: string, isBad = false) {
 }
 function placeTip() {
   const tip = $('tip');
+  const at = wordsAt(tip.offsetWidth, tip.offsetHeight);
+  if (at) {
+    [tip.style.left, tip.style.top] = at.map((n) => `${Math.round(n)}px`);
+    return;
+  }
+  // The shade of a finger places them itself.
+  if (isTouch() && game.tool !== 'hand') return;
   const right = $('tools').getBoundingClientRect().left - 8;
   const below = mouse.y + 20 + tip.offsetHeight < innerHeight - 8;
   tip.style.left = `${Math.max(8, Math.min(mouse.x + 18, right - tip.offsetWidth))}px`;
@@ -147,7 +181,7 @@ const TEACH_TIME = 4000;
 const KNOWS_SHIFT = 'knows-shift';
 /** The second building of one kind in a row, and the tool is gone again: now it helps to know this. */
 function teachShift() {
-  if (storage.get(KNOWS_SHIFT)) return;
+  if (isTouch() || storage.get(KNOWS_SHIFT)) return;
   storage.set(KNOWS_SHIFT, 'yes');
   showTip(TIPS.shift);
   heldUntil = performance.now() + TEACH_TIME;
@@ -587,6 +621,9 @@ function placeNote(kind: Kind, x: number, y: number, { good, units, shares, stor
 /** The most recent building, to open its panel. */
 let placed = 0;
 
+/** A landing cannot stand here because of the land or the water, so another place helps. */
+const WRONG_WATER: PlaceProblem[] = ['bank', 'fish', 'terrain', 'pool', 'stream'];
+
 function lookBuilding(kind: Kind, tile: number) {
   const { town, drag, view } = game;
 
@@ -602,10 +639,15 @@ function lookBuilding(kind: Kind, tile: number) {
   hints.reach = !!water;
   if (problem) {
     const isPoor = problem === 'money';
-    showTip(isPoor ? TIPS.short(coinsShort(BUILDINGS[kind].cost)) : whyNot(town, kind, x, y, front), true);
+    const why = isPoor ? TIPS.short(coinsShort(BUILDINGS[kind].cost)) : whyNot(town, kind, x, y, front);
+    const bank = kind === 'landing' && WRONG_WATER.includes(problem) ? nearestBank(town, x, y) : undefined;
+    if (bank) hints.better = tilesIn(town, ...xyOf(town, bank.tile), size);
+    showTip(bank ? FISH_WORDS.nearest(why, bank.tiles) : why, true);
     return;
   }
   const notes: string[] = [];
+  const price = saysPrice() && $('crossing').hidden ? priceAt(town, kind, x, y) : 0;
+  if (price) notes.push(TIPS.coins(price));
   if (reach) {
     const { near, homes, words } = reachPreview(town, kind, x, y, front);
     hints.near = near;
@@ -774,7 +816,7 @@ function pointerDown(e: PointerEvent) {
   // A click beside the question about the marsh is a no.
   if (game.ditch?.isPinned) return dropDrag();
   forgetNote();
-  view.app.canvas.setPointerCapture(e.pointerId);
+  if (e.pointerId !== NOBODY) view.app.canvas.setPointerCapture(e.pointerId);
   const drag: Drag = {
     kind: 'pan',
     pointer: e.pointerId,
@@ -1181,32 +1223,179 @@ function pointerLeave(e: PointerEvent) {
 
 /** The system took the mouse away in the middle of a drag. */
 function pointerLost(e: Event) {
+  fingerLost(e);
   // The capture also ends after each press that went well. Then nothing is in the hand any more.
   dropFightDrag();
   if (game.drag && (!(e instanceof PointerEvent) || e.pointerId === game.drag.pointer)) dropDrag();
 }
 
-/** A trackpad sends wheel events. A touch screen gives us the two fingers themselves. */
-function wirePinch(canvas: HTMLCanvasElement) {
-  let distance = 0;
-  canvas.addEventListener('touchstart', ({ targetTouches }) => {
-    distance = 0;
-    if (targetTouches.length !== 2 || isCalm() || game.smallPointer !== undefined) return;
-    // Neither finger should finish a street, select a building or ask for its card.
-    dropDrag();
-    const [a, b] = targetTouches;
-    distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-  });
-  canvas.addEventListener('touchmove', ({ targetTouches }) => {
-    if (!distance || targetTouches.length !== 2 || isCalm()) return;
-    const [a, b] = targetTouches;
-    const next = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    if (!next) return;
-    game.view.zoom(next / distance, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
-    distance = next;
-    mapMoved();
-  });
+// ---------- a finger ----------
+/** What the mouse would tell here. No finger has its number, so the page never takes it for one. */
+const NOBODY = -1;
+const asMouse = ([clientX, clientY]: Point, buttons = 1) =>
+  ({
+    clientX,
+    clientY,
+    buttons,
+    button: 0,
+    pointerId: NOBODY,
+    ctrlKey: false,
+    shiftKey: false,
+  }) as PointerEvent;
+const asAction = (run: () => void) => boxLog.guard('action', () => boxLog.change(run));
+
+/** What a row would build, until the finger goes up. */
+let rowSites: { x: number; y: number }[] = [];
+const isRow = (tool: string) =>
+  tool === 'plot' || tool === 'remove' || (isBeautyTool(tool) && comesInRows(tool));
+function drawRow(path: Point[]) {
+  const { town, view, tool } = game;
+  const tiles = [...new Set(path.map(([x, y]) => view.tileUnder(town, x, y)))].filter((tile) => tile >= 0);
+  [mouse.x, mouse.y] = path.at(-1)!;
+  mouse.isOnMap = true;
+  view.hints = {};
+  redrawMarks();
+  if (tool === 'plot') drawPlots(tiles);
+  else if (tool === 'remove') {
+    const gone = tiles.filter((tile) => isSameKind(tiles[0], tile));
+    view.hints.closes = [...new Set(gone.flatMap(tilesGone))];
+    showTip(gone.length ? TOUCH.removes(view.hints.closes.length) : '');
+  } else if (isBeautyTool(tool)) {
+    const pieces: Proposal['pieces'] = [];
+    const taken = new Set<number>();
+    for (const tile of tiles) {
+      const one = planAt(tool, { ...pointNow(), tile }, tile);
+      const own = one?.pieces.flatMap((p) => pieceTiles(town, p)) ?? [];
+      if (!one || one.problem || own.some((at) => taken.has(at))) continue;
+      pieces.push(...one.pieces);
+      for (const at of own) taken.add(at);
+    }
+    plan = pieces.length ? previewBeauty(town, { pieces, roads: [] }) : null;
+    if (!plan) return showTip('');
+    view.hints.design = { pieces, roads: [], bad: !!plan.problem };
+    const { words, isBad } = planSays(plan);
+    showTip(words, isBad);
+  }
 }
+/** The same plots as a mouse places on its way, and only those that the coins can pay. */
+function drawPlots(tiles: number[]) {
+  const { town, view } = game;
+  const { size, cost } = BUILDINGS.plot;
+  const taken = new Set<number>();
+  rowSites = [];
+  let isPoor = false;
+  for (const tile of tiles) {
+    if (taken.has(tile)) continue;
+    const [x, y] = xyOf(town, tile);
+    const tries = [snap('plot', tile), ...SQUARE.map(([a, b]) => ({ x: x - a, y: y - b }))];
+    const site = tries.find(
+      (one) =>
+        tilesIn(town, one.x, one.y, size).every((at) => !taken.has(at)) &&
+        !placeProblem(town, 'plot', one.x, one.y),
+    );
+    if (!site) continue;
+    if (town.state.money - cost * (rowSites.length + 1) < town.creditLimit) {
+      isPoor = true;
+      break;
+    }
+    rowSites.push({ x: site.x, y: site.y });
+    for (const at of tilesIn(town, site.x, site.y, size)) taken.add(at);
+  }
+  view.hints.ghosts = rowSites.map((site) => ({ kind: 'plot', ...site, bad: false }));
+  const coins = cost * rowSites.length;
+  const [last] = rowSites.length ? [] : [tiles.at(-1)];
+  if (rowSites.length)
+    showTip(
+      [TOUCH.plots(rowSites.length, coins), isPoor && TIPS.short(coinsShort(coins + cost))]
+        .filter(Boolean)
+        .join('. '),
+      isPoor,
+    );
+  else if (isPoor) showTip(TIPS.short(coinsShort(cost)), true);
+  else if (last !== undefined) {
+    const at = snap('plot', last);
+    showTip(whyNot(town, 'plot', at.x, at.y), true);
+  }
+}
+const SQUARE: Point[] = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [1, 1],
+];
+/** Would Remove take this tile in a row that began there? See mayRemove(). */
+function isSameKind(first: number, tile: number) {
+  const { town } = game;
+  if (isWild(first) !== isWild(tile) || growsAt(first) !== growsAt(tile)) return false;
+  const isThere =
+    town.buildingAt[tile] ||
+    town.state.roads[tile] ||
+    pieceAt(town, tile) ||
+    isWild(tile) ||
+    growsAt(tile) ||
+    crossingAt(town, tile);
+  return !!isThere && !goodsLost(town.buildingAt[tile]);
+}
+function tilesGone(tile: number) {
+  const { town } = game;
+  const b = town.bld(town.buildingAt[tile]);
+  return b ? tilesOf(town, b) : [tile];
+}
+function buildRow(path: Point[]) {
+  const { town, view, tool } = game;
+  const before = town.revision;
+  if (tool === 'plot') {
+    asAction(() => {
+      town.beginStroke();
+      for (const { x, y } of rowSites) if (town.place('plot', x, y)) wasBuilt('plot');
+      town.endStroke();
+    });
+    rowSites = [];
+  } else if (tool === 'remove') {
+    const closes = new Set(view.hints.closes);
+    const tiles = [...new Set(path.map(([x, y]) => view.tileUnder(town, x, y)))];
+    asAction(() => {
+      town.beginStroke();
+      for (const tile of tiles)
+        if (closes.has(tile) && town.remove(tile)) boxLog.note('remove', undefined, tile);
+      town.endStroke();
+    });
+    if (town.revision !== before) play('remove');
+    showInfo();
+  } else if (isBeautyTool(tool)) asAction(() => buildGarden(tool));
+}
+const hands: Hands = {
+  press(at) {
+    // What he would lose was written beside the shade, so this is his second click.
+    const tile = game.view.tileUnder(game.town, ...at);
+    if (game.tool === 'remove' && goodsLost(game.town.buildingAt[tile]))
+      game.asksToRemove = game.town.buildingAt[tile];
+    asAction(() => pointerDown(asMouse(at)));
+  },
+  move: (at) => pointerMove(asMouse(at)),
+  lift: (at) => asAction(() => pointerUp(asMouse(at))),
+  hover(at) {
+    closeDrawer();
+    const tile = moveMouse(asMouse(at));
+    moveCard(...at);
+    look(tile);
+  },
+  leave() {
+    mouse.isOnMap = false;
+    pointerLeave(asMouse([mouse.x, mouse.y]));
+    showTip('');
+  },
+  isWaiting: isCardWaiting,
+  isBusy: () => isCalm() || game.smallPointer !== undefined,
+  drawRow,
+  buildRow,
+  letGo() {
+    dropFightDrag();
+    dropDrag();
+  },
+  mapMoved,
+  holdsBlock,
+};
 
 const gesture = wheelGesture();
 function wheel(e: WheelEvent) {
@@ -1231,22 +1420,25 @@ export function mapMoved() {
 }
 
 export function wirePointer(canvas: HTMLCanvasElement) {
-  wirePinch(canvas);
+  wireTouch(canvas, hands, isRow);
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointerdown = (e) => {
-    if (fightDown(e)) return;
+    if (fightDown(e) || fingerDown(e)) return;
     if (game.tool === 'hand') return pointerDown(e);
     boxLog.guard('action', () => boxLog.change(() => pointerDown(e)));
   };
   canvas.onpointermove = (e) => {
-    if (!fightMove(e)) pointerMove(e);
+    if (!fightMove(e) && !fingerMove(e)) pointerMove(e);
   };
   canvas.onpointerup = (e) => {
-    if (fightUp(e)) return;
+    if (fightUp(e) || fingerUp(e)) return;
     if (!game.drag || game.drag.kind === 'pan') return pointerUp(e);
     boxLog.guard('action', () => boxLog.change(() => pointerUp(e)));
   };
-  canvas.onpointerleave = pointerLeave;
+  // A finger that goes up leaves too, and its shade stays.
+  canvas.onpointerleave = (e) => {
+    if (e.pointerType !== 'touch' || game.tool === 'hand') pointerLeave(e);
+  };
   canvas.onpointercancel = pointerLost;
   canvas.onlostpointercapture = pointerLost;
   window.addEventListener('blur', pointerLost);

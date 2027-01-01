@@ -139,7 +139,7 @@ test('nobody has to become Handsome, so that is not what a district misses', () 
 
 test('any frame, any turn, any place in a real town on hills and a river: it builds what it says, and Undo is whole', () => {
   // A town of the test player in its third year, with walls, gardens and a bridge.
-  for (const map of FREE_MAPS.slice(0, 2)) {
+  for (const map of FREE_MAPS) {
     const player = new Steward(map, TRADES.mixed, {}, 'roman');
     const { t } = player;
     while (t.month() < 40) {

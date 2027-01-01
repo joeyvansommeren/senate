@@ -53,7 +53,8 @@ export type BookMeasure =
   /** Buildings that stand, or are being built. */
   | 'clayPits'
   | 'foresters'
-  | 'quays';
+  | 'quays'
+  | 'housePlots';
 export type ScenarioMeasure = SceneMeasure | BookMeasure;
 
 /** All of it must be true. Months count from the first day. */

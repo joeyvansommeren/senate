@@ -7,7 +7,7 @@ import { LOAD } from '../src/data/goods';
 import { YIELDS } from '../src/data/land';
 import { FREE_MAPS } from '../src/data/maps';
 import { STORY_EVERY } from '../src/data/story';
-import { COUNCIL_NAMES, COUNCIL_NOTICES, councilAsk } from '../src/data/text';
+import { COUNCIL_NAMES, COUNCIL_NOTICES, COUNCIL_WORDS, councilAsk } from '../src/data/text';
 import { ORDERS } from '../src/data/townOrder';
 import { ALTAR, WORKS } from '../src/data/works';
 import { MONTH } from '../src/data/year';
@@ -37,7 +37,15 @@ import { spotFor } from '../src/sim/spots';
 import { wall } from '../src/sim/story';
 import { Town } from '../src/sim/town';
 import { nextOrder } from '../src/sim/townOrder';
-import type { Council, CouncilAsk, CouncilMember, CouncilWork, State, TownOrder } from '../src/sim/types';
+import type {
+  Council,
+  CouncilAsk,
+  CouncilMember,
+  CouncilWork,
+  Kind,
+  State,
+  TownOrder,
+} from '../src/sim/types';
 import { isWhole } from '../src/sim/whole';
 import { river } from './crossing-town';
 import { freeTown } from './free-town';
@@ -373,6 +381,43 @@ test('the council asks for a temple only where homes can walk to it', () => {
   }
 });
 
+test('a wish for a temple that waited takes no coins when no home can walk there any more', () => {
+  const start = copyOf(START);
+  start.state.money = 5000;
+  start.state.blds = start.state.blds.filter(({ kind }) => kind !== 'temple');
+  start.rebuild();
+  const [fresh] = COUNCIL_WORKS.temple.find(start);
+  // The altar stands already in the second one, and the council asks for the platform.
+  for (const stage of [0, 1]) {
+    const t = copyOf(start);
+    let wish = fresh;
+    if (stage) {
+      const temple = t.bld(COUNCIL_WORKS.temple.build(t, fresh)[0])!;
+      Object.assign(temple, { site: 0 });
+      Object.assign(temple.work!, { done: 1, running: false, got: {} });
+      t.rebuild();
+      [wish] = COUNCIL_WORKS.temple.find(t);
+      expect(wish.stage).toBe(1);
+    }
+    const council = councilOf(t)!;
+    Object.assign(council, { state: 'asked', asks: [{ member: 'herennia', nth: 0, ...wish }] });
+    expect(offerOf(t, council.asks[0])!.why).toBe('');
+    // All who lived near it move away. The wish waits, also in a save.
+    const { size } = BUILDINGS.temple;
+    const near = stepsAround(t, doorsAt(t, ...xyOf(t, wish.place), size), ALTAR.reach);
+    for (const b of t.state.blds)
+      if (b.kind === 'plot' && doorsOf(t, b).some((door) => near.has(door))) b.live = false;
+    t.rebuild();
+    const town = copyOf(t);
+    const { money } = town.state;
+    expect(offerOf(town, council.asks[0])!.why).toBe(COUNCIL_WORDS.noHomes);
+    expect(doCouncilWork(town, 0)).toBe(COUNCIL_WORDS.noHomes);
+    expect(town.state.money).toBe(money);
+    expect(councilOf(town)!.state).toBe('asked');
+    expect(COUNCIL_WORKS.temple.find(town).filter(({ place }) => place === wish.place)).toEqual([]);
+  }
+});
+
 test('each stage of the temple is asked for once, and only when its goods can be there', () => {
   const t = copyOf(START);
   t.state.money = 5000;
@@ -610,15 +655,39 @@ test('who drinks first is the question of Avillius, and only his answer counts',
   expect(council.stones.map(({ member }) => member)).toEqual(['herennia', 'avillius']);
 });
 
-test('Petronius asks for a hall only where it saves hands, and then for its stages with beds', () => {
-  const t = copyOf(START);
+/** A street with so many homes and shops, each shop on a round past all doors, and a store with what a hall is built of. */
+function shopStreet(homes: number, shops: number) {
+  const t = new Town(VALLEY!, 'freePlay');
   t.state.money = 9000;
-  for (const b of t.state.blds) if (b.kind === 'store') Object.assign(b.stock, { pottery: 60, wood: 60 });
-  for (const ask of COUNCIL_WORKS.marketHall.find(t)) {
-    const { shops, homes } = hallPlan(t, ...xyOf(t, ask.place));
+  const street = Array.from({ length: 43 }, (_, i) => tileAt(t, 2 + i, 24));
+  t.pave(street);
+  const put = (kind: Kind, x: number, y: number) => Object.assign(t.place(kind, x, y)!, { site: 0 });
+  for (let i = 0; i < homes; i++)
+    Object.assign(put('plot', 14 + 2 * (i % 15), i < 15 ? 22 : 25), { live: true, q: 2, floors: 3 });
+  for (let i = 0; i < shops; i++) put(i % 2 ? 'goods' : 'food', 30 + i, 25);
+  put('store', 40, 25).stock = { pottery: 60, wood: 60 };
+  t.rebuild();
+  const past = street.slice(4, 42);
+  for (let i = 0; i < Math.ceil(shops / 2); i++) t.addBeat([...past, ...past.slice(1, -1).reverse()]);
+  t.rebuild();
+  return t;
+}
+test('Petronius asks for a hall only where it saves hands, and then for its stages with beds', () => {
+  const asks = COUNCIL_WORKS.marketHall.find(shopStreet(22, 4));
+  expect(asks.length).toBeGreaterThan(0);
+  const busy = shopStreet(22, 4);
+  for (const ask of asks) {
+    const { shops, homes } = hallPlan(busy, ...xyOf(busy, ask.place));
     expect(shops.length).toBeGreaterThanOrEqual(COUNCIL.hall.shops);
     expect(homes.length).toBeGreaterThanOrEqual(COUNCIL.hall.homes);
   }
+  // With fewer shops or fewer homes it saves too little, and he keeps quiet.
+  expect(COUNCIL_WORKS.marketHall.find(shopStreet(22, COUNCIL.hall.shops - 1))).toEqual([]);
+  expect(COUNCIL_WORKS.marketHall.find(shopStreet(COUNCIL.hall.homes - 1, 4))).toEqual([]);
+
+  const t = copyOf(START);
+  t.state.money = 9000;
+  for (const b of t.state.blds) if (b.kind === 'store') Object.assign(b.stock, { pottery: 60, wood: 60 });
   const home = t.state.blds.find((b) => b.kind === 'plot')!;
   const spot = spotFor(t, 'marketHall', doorsOf(t, home)[0])!;
   // The street to it comes first.
@@ -722,4 +791,29 @@ test('a council request waiting behind the anniversary expires on an answer or c
   refuseCouncil(t);
   expect(isFreeNoticeTrue(t, notice)).toBe(false);
   expect(isFreeNoticeTrue(t, { ...notice, key: 'deed-years' })).toBe(true);
+});
+// docs/review/49-code-stories.md, the small findings.
+test('the council meets for the first time once, also when its first wish goes away', () => {
+  const t = copyOf(ASKED);
+  const council = councilOf(t)!;
+  const works = Object.keys(COUNCIL_WORKS) as CouncilAsk['work'][];
+  const gone = works.map((work) => ({ ...council.asks[0], work })).find((ask) => !offerOf(t, ask))!;
+  council.asks = [gone];
+  council.asked!.at(-1)!.work = gone.work;
+  // By the notice: twice the same words are two meetings.
+  const texts = new Map<string, string>();
+  const listen = () => {
+    const { queue, wall: notices } = t.state.freePlay!;
+    for (const { key, text } of [...queue, ...notices])
+      if (key.startsWith('council-asked-')) texts.set(key, text);
+  };
+  t.state.money = 3000;
+  listen();
+  // The wish goes, and in the same month or later they think of something else.
+  for (let i = 0; i < 20 * MONTH && texts.size < 2; i++) {
+    t.step();
+    listen();
+  }
+  expect(texts.size).toBe(2);
+  expect([...texts.values()].filter((text) => text.includes('for the first time'))).toHaveLength(1);
 });

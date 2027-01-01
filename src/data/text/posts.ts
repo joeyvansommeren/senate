@@ -89,6 +89,9 @@ export const POST_WORDS = {
       `A pedlar sits in our street. Half a load of ${good}, ${coins} coins.`,
     buy: (coins: number) => `Buy for ${coins}`,
     no: 'Not today',
+    /** Why the button is off. */
+    poor: 'He gives no credit.',
+    full: 'No place here takes it now.',
     title: 'A pedlar',
   },
 };

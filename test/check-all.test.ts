@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { failures, groups, slower, timings, withWork, workersAt } from '../tools/check-groups';
+import { afterRetry, failures, groups, slower, timings, withWork, workersAt } from '../tools/check-groups';
 
 test('the three workers take the longest batches first and run every file exactly once', () => {
   const ordinary = Array.from({ length: 24 }, (_, i) => `test/${i}.test.ts`);
@@ -61,4 +61,12 @@ test('a test that became slower is named, whatever the wall said', () => {
   const before = [row('one', 2), row('two', 2), row('small', 0.01), row('gone', 1)];
   const now = [row('one', 3.9), row('two', 4.1), row('small', 0.5), row('new', 9)];
   expect(slower(before, now)).toEqual([{ ...row('two', 4.1), was: 2 }]);
+});
+
+test('a file that fails only behind another one is no good file', () => {
+  expect(afterRetry(false, true)).toBe('together');
+  expect(afterRetry(false, false)).toBe('bad');
+  // A core that had something else to do is no fault of a test of speed.
+  expect(afterRetry(true, true)).toBe('good');
+  expect(afterRetry(true, false)).toBe('bad');
 });

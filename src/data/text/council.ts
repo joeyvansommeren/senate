@@ -349,6 +349,8 @@ export const COUNCIL_WORDS = {
   no: 'Not this year',
   show: 'Show me',
   gone: 'Something else stands there now, or nobody needs it any more.',
+  /** The temple: who lived near it is gone, or the street is. */
+  noHomes: 'No home can walk there now. Homes or a street near it change that.',
   /** What the town gets, in numbers. */
   gives: {
     theatre: (n: number) =>

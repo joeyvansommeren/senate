@@ -53,7 +53,8 @@ export function refreshLenses() {
       button(
         'undo',
         gives === undefined ? BAR.undo : BAR.undoGives(gives, game.town.undoLoses),
-        '⌘Z',
+        // The same key has another name on a Mac.
+        /Mac|iP(?:hone|ad)/.test(navigator.platform) ? '⌘Z' : 'Ctrl Z',
         !game.town.canUndo,
       ),
       '</div>',

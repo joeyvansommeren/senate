@@ -1,4 +1,5 @@
 // Pictures belong to paint.ts. Keep only the small ink marks and the keys to the plans here.
+import { MARK_NAMES } from '../data/text/ui';
 import { painted, paintedNames, paintSign } from './paint';
 
 const ink: Record<string, string> = {
@@ -35,7 +36,7 @@ export const svg = (name: string, pixels = 20) =>
 
 /** A round mark: open, a tick, or a cross. */
 export const mark = (state: 'open' | 'done' | 'lost') =>
-  `<i class="mark ${state}">${state === 'open' ? '' : svg(state === 'done' ? 'check' : 'close', 12)}</i>`;
+  `<i class="mark ${state}" role="img" aria-label="${MARK_NAMES[state]}">${state === 'open' ? '' : svg(state === 'done' ? 'check' : 'close', 12)}</i>`;
 
 /** For the map: the same drawing as a picture. */
 export function iconCanvas(name: string, pixels: number) {

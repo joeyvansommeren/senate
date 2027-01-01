@@ -13,6 +13,7 @@ import { FREE_KEEPER, FREE_STAGE } from '../data/text/freePlay';
 import { RANK_ACT_WORDS } from '../data/text/rankActs';
 import { STAGES } from '../data/text/ui';
 import { isAlongArches, newTowerReaches } from './aqueduct';
+import { isCold } from './baths';
 import { checkDesign } from './beautyBuildings';
 import { pieceAt } from './beautyLayout';
 import { proposeGarden } from './beautyPlans';
@@ -656,6 +657,11 @@ function serve(f: Free, homes: Bld[], kind: WalkedTo | Passing, task: string): A
   const all = [...new Set(helpers.flat())];
   const look = doWork(t, all);
   if (!look.done) return look;
+  if (kind === 'baths' && all.some((b) => isCold(t, b))) {
+    const { why, say: help, tool } = moreOf(f, 'wood');
+    // Cold water is no reason for more homes.
+    return { task: RANK_ACT_WORDS.cold(help), tool: why === 'people' ? null : tool };
+  }
   return ((kind === 'food' || kind === 'goods') && fillShop(f, all, kind)) || wait(RANK_ACT_WORDS.settles);
 }
 /** Keep the layout, never the answer about what the stores can pay. An edit can block any of the nine tiles. */

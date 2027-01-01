@@ -119,7 +119,13 @@ moments:
 
   - id: empty
     # After that his own last day, 1 March 22 BCE, would be too near or over.
-    when: { until: November 23 BCE, at most: { homes in his street: 2 }, at least: { street is his: 1 } }
+    when: {
+        until: November 23 BCE,
+        at most: { homes in his street: 2 },
+        at least: { street is his: 1 },
+        # Then he waits for coins, or he has sold the loan, and another lender has his own last day.
+        not chosen: offer/wait,
+      }
     from: cominius
     says: "My street is very quiet. Doors with people behind them, {streetHomes}. I still own the shade. My father would have laughed. I am not my father. I want the balance by {lastDay}."
     does: { ends: March 22 BCE }
@@ -149,7 +155,7 @@ moments:
 
   - id: half
     when: { at least: { loan paid: 1500 } }
-    says: At least 1,500 coins off the loan. The sunny side is ours. Cominius watched me paint the balance. He asked me to go slowly.
+    says: At least 1,500 coins off the loan. The sunny side is ours. Half the street watched me paint the balance. They asked me to go slowly.
 
   - id: painters
     when:
@@ -201,7 +207,7 @@ moments:
   - id: offer
     when: { date: November 24 BCE, at least: { loan left: 1000 } }
     from: cominius
-    says: Both ships are gone, with other people's grain in them. I need coins before January, and you are the only one who owes me any. Give me 500 now, and I strike 1,000 from the loan. I would not take it, in your place. I would let me wait.
+    says: Both ships are gone, with other people's grain in them. I need coins at once, and you are the only one who owes me any. Give me 500 now, and I strike 1,000 from the loan. I would not take it, in your place. I would let me wait.
     answers:
       - id: pay
         button: Give him 500

@@ -71,6 +71,11 @@ export interface Timing {
   seconds: number;
 }
 
+/** What a file is worth that failed in its group and was tried again by itself. Only a test of speed may fail once: a core can be busy. The
+ * others count work and no time, so what is good alone and bad together is a fault of the file before it. */
+export const afterRetry = (isSpeed: boolean, passedAlone: boolean) =>
+  passedAlone ? (isSpeed ? 'good' : 'together') : 'bad';
+
 /** How many groups may run at once. Each of them wants a core of its own, and so does all else that runs on this Mac. */
 export const workersAt = (load: number, cores: number) => (load < cores ? 3 : load < 2 * cores ? 2 : 1);
 

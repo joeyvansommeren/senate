@@ -7,10 +7,10 @@ import type { Free } from './freePlay';
 import { doorsAt, doorsOf, tileAt, tilesBetween, xyOf } from './ground';
 import { homesOf } from './hawkers';
 import { hasNeed } from './homes';
+import { doesWorkOf } from './market';
 import { nearest, placesFor } from './places';
 import { availableAt, has, hasOrders, isOpenStore, orderOf, roomFor } from './stores';
 import { freeHands } from './story/advice';
-import { kindsOf } from './story/facts';
 import type { Town } from './town';
 import type { Bld, GuideStep } from './types';
 
@@ -32,8 +32,8 @@ export function fetchForStreet(t: Town, homes: Bld[]): GuideStep | undefined {
       (b) => availableAt(t, b, good) >= SMALLEST_TRIP && orderOf(b, good).kind !== 'fetches',
     );
     if (!sources.length) continue;
-    const shops = kindsOf(t, kind).filter(
-      (s) => isOpenStore(s) && homesOf(t, s).some((h) => missing.includes(h)),
+    const shops = t.state.blds.filter(
+      (s) => doesWorkOf(s, kind) && isOpenStore(s) && homesOf(t, s).some((h) => missing.includes(h)),
     );
     const stocked = stores.filter((b) => has(b, good) > 0 || orderOf(b, good).kind === 'fetches');
     const destinations = stores.filter(
@@ -45,7 +45,7 @@ export function fetchForStreet(t: Town, homes: Bld[]): GuideStep | undefined {
     );
     for (const shop of shops) {
       const road = doorsOf(t, shop),
-        reach = BUILDINGS[kind].fetch!;
+        reach = BUILDINGS[shop.kind].fetch!;
       if (has(shop, good) || nearest(t, road, stocked, reach)) continue;
       const store = nearest(t, road, destinations, reach)?.place;
       if (store && nearest(t, doorsOf(t, store), sources))

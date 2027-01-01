@@ -11,6 +11,7 @@ import { isPleasant } from '../sim/beauty';
 import { forgetGardeners } from '../sim/beautyCare';
 import { doorsOf, isJoined } from '../sim/ground';
 import { hasNeed } from '../sim/homes';
+import { doesWorkOf } from '../sim/market';
 import { homesOn } from '../sim/rounds';
 import { isUnneeded } from '../sim/staff';
 import { Town } from '../sim/town';
@@ -47,7 +48,7 @@ function servedIn(t: Town): Served {
     // Nobody misses a round that brings nothing.
     const crew = ROUND_SERVICES.filter(
       (kind) =>
-        !isUnneeded(t, kind) && t.state.blds.some((b) => b.kind === kind && b.beats.includes(beat.id)),
+        !isUnneeded(t, kind) && t.state.blds.some((b) => doesWorkOf(b, kind) && b.beats.includes(beat.id)),
     );
     for (const id of homesOn(t, beat.tiles)) for (const kind of crew) homes.get(id)?.add(kind);
   }

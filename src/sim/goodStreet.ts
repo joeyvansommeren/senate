@@ -25,6 +25,7 @@ import { doorsOf, inside, neighbours, placeProblem, tileAt, tilesIn, xyOf } from
 import { homesOf } from './hawkers';
 import { hasNeed, missingNeeds } from './homes';
 import { losersOf, sharedYields, yieldAt } from './land';
+import { doesWorkOf } from './market';
 import { chestOf, monthlyBalance } from './money';
 import { newStreetFor } from './nearPlaces';
 import { pavingOffer } from './paving';
@@ -424,7 +425,9 @@ export function goodStreet(f: Free): GuideStep {
   }
   for (const kind of ['watch', 'goods', 'food'] as const) {
     if (kind === 'watch' && !needWatch && money < chestOf(t) + BUILDINGS.watch.cost) continue;
-    const missed = homes.filter((h) => !kindsOf(t, kind).some((shop) => homesOf(t, shop).includes(h)));
+    const missed = homes.filter(
+      (h) => !t.state.blds.some((shop) => doesWorkOf(shop, kind) && homesOf(t, shop).includes(h)),
+    );
     if (!missed.length || money < BUILDINGS[kind].cost + reserve || hands < BUILDINGS[kind].jobs) continue;
     const help =
       service(t, kind, missed) ?? (kind === 'watch' && needWatch ? roomForService(f, missed) : undefined);

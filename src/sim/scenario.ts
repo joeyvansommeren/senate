@@ -323,6 +323,8 @@ const STREET_MEASURES = {
   },
 } satisfies Partial<Record<ScenarioMeasure, (f: Play) => number>>;
 const MEASURES: Record<ScenarioMeasure, (f: Play) => number> = {
+  // Also those that still wait for a family. No result keeps this number.
+  housePlots: ({ t }) => t.listOf('plot', ['plot']).length,
   ...LOCAL_MEASURES,
   ...STREET_MEASURES,
   ...POET_MEASURES,
@@ -567,6 +569,15 @@ export function letterNow(t: Town) {
     says: fill(f, says, does.ends, does.food),
     choices: moment.choices,
   };
+}
+/** From a save of an older version: a letter that makes the last day earlier, and that nobody sends any more so late in the story. It
+ * goes away unread and without its effects, for that day may be over. */
+export function dropLateLetter(t: Town) {
+  const play = playOf(t);
+  const moment = play?.def.moments.find(({ id }) => id === play.book.letter);
+  if (!play || !moment || t.month() <= (moment.when.until ?? Number.POSITIVE_INFINITY)) return;
+  if ([moment.does, ...moment.choices.map(({ does }) => does)].some(({ ends }) => ends !== undefined))
+    play.book.letter = null;
 }
 /** Answers the open letter. A letter without a question is only read. */
 export function answerLetter(t: Town, answer?: string): boolean {

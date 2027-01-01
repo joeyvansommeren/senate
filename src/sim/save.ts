@@ -9,6 +9,7 @@ import { fireOldTown } from './fire';
 import { giveSurplus, renewBills } from './greatBills';
 import { foldGrowth, growthFolded } from './guideFold';
 import { rankOldTown } from './rank';
+import { dropLateLetter } from './scenario';
 import { goals, guide, report, tools } from './story';
 import { Town } from './town';
 import { upgrade } from './upgrade';
@@ -84,6 +85,7 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     rankOldTown(town);
     if (save.bathGrant === true) newBathGrant(town);
     fireOldTown(town);
+    dropLateLetter(town);
     return { town, stamp: stampOf(save) };
   } catch (error) {
     onError?.(error);

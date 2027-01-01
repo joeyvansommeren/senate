@@ -19,6 +19,8 @@ jobs:
       - run: bun run lint
       - run: bun run check
       - run: bun run build
+      # The website quotes stories and measures the files. When that fails, the site would keep the old game without a word.
+      - run: bun web/build.ts /senate/
   # All tests in one process take longer than 45 minutes on a machine of GitHub, so ten machines share them.
   tests:
     runs-on: ubuntu-latest

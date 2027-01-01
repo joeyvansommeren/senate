@@ -44,8 +44,8 @@ import { FREE_PLAY_START, MODES } from '../data/modes';
 import { CREDIT, STREET_COST } from '../data/rules';
 import { FOOD_WARNING, MONEY_WARNING, STORY_EVERY } from '../data/story';
 import {
-  BUILDING_NAMES,
   GOOD_NAMES,
+  inSentence,
   MONTH_NAMES,
   PARTNER_NAMES,
   STAGES,
@@ -73,6 +73,7 @@ import {
   NO_MAP_WORDS,
   QUAY_WINTER_WITH_LAMP,
   STERN_WINTER_WITH_LAMP,
+  WINTER_BY_PORTUNUS,
 } from '../data/text/freePlay';
 import { WINTER_WORDS } from '../data/text/levels';
 import { CUT_OFF, RANK_ACT_SAYS, RANK_ACT_WORDS } from '../data/text/rankActs';
@@ -131,11 +132,12 @@ import { yieldAt, yieldsNow } from './land';
 import { fishAt, fisheryAt, shareFish } from './landing';
 import { isWinterBreak, levelRules } from './levelRules';
 import { loafAsked } from './loaf';
-import { sellsGoods } from './market';
+import { sellsFood, sellsGoods } from './market';
 import { FOODS, foodsInPantry } from './meals';
 import { chestOf, monthlyBalance } from './money';
 import { FAMILY } from './names';
 import { endOfStreet, newStreetFor } from './nearPlaces';
+import { favourRuns } from './offerings';
 import { coinsLast } from './outlook';
 import { stepPatron, walkRequest } from './patron';
 import { landRequest } from './patronHouse';
@@ -436,7 +438,7 @@ function placeToLie(t: Town, goods: Good[]): Look | null {
   if (!homeless) return null;
   const [keeper] = keepersOf(homeless);
   return {
-    task: FREE_KEEPER(BUILDING_NAMES[keeper].toLowerCase(), GOOD_NAMES[homeless].toLowerCase()),
+    task: FREE_KEEPER(inSentence(keeper), GOOD_NAMES[homeless].toLowerCase()),
     tool: keeper,
   };
 }
@@ -530,9 +532,7 @@ function hungerOf(f: Free): Look | null {
   if (doors) return doors;
   if (f.food > FOOD_WARNING.first) return null;
   // Fields, huts and boats that stand still come before new ones.
-  const idle = f.t.state.blds.filter(
-    (b) => b.kind !== 'forester' && b.kind !== 'claypit' && b.kind !== 'sheep' && LAND_KINDS.includes(b.kind),
-  );
+  const idle = f.t.state.blds.filter((b) => FOOD_KINDS.includes(b.kind));
   const look = doWork(f.t, idle, undefined, false);
   if (!look.done) return look;
   const help = keeperFirst(f.t, FOOD_KINDS) ?? foodOnOrder(f.t);
@@ -646,7 +646,7 @@ function breadRoad(f: Free): GuideStep | undefined {
     !ruinsOf(t).some(({ kind }) => kind === 'granary');
   if (!isBroken || !knowsEnough(f)) return undefined;
   const { again, task } = FREE_STEP_WORDS.granary;
-  const [shop] = kindsOf(t, 'food');
+  const shop = t.state.blds.find(sellsFood);
   const near = shop && tileAt(t, shop.x, shop.y);
   return withTool(f, { id: 'rank-granary', say: again, task, done: false }, 'granary', near, near);
 }
@@ -750,6 +750,8 @@ function rankStep(f: Free): GuideStep | null {
       b.kind !== 'plot' &&
       b.kind !== 'conduit' &&
       !b.site &&
+      // Stakes cost nothing and ask for nothing: a street comes when the work begins.
+      !isStaked(b) &&
       isCutOff(t, b) &&
       missingStreet(t, b) < Number.POSITIVE_INFINITY,
   );
@@ -891,7 +893,7 @@ function withTool(
       if (order) return order;
     }
     const { say, task, debt, nothing } = FREE_POOR;
-    const what = BUILDING_NAMES[tool as Kind].toLowerCase();
+    const what = inSentence(tool as Kind);
     const inDebt = toSell(t).length ? debt : nothing;
     const pause = f.money < 0 && inDebt === nothing && pauseAdvice(t);
     return { id: 'poor', say, task: f.money < 0 ? inDebt : task(cost, what), done: false, ...(pause || {}) };
@@ -917,7 +919,7 @@ function withTool(
       // A street that is drawn to the building itself would lie on its ground.
       place: endOfStreet(t, tool as Kind, spot.tile) ?? spot.tile,
       tool: 'street',
-      task: (spot.overRiver ? FREE_STREET_OVER : FREE_STREET)(BUILDING_NAMES[tool as Kind].toLowerCase()),
+      task: (spot.overRiver ? FREE_STREET_OVER : FREE_STREET)(inSentence(tool as Kind)),
     });
   return guide;
 }
@@ -1125,8 +1127,11 @@ function lineOf(f: Free, id: FreeEventId): string {
     return WATER_LINE.steps(floodBill(f.t));
   if (id === 'quayWinter' || id === 'winterRoad') {
     const untilNovember = BOATMAN.lights - f.month - (f.month <= 2 ? 12 : 0);
-    if (bargeSails(f.t, untilNovember))
-      return id === 'winterRoad' ? STERN_WINTER_WITH_LAMP : QUAY_WINTER_WITH_LAMP;
+    const sails = [0, 1, 2, 3].map((after) => bargeSails(f.t, untilNovember + after));
+    const last = sails.includes(false) ? sails.indexOf(false) : sails.length;
+    if (last && favourRuns(f.t, 'portunus', f.t.month() + untilNovember + last - 1))
+      return WINTER_BY_PORTUNUS(MONTH_NAMES[(BOATMAN.lights + last - 2) % 12], id === 'winterRoad');
+    if (sails[0]) return id === 'winterRoad' ? STERN_WINTER_WITH_LAMP : QUAY_WINTER_WITH_LAMP;
   }
   const springGrain = (id === 'foodFirst' || id === 'foodLast') && grainWaits(f.t);
   if (id === 'foodLast' && springGrain) return WINTER_WORDS.keepFood;

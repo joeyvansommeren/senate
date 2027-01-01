@@ -26,6 +26,7 @@ import {
   TOMB,
 } from '../greatWorks';
 import { PEOPLE_PER_FLOOR } from '../homes';
+import { IRON } from '../iron';
 import { FISHING, HERDS, RHYTHMS, TREES, YIELDS } from '../land';
 import { BRINGS, FETCHES, MADE } from '../making';
 import { PATRON, TOWN_SHARE } from '../patron';
@@ -142,7 +143,7 @@ function notes(r: Rules): Record<string, Notes> {
     ],
     granary: [
       'The harvest waits here for shops and bakers. Keep the street to the fields short.',
-      'The roof of the Temple of Ceres protects stored grain from spoiling.',
+      'Under the roof of the Temple of Ceres no grain, fish or shells spoil in the stores.',
       'food',
     ],
     farm: [
@@ -437,7 +438,14 @@ function details(k: Kind, r: Rules) {
           : 'Already here';
   const facts = [
     ['Price', k === 'patron' ? 'The family pays' : price],
-    ['Hands', works && !d.jobs ? 'By stage' : String(d.jobs)],
+    [
+      'Hands',
+      k === 'ironworks'
+        ? `${IRON.hands} on a beach, ${d.jobs} at a mine`
+        : works && !d.jobs
+          ? 'By stage'
+          : String(d.jobs),
+    ],
     ['Size', d.size === 1 ? `${d.size} tile` : `${d.size} × ${d.size} tiles`],
   ];
   const add = (name: string, value: string) => facts.push([name, value]);

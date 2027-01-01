@@ -230,14 +230,6 @@ test('a closed ferry brings its passengers to the bank first, and takes nobody e
       const when = `${how} at ${tick}`;
       expect(t.state.walkers, when).toContain(first);
       expect(t.state.walkers, when).not.toContain(late);
-      const loaded = loadTown(saveTown(t)).town;
-      if (loaded) {
-        walk(loaded, TRIP - tick - 1);
-        expect(
-          loaded.state.walkers.map(({ id }) => id),
-          when,
-        ).toEqual([first.id]);
-      }
       walk(t, TRIP - tick - 1);
       expect(t.state.walkers, when).toContain(first);
       expect(first.i, when).toBe(way.length - 2);
@@ -245,6 +237,35 @@ test('a closed ferry brings its passengers to the bank first, and takes nobody e
       expect(first.i, when).toBe(way.length - 1);
       expect(crossingTraffic(t, c).people, when).toBe(1);
     }
+});
+
+// The made river above is no map of the game, so a save of it never opens. This one lies in the valley.
+test('a ferry that is closed on the way goes on after a save, and brings him to the bank', () => {
+  for (const tick of [1, 20, 60]) {
+    const { t } = valley();
+    const { from, to, street } = waterOn(
+      t,
+      between(30, 41).map((y) => at(26, y)),
+    )!.over!;
+    const c = buildCrossing(t, from, to, 'ferry', street)!;
+    c.ticksLeft = 0;
+    t.rebuild(true);
+    c.staffed = true;
+    const home = t.state.blds.find((b) => b.kind === 'plot')!;
+    const first = send(t, 'resident', home.id, pathBetween(t, [from], [to])!);
+    walk(t, tick);
+    closeCrossing(t, c, true);
+    expect(t.state.walkers.map(({ id }) => id)).toEqual([first.id]);
+    const { town } = loadTown(saveTown(t));
+    expect(town).toBeTruthy();
+    for (let i = 0; i < 2 * TRIP && t.state.walkers.includes(first); i++) {
+      walk(t, 1);
+      walk(town!, 1);
+      expect(town!.state.walkers, `closed at ${tick}, ${i} later`).toEqual(t.state.walkers);
+    }
+    // He is over, and the boat is empty.
+    expect(first.i).toBe(first.path.length - 1);
+  }
 });
 
 test('Undo of the closing changes nothing for who is on board, and he walks on', () => {

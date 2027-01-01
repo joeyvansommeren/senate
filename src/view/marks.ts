@@ -23,6 +23,7 @@ import { houseGoal, liveLevel } from '../sim/elite';
 import { firstCause } from '../sim/eliteCause';
 import { isWatered, soilOf } from '../sim/fieldLand';
 import { fireStage } from '../sim/fire';
+import { fishTiles } from '../sim/fishBanks';
 import { lowTiles } from '../sim/flood';
 import { foodRoad } from '../sim/foodRoad';
 import { restOf } from '../sim/greatWorks';
@@ -165,6 +166,7 @@ export function drawMarks(v: View, t: Town, stamp: string): boolean {
   v.nearPlaces = [];
   if (v.siteTool) drawSites(v, t, v.siteTool, labels);
   if (v.coastTool) drawCoast(v, t, v.coastTool);
+  if (v.siteTool === 'landing') drawFishGrounds(v, t);
   drawHintsAbove(v, t);
   drawSprings(v, t, labels);
   drawGains(v, t, labels);
@@ -384,26 +386,27 @@ function drawRock(v: View, t: Town, { near, far }: NonNullable<Hints['rock']>) {
   lines.stroke({ width: 3, color: COLOURS.white, cap: 'round' });
 }
 
-/** Good water for the large building in the hand: a pale band along the coast, and on each tile two small waves, so that nobody has to tell
- * it by its colour. */
+/** Good water for the large building in the hand: a pale band along the coast, and on each tile a long flat wave, so that nobody has to
+ * tell it by its colour. Two short waves looked like gulls. */
 function drawCoast(v: View, t: Town, kind: Kind) {
   const { lines } = v.layers;
   const tiles = new Set(coastFronts(t, kind).flat());
   for (const tile of tiles) markTile(v, lines, t, tile, COLOURS.white, 0.22);
   for (const tile of tiles) {
     const [x, y] = middleOf(v, t, tile);
-    for (const [dx, dy] of WAVES)
-      lines
-        .moveTo(x + dx - 9, y + dy)
-        .quadraticCurveTo(x + dx - 4.5, y + dy - 6, x + dx, y + dy)
-        .quadraticCurveTo(x + dx + 4.5, y + dy - 6, x + dx + 9, y + dy);
+    lines
+      .moveTo(x - 20, y + 1)
+      .quadraticCurveTo(x - 10, y - 5, x, y + 1)
+      .quadraticCurveTo(x + 10, y + 7, x + 20, y + 1);
   }
   if (tiles.size) lines.stroke({ width: 2, color: COLOURS.white, alpha: 0.85, cap: 'round' });
 }
-const WAVES: Point[] = [
-  [-9, -1],
-  [9, 6],
-];
+/** One line round each place with fish, for the landing in the hand. The pale water lies below the fish: see scenery.ts. */
+function drawFishGrounds(v: View, t: Town) {
+  const { lines } = v.layers;
+  for (const [from, to] of edgesOf(v, t, new Set(fishTiles(t)))) lines.moveTo(...from).lineTo(...to);
+  lines.stroke({ width: 2, color: COLOURS.white, alpha: 0.8, cap: 'round' });
+}
 
 /** The whole bridge as it will stand, a little clear, so that the water below it stays in sight. */
 function drawCrossingGhost(v: View, t: Town, plan: NonNullable<Hints['crossing']>) {

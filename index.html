@@ -403,6 +403,8 @@ dl.crops dd{white-space:nowrap}
 #crossing.pinned{pointer-events:auto;max-height:calc(100% - var(--beam) - var(--foot) - 16px);overflow-y:auto}
 #rock-way{position:absolute;left:0;top:0;z-index:4;display:flex;align-items:center;gap:8px;padding:6px 12px;font-weight:700}
 #rock-way[hidden]{display:none}
+#shade:not([hidden]){position:absolute;left:0;top:0;z-index:5;display:flex;gap:6px;touch-action:none}
+#shade button{min-height:48px;padding:0 20px;font-size:17px;box-shadow:var(--lift)}
 #crossing .price{gap:4px 10px;align-items:center}
 #crossing .price h2{white-space:nowrap;flex:none;padding-left:4px}
 #crossing .price .dim{white-space:nowrap}
@@ -830,7 +832,7 @@ td.end svg{margin-left:auto}
   #screen-raid-begins>p.small{margin:4px 0 12px}
   #screen-raid-report>:is(table,ul,p){margin-top:6px}
 }
-body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#crossing,#district,#block){visibility:hidden}
+body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#crossing,#district,#block,#shade){visibility:hidden}
 :is(#screen-raid-begins,#screen-raid-report){width:520px;margin-bottom:0;border-bottom:0;padding:26px 32px 24px}
 :is(#screen-raid-begins,#screen-raid-report)::backdrop{background:rgb(42 29 23/.12)}
 :is(#screen-raid-begins,#screen-raid-report) h1{font-size:21px;line-height:1.2}
@@ -1154,12 +1156,12 @@ body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#
 
 /* Leave the mouse layout alone, even in a small window. */
 @media(pointer:coarse) and (min-width:600px) and (min-height:600px){
-  :root{--foot:47px}
+  :root{--foot:51px}
   #hud button:not(.stat,.year button),#crossing button:not(.main),#rock-way,
-  .screen:not(#screen-title) button:not(.towns .flat,#screen-letter footer button,#screen-coin .answers button){min-height:40px}
-  #hud button.book-help,.screen button.book-help{width:40px}
+  .screen:not(#screen-title) button:not(.towns .flat,#screen-letter footer button,#screen-coin .answers button){min-height:44px}
+  #hud button.book-help,.screen button.book-help{width:44px}
   #hud :is(#info,#card) .book-help{top:10px}
-  .stages li{height:40px}
+  .stages li{height:44px}
   #info :is(h1,.house-name,blockquote),#card header h1{padding-right:76px}
   :root:has(#bar .today){--beam:70px}
 }
@@ -1169,14 +1171,14 @@ body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#
   #bar{flex-wrap:wrap;justify-content:space-between;row-gap:0}
   #bar .more{margin-left:0}
   #bar .stats{order:1;flex:0 0 100%;max-width:none}
-  #bar .speeds button{min-width:40px}
+  #bar .speeds button{min-width:44px}
   #hud:has(#info:not([hidden])){--left:clamp(250px,100vw - var(--tools) - var(--info-width),280px)}
 }
 
 /* The ledger needs room for a finger, including the handbook button. */
 @media(max-width:899px),(pointer:coarse){
-  #ledger button,#ledger label{min-height:40px}
-  #ledger>button.book-help{top:10px;width:40px}
+  #ledger button,#ledger label{min-height:44px}
+  #ledger>button.book-help{top:10px;width:44px}
   #ledger article>h1:first-child{padding-right:92px}
 }
 @media(max-width:680px){
@@ -1218,6 +1220,7 @@ body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#
 <button id="rock-way" class="box" data-do="show-place" hidden></button>
 <div id="late" class="box" role="status" hidden></div>
 <div id="tip" hidden></div>
+<div id="shade" hidden></div>
 <!--PARTS-->
 </body>
 </html>

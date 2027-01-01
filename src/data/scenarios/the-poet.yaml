@@ -96,7 +96,7 @@ guide:
     task: Give House plots water and a Food shop round.
     tool: plot
     until: { at least: { people: 160 } }
-  - say: "Food for {foodMonths} months. Keep 4 months for everyone here, or for 280 people if fewer remain."
+  - say: "Months of food, {foodMonths}. Keep 4 months for everyone here, or for 280 people if fewer remain."
     task: For grain from Pisae, set Buy when under to 10.
     until: { at least: { months of food: 4 } }
   - say: Ruso sets out in August. If he misses his room he tries again at the start of another month.

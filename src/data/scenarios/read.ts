@@ -42,6 +42,7 @@ export const MEASURE_NAMES: Record<string, ScenarioMeasure> = {
   'months of food': 'foodMonths',
   'temple stages': 'templeStages',
   kilns: 'kilns',
+  'house plots': 'housePlots',
   coins: 'coins',
   'loan paid': 'paid',
   'loan left': 'debt',
@@ -551,13 +552,11 @@ export function readScenario(raw: unknown): ScenarioFile {
       say(`moments, ${name}`, 'This date is after the end, so nobody ever sees it.');
   for (const { id: name, when: at, does, choices } of def.moments) {
     const ends = Math.min(...[does, ...choices.map((one) => one.does)].map((one) => one.ends ?? Infinity));
-    // One with only a date comes on that day. All others wait for something, and nobody knows how long.
-    const waits = at.river || at.least || at.most || at.after || at.chosen || at.notChosen;
-    const latest = at.until ?? (waits ? Infinity : (at.from ?? 0));
-    if (ends !== Infinity && latest >= ends)
+    // Each letter can wait: for a condition, or for four months behind another one.
+    if (ends !== Infinity && !((at.until ?? Infinity) < ends))
       say(
         `moments, ${name}, when`,
-        'This letter can come after the last day that it names. Give it an "until" before that day.',
+        'A letter that makes the last day earlier needs an "until" before that day. Another letter can hold it up for four months.',
       );
   }
   return { def: problems.length ? null : def, draft: def, problems };

@@ -42,6 +42,8 @@ interface Drag {
 let drag: Drag | undefined;
 /** Pixels until a press becomes a drag, and until a drag shows a front. */
 const [MOVES, TURNS] = [6, 22];
+/** A finger trembles more than a mouse, and that is no order to go one step to the side. */
+const movesOf = ({ pointerType }: PointerEvent) => (pointerType === 'touch' ? 2 * MOVES : MOVES);
 /** A finger or a pointer hits the men and not only their feet: so many pixels higher. */
 const BODY = 16;
 
@@ -159,7 +161,7 @@ export function fightMove(e: PointerEvent): boolean {
     return true;
   }
   if (drag.pointer !== e.pointerId) return true;
-  const isFar = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > MOVES;
+  const isFar = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > movesOf(e);
   if (drag.kind === 'pan') {
     if (isFar) drag.moved = true;
     if (drag.moved)
@@ -177,7 +179,7 @@ export function fightUp(e: PointerEvent): boolean {
   if (!fightOf(game.town)) return false;
   if (!drag || drag.pointer !== e.pointerId) return true;
   const { kind, moved, foe } = drag;
-  const isClick = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= MOVES;
+  const isClick = Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= movesOf(e);
   drag = undefined;
   if (kind === 'place' && foe !== undefined && chosen !== undefined) {
     const at = chosen;

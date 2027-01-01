@@ -116,7 +116,8 @@ export const ANNAL_WORDS: Record<Exclude<AnnalLine, 'rome'>, string> = {
 
 /** The girls carry the name of the family that leads the town. A name that has no form for them goes to all children. */
 export const quietNames = (family: string) =>
-  /us$/.test(family)
+  // A short name like Gus is whole as it is.
+  /[a-z]{2}us$/i.test(family)
     ? ANNAL_WORDS.quietNames.replace('Vibia', family.replace(/us$/, 'a'))
     : `Three children were called ${family} this year. It is a small town, and we do what we can.`;
 

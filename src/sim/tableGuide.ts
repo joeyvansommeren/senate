@@ -18,7 +18,7 @@ import { homesOf, takesBread } from './hawkers';
 import { countFloors, hasNeed } from './homes';
 import { sharedYields } from './land';
 import { levelRules } from './levelRules';
-import { onSale, sellsFood, sellsGoods } from './market';
+import { doesWorkOf, onSale, sellsFood, sellsGoods } from './market';
 import { eatsBread, eatsVaried, FOODS, OTHER_FOOD } from './meals';
 import { chestOf } from './money';
 import { nearPlaces, wantedOf } from './nearPlaces';
@@ -351,7 +351,7 @@ function newRow(f: Free, needTwoServices = false) {
   const rounds = (kind: Shop) =>
     new Set(
       t.state.blds
-        .filter((b) => b.kind === kind && isOpenStore(b))
+        .filter((b) => doesWorkOf(b, kind) && isOpenStore(b))
         .flatMap((b) =>
           b.beats.flatMap((id) => t.state.beats.find((beat) => beat.id === id && !beat.broken)?.tiles ?? []),
         ),

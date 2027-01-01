@@ -38,6 +38,7 @@ What does not fit: ads, payments, accounts, anything that calls a server, timers
 |---|---|---|
 | **A sentence** | It follows [the voice](docs/voice/tone-of-voice.md). It is true in every town where it can appear. | `bun test test/voice.test.ts` |
 | **A story** | One sentence says the problem. Two plans that look different on the map both win. Doing nothing loses. The player has something to decide, build or see at least every 5 months. | [Write a story](docs/guide/write-a-story.md) |
+| **The guide of free play** | Who only does what the sign says may be slow, but he is never ruined, and never stands before one sentence for longer than a year. | `bun tools/obedient.ts` |
 | **A building or a person** | It has its name, a line in its panel, a card for the right click and what people say about it. One can tell what it is in one second at normal size. | `bun test`, `bun run check-page` |
 | **A picture** | It follows [the look](docs/guide/the-look.md). It is right in four directions, in every stage, in snow and in the evening. | `bun test test/sheets.test.ts` |
 | **A rule or a number** | It is a real choice: no answer is always the best one. You measured that over several towns and starts and show the table. | `bun tools/play.ts`, `bun test` |
@@ -54,7 +55,7 @@ bun run check-page     # plays the built game in a hidden browser
 bun run check-small    # the same for the form on the website, when you touched src/boot, src/view/art.ts or the build
 ```
 
-A limit in a test counts the work of the processor on a quiet Mac, not the time on the wall: see `test/clock.ts`. A test of speed uses `watch()` from there. `bun tools/check-all.ts` runs everything and names each test that needs more than twice the work of the last check.
+A limit in a test counts the work of the processor on a quiet Mac, not the time on the wall: see `test/clock.ts`. A test of speed uses `watch()` from there, and `atMost()` for its limit in milliseconds: GitHub is slower and gets more. `bun tools/check-all.ts` runs everything and names each test that needs more than twice the work of the last check.
 
 The page check needs a browser once: `bunx playwright install chromium-headless-shell`.
 

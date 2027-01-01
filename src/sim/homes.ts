@@ -117,13 +117,17 @@ export function hasNeed(t: Town, home: Bld, need: Need): boolean {
       return t.peace.has(home.id) || !doorsOf(t, home).some((door) => t.busy[door]);
     }
     case 'air':
-      return !t.listOf('smoke', SMOKY).some((b) => {
-        if (b.kind !== 'quarry')
-          return (t.state.freePlay?.evenSmoke ? wallGap : oldGap)(b, home) <= BUILDINGS[b.kind].smoke!;
-        const isNear = dustGap(b.x, b.y, home) <= BUILDINGS.quarry.smoke!;
-        return isNear && !b.site && !b.paused && !!quarryBank(t, b)?.left;
-      });
+      return !smokerAt(t, home);
   }
+}
+/** What makes the air bad at this home. */
+export function smokerAt(t: Town, home: Bld): Bld | undefined {
+  return t.listOf('smoke', SMOKY).find((b) => {
+    if (b.kind !== 'quarry')
+      return (t.state.freePlay?.evenSmoke ? wallGap : oldGap)(b, home) <= BUILDINGS[b.kind].smoke!;
+    const isNear = dustGap(b.x, b.y, home) <= BUILDINGS.quarry.smoke!;
+    return isNear && !b.site && !b.paused && !!quarryBank(t, b)?.left;
+  });
 }
 
 /** What each quality needs in this town, on top of the needs before it. */

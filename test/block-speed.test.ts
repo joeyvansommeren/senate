@@ -5,7 +5,7 @@ import { proposeBeds, proposeFountains } from '../src/sim/districtPlans';
 import { districtsOf, nameDistrict, suggestDistrict } from '../src/sim/districts';
 import { countPeople } from '../src/sim/homes';
 import { bigTown } from './big-town';
-import { watch } from './clock';
+import { atMost, watch } from './clock';
 
 test('a block and a district in a 192 by 192 town of 10,000 people take less than 20 ms to propose', () => {
   const t = bigTown(192, 10000)!;
@@ -42,6 +42,6 @@ test('a block and a district in a 192 by 192 town of 10,000 people take less tha
     console.log(
       `${name} (ms), median ${list[15].toFixed(2)}, p95 ${list[28].toFixed(2)}, max ${list[29].toFixed(2)}`,
     );
-    expect(list[28]).toBeLessThan(20);
+    expect(list[28]).toBeLessThan(atMost(20));
   }
 });

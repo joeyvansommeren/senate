@@ -3,7 +3,16 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { cpus, loadavg, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { failures, groups, slower, type Timing, timings, withWork, workersAt } from './check-groups';
+import {
+  afterRetry,
+  failures,
+  groups,
+  slower,
+  type Timing,
+  timings,
+  withWork,
+  workersAt,
+} from './check-groups';
 
 const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
 function snapshot() {
@@ -126,9 +135,14 @@ console.log(`Load ${loadavg()[0].toFixed(0)} on ${cpus().length} cores`);
 await Promise.all([worker(1, walks), worker(2), worker(3)]);
 if (apart.length) await check('apart', apart);
 for (const file of retry) {
-  const tries = apart.includes(file) ? TRIES : 1;
-  for (let i = 1; i <= tries; i++)
-    if (await check(`alone-${i}-${basename(file)}`, [file], true, i === tries)) break;
+  const isSpeed = apart.includes(file);
+  const tries = isSpeed ? TRIES : 1;
+  let passed = false;
+  for (let i = 1; i <= tries && !passed; i++)
+    passed = await check(`alone-${i}-${basename(file)}`, [file], true, i === tries);
+  if (afterRetry(isSpeed, passed) !== 'together') continue;
+  ok = false;
+  console.error(`GOOD ALONE, BAD TOGETHER: ${file}. A file before it in its group leaves something changed.`);
 }
 console.log(`${tests.length} tests in ${Object.keys(times).length} files. Slowest 40 tests:`);
 for (const { file, name, seconds } of tests.sort((a, b) => b.seconds - a.seconds).slice(0, 40))

@@ -6,6 +6,7 @@ import { PARTNER_DEFS, partnersOf } from '../src/data/trade';
 import { GROVE, PLANTS } from '../src/data/vines';
 import { MONTH, SCHEDULE } from '../src/data/year';
 import { today } from '../src/sim/calendar';
+import { freeNoticeNow } from '../src/sim/freePlay';
 import { gift } from '../src/sim/gods';
 import { countMade, flow } from '../src/sim/goods';
 import { stepGroves } from '../src/sim/groves';
@@ -13,6 +14,7 @@ import { giveOffering, offeringProblem } from '../src/sim/offerings';
 import { foodOfLand, yearAhead } from '../src/sim/outlook';
 import { holdFeast } from '../src/sim/people';
 import { loadTown, saveTown } from '../src/sim/save';
+import { sceneOf } from '../src/sim/story/facts';
 import type { Town } from '../src/sim/town';
 import { mostLoads, saleLimit } from '../src/sim/trade';
 import { planSelling } from '../src/sim/traders';
@@ -176,6 +178,30 @@ test('an empty barge that never sails in winter leaves the offering to Portunus 
   };
   expect(sail(0)).toEqual({ barge: false, spent: false });
   expect(sail(80)).toEqual({ barge: true, spent: true });
+});
+
+test('the winter notice knows that Portunus lets the barges sail on', () => {
+  const t = coast();
+  t.state.freePlay!.card = -1;
+  t.state.freePlay!.rank = 4;
+  raise(t, 'portunus', { x: 16, y: COAST_STREET - 3 });
+  t.rebuild();
+  runTo(t, 10);
+  const says = (key: string) => freeNoticeNow(t, { key, text: 'as it was', kind: 'important', tick: 0 });
+  const road = `winterRoad-${sceneOf(t).year}`;
+  expect(says('quayWinter')).not.toContain('Portunus');
+  const month = t.month();
+  const favour = (months: number) => {
+    t.state.freePlay!.gods = { rest: {}, favour: { god: 'portunus', since: month, until: month + months } };
+  };
+  favour(12);
+  expect(says('quayWinter')).toContain('Portunus');
+  expect(says('quayWinter')).not.toContain('carts carry');
+  expect(says(road)).toContain('Portunus');
+  expect(says('quayWinter')).toContain('until the end of February');
+  // From October on, for three months.
+  favour(3);
+  expect(says('quayWinter')).toContain('until the end of December');
 });
 
 // ---------- two temples of one god, in a save of another version ----------

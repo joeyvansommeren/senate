@@ -46,7 +46,7 @@ A scenario is one plain text file. You need no code. An AI agent can write it fr
 | `starts`, `ends`, `coins`, `stock` | The first and the last day, the chest, and loads of goods |
 | `after` | The number of the preceding episode for a story on a new map. Its plate takes the place of a letter on the map. A missed count comes again after a year |
 | `cards` | One to three: who am I, what happens, what do I do first |
-| `people` | `name`, `who` (a few words), `face` (`lender`, `baker`, `potter`, `brothers`, `hilarus` or `salvius`) |
+| `people` | `name`, `who` (a few words), `face` (one of the names in `FACES`, in [read.ts](../../src/data/scenarios/read.ts)) |
 | `town` | What stands there on the first day, line by line |
 | `loan` | If there is one: `from`, `coins`, `part` (one payment), `street` (two corners; homes there pay the lender), `street costs`, `street back at` |
 | `goals` | At least one with `main: true`. All main goals together win. The others are small lamps on the plate |
@@ -80,7 +80,7 @@ The game is won as soon as all main goals are done. With `never more than` as a 
 
 An early count is optional. The sign writer checks every main goal at each look. A shortfall or a missed meal starts the quiet months again. A letter must be answered first. If the town sold the beam, it must pay for its replacement. The guide shows progress only if the town can finish before the last day. The button checks the town again, including a crossing closed while paused. The count fixes the lamps and closes the book. Later letters stay unsent.
 
-What can be counted: people, people in Plain homes, Decent homes, Comfortable homes, settled homes, months of food, temple stages, kilns, coins, loan paid, loan left, homes in his street, street is his, food sent, other food sent, hungry months, clay pits, foresters, quays, loads by boat, pottery by boat, other loads by boat. The last three count the best season, March to October of one year, and only where a partner comes only by boat.
+What can be counted: people, people in Plain homes, Decent homes, Comfortable homes, settled homes, months of food, temple stages, kilns, house plots, coins, loan paid, loan left, homes in his street, street is his, food sent, other food sent, food sold, hungry months, invited families, clay pits, foresters, quays, loads by boat, pottery by boat, other loads by boat. The last three count the best season, March to October of one year, and only where a partner comes only by boat.
 
 **Local goals.** The same counts work in goals, conditions, the guide and the last page.
 
@@ -92,6 +92,10 @@ In stories with `features` or `cart to`, a town without families has zero months
 | `features: [stone]` | Opens the quarry and Quiet stone. `settled homes on stone` counts each settled home once if one or more pieces of street beside it have Quiet stone. Write `{pavedHomes}`. |
 | `features: [vines]` | Opens farmhouses, ditches and presses. Count `vines` and `olive trees` with a press. Each settled home sharing a wall with a plant counts once under `lamp homes`. Use `wine in stores` and `oil in stores` for whole loads still free. See [The wedding ladder](../../src/data/scenarios/the-wedding-ladder.yaml). |
 | `features: [gold]` | Only at Comum. `washed gold` becomes 1 when the first dust is washed and stays 1 if the hut goes. Write `{washed}`. Trade with `mediolanum` and `clavenna` here. |
+| `features: [coin]` | The town can strike one bronze coin. `bronze struck` becomes 1 when it has. `wool paid for` counts full loads of wool that a partner paid. `bags settled` adds the bags from the letters. With `gold` too, `backing` counts coins from gold that are still in the chest. |
+| `features: [beer]` | Only at Comum. Opens the brewhouse and the benches. Count `barley tiles`, `brewhouses`, `supper plots`, `served plots`, `bench plots`, `bench homes`, `beer tables`, `old homes` and `bread homes`. |
+| `features: [flood]` | The river covers the low ground in November. Count `dry grain` (loads), `dry granaries`, `low doors`, `hands short` and `floods past`. |
+| `short walks`, `quiet road`, `poet at home`, `poet audience`, `reading booked`, `pottery sold`, `old kiln` | Only for The second handle and The poet. In another story they count nothing. |
 | `fish sent` | Whole loads of fish sold or given in letters. Write `{fishSent}`. |
 | `cart to: 24,33` | `cart road` is 1 while carts can reach this tile. A closed crossing or a footpath alone does not count. A road to a ford can do as well as a bridge. Write `{cartRoad}`. |
 | `settled homes by the well` | Count settled families with food whose water comes from a well with a door on the street named by `cart to`. Write `{islandHomes}`. |
@@ -114,6 +118,6 @@ moments:
 ```
 
 - `when`: `date` (not before), `until` (not after), `at least`, `at most`, `after: offer + 3 months`, `chosen: offer/pay`, `not chosen: offer/pay`.
-- `does`: `coins`, `loan`, `food` (loads), `families`, `street: free`, `ends` (an earlier last day; a letter that waits for something needs an `until` before it). A minus takes away. The button shows what it costs, and is off when the town cannot pay. So one answer must cost nothing.
+- `does`: `coins`, `loan`, `food` (loads), `families`, `street: free`, `ends` (an earlier last day; such a letter needs an `until` before it, for another letter can hold it up for four months). A minus takes away. The button shows what it costs, and is off when the town cannot pay. So one answer must cost nothing.
 - `again after: 12 months` brings the letter back until the first answer is given.
 - `then` is what the sign writer says about the answer.

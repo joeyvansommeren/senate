@@ -13,7 +13,7 @@ import { supper } from '../src/sim/supper';
 import { Town } from '../src/sim/town';
 import type { Bld, Kind } from '../src/sim/types';
 import { bigTown } from './big-town';
-import { watch } from './clock';
+import { atMost, watch } from './clock';
 import { coast, put as putOnCoast, ready } from './small-coast';
 
 function put(t: Town, kind: Kind, x: number, y = 25): Bld {
@@ -116,7 +116,7 @@ test('the first warning stands on the wall of a town of 10,000 without a pause',
     return start();
   });
   times.sort((a, b) => a - b);
-  expect(times[15]).toBeLessThan(5);
+  expect(times[15]).toBeLessThan(atMost(5));
 });
 
 test('a pinned family that goes away, burns out or whose home is undone opens again from a save', () => {

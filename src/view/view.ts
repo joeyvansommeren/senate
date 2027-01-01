@@ -18,6 +18,7 @@ import { type BuildingPicture, buildingUnder, drawBuildings, forgetAllBuildings,
 import {
   centre,
   type Follow,
+  followScreen,
   type Glide,
   glideTo,
   keepOnMap,
@@ -321,6 +322,17 @@ export class View {
     await art;
     host.appendChild(this.app.canvas);
     this.app.canvas.addEventListener('webglcontextrestored', () => forgetGround(this));
+    // A question about one screen has an answer only once, so the next screen is asked again.
+    const watchScreen = () =>
+      matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener(
+        'change',
+        () => {
+          followScreen(this);
+          watchScreen();
+        },
+        { once: true },
+      );
+    watchScreen();
     this.assemble();
     this.app.stage.addChild(this.world, this.sky);
     for (const name of Object.keys(ICONS)) this.icons.set(name, Texture.from(iconCanvas(name, 48)));

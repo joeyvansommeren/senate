@@ -24,6 +24,7 @@ import { farmNeedsWorkers } from '../farms';
 import { farmHands } from '../fieldWork';
 import { floorsOfFields, foodLasts, grainRoom, LOOK_AHEAD, monthsFed } from '../food';
 import { foodRoad } from '../foodRoad';
+import { flow } from '../goods';
 import {
   canPave,
   distancesFrom,
@@ -42,7 +43,7 @@ import { withinReach } from '../places';
 import { countJobs, countWorkers, isLent, jobsOf } from '../staff';
 import { has } from '../stores';
 import type { Town } from '../town';
-import type { Bld, GuideTool, Kind, ToolName } from '../types';
+import type { Bld, Good, GuideTool, Kind, ToolName } from '../types';
 import { lackingGoods, runningStage, stagesOf } from '../works';
 import { type Facts, kindsOf, type Scene } from './facts';
 
@@ -211,6 +212,9 @@ export function moreOf(f: Scene, good: Made): Help {
 }
 
 // ---------- the great works ----------
+/** Units a month that all others took in the last year: ironworks, baths and kilns do not wait until this work has its loads. */
+const othersUse = (t: Town, b: Bld, good: Good) =>
+  Math.max(0, flow(t, good).used - (b.work!.got[good] ?? 0)) / Math.min(YEAR, t.month() + 1);
 /** Why this running stage does not go on, and what helps. Without a reason: how long it still takes. */
 function stageTask(f: Scene, b: Bld): Look {
   const { t } = f;
@@ -234,7 +238,8 @@ function stageTask(f: Scene, b: Bld): Look {
     const near =
       withinReach(t, doorsOf(t, b), good) + onCarts.reduce((sum, cart) => sum + (cart.units ?? 0), 0);
     const working = makersOf(t, good).filter((maker) => maker.staffed).length;
-    const months = units <= near ? 0 : (units - near) / (working * PER_MONTH[good]);
+    const perMonth = working * PER_MONTH[good] - (t.state.freePlay ? othersUse(t, b, good) : 0);
+    const months = units <= near ? 0 : perMonth > 0 ? (units - near) / perMonth : Number.POSITIVE_INFINITY;
     const say = (help: string) => STAGE_WAITS.goods(good, units, help);
     const look = (): Look => {
       // Carts bring nothing from a store that is closed or that no street reaches.

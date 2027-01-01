@@ -203,7 +203,7 @@ export const NEED_NAMES: Record<Need, string> = {
   watch: 'A Watch post',
   quiet: 'A quiet street',
   air: 'Clean air',
-  variety: 'A meal of beans, pork or fish',
+  variety: 'A second kind of food',
   cloth: 'Cloth at the door',
   pleasant: 'Pleasant surroundings',
   fine: 'Fine surroundings',
@@ -223,8 +223,8 @@ export const NEED_CAUSES: Record<Need, string> = {
   baths: `No baths within ${steps('baths')} steps.`,
   watch: 'No watchman walks past this door.',
   quiet: 'Loads go past this door. Give them a shorter way, or build homes in a side street.',
-  air: 'The smoke of a kiln comes in.',
-  variety: 'Grain on every plate. They want beans, pork or fish too.',
+  air: 'Smoke comes in.',
+  variety: 'Grain on every plate. They want beans, pork, fish or another food too.',
   cloth: 'No cloth reaches this door. Check the Pottery shop’s round.',
   pleasant: 'This place is Plain. Try a garden and a tree by the street.',
   fine: 'This place is not Fine yet.',
@@ -246,7 +246,7 @@ export const NEED_REASONS: Record<Need, string> = {
   baths: 'no baths near',
   watch: 'no watchman',
   quiet: 'loads go past the door',
-  air: 'smoke of a kiln',
+  air: 'smoke',
   variety: 'only grain to eat',
   cloth: 'no cloth yet',
   pleasant: 'the place is not Pleasant',
@@ -284,7 +284,7 @@ export const HOME = {
   hungry: (n: number) => `No food for ${months(n)}.`,
   improves: 'All is ready. It improves this month.',
   changing: 'The builders are in the house.',
-  full: (place: string) => `The ${place.toLowerCase()} cannot serve another floor.`,
+  full: (place: string) => `The ${place} cannot serve another floor.`,
   noBread: 'The Food shop has no bread.',
   grows: 'It will build one more floor.',
   content: 'This family has all it wants.',
@@ -325,9 +325,9 @@ export const WORKPLACE = {
   rounds: 'Rounds',
   roundsNow: (rounds: number[], max: number) => (rounds.length ? rounds.join(', ') : `0 of ${max}`),
   handsNow: (now: number, jobs: number) => `${now} of ${jobs}`,
-  stock: (now: string, room: string) => `${now} of ${room} loads`,
+  stock: (now: string, room: string) => `${now} of ${room} ${room === '1' ? 'load' : 'loads'}`,
   ofLoads: (now: string, most: string) => `${now} of ${most}`,
-  sum: (now: string) => `${now} loads`,
+  sum: (now: string) => `${now} ${now === '1' ? 'load' : 'loads'}`,
   extraHands: 'Extra hands',
   animals: { pigs: 'Pigs', sheep: 'Sheep' },
   field: 'Field',
@@ -368,7 +368,7 @@ export const STAGES: Record<string, { name: string; gives: string }> = {
     name: 'Walls and columns',
     gives: `Extra harvest hands carry ${Math.round((TEMPLE_HARVEST - 1) * 100)}% more.`,
   },
-  roof: { name: 'Roof', gives: 'No grain spoils in the stores.' },
+  roof: { name: 'Roof', gives: 'Grain, fish and shells no longer spoil in the stores.' },
   opening: { name: 'Paint and opening', gives: 'A feast each August.' },
 };
 export const WORK = {
@@ -428,6 +428,8 @@ export const ORDERS = {
   coming: (n: string) => `${n} on the way`,
   promised: (n: string) => `${n} promised already`,
 };
+/** A tick, a cross or an empty round, for who does not see it. */
+export const MARK_NAMES = { open: 'Not yet', done: 'Done', lost: 'Lost' };
 export const TRADE = {
   order: 'Order',
   thisYear: 'This year',

@@ -12,7 +12,7 @@ import { today } from '../src/sim/calendar';
 import { stepCarts } from '../src/sim/carts';
 import { fieldsOf, layFarm, sowFields } from '../src/sim/fields';
 import { countMade, countUsed, flow, stockOf } from '../src/sim/goods';
-import { gapTo, neighbours, tilesIn, xyOf } from '../src/sim/ground';
+import { gapTo, neighbours, placeProblem, tilesIn, xyOf } from '../src/sim/ground';
 import { hillNear, wayToPlant } from '../src/sim/groveLand';
 import {
   ageOf,
@@ -296,17 +296,35 @@ test('the save opens the same in each quarter, and without the switch there is n
 });
 
 test('a farmhouse and a press share a hill without taking plants from each other', () => {
-  const { t, b } = pressTown('olivePress');
-  const before = plantsOf(t, b.id).length;
-  for (let y = b.y - 6; y < b.y + 6; y++)
-    for (let x = b.x - 6; x < b.x + 6; x++) {
-      if (t.state.blds.some(({ kind }) => kind === 'farmhouse')) continue;
-      const farm = layFarm(t, x, y);
-      if (farm) expect(fieldsOf(t, farm.id).every((tile) => !groveAt(t, tile))).toBe(true);
+  for (const map of FREE_MAPS)
+    for (const kind of ['winePress', 'olivePress'] as const) {
+      const { t, b } = pressTown(kind, map);
+      const before = plantsOf(t, b.id).length;
+      // The nearest place, with a street of its own. Its fields then want the ground of the plants.
+      const near = Array.from({ length: 28 * 28 }, (_, i) => [
+        b.x - 14 + (i % 28),
+        b.y - 14 + Math.floor(i / 28),
+      ])
+        .filter(([x, y]) => placeProblem(t, 'farmhouse', x, y) === 'street')
+        .sort(([x, y], [v, w]) => Math.hypot(x - b.x, y - b.y) - Math.hypot(v - b.x, w - b.y));
+      let farm: Bld | null = null;
+      for (const [x, y] of near) {
+        const gap = gapTo(t, new Set(tilesIn(t, x, y, BUILDINGS.farmhouse.size)));
+        if (!gap?.length || gap.some((tile) => groveAt(t, tile)) || !t.pave(gap)) continue;
+        farm = layFarm(t, x, y);
+        if (farm && fieldsOf(t, farm.id).length) break;
+      }
+      const where = `${map.key}, ${kind}`;
+      const fields = farm ? fieldsOf(t, farm.id) : [];
+      expect(fields.length, where).toBeGreaterThan(0);
+      expect(
+        fields.every((tile) => !groveAt(t, tile)),
+        where,
+      ).toBe(true);
+      expect(plantsOf(t, b.id), where).toHaveLength(before);
+      expect(countWorkers(t)).toBe(0);
     }
-  expect(plantsOf(t, b.id)).toHaveLength(before);
-  expect(countWorkers(t)).toBe(0);
-});
+}, 30000);
 
 test('pickers walk round what stands in their way, also outside the land of the press', () => {
   // Every tile of a way has the one before it, up to the door.

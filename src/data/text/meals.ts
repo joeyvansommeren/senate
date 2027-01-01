@@ -6,6 +6,9 @@ import { plural } from './format';
 import { BUILDING_NAMES, GOOD_NAMES } from './rules';
 
 const small = (good: Good) => GOOD_NAMES[good].toLowerCase();
+/** Beans and vegetables are many, and fish is one. */
+const thereIs = (good: Good) =>
+  `There ${good === 'beans' || good === 'vegetables' ? 'are' : 'is'} ${small(good)}`;
 export const TABLE = {
   next: (dish: string) => `Next meal: ${dish}.`,
   empty: 'Not enough for supper.',
@@ -17,11 +20,11 @@ export const TABLE = {
   hall: 'Show the market hall',
   mixed: 'There is too little of any one food for all the floors.',
   /** The town has it, but it is not here yet. */
-  inPantry: (good: Good) => `There is ${small(good)} in the pantry. It comes on the table soon.`,
+  inPantry: (good: Good) => `${thereIs(good)} in the pantry. Soon that comes on the table.`,
   inShop: (good: Good) => `The Food shop has ${small(good)}.`,
-  inStore: (good: Good) => `There is ${small(good)} in the Granary. The Food shop has not fetched it yet.`,
+  inStore: (good: Good) => `${thereIs(good)} in the Granary. The Food shop has fetched none yet.`,
   /** The town does not have it. */
-  noOther: 'This town eats only grain. Beans, pork or fish make another meal.',
+  noOther: 'This town eats only grain. Beans, pork, fish or another food make a second meal.',
   noThird:
     'They know every meal of this town. A third kind of food must come from the land or from a partner.',
   noCloth: 'No store has cloth. A weaver makes it of wool.',

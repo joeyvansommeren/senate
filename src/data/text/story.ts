@@ -7,7 +7,7 @@ import { GOALS_TWO, ORDER, STEP_COUNTS_TWO } from '../episodes/two';
 import { FIRING } from '../goods';
 import { RUIN } from '../rules';
 import { number, plural } from './format';
-import { BUILDING_NAMES, WAITING } from './rules';
+import { aBuilding, inSentence, verbOf, WAITING } from './rules';
 
 export * from './notices';
 
@@ -173,7 +173,7 @@ export type StepId = keyof typeof STEP_WORDS;
 export const WAIT_WORDS = {
   site: 'Wait until it is built.',
   hands: (kind: Kind) =>
-    `${kind === 'family' ? 'Your kiln' : `The ${BUILDING_NAMES[kind].toLowerCase()}`} has too few hands. Place more house plots.`,
+    `${kind === 'family' ? 'Your kiln' : `The ${inSentence(kind)}`} ${verbOf(kind, 'has', 'have')} too few hands. Place more house plots.`,
   paused: 'You paused it. Click it and let it work.',
   street: 'Draw a street to it. The builders come with carts.',
   families: 'Plots stand empty. Check water and food for new families.',
@@ -201,19 +201,18 @@ export const STAGE_WAITS = {
   coins: (coins: number, help: string) => `The next stage costs ${coins} coins. ${help}`,
   goods: (good: Good, units: number, help: string) => `${WAITING.stage([[good, units]])}. ${help}`,
 };
-const itsName = (kind: Kind) => (kind === 'family' ? 'Your kiln' : `The ${lower(kind)}`);
-const lower = (kind: Kind) => BUILDING_NAMES[kind].toLowerCase();
+const itsName = (kind: Kind) => (kind === 'family' ? 'Your kiln' : `The ${inSentence(kind)}`);
 /** What helps when a good is lacking. "kind" is its workshop. */
 export const STAGE_HELP = {
   carts: () => 'It is on its way.',
   slow: () => 'It comes, but slowly.',
   store: () => 'It needs a store.',
-  more: (kind: Kind) => `Another ${lower(kind)} helps.`,
-  first: (kind: Kind) => `Place a ${lower(kind)} for it.`,
-  site: (kind: Kind) => `The ${lower(kind)} is unfinished.`,
-  paused: (kind: Kind) => `${itsName(kind)} is paused.`,
-  street: (kind: Kind) => `${itsName(kind)} needs a street.`,
-  hands: (kind: Kind) => `${itsName(kind)} needs hands.`,
+  more: (kind: Kind) => `Another ${inSentence(kind)} helps.`,
+  first: (kind: Kind) => `Place ${aBuilding(kind)} for it.`,
+  site: (kind: Kind) => `The ${inSentence(kind)} ${verbOf(kind, 'is', 'are')} unfinished.`,
+  paused: (kind: Kind) => `${itsName(kind)} ${verbOf(kind, 'is', 'are')} paused.`,
+  street: (kind: Kind) => `${itsName(kind)} ${verbOf(kind, 'needs', 'need')} a street.`,
+  hands: (kind: Kind) => `${itsName(kind)} ${verbOf(kind, 'needs', 'need')} hands.`,
   /** The workers are at the harvest. */
   fields: () => 'Its people cut the wheat.',
   families: () => 'Check the empty plots.',

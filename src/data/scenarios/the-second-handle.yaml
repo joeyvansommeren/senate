@@ -96,7 +96,7 @@ guide:
   - say: The council wants 6 Decent homes. They need a shrine, a fountain, pottery and bread. A new roof takes time.
     task: Check Missing. Sell pottery to Pisae. Keep 2 loads.
     until: { at least: { Decent homes: 6 } }
-  - say: "Food for {foodMonths} months. The count takes 4. Check the Granary before you agree to give any away."
+  - say: "Months of food, {foodMonths}. The count takes 4. Check the Granary before you agree to give any away."
     task: Buy grain from Pisae under Goods and trade.
     until: { at least: { months of food: 4 } }
   - say: "I count on {lastDay}. From March 16 BCE I can come sooner, if all 3 goals stand for 3 months."
@@ -105,7 +105,7 @@ guide:
 
 moments:
   - id: offer
-    when: { date: May 18 BCE }
+    when: { date: May 18 BCE, until: August 18 BCE }
     from: caesennius
     says: >-
       How is your back? Jars are heavy at any age. Put my name on the notice for 400 coins.
@@ -224,4 +224,4 @@ won:
     line: The handles fit. Can you make a little one for the girl? She wants to carry her own.
 lost:
   title: One more year
-  say: "The council found {shortWalks} short walks, {decentHomes} Decent homes and food for {foodMonths} months. It wants 12, 6 and 4. I count again on {lastDay}."
+  say: "The council has counted. Short walks, {shortWalks} of 12. Decent homes, {decentHomes} of 6. Months of food, {foodMonths} of 4. I count again on {lastDay}."

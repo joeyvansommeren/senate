@@ -137,7 +137,7 @@ export const EVENT_WORDS: Record<Exclude<EventId, 'order'>, EventWords> = {
     so: (f) => `Grain costs ${about(f)} a load ${span(f)}. Usually ${f.usual}.`,
     wall: (f) =>
       `${town(f)} cut its wheat in the rain. From ${month(f.from)} a load of grain costs ${about(f)}. The usual price is ${f.usual}.`,
-    ends: (f) => `${town(f)} has cut dry wheat again. Grain costs what it used to.`,
+    ends: (f) => `The wet wheat of ${town(f)} is gone. Grain costs what it used to.`,
     spared: (f) => `The wheat of ${town(f)} dried on the roofs after all. Grain keeps its price.`,
   },
   fullBarns: {

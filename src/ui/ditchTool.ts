@@ -3,7 +3,7 @@
 // Only a marsh asks first, because its reeds do not come back.
 import { BUILDINGS } from '../data/buildings';
 import { TERRAIN } from '../data/terrain';
-import { BUILDING_NAMES } from '../data/text';
+import { inSentence } from '../data/text';
 import { FIELD_TOOL } from '../data/text/fields';
 import { FIELD_WORDS, DITCH_CARD as words } from '../data/text/fieldWater';
 import { GROVE_TOOL } from '../data/text/vines';
@@ -39,7 +39,7 @@ function whatIsWrong(why: string, drawn: number[]): [tiles: number[], says: stri
 function standsAt(tile: number): string {
   const { town } = game;
   const b = town.bld(town.buildingAt[tile]);
-  if (b) return `${words.the} ${BUILDING_NAMES[b.kind].toLowerCase()}`;
+  if (b) return `${words.the} ${inSentence(b.kind)}`;
   const { terrain } = town.map;
   if (terrain[tile] === TERRAIN.wood) return words.trees;
   if (terrain[tile] === TERRAIN.rock || terrain[tile] === TERRAIN.mountain) return words.rock;

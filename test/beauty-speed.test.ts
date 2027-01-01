@@ -4,7 +4,7 @@ import { beautyAt, recountBeauty } from '../src/sim/beauty';
 import { buildDesign, placePiece } from '../src/sim/beautyBuildings';
 import { countPeople } from '../src/sim/homes';
 import { Town } from '../src/sim/town';
-import { watch } from './clock';
+import { atMost, watch } from './clock';
 import { SMALL } from './small-valley';
 
 function largeTown() {
@@ -62,7 +62,7 @@ test('192 by 192, 10,000 people and 1,000 beds: one building under 1 ms, full co
     const median = values[Math.floor(values.length / 2)];
     const p95 = values[Math.floor(values.length * 0.95)];
     console.log(`Beauty ${name} (ms), median ${median.toFixed(3)}, p95 ${p95.toFixed(3)}`);
-    expect(p95).toBeLessThan(limit);
+    expect(p95).toBeLessThan(atMost(limit));
   }
 });
 
@@ -87,5 +87,5 @@ test('extending an existing group of 8,000 trees stays local', () => {
   }
   added.sort((a, b) => a - b);
   console.log(`Beauty extend (ms), median ${added[40].toFixed(3)}, p95 ${added[76].toFixed(3)}`);
-  expect(added[76]).toBeLessThan(1);
+  expect(added[76]).toBeLessThan(atMost(1));
 });

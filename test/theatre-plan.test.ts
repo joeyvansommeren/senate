@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { COMUM, RIVER_MOUTH, VALLEY } from '../src/data/maps';
+import { FREE_MAPS, VALLEY } from '../src/data/maps';
 import { PROGRAMME, THEATRE_WORDS } from '../src/data/text/theatre';
 import { THEATRE } from '../src/data/theatre';
 import { saveTown } from '../src/sim/save';
@@ -12,7 +12,7 @@ import { during, playWith } from './switches';
 playWith({ theatre: true, stone: true });
 
 test('each map has slopes near its people, apart from each other, and looking changes nothing', () => {
-  for (const map of [VALLEY, RIVER_MOUTH, COMUM]) {
+  for (const map of FREE_MAPS) {
     const t = new Town(map, 'freePlay');
     const before = saveTown(t);
     const slopes = goodSlopes(t);

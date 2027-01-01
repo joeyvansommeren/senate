@@ -76,8 +76,12 @@ export function showScreen(screen: Screen) {
     box.addEventListener('pointerdown', (e) => {
       isPressed = isBeside(box, e);
     });
+    box.addEventListener('pointercancel', () => {
+      isPressed = false;
+    });
     box.addEventListener('click', (e) => {
-      const closes = isPressed && isBeside(box, e);
+      // The click of a key has no place, and counts no presses.
+      const closes = isPressed && e.detail > 0 && isBeside(box, e);
       isPressed = false;
       if (closes) screen.escape?.();
     });

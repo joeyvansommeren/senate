@@ -198,6 +198,9 @@ test('944805, step 4963: clear empty shelves, build a well, let the store finish
 });
 test('944805, step 20513: place a temple, agree to the altar while the site is open, undo once', () => {
   const t = street();
+  // The council pays for no altar that nobody can walk to.
+  Object.assign(t.place('plot', 16, 25)!, { site: 0, live: true, floors: 2, q: 1 });
+  t.rebuild();
   t.state.freePlay!.rank = COUNCIL.rank;
   stepCouncil(t);
   const place = tileAt(t, 12, 25);

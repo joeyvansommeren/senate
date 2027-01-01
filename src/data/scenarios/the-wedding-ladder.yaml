@@ -70,7 +70,7 @@ guide:
   - say: "Oil in stores, {oilStored} of 2 loads. Allow 5 hands per Olive press from November to January. Leave space in the Store."
     task: Check the Olive press. Leave the oil at home.
     until: { at least: { oil in stores: 2 } }
-  - say: "The jars are here. Food for {foodMonths} months. I need 4 months for the count."
+  - say: "The jars are here. Months of food, {foodMonths}. I need 4 months for the count."
     task: Check Grain in Goods and trade. Pisae sells grain.
     until: { at least: { months of food: 4 } }
   - say: "I count on {lastDay}. Leave the jars in the Store until then."

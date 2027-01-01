@@ -13,6 +13,7 @@ import {
   isPropertyDeclaration,
   isStringLiteral,
   isTemplateLiteralToken,
+  isVariableStatement,
   type Node,
   SyntaxKind,
 } from 'typescript/ast';
@@ -89,6 +90,67 @@ test('every public Town command has a call in the random player', async () => {
   await scan(api, 'tools/random-openings.ts', playedByTown, ['storyChoices']);
   expect(commands.has('setOrder')).toBe(true);
   checkActions('Town', commands, played);
+});
+
+/** The players with a law of their own: they play the land, the pits, the visits and the war, and the large one plays the rest. */
+const PLAYERS = [
+  'tools/random-player.ts',
+  'tools/random-openings.ts',
+  'tools/grove-law.ts',
+  'tools/pit-moves.ts',
+  'test/visit-law.test.ts',
+  // Walls stand only in a town that knows raids, and its player has all laws too.
+  'test/war/war-town.ts',
+];
+test('every act of the rules that a panel uses has a call in the random player', async () => {
+  await using api = new API();
+  const root = resolve(import.meta.dir, '..');
+  /** Only a name that the file brings in from the rules. The same word in a list of texts is something else. */
+  const broughtIn = async (path: string) => {
+    const text = await Bun.file(resolve(root, path)).text();
+    return [...text.matchAll(/import \{([^}]*)\} from '[^']*\/sim\/[^']*'/g)].flatMap(([, names]) =>
+      names.split(',').map((name) => name.trim().split(' as ')[0]),
+    );
+  };
+  const inPanels = new Set<string>();
+  for (const file of new Bun.Glob('src/ui/**/*.ts').scanSync(root))
+    for (const name of await broughtIn(file)) inPanels.add(name);
+  const acts = new Set<string>();
+  for (const file of new Bun.Glob('src/sim/**/*.ts').scanSync(root)) {
+    await using parsed = await api.createSourceFile(
+      resolve(root, file),
+      await Bun.file(resolve(root, file)).text(),
+    );
+    /** Each function that the file gives to others, with its name. */
+    for (const node of parsed.sourceFile.statements) {
+      if (!isFunctionDeclaration(node) && !isVariableStatement(node)) continue;
+      if (!node.modifiers?.some((m) => m.kind === SyntaxKind.ExportKeyword)) continue;
+      const own = isFunctionDeclaration(node)
+        ? [[node.name?.text, node] as const]
+        : node.declarationList.declarations.map(
+            (one) => [isIdentifier(one.name) ? one.name.text : undefined, one] as const,
+          );
+      for (const [name, body] of own) {
+        let isAct = false;
+        const look = (part: Node) => {
+          if (
+            isCallExpression(part) &&
+            isPropertyAccessExpression(part.expression) &&
+            isIdentifier(part.expression.expression) &&
+            part.expression.expression.text === 't' &&
+            ['act', 'remember'].includes(part.expression.name.text)
+          )
+            isAct = true;
+          part.forEachChild(look);
+        };
+        look(body);
+        if (isAct && name && inPanels.has(name)) acts.add(name);
+      }
+    }
+  }
+  const played = (await Promise.all(PLAYERS.map(broughtIn))).flat();
+  expect(acts.size).toBeGreaterThan(20);
+  checkActions('the rules', acts, played);
 });
 
 test('each panel action is a step the page player can choose', async () => {

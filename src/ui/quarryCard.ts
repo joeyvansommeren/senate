@@ -4,9 +4,10 @@
 import { BUILDINGS } from '../data/buildings';
 import { PIT } from '../data/rockFields';
 import { IRON_WORDS } from '../data/text/iron';
-import { COAST_WORDS } from '../data/text/shore';
+import { COAST_WORDS, FISH_WORDS } from '../data/text/shore';
 import { QUARRY_CARD as words } from '../data/text/stone';
 import { coastFronts, hasCoastTool } from '../sim/coastSites';
+import { goodBanks } from '../sim/fishBanks';
 import { tilesIn, xyOf } from '../sim/ground';
 import { orePlaces } from '../sim/ironworks';
 import { hasPits } from '../sim/pitLand';
@@ -134,21 +135,28 @@ const GAP = 12;
 const PANELS = ['bar', 'notice', 'guide', 'plans', 'tools', 'small'];
 const wayTo = $('rock-way');
 let shownWay = '';
-/** With the yard in the hand and no rock on the screen, or with a port and no good water, a button at the edge says where the nearest rock is, and goes there. */
+/** With the yard in the hand and no rock on the screen, with a port and no good water, or with a landing and no good bank, a button at the edge says where the nearest one is, and goes there. */
 function placeRockWay() {
   const { town, view } = game;
   const isOre = game.tool === 'ironworks';
   const isCoast = hasCoastTool(town, game.tool);
+  const isLanding = game.tool === 'landing';
   const way = rockOutOfSight(
-    isCoast ? coastFronts(town, game.tool as Kind) : isOre ? oreTiles(town) : rockTilesNow(town),
+    isLanding
+      ? goodBanks(town).map((tile) => [tile])
+      : isCoast
+        ? coastFronts(town, game.tool as Kind)
+        : isOre
+          ? oreTiles(town)
+          : rockTilesNow(town),
   );
   setHidden(wayTo, !way);
   if (!way) return;
-  const text = `${isCoast && game.tool} ${isOre} ${way.tile}/${way.tiles}`;
+  const text = `${(isCoast || isLanding) && game.tool} ${isOre} ${way.tile}/${way.tiles}`;
   if (text !== shownWay) {
     shownWay = text;
     wayTo.dataset.place = String(way.tile);
-    wayTo.innerHTML = `${svg(isCoast ? 'water' : 'rockField')}${(isCoast ? COAST_WORDS : isOre ? IRON_WORDS : words).way(way.tiles)}<span class="arrow">${svg('next')}</span>`;
+    wayTo.innerHTML = `${svg(isCoast || isLanding ? 'water' : 'rockField')}${(isLanding ? FISH_WORDS : isCoast ? COAST_WORDS : isOre ? IRON_WORDS : words).way(way.tiles)}<span class="arrow">${svg('next')}</span>`;
   }
   const { width, height } = wayTo.getBoundingClientRect();
   const { width: wide, height: high } = view.app.screen;

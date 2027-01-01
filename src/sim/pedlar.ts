@@ -92,10 +92,17 @@ export function pedlarFits(t: Town): boolean {
   const room = placesToReturn(t, offer.good).reduce((sum, b) => sum + roomFor(t, b, offer.good), 0);
   return room >= offer.units;
 }
+/** Why nobody can buy from him now, or an empty text. He is gone tomorrow, so nobody pays him later. */
+export function pedlarProblem(t: Town): string {
+  const offer = pedlarOffer(t);
+  if (!offer) return '';
+  if (!pedlarFits(t)) return POST_WORDS.pedlar.full;
+  return t.state.money < offer.coins ? POST_WORDS.pedlar.poor : '';
+}
 /** False if that is not possible now. */
 export function buyFromPedlar(t: Town): boolean {
   const offer = pedlarOffer(t);
-  if (!offer || !pedlarFits(t) || t.state.money - offer.coins < t.creditLimit) return false;
+  if (!offer || pedlarProblem(t)) return false;
   countMade(t, offer.good, offer.units);
   giveBack(t, offer.good, offer.units);
   rememberBought(t, offer.good, offer.units);

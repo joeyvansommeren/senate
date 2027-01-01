@@ -1,5 +1,6 @@
 // The market hall: one shop for all that is sold at doors. What it sells, and to how many streets, follows from its stages.
 import { HALL } from '../data/bigTown';
+import { ROUND_SERVICES } from '../data/buildings';
 import { doorsOf, pathBetween } from './ground';
 import type { Town } from './town';
 import type { Beat, Bld, Good, Kind } from './types';
@@ -8,6 +9,9 @@ const stagesOfHall = (b: Bld) => (b.kind === 'marketHall' ? b.work!.done : 0);
 export const hallOf = (b: Bld) => HALL[stagesOfHall(b)];
 export const sellsFood = (b: Bld) => b.kind === 'food' || stagesOfHall(b) > 0;
 export const sellsGoods = (b: Bld) => b.kind === 'goods' || stagesOfHall(b) >= 4;
+/** Does this building do the work of that one? Whoever asks "who brings food here?" means a hall too, from the stage on that sells it. */
+export const doesWorkOf = (b: Bld, kind: Kind) =>
+  kind === 'food' ? sellsFood(b) : kind === 'goods' ? sellsGoods(b) : b.kind === kind;
 /** From which stage on a hall sells this. */
 const FROM_STAGE: Partial<Record<Good, number>> = {
   grain: 1,
@@ -61,3 +65,8 @@ export const shopsOn = (t: Town, rounds: number[], kinds: Kind[]) =>
     (b) => kinds.includes(b.kind) && b.beats.length && b.beats.every((id) => rounds.includes(id)),
   );
 export const approach = (t: Town, hall: Bld, beat: Beat) => pathBetween(t, doorsOf(t, hall), beat.tiles);
+/** Services that nobody brings on this round. */
+export const missingOn = (t: Town, beat: Beat): Kind[] =>
+  ROUND_SERVICES.filter(
+    (kind) => !t.state.blds.some((b) => doesWorkOf(b, kind) && b.beats.includes(beat.id)),
+  );

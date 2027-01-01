@@ -7,7 +7,7 @@ import { TOWN_SHARE } from '../patron';
 import { ELITE_LEVEL_NAMES } from './eliteNames';
 import { number, plural } from './format';
 import { TAX_WORDS } from './money';
-import { BUILDING_NAMES } from './rules';
+import { BUILDING_NAMES, inSentence, verbOf } from './rules';
 
 /** Who speaks on the card of a house in which people live, besides Lygdus at the door. Nebris and Lygdus are not free. What they say
  * about the people who own them is their own, and nothing that the player does here is about buying or freeing anybody. */
@@ -49,7 +49,7 @@ export const HOUSE_VOICES: { who: string; says: string[] }[] = [
 export const HOUSE_WHO = { site: 'A mason', waits: 'A neighbour', nobody: 'The keeper' } as const;
 
 const the = (name: number) => `The ${familyName(name)}`;
-const place = (kind: Kind) => BUILDING_NAMES[kind].toLowerCase();
+const place = inSentence;
 /** One to twelve as a word, as somebody says it. */
 const spoken = (n: number) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][n] ?? String(n);
 
@@ -172,7 +172,8 @@ export const ELITE_WORDS = {
     shrine: `No open shrine or altar within ${ELITE.near} steps`,
     baths: `No warm baths within ${ELITE.near} steps`,
     quiet: 'Carts pass the door',
-    air: (kind: Kind) => `The ${place(kind)} is too near. Its smoke reaches the house`,
+    air: (kind: Kind) =>
+      `The ${place(kind)} ${verbOf(kind, 'is', 'are')} too near. Its smoke reaches the house`,
     clients: (n: number) =>
       `They want homes of ${ELITE.clients * 10} people within ${ELITE.near} steps. We have ${n * 10}`,
     noReach: 'Their court needs a pipe. No water tower reaches this place',
@@ -188,7 +189,7 @@ export const ELITE_WORDS = {
     noRoof: 'The temple still has no roof',
     tax: 'The tax has been heavy for more than a year',
     streetFirst: (n: number) => `Our street eats first. We have food for ${n} of ${ELITE.foodFirst} months`,
-    noFood: 'No bread, grain, beans, pork or fish lies in a granary',
+    noFood: 'No food lies in a granary',
     noRoad: (what: string, from: Kind) => `No cart can bring ${what} from the ${place(from)}`,
     food: 'food',
     foodComes: 'The servant is on his way to the granary',

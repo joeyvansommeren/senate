@@ -136,7 +136,7 @@ moments:
     says: A cart can get from the gate to the island well. Ofella walked the whole way behind an empty one, to listen to it.
   - id: firstWinter
     when: { date: January 22 BCE }
-    says: "Best season so far, {byBoat} loads. The boats start again in March. Store goods now. Cortona buys pottery and cloth."
+    says: "Loads in our best season, {byBoat}. The boats start again in March. Store goods now. Cortona buys pottery and cloth."
   - id: bill
     when: { date: March 22 BCE, until: March 22 BCE, at least: { loan left: 400 } }
     from: sabina
@@ -154,7 +154,8 @@ moments:
           then: Sabina has put her share up for sale. The loan stays as it was.,
         }
   - id: neighbours
-    when: { date: March 22 BCE, until: March 22 BCE, at most: { loan left: 399 } }
+    when:
+      { date: March 22 BCE, until: March 22 BCE, at most: { loan left: 399, settled homes by the well: 1 } }
     from: ofella
     says: My mother says that a road is only half of it. She wants somebody to wave to. She asks for two families by the island well, and a Food shop across the street.
   - id: latch
@@ -171,7 +172,7 @@ moments:
     says: "Settled homes by our well, {islandHomes} of 2. It takes four quiet months to settle. Check the water and the food at each door."
   - id: year
     when: { date: November 22 BCE }
-    says: "Best season, {byBoat} loads. Coins still owed, {debt}. One good season counts even if the next one is poor."
+    says: "Loads in our best season, {byBoat}. Coins still owed, {debt}. One good season counts even if the next one is poor."
   - id: axle
     when: { date: January 21 BCE, until: January 21 BCE, at least: { cart road: 1 } }
     from: ofella
@@ -183,7 +184,7 @@ moments:
   - id: lastSpring
     when: { date: June 21 BCE }
     from: sabina
-    says: "I count by 1 March. We still need the road for the cart. Best season, {byBoat} loads of 8. Coins left to pay, {debt}."
+    says: "I count by 1 March. We still need the road for the cart. Loads in our best season, {byBoat} of 8. Coins left to pay, {debt}."
   - id: sail
     when: { date: July 21 BCE, at most: { loads by boat: 7 } }
     says: Four sailing months left, including July. Check the quay for a blocked route and the stores for goods to sell.

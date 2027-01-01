@@ -62,18 +62,9 @@ export const FOOD_OFFERS: Record<string, Offer[]> = {
 };
 /** This part of what the people eat must come from their own land. */
 export const OWN_FOOD = 0.6;
-export const FOOD_KINDS: Kind[] = ['farm', 'farmhouse', 'beans', 'pigs', 'landing'];
+export const FOOD_KINDS: Kind[] = ['farm', 'farmhouse', 'beans', 'pigs', 'landing', 'weir', 'shorehut'];
 /** Everything that lives from the land. A player who begins with one of these has chosen too. */
-export const LAND_KINDS: Kind[] = [
-  'pigs',
-  'sheep',
-  'landing',
-  'claypit',
-  'forester',
-  'farm',
-  'farmhouse',
-  'beans',
-];
+export const LAND_KINDS: Kind[] = [...FOOD_KINDS, 'sheep', 'claypit', 'forester'];
 
 /** The basics are the same everywhere. Then the land decides, and after the first Decent home he speaks of the
  * next rank: see sim/rankActs.ts. */

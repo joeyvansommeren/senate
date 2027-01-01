@@ -31,6 +31,12 @@ export const SHORE_WORDS = {
     `${units} ${good} a year, from ${first} to ${last}.`,
   salted: 'Salt keeps the fish',
 };
+/** With a landing in the hand: at the edge of the screen when no good bank is in sight, and after the reason why it cannot stand here. */
+export const FISH_WORDS = {
+  way: (tiles: number) => `A good bank, ${number(tiles)} ${plural(tiles, 'tile', 'tiles')} away`,
+  nearest: (why: string, tiles: number) =>
+    `${why}. A good bank is ${number(tiles)} ${plural(tiles, 'tile', 'tiles')} away`,
+};
 /** At the edge of the screen, with a port or a yard in the hand. */
 export const COAST_WORDS = {
   way: (tiles: number) => `Good water, ${number(tiles)} ${plural(tiles, 'tile', 'tiles')} away`,
