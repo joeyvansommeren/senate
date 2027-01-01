@@ -2,6 +2,7 @@
 import { expect, test } from 'bun:test';
 import { BUILDINGS } from '../src/data/buildings';
 import { GOD_IDS, GODS } from '../src/data/gods';
+import { tileAt } from '../src/sim/ground';
 import { SIDES } from '../src/view/camera';
 import { priestOf } from '../src/view/priests';
 import { godTown, raise } from './god-town';
@@ -42,4 +43,21 @@ test('in the feast he walks from one end of the doors to the other and back, wit
   expect(Math.min(...seen)).toBeGreaterThan(b.x);
   expect(Math.max(...seen)).toBeLessThan(b.x + GODS.jupiter.size);
   expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(BUILDINGS.jupiter.size / 2);
+});
+
+test('with a street before only a part of the temple he stays on that street', () => {
+  const front = SIDES.findIndex(([, dy]) => dy < 0);
+  const { t } = godTown();
+  const b = raise(t, 'jupiter', { x: 10 });
+  const all = [0, 1, 2, 3, 4];
+  const places = [...all.map((one) => [one]), [0, 3], [1, 2, 4], [0, 1, 3, 4], all];
+  for (const open of places) {
+    for (const i of all) t.state.roads[tileAt(t, b.x + i, MAIN)] = open.includes(i) ? 1 : 0;
+    t.rebuild(true);
+    for (const walks of [false, true])
+      for (let clock = 0; clock < 60000; clock += 500) {
+        const one = priestOf(t, b, front, clock, walks)!;
+        expect(open, `${open} at ${clock}`).toContain(Math.floor(one.x) - b.x);
+      }
+  }
 });

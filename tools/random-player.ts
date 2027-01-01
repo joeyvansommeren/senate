@@ -980,6 +980,12 @@ export function randomPlayer(
           fountain: 'greatArch',
           shrine: 'peaceAltar',
           well: 'fountainWall',
+          pigs: 'amphitheatre',
+          marketHall: 'forum',
+          weaver: 'library',
+          granary: 'roundTomb',
+          baths: 'greatSundial',
+          quay: 'lighthouse',
         };
         const mayBuild = tools(t).filter((k): k is Kind => Object.hasOwn(BUILDINGS, k));
         const kinds = mayBuild.filter((k) => !Object.values(later).includes(k));
@@ -1179,6 +1185,11 @@ export function randomPlayer(
           if (b.kind === 'circus' && t.state.tick % 3 === 1) {
             t.holdRaces(b.id, !!b.races?.off);
             return `races ${b.id} ${!b.races?.off}`;
+          }
+          if (b.kind === 'amphitheatre' && t.state.tick % 3 === 1) {
+            const next = pick([...partnersOf(t.map), 'nobody' as const]);
+            t.inviteGuests(b.id, next);
+            return `guests ${b.id} ${next}`;
           }
           if (isGreat(b.kind)) {
             const before = b.work.when;

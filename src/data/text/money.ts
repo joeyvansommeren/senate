@@ -54,6 +54,8 @@ export const PRICE_WORDS = {
   building: 'They know that we build.',
   ship: 'It goes by ship, and a ship eats no hay.',
   mercury: 'Mercury has his roof here.',
+  guests: 'They were our guests in May.',
+  light: 'Our light is on, so they lose fewer ships.',
   /** At which price the order trades. */
   when: 'At which price?',
   sell: { any: 'Any price', usual: 'Usual or better', best: 'Only when dear' },

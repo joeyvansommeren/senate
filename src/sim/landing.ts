@@ -10,6 +10,7 @@ import { shareWorked } from './effort';
 import { add, countMade } from './goods';
 import { neighbours } from './ground';
 import { lostBelow } from './ironworks';
+import { lightOnNet } from './lighthouse';
 import { send, setOff } from './people';
 import { seasonOf } from './seasons';
 import { boatsOf } from './ships';
@@ -192,7 +193,7 @@ export function stepLanding(t: Town, b: Bld) {
   // The fishers were there for most of the time since the last boat.
   const isReady = shareWorked(t, b, Math.min(every, tick)) >= 0.5 && b.staffed;
   const net = countsFish(t) ? BEST_NET : FISHING.net;
-  if (!isReady || boatsOut(t, b) >= boatsOf(t, b) || roomFor(t, b, 'fish') < net) return;
+  if (!isReady || boatsOut(t, b) >= boatsOf(t, b) || roomFor(t, b, 'fish') < net * lightOnNet(t, b)) return;
   const fishery = fisheryAt(t, b);
   if (!fishery || (countsFish(t) && !b.takes && isThin(t, fishery.ground.tiles[0]))) return;
   const { ground, berth } = fishery;
@@ -216,7 +217,12 @@ export function boatArrives(t: Town, w: Walker): boolean {
     w.units = 0;
     return true;
   }
-  const units = haul(t, b);
+  const season = seasonOf(t, b, FIRST);
+  const before = season.given;
+  const own = haul(t, b);
+  // Counted over the year, so that no part of a fish is lost.
+  const more = lightOnNet(t, b) - 1;
+  const units = own + Math.floor(season.given * more) - Math.floor(before * more);
   if (units) {
     countMade(t, 'fish', units);
     Object.assign(w, { carry: 'fish', units });
@@ -232,6 +238,10 @@ const fishedIn = (t: Town, { tiles }: FishGround) => t.state.freePlay?.fished?.[
 export function fillGrounds(t: Town) {
   if (t.state.freePlay && today(t).month === FIRST) t.state.freePlay.fished = {};
 }
+
+/** Units that this landing brings home in a year as things are now. */
+export const fishOfYear = (t: Town, b: Bld) =>
+  Math.floor((shareFish(t, b).get(b.id)?.units ?? 0) * lightOnNet(t, b));
 
 /** What is in the net. A net is full or empty, so that far or shared fish means more empty boats. Only the last trip of
  * the year brings a rest. No net holds more than FISHING.net, and no ground gives more than FISHING.ground. */

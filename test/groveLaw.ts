@@ -1,10 +1,12 @@
 // What must always be true of vines, olive trees and their presses.
+import { ROOM } from '../src/data/goods';
 import { GROVE, PLANTS, PRESSES } from '../src/data/vines';
 import { MONTH, SCHEDULE } from '../src/data/year';
 import { pieceAt } from '../src/sim/beautyLayout';
 import { today } from '../src/sim/calendar';
 import { dug } from '../src/sim/ditchLine';
 import { fieldAt } from '../src/sim/fieldLand';
+import { mostGift } from '../src/sim/gods';
 import { doorsOf, isJoined } from '../src/sim/ground';
 import { isNearPress } from '../src/sim/groveLand';
 import { ageOf, bearing, isPress, plantGround, plantOf, plantsOf } from '../src/sim/groves';
@@ -210,13 +212,19 @@ export const GROVE_JARS: Law<Jars> = {
       if (jars && isOpening && t.state.tick % MONTH > SCHEDULE.fieldAt)
         yield `press ${id} still has ${jars} closed jars`;
       kept.jars.set(id, jars);
+      const { kind, stock } = t.bld(id)!;
+      const { good } = PLANTS[plantOf({ kind })];
+      if ((stock[good] ?? 0) > ROOM[kind]![good]!) yield `press ${id} holds ${stock[good]} ${good}`;
     }
     kept.there = new Set(closed.keys());
     if (!isSame) kept.plants = new Map(grovesOf(t).map(([tile, one]) => [tile, { ...one }]));
-    if (come.vine !== opened) yield `${come.vine} wine came from ${opened} open jars`;
+    // Minerva adds her part when the jars are opened and when the mill turns, as far as the yard has room.
+    if (come.vine < opened || come.vine > opened + mostGift(t, 'wine', opened))
+      yield `${come.vine} wine came from ${opened} open jars`;
     // The bits of a unit wait in each press for the next tree.
     const presses = t.listOf('presses', PRESSES).length;
-    if (come.olive > oil + presses || come.olive < oil * GROVE.wild - presses)
+    const most = oil + presses;
+    if (come.olive > most + mostGift(t, 'oil', most) || come.olive < oil * GROVE.wild - presses)
       yield `${come.olive} oil came from olives for ${oil}`;
   },
 };

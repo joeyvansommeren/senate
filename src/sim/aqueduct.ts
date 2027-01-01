@@ -14,13 +14,13 @@ import {
 } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
 import { sizeOf } from '../data/footprint';
-import { FOUNTAINS, isFountain } from '../data/fountains';
+import { FOUNTAINS, isFountain, OVERFLOW } from '../data/fountains';
 import { BUILDABLE, DEEP, TERRAIN } from '../data/terrain';
 import type { StageDef } from '../data/works';
 import { pieceAt, piecesOf } from './beautyLayout';
 import { crossingAt } from './crossingLine';
 import { dug } from './ditchLine';
-import { drinks } from './fountains';
+import { drinks, isBelowWall } from './fountains';
 import { isSpoilt } from './gold';
 import { neighbours, tileAt, tilesIn, towerReaches, xyOf } from './ground';
 import { isRedSpring } from './ironworks';
@@ -88,20 +88,39 @@ export function firstPipeSaves(t: Town, b: Bld, pipe: FirstPipe): number {
   const kinds: Kind[] = pipe === 'streets' ? FOUNTAINS : ['baths', 'largeBaths'];
   const places =
     pipe === 'gardens'
-      ? piecesOf(t).map(({ kind, tile }) => ({ units: PIECES[kind].water, at: xyOf(t, tile) }))
+      ? piecesOf(t).map(({ kind, tile }) => ({
+          saves: PIECES[kind].water * (1 - FIRST_PIPE_TAKES[pipe]),
+          at: xyOf(t, tile),
+        }))
       : t.state.blds
           .filter((b) => kinds.includes(b.kind) && drinks(b))
-          .map(({ kind, x, y }) => ({ units: BUILDINGS[kind].water!, at: [x, y] as const }));
+          .map(({ kind, x, y }) => {
+            const below = pipe === 'baths' && isBelowWall(t, { kind, x, y });
+            return {
+              saves: waterWith(kind, false, below) - waterWith(kind, true, below),
+              at: [x, y] as const,
+            };
+          });
   return places
-    .filter(({ units, at: [x, y] }) => units && towerServes(t, ready, x, y) && !hasFirstPipe(t, pipe, x, y))
-    .reduce((sum, { units }) => sum + units * (1 - FIRST_PIPE_TAKES[pipe]), 0);
+    .filter(({ saves, at: [x, y] }) => saves && towerServes(t, ready, x, y) && !hasFirstPipe(t, pipe, x, y))
+    .reduce((sum, { saves }) => sum + saves, 0);
 }
 
 /** Units of water that a building takes, or would take here. */
-export function waterFor(t: Town, kind: Kind, x: number, y: number): number {
+export const waterFor = (t: Town, kind: Kind, x: number, y: number) =>
+  waterWith(
+    kind,
+    hasFirstPipe(t, pipeTo(kind), x, y),
+    pipeTo(kind) === 'baths' && isBelowWall(t, { kind, x, y }),
+  );
+const pipeTo = (kind: Kind): FirstPipe => (isFountain(kind) ? 'streets' : 'baths');
+/** The same with or without the first pipe of a tower, and with or without what runs over at a wall of fountains. One or the other: nobody
+ * brings half of a half. In whole units, as the panel counts them. */
+export function waterWith(kind: Kind, hasPipe: boolean, hasOverflow: boolean): number {
   const units = BUILDINGS[kind].water ?? 0;
-  const pipe: FirstPipe = isFountain(kind) ? 'streets' : 'baths';
-  return units && hasFirstPipe(t, pipe, x, y) ? units * FIRST_PIPE_TAKES[pipe] : units;
+  return Math.ceil(
+    units * Math.min(hasPipe ? FIRST_PIPE_TAKES[pipeTo(kind)] : 1, hasOverflow ? OVERFLOW.takes : 1),
+  );
 }
 
 // ---------- the line ----------

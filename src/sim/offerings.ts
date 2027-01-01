@@ -7,11 +7,13 @@ import { GOD_NEWS, OFFER_WORDS } from '../data/text/gods';
 import { treeChanged } from './beauty';
 import { coolByOffering, offeringCools } from './fire';
 import { isOpenTemple, templeOfGod } from './gods';
+import { greatsOf, peopleAt } from './greatWorks';
 import { doorsOf, tileAt } from './ground';
 import { pay } from './harbour';
 import { openPlaces, payGoods } from './places';
 import { availableAt, unitsInStores } from './stores';
 import { addNotice } from './story/wall';
+import { sendStranger } from './stranger';
 import type { Town } from './town';
 import { quayOfBarge } from './traders';
 import { isWithin } from './trees';
@@ -33,6 +35,18 @@ export const favourRuns = (t: Town, god: God, at?: number) => favourNow(t, at)?.
 export function markUsed(t: Town, god: God) {
   const favour = favourNow(t);
   if (favour?.god === god) favour.used = true;
+}
+/** The answer that the town would give without its favour. */
+export function withoutFavour<T>(t: Town, ask: () => T): T {
+  const { gods } = t.state.freePlay!;
+  if (!gods?.favour) return ask();
+  const { favour } = gods;
+  gods.favour = undefined;
+  try {
+    return ask();
+  } finally {
+    gods.favour = favour;
+  }
 }
 /** On the first of the month: it is over, and one line says so. */
 export function forgetFavour(t: Town) {
@@ -125,12 +139,19 @@ export const nextOffering = (t: Town) => {
   const last = t.state.freePlay?.gods?.last;
   return last ? last.month + OFFERING.rest : 0;
 };
+/** Why his favour would do nothing. The builders of the camp can be at work where Hercules does not help yet: he needs all loads of the
+ * stage, and the hands that only a work with "First" gets for itself. */
+function whyNothing(t: Town, god: God): string {
+  const busy = god === 'hercules' ? greatsOf(t).filter((b) => peopleAt(t, b)) : [];
+  if (!busy.length) return OFFER_WORDS.nothing[god];
+  return busy.some((b) => b.work!.when === 'first') ? OFFER_WORDS.heWaits : OFFER_WORDS.heFirst;
+}
 /** Why nothing can be given here now. Empty if it can. */
 export function offeringProblem(t: Town, temple: Bld): string {
   const god = godOf(temple)!;
   if (!isOpenTemple(temple) || templeOfGod(t, god) !== temple) return OFFER_WORDS.shut;
   if (nextOffering(t) > t.month()) return OFFER_WORDS.rests;
-  if (!HELPS[god](t, temple)) return OFFER_WORDS.nothing[god];
+  if (!HELPS[god](t, temple)) return whyNothing(t, god);
   if (!offeringNow(t, temple).some(({ loads, there }) => there >= loads * LOAD)) return OFFER_WORDS.goods;
   return t.state.money < OFFERING.coins ? OFFER_WORDS.coins : '';
 }
@@ -146,6 +167,7 @@ export function giveOffering(t: Town, id: number): string {
   book.gods ??= { rest: {} };
   const { gods } = book;
   const before = gods.last;
+  const crumbs = gods.rest.bread;
   const month = t.month();
   const { good, loads } = offeringNow(t, temple).find(({ loads, there }) => there >= loads * LOAD)!;
   const giveBack = payGoods(t, good, loads * LOAD, sourcesOf(t, temple, good));
@@ -155,15 +177,20 @@ export function giveOffering(t: Town, id: number): string {
   const lasts = FAVOUR_LASTS[god];
   if (lasts) gods.favour = { god, since: month, until: month + lasts };
   const { favour } = gods;
+  const stranger = sendStranger(t, temple);
   t.revision++;
   t.remember(() => {
     // It has given something, or it is a month old: then it is spent.
     if (HAPPENS[god] || favour!.used || gods.favour !== favour || t.month() !== month) return false;
     delete gods.favour;
+    // No whole loaf came of it, but the part of one that it gave goes back as well.
+    if (crumbs === undefined) delete gods.rest.bread;
+    else gods.rest.bread = crumbs;
     if (before) gods.last = before;
     else delete gods.last;
     pay(t, -OFFERING.coins);
     giveBack();
+    t.state.walkers = t.state.walkers.filter((w) => w !== stranger);
     t.revision++;
     return true;
   });

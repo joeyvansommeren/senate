@@ -28,10 +28,10 @@ import { TEMPLE_SETTLES } from '../data/works';
 import { SCHEDULE } from '../data/year';
 import { isCold } from './baths';
 import { beautyOf, isPleasant } from './beauty';
-import { peopleInHouses, wallGap } from './elite';
+import { peopleInHouses } from './elite';
 import { fullPlace, hasSecondRoom } from './errands';
 import { foodLasts } from './food';
-import { doorsOf, stepsAround } from './ground';
+import { doorsOf, stepsAround, wallGap } from './ground';
 import { livesFinely, takesBread } from './hawkers';
 import { levelRules } from './levelRules';
 import { eat, eatsBread, eatsVaried, foodsOf } from './meals';
@@ -69,6 +69,9 @@ const SMOKY = (Object.keys(BUILDINGS) as Kind[]).filter((kind) => BUILDINGS[kind
  * sides. Older towns have built their homes by it, and keep it. */
 const oldGap = (a: Bld, b: Bld) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) - 1;
 
+const hasThirdFood = (home: Bld) =>
+  foodsOf(home) + (home.oil || home.sauce ? OIL_FOR_FOODS : 0) >= HANDSOME_WANTS.foods;
+const hasNewCloth = ({ cloth = 0 }: Bld) => cloth >= CLOTH_MONTHS - HANDSOME_WANTS.clothMonths;
 export function hasNeed(t: Town, home: Bld, need: Need): boolean {
   switch (need) {
     case 'water':
@@ -103,9 +106,9 @@ export function hasNeed(t: Town, home: Bld, need: Need): boolean {
       return beautyOf(t, home) >= BEAUTY.fine;
     case 'thirdFood':
       // Oil takes the place of one of them, or a jar of fish sauce. So whoever has three foods today never needs any.
-      return foodsOf(home) + (home.oil || home.sauce ? OIL_FOR_FOODS : 0) >= HANDSOME_WANTS.foods;
+      return hasThirdFood(home) || (t.readers.has(home.id) && hasNewCloth(home));
     case 'newCloth':
-      return (home.cloth ?? 0) >= CLOTH_MONTHS - HANDSOME_WANTS.clothMonths;
+      return hasNewCloth(home) || (t.readers.has(home.id) && hasThirdFood(home));
     case 'moreWater':
       return hasSecondRoom(t, home);
     case 'quiet': {

@@ -18,6 +18,7 @@ import { recordOpening } from './annals';
 import { aqueductWater } from './aqueduct';
 import { note } from './coins';
 import { layCartWays, shareErrands } from './errands';
+import { returnBids } from './forum';
 import { godStageDone } from './gods';
 import { startGreat, stepGreatWorks } from './greatWorks';
 import { doorsOf } from './ground';
@@ -151,6 +152,7 @@ function takeBackStage(t: Town, id: number, stage: StageDef): boolean {
   delete b.work.second;
   delete b.work.came;
   recallBuilders(t, b, got);
+  returnBids(t, 'works', stage.coins);
   t.state.money += stage.coins;
   note(t, 'works', stage.coins);
   t.rebuild();

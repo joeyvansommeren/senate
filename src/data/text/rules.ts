@@ -3,7 +3,7 @@
 import type { Good, Kind, Partner, StaffGroup } from '../../sim/types';
 import type { PieceKind } from '../beauty';
 import { LOAD } from '../goods';
-import { STAKES_FROM } from '../greatWorks';
+import { HOURS, STAKES_FROM, TOMB } from '../greatWorks';
 import { IRON } from '../iron';
 import { FISHING, HERDS } from '../land';
 import { INN_REACH } from '../posts';
@@ -54,6 +54,12 @@ export const BUILDING_NAMES: Record<Kind, string> = {
   circus: 'The circus',
   greatArch: 'The great arch',
   peaceAltar: 'The altar of peace',
+  lighthouse: 'The lighthouse',
+  greatSundial: 'The great sundial',
+  roundTomb: 'The round tomb',
+  library: 'The library',
+  forum: 'The basilica',
+  amphitheatre: 'The amphitheatre',
   fountainWall: 'The wall of fountains',
   slip: 'Shipyard',
   port: 'Port',
@@ -201,6 +207,10 @@ export const PLACE_PROBLEMS = {
   overStreet: 'Stands over a straight street',
   atGate: 'Too close to the gate',
   inSmoke: 'Too much smoke here',
+  quayFar: `Needs a quay within ${HOURS.quay} tiles, with a way to the sea`,
+  graveNear: `A grave lies here. Homes stand at least ${TOMB.away} tiles from it`,
+  homesNear: `A grave lies at least ${TOMB.away} tiles from the homes`,
+  openWater: 'Stands in the open sea or a lake, with one side at the shore',
   oneWork: 'The town has one already',
   pigOaks: 'Our pigs live under these oaks',
   lastTrees: 'A woodman needs these trees',

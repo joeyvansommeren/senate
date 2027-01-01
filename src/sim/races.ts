@@ -1,5 +1,6 @@
 // The day of the races, once a year. Everybody who is joined to the circus by street and has a seat keeps it in mind for some months,
 // and also an afternoon at the theatre: these are two memories. It costs coins, or the player says no.
+
 import { COLOURS, type Colour, RACES, taleOf } from '../data/circus';
 import { tileHash } from '../data/hash';
 import { RACE_NEWS, SIDE_NAMES } from '../data/text/circus';
@@ -7,10 +8,10 @@ import { PARTNER_NAMES } from '../data/text/rules';
 import { partnersOf } from '../data/trade';
 import { MONTH } from '../data/year';
 import { today } from './calendar';
-import { note } from './coins';
 import { districtAt, districtsOf } from './districts';
 import { elitesOf, liveLevel } from './elite';
 import { distancesFromAll, doorsOf, stepsAround, tileAt, xyOf } from './ground';
+import { payDay } from './payments';
 import { sendGuests } from './people';
 import { addNotice } from './story/wall';
 import type { Town } from './town';
@@ -121,10 +122,7 @@ export function stepRaces(t: Town, tickOfMonth: number) {
   t.revision++;
   const say = (text: string) =>
     addNotice(t, t.state.freePlay!, 'news', `races-${year}`, text, tileAt(t, b.x + 1, b.y + 1));
-  const coins = priceOfRaces(b);
-  if (t.state.money - coins < t.creditLimit) return say(RACE_NEWS.poor);
-  t.state.money -= coins;
-  note(t, 'works', -coins);
+  if (payDay(t, b) === undefined) return say(RACE_NEWS.poor);
   const glad = gladHomes(t, b);
   for (const [home, months] of glad) home.raceUntil = t.state.tick + months * MONTH;
   const { colour, who } = partiesOf(t, b)[tileHash(b.id, t.month()) % COLOURS.length];

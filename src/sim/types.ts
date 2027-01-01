@@ -65,6 +65,12 @@ export type Kind =
   | 'greatArch'
   | 'peaceAltar'
   | 'fountainWall'
+  | 'amphitheatre'
+  | 'forum'
+  | 'library'
+  | 'roundTomb'
+  | 'greatSundial'
+  | 'lighthouse'
   | 'conduit' // the old water channel with its tower
   | 'temple'
   | God // one temple for each: data/gods.ts
@@ -187,6 +193,11 @@ export interface Bld {
    * opened, and the year of its last feast. */
   god?: { whole: boolean; opened?: number; feast?: number };
   /** The circus. "off": the player wants no races this year. The last day: who won, and how many homes keep it in mind. */
+  /** The amphitheatre. "next": whom the player invites, or nobody. The last day: who came, and if that town thanks us for a year. */
+  games?: {
+    next?: Partner | 'nobody';
+    last?: { tick: number; partner: Partner; strangers: number; sales: number; thanks?: true };
+  };
   races?: { off?: true; last?: { tick: number; won: Colour; homes: number } };
   /** A shipyard: the hull on its stocks. "home": the landing that waits for this boat. "mends": the id of the ship that lies there, and
    * "sail" that she needs only a sail. */
@@ -436,6 +447,9 @@ export interface Walker {
   wanted?: number;
   /** A guest of the feast: ticks that he stays at the temple. */
   stays?: number;
+  /** The temple of that feast, or the circus or the altar of peace, from his arrival there until he is home. Where Ceres is alone
+   * nobody can mistake it, so there it is left out, and the saves of such a town stay as they are. */
+  feastAt?: number;
   /** Free play: what a merchant or a barge came for. */
   trip?: TradeTrip;
 }
@@ -470,10 +484,19 @@ export interface Trade {
   paid?: number;
   /** Units of this year, those that carts were promised included. */
   done: Record<Partner, { sold: Stock; bought: Stock }>;
+  /** What came in and was not sold again, the oldest first. Absent until the first purchase: see resale.ts. */
+  bought?: BoughtLoads;
   /** Orders as they were before the player changed them in this month. Other towns go by these for a while. */
   before?: (TradeOrder & { partner: Partner; good: Good; month: number })[];
 }
 /** One visit. It is planned when the cart comes through the gate, and everything in it is promised from then on. */
+/** Units that came from a partner or a pedlar in this month since the start, and the coins that the town had of them on that day. */
+export interface BoughtUnits {
+  month: number;
+  units: number;
+  coins: number;
+}
+export type BoughtLoads = Partial<Record<Good, BoughtUnits[]>>;
 export interface TradeTrip {
   partner: Partner;
   /** The year in which it left. Its goods count for the limits of this year. */
@@ -488,8 +511,12 @@ export interface TradeTrip {
   own?: number;
   /** Coins for a load of what he takes, as he named them when he set out. Only where prices move: see prices.ts. */
   pays?: Stock;
+  /** The same for a load that the town had bought, where that is another price. */
+  plain?: Stock;
   /** The part of his load that is for the order of the year. It does not count for the limits. */
   ordered?: { good: Good; units: number };
+  /** The part of his load that the town had bought itself: see resale.ts. */
+  resold?: BoughtLoads;
   /** Coins of dues that he paid for his load. He gets them back if it stays here. */
   dues?: number;
 }
@@ -844,6 +871,9 @@ export interface FreePlay {
   };
   /** Who came with an inn or a port, in that order, and what the town asks of each load. Absent until the first one. */
   posts?: { partners: GuestPartner[]; dues?: Dues };
+  /** The basilica: what the town had paid for building when the books of the last year closed, the part of it that came back, and how much
+   * of it Undo has brought in again since then. */
+  bids?: { tick: number; paid: number; share: number; back: number };
   /** What the last pedlar has in his basket, in that month. "taken": somebody bought it. */
   pedlar?: { month: number; good: Good; units: number; coins: number; taken?: true };
   /** Ships that our yard built, the oldest one first. */
@@ -990,6 +1020,8 @@ export interface TownOrder {
   /** The month since the start in which it ends. */
   due: number;
   state: 'asked' | 'taken' | 'refused' | 'done' | 'late';
+  /** Coins that came off so far, for loads that the town had bought: see resale.ts. */
+  less?: number;
   /** A smaller pledge pays the ordinary price. */
   smaller?: true;
   /** The order of last year was done, so in this year he buys more of that good. */
@@ -1369,6 +1401,8 @@ export interface TradeRow {
   way: 'sell' | 'buy';
   order: TradeOrder;
   price: number;
+  /** So many units go next that the town bought. "less": coins that come off the price for the next load. */
+  resold?: { units: number; less: number };
   /** "8 of 24 this year". */
   done: number;
   most: number;

@@ -17,6 +17,7 @@ import { BUILDING_NAMES, STAGE_PROBLEMS } from '../src/data/text/rules';
 import { partnersOf } from '../src/data/trade';
 import { MONTH } from '../src/data/year';
 import { beautyAt, beautyBeside, beautyDetails } from '../src/sim/beauty';
+import { familyArrives } from '../src/sim/elite';
 import { likesPlace } from '../src/sim/gods';
 import { stockOf } from '../src/sim/goods';
 import {
@@ -383,11 +384,18 @@ test('a save in the middle of a stage goes on the same, and a false one is refus
 test('a town may be saved in every moment of every great work', () => {
   for (const kind of GREAT_WORKS) {
     const map = FREE_MAPS.find(({ key }) => GREAT[kind].maps.includes(key))!;
-    const { t, near, store, granary } = greatTown({ map, homes: 40 });
+    const { t, near, store, granary } = greatTown({ map, homes: Math.max(40, GREAT[kind].people / 30 + 2) });
     t.state.freePlay!.rank = 4;
     t.state.freePlay!.deeds.push('founded');
     const { x, y } = { x: near[0], y: near[1] };
     if (kind === 'fountainWall') withChannel(t, near);
+    if (kind === 'greatSundial') build(t, 'quay', near);
+    if (kind === 'roundTomb') {
+      t.state.freePlay!.rank = 4;
+      const house = build(t, 'elite', near);
+      familyArrives(t, house);
+      house.house!.level = 3;
+    }
     let b: Bld | null = null;
     // The nearest ground that carries it, level or not.
     for (let r = 0; r < t.map.size && !b; r++)

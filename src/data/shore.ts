@@ -16,14 +16,16 @@ export type Water = (typeof WATERS)[number];
 export const WIDE_WATER: readonly Water[] = ['wideRiver', 'lake', 'sea'];
 /** Water that leads a ship with a deep hull out into the world. */
 export const SHIP_WATER: readonly Water[] = ['wideRiver', 'sea'];
-/** The water that each of them asks before its front. What has no row stands where its own rule says. The lighthouse and the ship shed take a
- * row here when they come. */
+/** The water that each of them asks before its front. What has no row stands where its own rule says. The ship shed takes a row here
+ * when it comes. */
 export const COAST: Partial<Record<Kind, readonly Water[]>> = {
   // On a map with narrow rivers only it is a wharf: see WHARF_STAGES in posts.ts.
   port: WIDE_WATER,
   slip: ['river', ...WIDE_WATER],
   quay: ['river', ...WIDE_WATER],
   landing: ['river', ...WIDE_WATER],
+  // It stands in the water itself: see isLightPlace() in sim/lighthouse.ts.
+  lighthouse: ['lake', 'sea'],
 };
 /** So many steps over the water one looks for the best of it: a small bay beside a lake is no stream. */
 export const LOOKS_OUT = 2;

@@ -10,9 +10,11 @@ import { today } from './calendar';
 import { note } from './coins';
 import { countUsed } from './goods';
 import { tileAt } from './ground';
+import { burnsForShips } from './lighthouse';
 import { send, setOff } from './people';
 import { hasBreakwater, roomOfShip } from './posts';
 import { forgetPromises } from './promises';
+import { unitsOf } from './resale';
 import { isOnStocks, isSound, ownShips, shipsOf } from './ships';
 import { addNotice } from './story/wall';
 import type { Town } from './town';
@@ -42,8 +44,8 @@ export const shipOf = (t: Town, trip: TradeTrip | undefined) =>
 /** A coaster needs a way without a timber bridge over it. */
 const wayOfShip = (t: Town, { kind }: Ship, quay: Bld) =>
   hasMast(kind) ? wayUnderSail(t, quay, 'coaster') : wayToEdge(t, quay);
-/** She loads and leaves. Nothing happens if there is nothing to sell and nothing to fetch. */
-export function sailOut(t: Town, ship: Ship, quay: Bld, partner: Partner) {
+/** She loads and leaves. False, and nothing happens, if there is nothing to sell and nothing to fetch. */
+export function sailOut(t: Town, ship: Ship, quay: Bld, partner: Partner): boolean {
   const way = wayOfShip(t, ship, quay)!;
   const trip: TradeTrip = { partner, year: today(t).year, stops: [], load: {}, own: ship.id };
   const w = send(t, 'barge', quay.id, way, { trip, units: 0 });
@@ -56,11 +58,12 @@ export function sailOut(t: Town, ship: Ship, quay: Bld, partner: Partner) {
   if (!trip.stops.length && !brings) {
     t.state.walkers = t.state.walkers.filter((one) => one !== w);
     forgetPromises(t);
-    return;
+    return false;
   }
   for (const stop of trip.stops) trade(t, trip, stop, quay);
   w.wait = SCHEDULE.loading;
   showLoad(w);
+  return true;
 }
 
 const save = (t: Town, units: number) => {
@@ -75,7 +78,9 @@ export function ownShipArrives(t: Town, w: Walker): boolean {
   const trip = w.trip!;
   const quay = t.bld(w.bld);
   if (w.left !== 1) {
-    save(t, sum(Object.values(trip.load)));
+    // Nobody saves the way of a load that was bought.
+    const bought = Object.values(trip.resold ?? {}).map(unitsOf);
+    save(t, sum(Object.values(trip.load)) - sum(bought));
     payForLoad(t, w);
     const ship = shipOf(t, trip);
     if (quay && ship) planBuying(t, trip, roomOfShip(ship, quay), quay);
@@ -103,10 +108,11 @@ export function helpOwnShip(w: Walker) {
 
 /** Half of it, and a block of marble as a whole. */
 const overSide = (good: Good, units: number) => (isBlock(good) ? units : Math.floor(units * VOYAGE.loses));
+/** Behind the breakwater nobody loses anything. And who sees the fire on the shore comes home before the worst of it. */
+export const isSafeAtSea = (t: Town) => hasBreakwater(t) || burnsForShips(t);
 /** The storm finds her at sea: half of the cargo goes over the side, and the sail is gone. Everybody comes home. */
 export function stormAtSea(t: Town) {
-  // Behind the breakwater nobody loses anything.
-  if (hasBreakwater(t)) return;
+  if (isSafeAtSea(t)) return;
   for (const w of t.state.walkers) {
     const ship = shipOf(t, w.trip);
     // Who still loads at the quay does not go now.
@@ -115,6 +121,9 @@ export function stormAtSea(t: Town) {
     for (const [good, units] of Object.entries(trip.load) as [Good, number][]) {
       const lost = overSide(good, units);
       trip.load[good] = units - lost;
+      // Of what was bought the same part is lost.
+      for (const one of trip.resold?.[good] ?? [])
+        for (const what of ['units', 'coins'] as const) one[what] *= 1 - lost / units;
       countUsed(t, good, lost);
     }
     // What she bought far away is not counted as ours before she is home.

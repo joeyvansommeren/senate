@@ -64,7 +64,7 @@ export const waterNotes = {
 export const waterGoods = {
   shellfish:
     'Mussels, cockles, crabs and oysters are a food of their own. The [b-shorehut|hut] brings them from September to June. Half of them spoil in a month.',
-  salt: `From [b-pans|salt pans], or from Pisae. One load keeps ${SALTED} loads of fish that would spoil in the granary. A [b-sauceyard|sauce yard] needs it too, and rich houses like it on the table.`,
+  salt: `From [b-pans|salt pans], or from Pisae and Mediolanum. One load keeps ${SALTED} loads of fish that would spoil in the granary. A [b-sauceyard|sauce yard] needs it too, and rich houses like it on the table.`,
   sauce:
     'Fish and salt that stood in the sun. A [b-sauceyard|sauce yard] fills the jars. They go with ships, to rich houses, and to Handsome homes, where a jar does what oil does: it counts as one more food.',
   iron: 'Bars of iron, from [b-ironworks|ironworks] or from a partner. A [b-slip|shipyard] beats nails out of them for a coaster. Pisae and Clavenna sell it, and smiths inland buy a little.',

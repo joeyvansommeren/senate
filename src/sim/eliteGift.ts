@@ -2,7 +2,6 @@
 // houses never ask six questions. Nobody is angry about an answer, and who gives none gets the supper.
 import { COUNCIL } from '../data/council';
 import { ELITE_GIFT } from '../data/elite';
-import { TOWN_SHARE } from '../data/patron';
 import { ELITE_WORDS } from '../data/text/elite';
 import { MONTH } from '../data/year';
 import { note } from './coins';
@@ -71,8 +70,6 @@ export function answerGift(t: Town, answer: EliteAnswer): boolean {
   t.revision++;
   return true;
 }
-/** The town pays its part only when it has the coins. */
-export const canPayWalk = (t: Town) => t.state.money >= TOWN_SHARE;
 
 const isQuiet = (t: Town) => {
   const book = t.state.freePlay!;

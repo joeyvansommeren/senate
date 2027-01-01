@@ -88,6 +88,8 @@ export const ELITE = {
   /** One house for so many people in common homes. */
   peopleEach: 300,
   most: 6,
+  /** In an old town the patron could come after the six, and then move into a house of his own. Such a town keeps all seven. */
+  mostInSave: 7,
   /** Steps to the well, the shrine, the baths and the clients. */
   near: 16,
   /** Floors of common homes whose people come to the door in the morning. */

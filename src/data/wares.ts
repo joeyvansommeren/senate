@@ -18,7 +18,8 @@ export const WARE_TRADE: Partial<Record<Partner, Pick<PartnerDef, 'buys' | 'sell
   luca: { sells: {}, buys: { salt: 6, shellfish: 4 } },
   puteoli: { sells: {}, buys: { sauce: 6 } },
   massilia: { sells: {}, buys: { sauce: 4 } },
-  mediolanum: { sells: {}, buys: { iron: 4 } },
+  // On the lake nobody has salt. The large town in the plain sells some on.
+  mediolanum: { sells: { salt: 4 }, buys: { iron: 4 } },
 };
 /** What building opens which goods. */
 export const OPENS: Partial<Record<Kind, Ware[]>> = {
@@ -29,4 +30,7 @@ export const OPENS: Partial<Record<Kind, Ware[]>> = {
   pans: ['salt'],
   sauceyard: ['salt', 'sauce'],
   ironworks: ['iron'],
+  // Who brings fish home asks for salt before the summer: it keeps the catch in the granary. Only where fish spoils, see sim/wares.ts.
+  landing: ['salt'],
+  weir: ['salt'],
 };

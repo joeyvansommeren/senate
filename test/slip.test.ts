@@ -2,6 +2,7 @@
 
 import { expect, test } from 'bun:test';
 import { LOAD } from '../src/data/goods';
+import { GREAT } from '../src/data/greatWorks';
 import { HULLS, type HullKind, MOST_OWN } from '../src/data/hulls';
 import { RIVER_MOUTH, VALLEY } from '../src/data/maps';
 import { MONTH } from '../src/data/year';
@@ -14,7 +15,7 @@ import { boatsOf, isSound, leaks, shipsOf } from '../src/sim/ships';
 import { shoreSide } from '../src/sim/shoreSide';
 import { hullProblem, orderHull } from '../src/sim/slip';
 import { jobsOf } from '../src/sim/staff';
-import { rulesOf, Town } from '../src/sim/town';
+import { newBuilding, rulesOf, Town } from '../src/sim/town';
 import { setTrade } from '../src/sim/trade';
 import type { Bld, Good } from '../src/sim/types';
 import { isAway, setOctober, stormAtSea } from '../src/sim/voyages';
@@ -218,6 +219,29 @@ test('she stays at home in October, unless the player lets her go, and a storm t
   live(t, 2, () => !w());
   expect(isAway(t, ship)).toBe(false);
   expect(isSound(t, ship)).toBe(false);
+});
+
+test('with the light for the ships the storm takes nothing from her', () => {
+  const { t, store, quay } = yard();
+  store.stock = { pottery: 8 * LOAD };
+  t.state.freePlay!.ships = [{ id: t.state.next++, kind: 'coaster', since: 0, home: quay.id }];
+  const [ship] = shipsOf(t);
+  setOctober(t, ship.id, true);
+  t.state.tick = 6 * MONTH;
+  setTrade(t, 'pisae', 'pottery', { kind: 'sell', loads: 0 });
+  const w = () => t.state.walkers.find(({ trip }) => trip?.own === ship.id);
+  live(t, 1.4, () => !!w() && w()!.i > 2);
+  const loaded = w()!.trip!.load.pottery!;
+  const light = newBuilding(9999, 'lighthouse', 0, 0);
+  Object.assign(light.work!, { done: GREAT.lighthouse.stages.length, answer: 'ships' });
+  t.state.blds.push(light);
+  t.rebuild(true);
+  stormAtSea(t);
+  expect(w()!.trip!.load.pottery).toBe(loaded);
+  expect(ship.torn).toBeUndefined();
+  light.work!.answer = 'boats';
+  stormAtSea(t);
+  expect(w()!.trip!.load.pottery).toBeLessThan(loaded);
 });
 
 test('a quay has room for two, and a lake for no coaster', () => {

@@ -24,6 +24,7 @@ import {
   partNow,
   pixelsBetween,
   readGreatName,
+  statesAt,
   statesDone,
   statesOf,
   tableOf,
@@ -429,4 +430,15 @@ test('a white cord lies round the place of the next part, only where a peg holds
   for (let states = free; states < all.length; states += 7)
     for (const side of [0, 1, 2, 3]) expect(pegs(states, side)).toBe(all[states].part.at[2] <= 0.1 ? 8 : 0);
   expect(pegs(all.length)).toBe(0);
+});
+
+test('a finished work has no cord, also when a tree or a stall comes some years later', () => {
+  for (const kind of GREAT_WORKS) {
+    const table = tableOf(kind);
+    const states = statesAt(table, GREAT[kind].stages.length);
+    const cords = layOf(table, { states, look: 'w', side: 0 }).filter(
+      (one) => 'picture' in one && one.picture.startsWith('gwp_cord'),
+    );
+    expect(cords, kind).toEqual([]);
+  }
 });

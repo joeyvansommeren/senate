@@ -124,7 +124,8 @@ test('a broken walk stays out, old streets cost nothing and an edge cannot wrap'
 
 test('a bridge, its ramps and its round do not become streets on the other side', () => {
   const { t, from, to } = ready('timberLow');
-  Object.defineProperty(t, 'rules', { value: { ...t.rules, blocks: true } });
+  // The rules of a town that knows salt or iron inherit from others, and a spread would lose all of those.
+  Object.defineProperty(t, 'rules', { value: Object.create(t.rules, { blocks: { value: true } }) });
   const walk = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   expect(t.addBeat([...walk, ...walk.slice(1, -1).reverse()])?.broken).toBe(false);
   const block = frameBlock(t, from, to)!;

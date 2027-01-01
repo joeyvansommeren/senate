@@ -14,6 +14,7 @@ import {
   bonusOf,
   canAnswer,
   coinsOfOrder,
+  lessForOrder,
   needOf,
   onCarts,
   orderOfYear,
@@ -43,11 +44,19 @@ const progress = (order: TownOrder) =>
 /** Show the same four lines on the map and in the ledger. */
 function terms(order: TownOrder, { less, two }: ReturnType<typeof orderChoices>) {
   const { town } = game;
-  if (two) return contractTerms(town, order, order.good === 'fish' ? TOWN_ORDER.fish : '');
+  const comesOff = lessForOrder(town, order);
+  const bought = comesOff > 0 ? TOWN_ORDER.bought(comesOff) : '';
+  if (two)
+    return contractTerms(
+      town,
+      order,
+      [order.good === 'fish' ? TOWN_ORDER.fish : '', bought].filter(Boolean).join(' '),
+    );
   const mayLeave = newsOf(town) && town.state.freePlay!.level !== 'calm';
   const all = TOWN_ORDER.offer(order.good, coinsOfOrder(order) + bonusOf(order));
   return html(
     `<p><b>${TOWN_ORDER.amount(order)}</b> ${all}</p>`,
+    bought && `<p>${bought}</p>`,
     less &&
       `<p><b>${TOWN_ORDER.amount(less.pledge)}</b> ${TOWN_ORDER.less(coinsOfOrder(less.pledge), Math.round((less.inTime * 10) / LOAD) / 10)}</p>`,
     `<p>${order.state === 'refused' ? TOWN_ORDER.refused : whyOf(order)}${order.good === 'fish' && !less ? ` ${TOWN_ORDER.fish}` : ''}</p>`,

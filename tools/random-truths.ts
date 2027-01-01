@@ -12,9 +12,10 @@ import { COIN_KINDS } from '../src/sim/coins';
 import { admitsCarts, crossingAt, isOpenCrossing, streetStep } from '../src/sim/crossingLine';
 import { isOnRaft } from '../src/sim/crossingTraffic';
 import { errandOf } from '../src/sim/errands';
+import { isStaked } from '../src/sim/greatWorks';
 import { hasOrders, keepersOf } from '../src/sim/stores';
 import type { Town } from '../src/sim/town';
-import type { Good, State, Stock, Walker } from '../src/sim/types';
+import type { Good, Job, State, Stock, Walker } from '../src/sim/types';
 import { canSail } from '../src/sim/ways';
 
 const monthOfBook = (tick: number) => Math.floor((tick - SCHEDULE.taxes) / MONTH);
@@ -126,10 +127,13 @@ function checkBooks(before: State, now: State, action: string) {
   }
 }
 
+const ON_LAND: Job[] = ['woodman', 'herder', 'ox', 'farmer'];
 /** A wall lies between tiles. Streets through it have gates. Only a boat, deck or ferry can carry
  * somebody over deep water. A ferry already under way finishes its trip even if the player closes it. */
 function canStand(t: Town, w: Walker, tile: number, afloat: boolean) {
-  if (t.buildingAt[tile]) return false;
+  const b = t.bld(t.buildingAt[tile]);
+  // A great work that has not begun is stakes and a cord. Who crosses the land steps over it, and no street goes through.
+  if (t.buildingAt[tile] && !(b && isStaked(b) && ON_LAND.includes(w.job))) return false;
   if (w.job === 'boat' || w.job === 'barge') return canSail(t, tile);
   const part = crossingAt(t, tile);
   if (part?.water) {
@@ -138,7 +142,7 @@ function canStand(t: Town, w: Walker, tile: number, afloat: boolean) {
     if ((w.job === 'cart' || w.job === 'merchant') && !admitsCarts(part.crossing)) return false;
   } else {
     const terrain = t.map.terrain[tile];
-    if (['woodman', 'herder', 'ox', 'farmer'].includes(w.job)) return ON_FOOT.includes(terrain);
+    if (ON_LAND.includes(w.job)) return ON_FOOT.includes(terrain);
     if (!PAVABLE.includes(terrain)) return false;
   }
   return !!t.state.roads[tile];

@@ -231,14 +231,25 @@ test('Portunus: each load over the quay pays, in and out', () => {
 });
 
 test('the forecast of a year is within one load of what comes', () => {
-  const { t, homes } = kilnTown(true);
-  runFed(t, homes, 1);
-  const before = flow(t, 'pottery').made;
-  runFed(t, homes, 10);
-  const real = flow(t, 'pottery').made - before;
-  // One kiln, ten months: five firings of 23.2 on average.
-  expect(Math.abs(real - 5 * 23.2)).toBeLessThanOrEqual(FIRING.pottery * 1.2);
-  const worth = worthOf(t, 'vulcan', 1);
+  const years = [undefined, true].map((whole) => {
+    const { t, homes } = kilnTown(whole);
+    // All that the kiln makes is for sale, so what the forecast sells is what it thinks that the kiln makes.
+    for (const partner of ['pisae', 'cortona'] as const)
+      t.setTrade(partner, 'pottery', { kind: 'sell', loads: 0 });
+    runFed(t, homes, 1);
+    expect(flow(t, 'pottery').made).toBe(0);
+    const ahead = yearAhead(t)
+      .trips.filter(({ good }) => good === 'pottery')
+      .reduce((sum, { units }) => sum + units, 0);
+    runFed(t, homes, 12);
+    const { made } = flow(t, 'pottery');
+    expect(Math.abs(ahead - made)).toBeLessThanOrEqual(LOAD);
+    return { t, ahead, made };
+  });
+  const [none, whole] = years;
+  // The part of Vulcan is in both, once.
+  expect(whole.ahead / none.ahead).toBeCloseTo(1 + POWER.vulcan / 100);
+  const worth = worthOf(whole.t, 'vulcan', 1);
   expect(worth.what).toBe('loads');
-  expect(worth.amount).toBeCloseTo(((flow(t, 'pottery').made / 1.16) * 0.16) / LOAD);
+  expect(worth.amount).toBeCloseTo(((whole.made / 1.16) * 0.16) / LOAD);
 });

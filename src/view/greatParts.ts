@@ -188,6 +188,11 @@ export function kitAt(
     y: Math.round((a - b) * TILE_Y - up * UP),
   };
 }
+/** Is this part of the stage that some tables have after the last one of the work? */
+const isLater = ({ name }: PartsTable, { stage }: GreatPart) => {
+  const kind = GREAT_WORKS.find((one) => artName(one) === name);
+  return !!kind && stage > GREAT[kind].stages.length;
+};
 /** A white cord on four pegs says where the next part comes. Up on a wall nobody can peg it. */
 const CORD = { side: 0.6, highest: 0.1, small: 5 };
 function cordRound({ size }: PartsTable, part: GreatPart | undefined, turn: number): KitPiece[] {
@@ -258,7 +263,9 @@ export function layOf(table: PartsTable, { states, look, answer, side }: Omit<Gr
     for (const { since, until, kit: straw } of table.rest.over)
       if (since <= states && states < until) kit(straw, true);
   for (const key of near) kit(table.beside[key].kit, true);
-  if (states) kit(cordRound(table, all[states]?.part, turn), true);
+  // What comes years later comes by itself: nobody lays a cord for it.
+  const next = all[states]?.part;
+  if (states && !(next && isLater(table, next))) kit(cordRound(table, next, turn), true);
   if (look === 'r') kit(table.rest.beside, true);
   return lay;
 }
@@ -287,6 +294,13 @@ export function shadeOfGreat({ kind, states, look, answer, side }: GreatName): s
 export function finishedOf(table: PartsTable, { answer, side }: Pick<GreatName, 'answer' | 'side'>) {
   const end = `${table.name}${answer ? `-${answer}` : ''}_0_0_${side % table.sides}`;
   return { picture: `gwf_${end}`, map: `gwm_${end}` };
+}
+/** The grass round the floor of the sundial has one green, and no map has just that one. So the ground of the map shows there: from this
+ * state on its pixels are empty, and what lay below them goes. Undefined for all other works. */
+export function bareFrom(table: PartsTable): number | undefined {
+  if (table.name !== 'great_sundial') return undefined;
+  const at = statesOf(table).all.findIndex(({ part }) => part.id === 'grass');
+  return at < 0 ? undefined : at + 1;
 }
 /** Only the pixels of the finished work that came after "from" and until "to". The map has the number of a state in its first
  * colour, and 0 where there is nothing. */

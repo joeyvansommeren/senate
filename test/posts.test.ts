@@ -352,3 +352,27 @@ test('a town with guests opens again and goes on the same, and a page without it
   expect(partnersOf(again.map)).toEqual(['pisae', 'cortona', 'puteoli']);
   expect(Object.keys(again.state.freePlay!.trade.done)).not.toContain('volaterrae');
 });
+
+test('a coaster that sails in November behind the breakwater leaves the offering to Portunus whole, and a winter barge spends it', () => {
+  const sail = (partner: 'puteoli' | 'pisae', month: number) => {
+    const t = withGuests();
+    const port = stage(t, 'port', 30, SEA - 2, PORT.wall);
+    Object.assign(ready(t, 'store', 12, 23), {
+      kind: 'portunus',
+      stock: {},
+      work: { done: 4, running: false, ticksLeft: 0, got: {} },
+      god: { whole: true, opened: 0 },
+    });
+    t.state.freePlay!.rank = 4;
+    t.rebuild(true);
+    while (today(t).month !== month) live(t, 1 / MONTH);
+    port.stock.pottery = 2 * LOAD;
+    expect(setTrade(t, partner, 'pottery', { kind: 'sell', loads: 0 })).toBe('');
+    const now = t.month();
+    t.state.freePlay!.gods = { rest: {}, favour: { god: 'portunus', since: now, until: now + 12 } };
+    live(t, 1, () => !!trader(t, partner));
+    return { job: trader(t, partner)?.job, spent: !!t.state.freePlay!.gods.favour?.used };
+  };
+  expect(sail('puteoli', 11)).toEqual({ job: 'barge', spent: false });
+  expect(sail('pisae', 12)).toEqual({ job: 'barge', spent: true });
+});

@@ -57,10 +57,14 @@ export function priestOf(t: Town, b: Bld, front: number, clock: number, walks: b
   const middle = along.reduce((best, n) =>
     Math.abs(n + 0.5 - size / 2) < Math.abs(best + 0.5 - size / 2) ? n : best,
   );
-  const [from, to] = [along[0] + END, along.at(-1)! + 1 - END];
+  // He walks as far as the street goes on without a gap.
+  let [first, last] = [middle, middle];
+  while (along.includes(first - 1)) first--;
+  while (along.includes(last + 1)) last++;
+  const [from, to] = [first + END, last + 1 - END];
   if (!walks || to - from < 1)
     return at(
-      Math.max(0.1, middle - 0.35),
+      Math.max(first + 0.1, middle - 0.35),
       `_stand_${Math.floor(clock / STANDS + chance(b.id, 3) * 4) % 4}`,
       [dx, dy],
     );

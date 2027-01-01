@@ -33,7 +33,7 @@ import { freePlayTools } from '../src/sim/story/tools';
 import { Town } from '../src/sim/town';
 import type { Bld, State } from '../src/sim/types';
 import { waterSupply } from '../src/sim/works';
-import { judgeTick, put, richTown } from './elite-town';
+import { judgeTick, put, richTown, savable } from './elite-town';
 import { compareFuture, TownLaw } from './law';
 import { LAWS } from './laws';
 import { during } from './switches';
@@ -416,18 +416,6 @@ const forged = (t: Town, change: (state: State, house: Bld) => void) => {
   );
   return loadTown(JSON.stringify(save)).town;
 };
-
-/** A town that a save can hold: the works that the helper only puts there are away. */
-function savable() {
-  const all = richTown();
-  const { t, theatre, temple, conduit } = all;
-  t.state.blds = t.state.blds.filter((b) => b !== theatre && b !== temple);
-  conduit.work!.done = 2;
-  t.state.freePlay!.pit = undefined;
-  delete t.state.freePlay!.pit;
-  t.rebuild();
-  return all;
-}
 
 test('each state of a house is the same after a save, and goes on the same', () => {
   const states: ((t: Town, b: Bld) => void)[] = [

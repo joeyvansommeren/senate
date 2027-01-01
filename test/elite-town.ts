@@ -74,5 +74,17 @@ export function richTown() {
   return { t, plot, homes, shrine, well, baths, store, granary, temple, theatre, conduit };
 }
 
+/** A town that a save can hold: the works that the helper only puts there are away. */
+export function savable() {
+  const all = richTown();
+  const { t, theatre, temple, conduit } = all;
+  t.state.blds = t.state.blds.filter((b) => b !== theatre && b !== temple);
+  conduit.work!.done = 2;
+  t.state.freePlay!.pit = undefined;
+  delete t.state.freePlay!.pit;
+  t.rebuild();
+  return all;
+}
+
 /** The tick of the month on which this house is judged. */
 export const judgeTick = (b: Bld) => SCHEDULE.judge + ((b.id * 7) % SCHEDULE.judgeSpread);

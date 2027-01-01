@@ -176,7 +176,8 @@ for (const map of FREE_MAPS)
     // It tells of this town, and not only of Rome and the weather.
     const own = annals.filter(({ line }) => !line.startsWith('quiet') && line !== 'rome');
     expect(own.length, JSON.stringify(annals)).toBeGreaterThanOrEqual(5);
-  });
+    // Alone it takes 8 seconds, and beside a full check it took 38.
+  }, 120000);
 
 test('a greater event takes the line, never the date of the opening', () => {
   for (const name of ['temple', 'baths', 'channel'] as const) {

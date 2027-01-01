@@ -10,7 +10,7 @@ import { buildCrossing } from '../src/sim/crossings';
 import { cropsLost } from '../src/sim/ditchCrops';
 import { fieldAt, fieldsOf, restOf, sowFields } from '../src/sim/fields';
 import { flow, stockOf } from '../src/sim/goods';
-import { doorsOf, gapTo, placeProblem, tileAt, tilesIn, xyOf } from '../src/sim/ground';
+import { doorsOf, placeProblem, tileAt, tilesIn, xyOf } from '../src/sim/ground';
 import {
   ageOf,
   clearGrove,
@@ -29,10 +29,11 @@ import { burnDown } from '../src/sim/ruins';
 import { loadTown, saveTown } from '../src/sim/save';
 import { countWorkers } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
-import type { Bld, Kind, MapDef } from '../src/sim/types';
+import type { Bld, MapDef } from '../src/sim/types';
 import { compareFuture } from './law';
 import { buildPress, type PressKind, sellJars } from './players/vines';
 import { OLD_MONEY, playWith, setRules } from './switches';
+import { near } from './towns';
 
 playWith({ water: true, fields: true, vines: true });
 const GOOD_OF = { winePress: 'wine', olivePress: 'oil' } as const;
@@ -44,22 +45,6 @@ function begin(map: MapDef = VALLEY) {
   t.state.freePlay!.card = -1;
   t.pause(1, true);
   return t;
-}
-/** The nearest free place to the gate, joined to it. */
-function near(t: Town, kind: Kind, isGood: (x: number, y: number) => boolean = () => true): Bld {
-  const [gx, gy] = xyOf(t, t.map.gate);
-  for (let r = 1; r < t.map.size; r++)
-    for (let y = Math.max(0, gy - r); y <= Math.min(t.map.size - 1, gy + r); y++)
-      for (let x = Math.max(0, gx - r); x <= Math.min(t.map.size - 1, gx + r); x++) {
-        if (Math.max(Math.abs(x - gx), Math.abs(y - gy)) !== r || !isGood(x, y)) continue;
-        const why = placeProblem(t, kind, x, y);
-        if (why && why !== 'street') continue;
-        const gap = gapTo(t, new Set(tilesIn(t, x, y, BUILDINGS[kind].size)));
-        if (!gap || (gap.length && !t.pave(gap))) continue;
-        const b = t.place(kind, x, y);
-        if (b) return Object.assign(b, { site: 0 });
-      }
-  throw new Error(`no place for ${kind}`);
 }
 /** Four homes with twelve workers who never go hungry. */
 function people(t: Town, homes = 4) {

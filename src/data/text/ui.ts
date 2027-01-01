@@ -428,6 +428,17 @@ export const TRADE = {
   order: 'Order',
   thisYear: 'This year',
   counted: 'Promised loads count towards the limit. The count starts again on 1 January.',
+  /** Behind his price. */
+  less: (coins: number) => `, less ${coins}: we bought it`,
+  /** What goes next was bought, and a partner pays less for that. */
+  resold: (units: number) => {
+    const loads = Math.floor(units / LOAD + 1e-6);
+    const isPart = units - loads * LOAD > 1e-6;
+    if (!loads) return 'Part of the next load was bought. That part brings less.';
+    const whole = loads === 1 ? 'The next load' : `The next ${loads} loads`;
+    if (isPart) return `${whole} and a part of one more were bought. They bring less.`;
+    return loads === 1 ? `${whole} was bought. It brings less.` : `${whole} were bought. They bring less.`;
+  },
   more: 'Fill a town order and that partner can buy more next year.',
   beds: (extra: number) => `Beds at a staffed market hall add ${extra} loads to each buyer’s limit.`,
   sell: (n: number) => `Sell over ${n}`,

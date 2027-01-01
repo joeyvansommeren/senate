@@ -3,16 +3,20 @@
 
 import type { EventId } from '../data/events';
 import { GOOD_DEFS, LOAD } from '../data/goods';
+import { GAMES, LIGHT } from '../data/greatWorks';
 import { FREE_PLAY_START } from '../data/modes';
 import { BY_SHIP } from '../data/posts';
 import { PRICES, type PriceWhy, SEASONS } from '../data/prices';
 import { SILVER } from '../data/silver';
 import { MONTH } from '../data/year';
 import { newsPart, priceChange, priceNewsOf } from './events';
+import { thanksFor } from './games';
 import { priceGift } from './gods';
 import { foodMonths } from './goods';
 import { needsMore } from './lenders';
-import { loadsAtPost, moorsAtPort } from './posts';
+import { burnsForShips } from './lighthouse';
+import { comesByWater, loadsAtPost, moorsAtPort } from './posts';
+import { keptBack, nextBought } from './resale';
 import { askMore, hasGoodName } from './silver';
 import type { Town } from './town';
 import { thanksOf } from './townOrder';
@@ -112,8 +116,20 @@ function coinPart(t: Town, way: Way) {
   if (hasGoodName(t)) return way === 'sell' ? SILVER.name : -SILVER.name;
   return way === 'buy' ? askMore(t) : 0;
 }
+/** A fire on the shore: fewer ships are lost, and they pay more for our goods. They ask no less for theirs: who buys and sells the same load
+ * again must not earn by it. */
+const lightPart = (t: Town, partner: Partner, way: Way, after: number) =>
+  way === 'sell' && burnsForShips(t) && comesByWater(t, partner, after) ? LIGHT.price : 0;
+/** What the great works of the town do to a price. Every town has these, also one from before the prices moved. */
+const workParts = (t: Town, partner: Partner, way: Way, after: number): PricePart[] => [
+  { why: 'guests', part: way === 'sell' && thanksFor(t, partner, after) ? GAMES.thanks.part : 0 },
+  { why: 'light', part: lightPart(t, partner, way, after) },
+];
+const sumOf = (parts: PricePart[]) => parts.reduce((all, { part }) => all + part, 0);
+/** A partner pays these only for what the town made itself. */
+const EXTRAS: PriceWhy[] = ['ship', 'coin', 'guests', 'light'];
 /** All that moves this price in this month since the start. "shelf" is what lies there then, for who looks ahead with trips of
- * his own. */
+ * his own. "isBought": the town sells what it bought itself. */
 export function priceParts(
   t: Town,
   partner: Partner,
@@ -121,6 +137,7 @@ export function priceParts(
   way: Way,
   month = t.month(),
   shelf = shelfIn(t, partner, good, way, month),
+  isBought = false,
 ): PricePart[] {
   const usual = priceOf(t, good, way);
   const news =
@@ -132,9 +149,10 @@ export function priceParts(
     { why: 'news', part: news },
     { why: 'building', part: way === 'buy' && runningGoods(t, month).has(good) ? PRICES.building : 0 },
     { why: 'ship', part: way === 'sell' && moorsAtPort(t, partner, month - t.month()) ? BY_SHIP : 0 },
+    ...workParts(t, partner, way, month - t.month()),
     { why: 'coin', part: coinPart(t, way) },
   ];
-  return parts.filter(({ part }) => Math.abs(part) > 1e-9);
+  return parts.filter(({ why, part }) => Math.abs(part) > 1e-9 && !(isBought && EXTRAS.includes(why)));
 }
 /** Coins for a load with this partner in this month since the start. In whole coins, as he says it. The order of the year and the
  * winter contract have their price in writing, and never ask here. */
@@ -145,16 +163,38 @@ export function priceNow(
   way: Way,
   month = t.month(),
   shelf?: number,
+  isBought = false,
 ): number {
   const usual = priceOf(t, good, way);
   // Under the roof of Mercury partners pay more and ask less. He comes last, on top of all other reasons and outside their limits.
-  const gift = priceGift(t, way);
+  const gift = isBought ? 1 : priceGift(t, way);
   if (!marketOf(t)) {
     const change = way === 'buy' ? priceChange(t, partner, good, month) : 0;
-    return (gift === 1 ? usual : Math.round(usual * gift)) + change;
+    const more = (1 + (isBought ? 0 : sumOf(workParts(t, partner, way, month - t.month())))) * gift;
+    return (more === 1 ? usual : Math.round(usual * more)) + change;
   }
-  const sum = priceParts(t, partner, good, way, month, shelf).reduce((all, { part }) => all + part, 0);
+  const sum = sumOf(priceParts(t, partner, good, way, month, shelf, isBought));
   return Math.round(usual * (1 + Math.min(PRICES.highest, Math.max(PRICES.lowest, sum))) * gift);
+}
+
+/** What he pays today for a load that the town had bought: without extras, and before the coins of that day come off. */
+export const plainPrice = (t: Town, partner: Partner, good: Good) =>
+  priceNow(t, partner, good, 'sell', undefined, undefined, true);
+/** Coins that the next load brings or costs in that month, all in all. The panel, the order of loading and the look ahead ask this. A
+ * wish for a price goes by what he names, or our own loads would wait behind one that we bought. "shelf" and "book" are for who looks ahead: what lies with the partner then, and what the town will have bought. */
+export function priceOfNext(
+  t: Town,
+  partner: Partner,
+  good: Good,
+  way: Way,
+  month = t.month(),
+  shelf?: number,
+  book = t.state.freePlay?.trade.bought,
+): number {
+  const own = priceNow(t, partner, good, way, month, shelf);
+  const lots = way === 'sell' ? nextBought(book, good, LOAD, month) : [];
+  if (!lots.length) return own;
+  return Math.round(own - keptBack(lots, own - priceNow(t, partner, good, way, month, shelf, true)));
 }
 
 // ---------- at which price ----------

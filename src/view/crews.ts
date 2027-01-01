@@ -295,6 +295,35 @@ const SEATS: Record<Great, { from: number; lift: number; at: Post[] }> = {
   },
   circus: { from: 0, lift: 0, at: [] },
   greatArch: { from: 0, lift: 0, at: [] },
+  lighthouse: {
+    from: 1,
+    lift: 24,
+    at: [
+      [-0.6, -1.5],
+      [0.7, -1.5],
+    ],
+  },
+  // On two of its benches, when they are there.
+  greatSundial: {
+    from: 4,
+    lift: 3,
+    at: [
+      [2.62, 0.55],
+      [2.62, -1.5],
+    ],
+  },
+  roundTomb: { from: 2, lift: 0, at: [] },
+  library: { from: 0, lift: 0, at: [] },
+  // On the step between the square and the walk.
+  forum: {
+    from: 1,
+    lift: 5,
+    at: [
+      [-0.72, -1.6],
+      [-0.72, 1.9],
+    ],
+  },
+  amphitheatre: { from: 0, lift: 0, at: [] },
   fountainWall: { from: 0, lift: 0, at: [] },
   // The lowest step.
   peaceAltar: {
@@ -478,6 +507,9 @@ function onMap(v: View, b: Bld, side: number, [x, y]: Post): Post {
   return [b.x + wide / 2 + dx, b.y + deep / 2 + dy];
 }
 
+/** Once the walls of the basilica stand, who sits before it is seen from the two sides where the hall lies behind its square. */
+const isSquareSeat = (b: Bld, who: string) =>
+  b.kind === 'forum' && b.work!.done >= 2 && who.startsWith('seat');
 /** Puts somebody at his place beside a building. "side" is the way the building looks in the picture. */
 export function stand(
   v: View,
@@ -492,7 +524,10 @@ export function stand(
   lift = 0,
 ) {
   const [a, c] = turned(x, -y, 0, side);
-  const forward = FLAT.includes(b.kind) ? Math.max(0.05, a + c) : a + c;
+  const flat = FLAT.includes(b.kind) || (b.kind === 'forum' && side < 2);
+  // The hall hides him.
+  if (isSquareSeat(b, who) && side >= 2) return;
+  const forward = flat ? Math.max(0.05, a + c) : a + c;
   const [mapX, mapY] = onMap(v, b, side, [x, y]);
   place(v, t, `crew ${b.id} ${who}`, `${pose}_${(looks + side) % 4}`, {
     x: mapX,

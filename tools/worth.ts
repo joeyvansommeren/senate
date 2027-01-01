@@ -1,12 +1,14 @@
 // What a building or a ship of the water is worth to many towns at once. It prints the middle, the quarters and the ends.
 //   bun tools/worth.ts port 900 0,1,2,3 2,3,4 0,1,2,3 [loads a year for sale]
 //   bun tools/worth.ts port+barge 900 1 3 0,1 30 port      the same for a ship, against a town that has the port already
+//   bun tools/worth.ts port+lighthouse 900 1 3 0,1 30 port  a great work, all stages too. The light burns for the ships
 // The steward plays each town (maps, trades and starts by number) until it has so many people. Then it is copied, and both copies live
 // three years without a player. One has the new thing, all stages of it, at once and without its price. "loads for sale" is what its
 // people make for merchants in a year. Without it half of the idle hands do that, and with 0 the town has nothing to sell.
 
-import { BUILDINGS } from '../src/data/buildings';
+import { sizeOf } from '../src/data/footprint';
 import { GOOD_DEFS, LOAD } from '../src/data/goods';
+import { isGreat } from '../src/data/greatWorks';
 import { HULL_KINDS, type HullKind } from '../src/data/hulls';
 import { FREE_MAPS } from '../src/data/maps';
 import { isPostKind } from '../src/data/posts';
@@ -32,6 +34,8 @@ const FOR_SALE: Good[] = ['pottery', 'cloth', 'wool'];
 /** Months of one hand for a load, clay and wood counted in. */
 const HANDS_A_LOAD = 27;
 const INCOME = ['taxes', 'sold', 'gold', 'rewards', 'wages', 'upkeep', 'bought'] as const;
+/** What is asked of the works that are measured here. */
+const ANSWERS: Partial<Record<Kind, string>> = { lighthouse: 'ships' };
 const numbers = (list: string) => list.split(',').map(Number);
 
 /** The town on the day that it has so many people, or nothing if it never does. */
@@ -83,7 +87,7 @@ function build(t: Town, kind: Kind, spots = spotsFor(t, kind)): Bld | undefined 
   const { money } = t.state;
   t.state.money += 100000;
   for (const [x, y] of spots) {
-    const gap = placeProblem(t, kind, x, y) ? gapTo(t, new Set(tilesIn(t, x, y, BUILDINGS[kind].size))) : [];
+    const gap = placeProblem(t, kind, x, y) ? gapTo(t, new Set(tilesIn(t, x, y, sizeOf({ kind })))) : [];
     if (!gap) continue;
     t.pave(gap);
     const b = t.place(kind, x, y);
@@ -96,6 +100,7 @@ function build(t: Town, kind: Kind, spots = spotsFor(t, kind)): Bld | undefined 
       }
       if (kind === 'gateInn') b.work!.answer = 'theirs';
     }
+    if (isGreat(kind)) Object.assign(b.work!, { done: stagesOf(t, b).length, answer: ANSWERS[kind] });
     t.state.money = money;
     t.rebuild();
     return b;

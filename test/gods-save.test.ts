@@ -6,7 +6,11 @@ import { LOAD } from '../src/data/goods';
 import { LENDS } from '../src/data/lenders';
 import { VALLEY } from '../src/data/maps';
 import { PRICES } from '../src/data/prices';
+import { OFFER_WORDS } from '../src/data/text/gods';
 import { MONTH } from '../src/data/year';
+import { godBeauty, godShare, godTemples } from '../src/sim/gods';
+import { tileAt } from '../src/sim/ground';
+import { offeringProblem } from '../src/sim/offerings';
 import { loadTown, saveTown } from '../src/sim/save';
 import { Town } from '../src/sim/town';
 import { mostLoads } from '../src/sim/trade';
@@ -133,13 +137,22 @@ test('a strange favour or rest is dropped, and the town stays', () => {
 
 test('two temples of one god, or too many, never close a town: the oldest ones work', () => {
   const { t } = savedGodTown(3);
-  raise(t, 'vulcan', { x: 10, y: Y });
-  raise(t, 'vulcan', { x: 14, y: Y });
-  raise(t, 'mercury', { x: 18, y: Y });
-  raise(t, 'hercules', { x: 26, y: Y });
+  const first = raise(t, 'vulcan', { x: 10, y: Y });
+  const second = raise(t, 'vulcan', { x: 14, y: Y });
+  const mercury = raise(t, 'mercury', { x: 18, y: Y });
+  const hercules = raise(t, 'hercules', { x: 26, y: Y });
   const { town } = loadTown(saveTown(t));
   expect(town).not.toBeNull();
   expect(town!.state.blds.filter(({ kind }) => GOD_IDS.includes(kind as never))).toHaveLength(4);
+  // Two places at this rank. What stands beyond them gives no power, no beauty and takes no offering.
+  expect(godTemples(town!).map(({ id }) => id)).toEqual([first.id, mercury.id]);
+  expect((['vulcan', 'mercury', 'hercules'] as const).map((god) => godShare(town!, god))).toEqual([1, 1, 0]);
+  for (const { id } of [second, hercules])
+    expect(offeringProblem(town!, town!.bld(id)!)).toBe(OFFER_WORDS.shut);
+  const tile = tileAt(town!, hercules.x, hercules.y + 2);
+  const withAll = godBeauty(town!, tile);
+  town!.remove(tileAt(town!, hercules.x, hercules.y));
+  expect(godBeauty(town!, tile)).toBe(withAll);
   runFed(town!, [], 0.1);
 });
 

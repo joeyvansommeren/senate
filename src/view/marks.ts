@@ -7,7 +7,6 @@ import { ELITE_SIGNS } from '../data/elite';
 import { type Size, sidesOf } from '../data/footprint';
 import { isGreat } from '../data/greatWorks';
 import { COLOURS } from '../data/look';
-import { walkSteps } from '../data/patron';
 import { BUILDABLE } from '../data/terrain';
 import { BUILDING_NAMES, CARTS_OVER, GOOD_ICONS, NO_CARTS_OVER, SIGNS } from '../data/text';
 import { CART_END } from '../data/text/foodRoad';
@@ -51,6 +50,7 @@ import { showPhase } from '../sim/shows';
 import { trouble } from '../sim/staff';
 import { guide } from '../sim/story';
 import { stepKey } from '../sim/story/steps';
+import { moreSteps } from '../sim/sundial';
 import { theatreOf } from '../sim/theatre';
 import type { Town } from '../sim/town';
 import type { Bld, Crossing, District, Kind } from '../sim/types';
@@ -899,7 +899,7 @@ function drawErrandReach(v: View, t: Town) {
     const { reach } = BUILDINGS[b.kind];
     return b.kind === 'baths' || !reach
       ? []
-      : [...stepsAround(t, doorsOf(t, b), reach + walkSteps(b)).keys()];
+      : [...stepsAround(t, doorsOf(t, b), reach + moreSteps(t, b)).keys()];
   });
   markBand(v, t, tiles);
 }

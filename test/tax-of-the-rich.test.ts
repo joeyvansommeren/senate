@@ -2,9 +2,11 @@
 import { expect, test } from 'bun:test';
 import { ELITE, ELITE_LEVELS } from '../src/data/elite';
 import { TAXES } from '../src/data/taxes';
+import { TAX_WORDS } from '../src/data/text/money';
 import { MONTH } from '../src/data/year';
 import { familyArrives, houseGoal, liveLevel, missingAt, stepElite } from '../src/sim/elite';
 import { firstCause } from '../src/sim/eliteCause';
+import { supplyElite } from '../src/sim/eliteTable';
 import { monthlyTax } from '../src/sim/money';
 import {
   heavyDates,
@@ -100,6 +102,33 @@ test('a heavy tax holds them back, and they shut rooms in the month that the pag
   while (taxesOf(t)!.strain.great >= TAXES.noRooms) month(t, plot);
   for (let i = 0; i < ELITE.up; i++) month(t, plot);
   expect(liveLevel(plot)).toBe(4);
+});
+
+test('while they save, the servant fetches nothing for new rooms, and the panel does not say that he does', () => {
+  const { t, plot } = rich();
+  plot.house!.level = 2;
+  plot.stock = { pottery: 2, cloth: 2, wine: 2 };
+  Object.assign(plot.house!, {
+    left: { pottery: 3, cloth: 3, wine: 3 },
+    ate: { grain: t.month(), beans: t.month(), pork: t.month() },
+  });
+  const said = () => firstCause(t, plot, houseGoal(t, plot))!.text;
+  const fetches = () => {
+    t.state.walkers = [];
+    supplyElite(t, plot);
+    return t.state.walkers.filter(({ carry }) => carry === 'pottery' || carry === 'oil').length;
+  };
+  expect(houseGoal(t, plot)).toMatchObject({ level: 3, falls: false });
+  expect(said()).toBe('The servant fetches plates from the store');
+  expect(fetches()).toBe(2);
+  taxesOf(t)!.strain.great = TAXES.noRooms;
+  expect(fetches()).toBe(0);
+  expect(`${said()}.`).toBe(TAX_WORDS.homeRooms);
+  // What keeps the rooms that they have still comes.
+  delete plot.house!.left.pottery;
+  plot.stock = {};
+  expect(said()).toBe('The servant fetches plates from the store');
+  expect(fetches()).toBe(1);
 });
 
 test('on Calm they stay, and where taxes stand still nothing changes', () => {

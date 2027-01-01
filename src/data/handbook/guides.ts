@@ -432,6 +432,7 @@ export function guides(r: Rules): Page[] {
                 `The temple of [b-mercury|Mercury] comes on top of all this: up to ${POWER.mercury} coins of 100 better, on both sides. What is in writing stays as it is.`,
               ]
             : []),
+          'Mercury, a good name, ships and dues pay only for what the town made. For twelve months a load that you bought sells at the plain price, less the dues it brought when it came in, and a coin because somebody loads it twice. Your own loads behind it have everything again.',
           'The order of the year pays the usual price and a tenth more. It fills no shelf, so it is worth most when the market is full.',
         ],
         more: ['trade', 'money', ...(enabled(r, 'news') ? ['news'] : [])],
@@ -669,11 +670,17 @@ export function guides(r: Rules): Page[] {
           'b-greatArch',
           'b-peaceAltar',
           'b-fountainWall',
+          'b-amphitheatre',
+          'b-forum',
+          'b-library',
+          'b-roundTomb',
+          'b-greatSundial',
+          'b-lighthouse',
           'g-brick',
           'g-bronze',
           'p-master',
         ],
-        find: 'monument statue temple terrace arch altar peace fountain wall marble circus race horses bronze stakes cord reserve ground camp builders crane masters',
+        find: 'monument amphitheatre games athletes guests forum basilica square contracts library books reading tomb grave family garden cypress february sundial hours shadow needle obelisk ship lighthouse light tower mole boats night statue temple terrace arch altar peace fountain wall marble circus race horses bronze stakes cord reserve ground camp builders crane masters',
       },
     );
   if (r.theatre)

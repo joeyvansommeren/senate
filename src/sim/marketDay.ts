@@ -11,6 +11,7 @@ import { countMade } from './goods';
 import { doorsOf, isJoined } from './ground';
 import { storeWithRoom } from './places';
 import { marketOf, priceNow, waitsForPrice } from './prices';
+import { rememberBought } from './resale';
 import { roomFor } from './stores';
 import type { Town } from './town';
 import { canPay, tradeOrder, underOrder } from './trade';
@@ -53,6 +54,7 @@ export function marketDay(t: Town, tick: number) {
     t.state.money -= coins;
     note(t, 'bought', -coins);
     countMade(t, 'grain', units);
+    rememberBought(t, 'grain', units);
     sendCart(t, hall, trip, 'grain', units);
   }
 }

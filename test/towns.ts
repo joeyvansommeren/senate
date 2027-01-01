@@ -7,6 +7,7 @@ import { loadOf } from '../src/sim/errands';
 import {
   doorsAt,
   doorsOf,
+  gapTo,
   inside,
   neighbours,
   placeProblem,
@@ -14,12 +15,13 @@ import {
   tileAt,
   tilesIn,
   waterUsed,
+  xyOf,
 } from '../src/sim/ground';
 import { comfortablePeople, countFloors, countPeople, hasNeed } from '../src/sim/homes';
 import { betterRound } from '../src/sim/rounds';
 import { countJobs, countWorkers } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
-import type { Kind } from '../src/sim/types';
+import type { Bld, Kind } from '../src/sim/types';
 
 export type Wish = [kind: Kind, x: number, y: number];
 export type Area = [x0: number, y0: number, x1: number, y1: number];
@@ -224,4 +226,21 @@ export function starWishes(t: Town, x: number, y: number, gap: number, down: num
     goods2 = spot('goods', x2, y2);
   const store = spot('store', Math.max(4, x - 7), Math.min(40, Math.round((y + 34) / 2)));
   return [fountain1, store, food1, shrine1, goods1, yard, fountain2, food2, shrine2, goods2, watch, baths];
+}
+
+/** The nearest free place to the gate, joined to it. */
+export function near(t: Town, kind: Kind, isGood: (x: number, y: number) => boolean = () => true): Bld {
+  const [gx, gy] = xyOf(t, t.map.gate);
+  for (let r = 1; r < t.map.size; r++)
+    for (let y = Math.max(0, gy - r); y <= Math.min(t.map.size - 1, gy + r); y++)
+      for (let x = Math.max(0, gx - r); x <= Math.min(t.map.size - 1, gx + r); x++) {
+        if (Math.max(Math.abs(x - gx), Math.abs(y - gy)) !== r || !isGood(x, y)) continue;
+        const why = placeProblem(t, kind, x, y);
+        if (why && why !== 'street') continue;
+        const gap = gapTo(t, new Set(tilesIn(t, x, y, BUILDINGS[kind].size)));
+        if (!gap || (gap.length && !t.pave(gap))) continue;
+        const b = t.place(kind, x, y);
+        if (b) return Object.assign(b, { site: 0 });
+      }
+  throw new Error(`no place for ${kind}`);
 }

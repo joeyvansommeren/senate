@@ -145,7 +145,8 @@ test('the theatre, its year, its stages and answers, the family, its bench, and 
     if (missing.size)
       for (const key of Object.keys(randomPlayer(seed, steps, undefined, game))) missing.delete(key);
   expect([...missing]).toEqual([]);
-}, 120000);
+  // Beside other work it took 128 seconds.
+}, 300000);
 
 test('the story player can take the road, pay, continue and call the count early', () => {
   expect(storyChoices(2)).toEqual(['gift', 'pay', 'next-episode', 'count-now']);
@@ -244,10 +245,12 @@ test('the brewer hears yes and no from him, his house comes and goes, and all la
   during(rules, () =>
     shortPlays(COMUM)(['answer-yes', 'answer-no', 'kettle', 'drinks', 'undo', 'remove'], 12),
   );
-}, 180000);
+  // Beside other work it took 210 seconds.
+}, 420000);
 
 test('the shore, the port and the ore survive the same', () => {
   shortPlays(RIVER_MOUTH)(['shorehut', 'weir', 'pans', 'takes', 'ironworks'], 20);
   // A tunnel grows old only in some of these towns, so its questions have a test of their own: iron.test.ts.
   shortPlays(COMUM)(['ironworks', 'years'], 20);
-}, 120000);
+  // Alone it takes 70 seconds, and beside a full check it took 176.
+}, 360000);

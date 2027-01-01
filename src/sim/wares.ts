@@ -2,8 +2,9 @@
 import type { ModeRules } from '../data/modes';
 import type { PartnerDef } from '../data/trade';
 import { OPENS, WARE_TRADE, WARES, type Ware } from '../data/wares';
+import { countsFish } from './shore';
 import type { Town } from './town';
-import type { FreePlay, Kind, Partner } from './types';
+import type { FreePlay, Good, Kind, Partner } from './types';
 
 type Partners = ModeRules['partners'];
 const tables = new WeakMap<Partners, Partners>();
@@ -28,23 +29,32 @@ function withTrade(partners: Partners): Partners {
 }
 
 const known = new WeakMap<ModeRules, Map<string, ModeRules>>();
+/** The last answer for the list of a town. Every rule asks for the rules, thousands of times in a second, so this must be quick. */
+const last = new WeakMap<Ware[], { rules: ModeRules; count: number; more: ModeRules }>();
 /** The rules of a town that knows these goods too. The same object each time, so that nobody makes a list in each month. */
 export function rulesWithWares(rules: ModeRules, wares: FreePlay['wares']): ModeRules {
   if (!wares?.length) return rules;
+  const now = last.get(wares);
+  if (now?.rules === rules && now.count === wares.length) return now.more;
   const mine = known.get(rules) ?? new Map<string, ModeRules>();
   known.set(rules, mine);
-  // The switches of a test may change the list below it.
-  const { goods } = rules;
-  const key = [...wares, '|', ...goods].join();
-  let more = mine.get(key);
-  if (!more) {
-    more = Object.create(rules, {
-      goods: { value: [...goods, ...WARES.filter((good) => wares.includes(good))] },
-      partners: { get: () => withTrade(rules.partners) },
-    }) as ModeRules;
-    mine.set(key, more);
-  }
+  const key = wares.join();
+  const more = mine.get(key) ?? addWares(rules, [...wares]);
+  mine.set(key, more);
+  last.set(wares, { rules, count: wares.length, more });
   return more;
+}
+function addWares(rules: ModeRules, wares: Ware[]): ModeRules {
+  // The switches of a test may change the list below it.
+  let first: Good[] | undefined;
+  let goods: Good[] = [];
+  const list = () => {
+    const now = rules.goods;
+    if (now !== first) goods = [...now, ...WARES.filter((good) => wares.includes(good))];
+    first = now;
+    return goods;
+  };
+  return Object.create(rules, { goods: { get: list }, partners: { get: () => withTrade(rules.partners) } });
 }
 
 export const knowsWare = (t: Town, ware: Ware) => !!t.state.freePlay?.wares?.includes(ware);
@@ -57,7 +67,9 @@ export function openWares(t: Town, wares: readonly Ware[]) {
 }
 export const openWaresOf = (t: Town, kind: Kind) => {
   const wares = OPENS[kind];
-  if (wares) openWares(t, wares);
+  // In a town from before the summer heat fish keeps without salt.
+  const isForFish = kind === 'landing' || kind === 'weir';
+  if (wares && (!isForFish || countsFish(t))) openWares(t, wares);
 };
 /** Who comes for the first time brings the names of his goods with him. */
 export const openWaresOfPartner = (t: Town, partner: Partner) =>

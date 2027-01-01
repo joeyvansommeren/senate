@@ -24,6 +24,7 @@ import {
 import { isPostKind } from '../data/posts';
 import { CREDIT, REFUND, ROUND_MAX_STEPS, START_MONEY, STREET_COST, UNDO_STEPS } from '../data/rules';
 import { FIRST_PROGRAMME, theatreStages } from '../data/theatre';
+import { partnersOf } from '../data/trade';
 import { WEATHER_AT } from '../data/weather';
 import { MONTH, SCHEDULE } from '../data/year';
 import { aqueductLine, outsideArches } from './aqueduct';
@@ -47,8 +48,10 @@ import { clearField } from './fields';
 import { passMonths, stepFields } from './fieldWork';
 import { stepFire } from './fire';
 import { stepFlood } from './flood';
+import { returnBids } from './forum';
 import { newFreePlay } from './freePlay';
 import { ageBasket } from './fresh';
+import { inviteGuests } from './games';
 import { stepGods } from './gods';
 import { setStoneFirst } from './gold';
 import { stepGoods } from './goods';
@@ -173,6 +176,8 @@ export class Town {
   busy: Uint8Array;
   /** Homes for which a street with carts is quiet: see peace.ts. */
   peace = new Set<number>();
+  /** Homes that hear the readings of the library: see library.ts. */
+  readers = new Set<number>();
   /** Building id -> the way of its cart. */
   carts = new Map<number, number[]>();
   /** Known distances for each tile, as long as no change of the streets touches them. Use distancesFrom() in ground.ts. */
@@ -482,6 +487,21 @@ export class Town {
     this.order(() => setWhen(this, b, when));
     this.rebuild();
   }
+  /** Which town is the guest on 1 May? */
+  inviteGuests(id: number, next: Partner | 'nobody') {
+    const b = this.bld(id);
+    if (b?.kind !== 'amphitheatre' || b.games?.next === next) return;
+    if (next !== 'nobody' && !partnersOf(this.map).includes(next)) return;
+    const before = b.games?.next;
+    inviteGuests(this, b, next);
+    this.remember(() => {
+      const now = this.bld(id);
+      // The day is over, or he chose again.
+      if (!now || now.games?.next !== next) return false;
+      inviteGuests(this, now, before);
+      return true;
+    });
+  }
   /** Are there races this year? */
   holdRaces(id: number, on: boolean) {
     const b = this.bld(id);
@@ -665,6 +685,7 @@ export class Town {
     // What he pulled down before the men cut there gave him some coins already.
     const gone = last.added.filter((b) => !this.byId.has(b.id) && hasLostGround(this, b));
     const spent = last.spent - gone.reduce((sum, b) => sum + this.refundOf(b), 0);
+    returnBids(this, 'building', spent, last.tick);
     this.state.money += spent;
     note(this, 'building', spent);
     // A rebuilt store may have burnt again. Its remaining stone belongs to the old ruin.

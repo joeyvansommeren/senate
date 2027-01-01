@@ -1,9 +1,11 @@
 // A damaged rich house never costs the town: the house goes, and the town opens. Call this before dropFalsePatron(), which then knows
 // the covered walks that these houses gave.
+
 import { BEST_HOUSE, ELITE, ELITE_ROOM, HOUSE_FAMILIES, LIKED_WARES, WARES } from '../data/elite';
 import { MOST_FAMILIES } from '../data/families';
 import { MODES } from '../data/modes';
 import { MONTH } from '../data/year';
+import { MOST_BAD } from './elite';
 import { newBuilding } from './town';
 import type { Bld, EliteBook, EliteHouse, State } from './types';
 import { count, standsFree } from './wholePatron';
@@ -24,7 +26,7 @@ function isHouse(house: EliteHouse | undefined, now: number): house is EliteHous
   return (
     count(level, BEST_HOUSE) &&
     count(good, ELITE.up) &&
-    count(bad, ELITE.down) &&
+    count(bad, MOST_BAD) &&
     (shut === undefined || (level === 1 && count(shut, now))) &&
     areIn(left, [...WARES, ...LIKED_WARES], 1, () => ELITE.packMonths) &&
     Object.values(left).every(Number.isInteger) &&
@@ -92,7 +94,7 @@ export function dropFalseElite(state: State) {
       delete b?.house;
       continue;
     }
-    const house = isOn && houses.length < ELITE.most && mended(state, b, names);
+    const house = isOn && houses.length < ELITE.mostInSave && mended(state, b, names);
     if (house) {
       state.blds[i] = house;
       houses.push(house);

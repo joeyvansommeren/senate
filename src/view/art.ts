@@ -22,6 +22,7 @@ import { artName } from './artName';
 import { hasFieldWater } from './ditchLook';
 import {
   answersOf,
+  bareFrom,
   finishedOf,
   GREAT_LIMITS,
   type GreatName,
@@ -402,10 +403,21 @@ function greatTexture(name: string, great: GreatName): Texture {
         height: whole.height,
       });
       const one = alone.getContext('2d')!;
-      const some = one.createImageData(whole.width, whole.height);
-      some.data.set(pixelsBetween(whole.all, whole.states, layer));
-      one.putImageData(some, 0, 0);
-      pen.drawImage(alone, ...at(finished));
+      const put = (from: number, to: number, clears = false) => {
+        const some = one.createImageData(whole.width, whole.height);
+        some.data.set(pixelsBetween(whole.all, whole.states, { from, to }));
+        one.putImageData(some, 0, 0);
+        pen.globalCompositeOperation = clears ? 'destination-out' : 'source-over';
+        pen.drawImage(alone, ...at(finished));
+        pen.globalCompositeOperation = 'source-over';
+      };
+      const bare = bareFrom(table);
+      if (bare === undefined || layer.from >= bare || layer.to < bare) put(layer.from, layer.to);
+      else {
+        put(layer.from, bare - 1);
+        put(bare - 1, bare, true);
+        put(bare, layer.to);
+      }
     }
   };
   const lay = () => {

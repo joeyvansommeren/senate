@@ -77,7 +77,7 @@ import { areFavours } from './wholeFavours';
 import { wholeFields } from './wholeFields';
 import { wholeFire } from './wholeFire';
 import { wholeTemple } from './wholeGods';
-import { isGreatWhole, wholeRaceMemory, wholeRaces } from './wholeGreat';
+import { areBids, isGreatWhole, wholeGames, wholeRaceMemory, wholeRaces } from './wholeGreat';
 import { wholeGroves } from './wholeGroves';
 import { wholeIrrigation } from './wholeIrrigation';
 import { wholeMoney } from './wholeMoney';
@@ -203,6 +203,7 @@ export function isWhole(state: State, map: MapDef): boolean {
         wholeContracts(state, map) &&
         wholeMoney(state, map) &&
         wholeIron(state) &&
+        areBids(state.freePlay?.bids, state.tick) &&
         wholeNews(state, map) &&
         wholeTrust(state)
       : !freePlay) &&
@@ -410,6 +411,7 @@ function isBuilding(b: Bld, map: MapDef, rules: ModeRules, tick: number) {
   )
     return false;
   if (!wholeTemple(b, tick) || !wholeRaces(b, tick) || !wholeRaceMemory(b, tick)) return false;
+  if (!wholeGames(b, tick, partnersOf(map))) return false;
   if (!wholeSlip(b)) return false;
   if (kind === 'slip') return rules.ships && isLike(work, WORK) && isStock(work!.got);
   if (kind === 'farm') return isLike(crop, CROP);
@@ -463,13 +465,15 @@ function isLargeWork({ kind, site, work }: Bld, stages: StageDef[]) {
   );
 }
 
-function isWalker({ job, invited, carry, units, wanted, left, stays, place, beat, trip }: Walker) {
+function isWalker({ job, invited, carry, units, wanted, left, stays, feastAt, place, beat, trip }: Walker) {
   return (
     JOBS.includes(job) &&
     (invited === undefined || (job === 'mover' && invited === true)) &&
     isMaybe(carry, isGood) &&
     isMaybe(trip, isTrip) &&
-    [units, wanted, left, stays, place, beat].every((now) => now === undefined || Number.isFinite(now))
+    [units, wanted, left, stays, feastAt, place, beat].every(
+      (now) => now === undefined || Number.isFinite(now),
+    )
   );
 }
 
@@ -507,6 +511,7 @@ const isTrip = (trip: TradeTrip) =>
   isMaybe(trip.from, areNumbers) &&
   isMaybe(trip.own, Number.isInteger) &&
   isMaybe(trip.pays, isStock) &&
+  isMaybe(trip.plain, isStock) &&
   isMaybe(trip.ordered, (ordered) => isOrderedOnCart(ordered, trip)) &&
   areAll(trip.stops, isStop);
 const isOrderedOnCart = (ordered: NonNullable<TradeTrip['ordered']>, { load }: TradeTrip) =>
@@ -516,6 +521,7 @@ const isStop = (stop: TradeStop) =>
   isMaybe(stop.forOrder, (forOrder) => forOrder === true && stop.way === 'out') &&
   isGood(stop.good) &&
   stop.units >= 0 &&
+  isMaybe(stop.price, (coins) => Number.isFinite(coins) && coins > 0) &&
   (stop.way === 'in' || stop.way === 'out');
 
 const isCornerWhole = ({ act, month, plots, kept }: NonNullable<FreePlay['corner']>) =>
@@ -665,6 +671,7 @@ const isTownOrder = (order: TownOrder, map: MapDef, rules: ModeRules) =>
     ? order.sent === order.units
     : order.sent < order.units || order.state === 'late') &&
   isWholeNumber(order.due, 0, Number.MAX_SAFE_INTEGER) &&
+  isMaybe(order.less, (coins) => Number.isFinite(coins) && coins >= 0 && order.sent > 0) &&
   isMaybe(order.letDown, (isIt) => isIt === true && order.state === 'late') &&
   isMaybe(order.smaller, (small) => small === true && order.state !== 'asked' && order.state !== 'refused') &&
   isMaybe(order.thanks, (thanks) => isFields(thanks) && isSoldTo(thanks, map, rules));

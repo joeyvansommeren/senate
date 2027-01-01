@@ -1,9 +1,12 @@
 // Is what a save tells about a great work possible?
+
 import { COLOURS, RACES } from '../data/circus';
-import { GREAT, type GreatStage, isGreat } from '../data/greatWorks';
-import { MONTH } from '../data/year';
+import { FORUM, GAMES, GREAT, type GreatStage, isGreat } from '../data/greatWorks';
+import { FREE_PLAY_START } from '../data/modes';
+import { THEATRE } from '../data/theatre';
+import { MONTH, SCHEDULE } from '../data/year';
 import { billOf, workIn } from './greatWorks';
-import type { Bld, Good, Work } from './types';
+import type { Bld, FreePlay, Good, Partner, Work } from './types';
 
 const isCount = (n: unknown, from: number, to: number) =>
   Number.isInteger(n) && (n as number) >= from && (n as number) <= to;
@@ -42,8 +45,33 @@ export function wholeRaces({ kind, races, work }: Bld, tick: number): boolean {
     isCount(last.homes, 0, 100000)
   );
 }
-export function isGreatWhole({ kind, site, work }: Bld, tick: number): boolean {
+/** Only the amphitheatre has guests, and they are people of a partner of this land. */
+export function wholeGames({ kind, games, work }: Bld, tick: number, partners: readonly Partner[]): boolean {
+  if (games === undefined) return true;
+  if (kind !== 'amphitheatre' || !games || typeof games !== 'object') return false;
+  const { next, last, ...rest } = games;
+  if (Object.keys(rest).length) return false;
+  if (next !== undefined && next !== 'nobody' && !partners.includes(next)) return false;
+  if (last === undefined) return next !== undefined;
+  if (!last || typeof last !== 'object') return false;
+  const { tick: day, partner, strangers, sales, thanks, ...more } = last;
+  return (
+    !Object.keys(more).length &&
+    !!work?.done &&
+    isCount(day, 0, tick) &&
+    day % MONTH === GAMES.start &&
+    ((FREE_PLAY_START.month - 1 + Math.floor(day / MONTH)) % 12) + 1 === GAMES.month &&
+    partners.includes(partner) &&
+    // As many as one of its stages until now brings, and a guest buys one thing.
+    GAMES.strangers.slice(1, work.done + 1).includes(strangers) &&
+    isCount(sales, 0, strangers * Math.max(...Object.values(THEATRE.stall))) &&
+    thanks === (GAMES.strangers.indexOf(strangers) >= GAMES.thanks.from ? true : undefined)
+  );
+}
+export function isGreatWhole({ kind, site, work, family }: Bld, tick: number): boolean {
   if (!isGreat(kind) || !work || site) return false;
+  // Only the round tomb has the name of a family.
+  if (family !== undefined && !(kind === 'roundTomb' && (work.done || work.running))) return false;
   const { stages } = GREAT[kind];
   const { done, running, ticksLeft, got, answer, god, when, paid, hands, master, trees, ready, inUse, bill } =
     work;
@@ -95,3 +123,18 @@ export function isGreatWhole({ kind, site, work }: Bld, tick: number): boolean {
     (hungry === undefined || (here === true && isCount(hungry, 1, 12)))
   );
 }
+/** What the basilica gave back in January, and how much of it Undo has brought in since. */
+export const areBids = (bids: FreePlay['bids'], tick: number) =>
+  bids === undefined ||
+  (!!bids &&
+    typeof bids === 'object' &&
+    Object.keys(bids).length === 4 &&
+    isCount(bids.tick, 0, tick) &&
+    bids.tick % MONTH === SCHEDULE.taxes &&
+    tick - bids.tick < 12 * MONTH &&
+    Number.isFinite(bids.paid) &&
+    bids.paid >= 0 &&
+    Number.isFinite(bids.back) &&
+    bids.back >= 0 &&
+    bids.share > 0 &&
+    FORUM.share.includes(bids.share));

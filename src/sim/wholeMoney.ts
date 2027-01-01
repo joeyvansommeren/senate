@@ -2,20 +2,23 @@
 // town goes on at the usual prices, as one from before these books.
 
 import { BEDS } from '../data/bigTown';
-import { OFFERING } from '../data/gods';
-import { LOAD } from '../data/goods';
+import { OFFERING, POWER } from '../data/gods';
+import { ALL_GOODS, LOAD } from '../data/goods';
+import { GREAT_ARCH } from '../data/greatWorks';
+import { CARRIAGE } from '../data/hulls';
 import { LENDS, LOANS } from '../data/lenders';
 import { MODES } from '../data/modes';
-import { LAKE_PORT, OWN_SCALES } from '../data/posts';
+import { DUES_OF, LAKE_PORT, OWN_SCALES } from '../data/posts';
 import { PRICES } from '../data/prices';
 import { MIXES, SILVER } from '../data/silver';
 import { RATES, TAX_CLASSES, TAXES } from '../data/taxes';
 import { ORDERS } from '../data/townOrder';
 import { partnersOf } from '../data/trade';
 import { MONTH } from '../data/year';
+import { unitsOf } from './resale';
 import { rulesOf } from './town';
-import { forgetOrders, mostLoads } from './trade';
-import type { FreePlay, Good, MapDef, Partner, State, Stock } from './types';
+import { forgetOrders, mostLoads, priceOf } from './trade';
+import type { BoughtLoads, BoughtUnits, FreePlay, Good, MapDef, Partner, State, Stock } from './types';
 
 const isFields = (one: unknown): one is Record<string, unknown> =>
   typeof one === 'object' && one !== null && !Array.isArray(one);
@@ -112,6 +115,33 @@ const areTaxes = (taxes: FreePlay['taxes']): boolean =>
     );
   });
 
+/** More than all tolls and the carriage together never came in with a load. */
+const MOST_WITH_A_LOAD = POWER.portunus + DUES_OF.heavy.coins + GREAT_ARCH.toll + CARRIAGE;
+/** What the town bought. An older town has no such list. */
+function isBought(book: unknown, tick: number): book is BoughtLoads | undefined {
+  if (book === undefined) return true;
+  const now = Math.floor(tick / MONTH);
+  return (
+    isFields(book) &&
+    Object.entries(book).every(
+      ([good, list]) =>
+        ALL_GOODS.includes(good as Good) &&
+        Array.isArray(list) &&
+        list.every(
+          (one, i) =>
+            isFields(one) &&
+            hasOnly(one, ['month', 'units', 'coins']) &&
+            isWhole(one.month, i ? list[i - 1].month + 1 : 0, now) &&
+            Number.isFinite(one.units) &&
+            (one.units as number) > 0 &&
+            Number.isFinite(one.coins) &&
+            (one.coins as number) >= 0 &&
+            (one.coins as number) <= ((one.units as number) / LOAD) * MOST_WITH_A_LOAD + 1e-6,
+        ),
+    )
+  );
+}
+
 const WISHES: unknown[] = ['usual', 'best'];
 /** Each book, and the question if it can be true. A town that plays a scenario has none. */
 const BOOKS: Partial<Record<keyof FreePlay, (state: State, map: MapDef) => boolean>> = {
@@ -129,13 +159,35 @@ export function settleMoney(state: State, map: MapDef) {
     for (const order of Object.values(orders ?? {}))
       if (isFields(order) && 'when' in order && (!book.market || !WISHES.includes(order.when)))
         delete order.when;
+  // A wrong list of what it bought falls away too, and then it bought nothing.
+  if (book.trade && !isBought(book.trade.bought, state.tick)) delete book.trade.bought;
   for (const [key, isRight] of Object.entries(BOOKS) as [keyof FreePlay, (s: State, m: MapDef) => boolean][])
     if (book[key] !== undefined && (state.mode !== 'freePlay' || book.scenario || !isRight(state, map)))
       delete (book as unknown as Record<string, unknown>)[key];
   // Without its book silver is no good here, and nobody can carry out an order for it.
   if (!book.silver && state.mode === 'freePlay') forgetOrders(state, rulesOf(state).goods);
 }
+/** What a trader has in writing: no more bought goods than he carries, and only prices that somebody can name. */
+function areTripsPaid(state: State): boolean {
+  const rules = rulesOf(state);
+  const most = (good: Good) =>
+    Math.ceil(priceOf({ rules }, good, 'sell') * (1 + PRICES.highest) * (1 + POWER.mercury / 100));
+  return state.walkers.every(({ trip }) => {
+    if (!trip) return true;
+    const { load, pays = {}, plain = {}, resold } = trip;
+    return (
+      isBought(resold, state.tick) &&
+      (Object.entries(resold ?? {}) as [Good, BoughtUnits[]][]).every(
+        ([good, lots]) => unitsOf(lots) <= (load[good] ?? 0) + 1e-6,
+      ) &&
+      (Object.entries(pays) as [Good, number][]).every(([good, coins]) => coins <= most(good)) &&
+      (Object.entries(plain) as [Good, number][]).every(([good, coins]) => coins <= (pays[good] ?? -1))
+    );
+  });
+}
 export const wholeMoney = (state: State, map: MapDef): boolean =>
+  isBought(state.freePlay?.trade.bought, state.tick) &&
+  areTripsPaid(state) &&
   (Object.entries(BOOKS) as [keyof FreePlay, (s: State, m: MapDef) => boolean][]).every(
     ([key, isRight]) =>
       state.freePlay?.[key] === undefined || (!state.freePlay.scenario && isRight(state, map)),

@@ -32,8 +32,9 @@ import { needsMore } from './lenders';
 import { favourRuns } from './offerings';
 import { openPlaces, placesFor, withinReach } from './places';
 import { guestWait, isGuest, isOpenPost, loadsAtPost, POSTS, postExports, visitOf, waterPost } from './posts';
-import { marketOf, mostToTake, moveShelf, priceNow, priceWanted, waitsForPrice } from './prices';
+import { marketOf, mostToTake, moveShelf, priceNow, priceOfNext, priceWanted, waitsForPrice } from './prices';
 import { comingTo } from './promises';
+import { unitsBought } from './resale';
 import { mintLacks, silverOrder } from './silver';
 import { trouble } from './staff';
 import { availableAt, has, isOpenStore, roomFor } from './stores';
@@ -110,6 +111,7 @@ export function forgetOrders(state: Pick<State, 'blds' | 'freePlay'>, goods: Goo
       if (ALL_GOODS.includes(good) && !goods.includes(good)) delete orders![good];
   };
   const { trade } = state.freePlay ?? {};
+  drop(trade?.bought);
   for (const orders of Object.values(trade?.orders ?? {})) drop(orders);
   if (Array.isArray(trade?.before)) {
     trade.before = trade.before.filter((one) => !ALL_GOODS.includes(one?.good) || goods.includes(one.good));
@@ -156,7 +158,7 @@ export const goodsToTrade = (t: Town, partner: Partner, way: Way) =>
     .sort(
       (a, b) =>
         (way === 'sell' && marketOf(t)
-          ? priceNow(t, partner, b, way) - priceNow(t, partner, a, way)
+          ? priceOfNext(t, partner, b, way) - priceOfNext(t, partner, a, way)
           : priceOf(t, b, way) - priceOf(t, a, way)) || (marketOf(t) ? Number(a > b) - Number(a < b) : 0),
     );
 
@@ -331,6 +333,7 @@ export function tradeRows(t: Town): TradeRow[] {
           way,
           order: tradeOrder(t, partner, good),
           price: priceNow(t, partner, good, way),
+          ...resoldNow(t, partner, good, way),
           done: doneThisYear(t, partner, way, good),
           most: loadsWith(t, partner, good, way) * LOAD,
           stock: withinReach(t, [t.map.gate], good) + onQuays(t, good),
@@ -343,6 +346,11 @@ export function tradeRows(t: Town): TradeRow[] {
   );
 }
 
+function resoldNow(t: Town, partner: Partner, good: Good, way: Way): Pick<TradeRow, 'resold'> {
+  const units = way === 'sell' ? unitsBought(t.state.freePlay!.trade.bought, good, t.month()) : 0;
+  if (!units) return {};
+  return { resold: { units, less: priceNow(t, partner, good, way) - priceOfNext(t, partner, good, way) } };
+}
 /** His next cart does not come, or he buys this good from somebody else in this year. */
 const isShut = (t: Town, partner: Partner, good: Good, way: Way) =>
   isNextVisitShut(t, partner, hasQuay(t)) || (way === 'sell' && buysElsewhere(t, partner, good));

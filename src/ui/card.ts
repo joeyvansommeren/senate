@@ -4,6 +4,7 @@
 import { RETURN } from '../data/episodes/four';
 import { familyOf } from '../data/families';
 import { godOf } from '../data/gods';
+import { isGreat } from '../data/greatWorks';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import {
   BUILDING_NAMES,
@@ -36,6 +37,7 @@ import {
 } from '../data/text/cards';
 import { HOUSE_VOICES, HOUSE_WHO } from '../data/text/elite';
 import { STRANGER_CARD } from '../data/text/gods';
+import { GREAT_FOR } from '../data/text/greatWorks';
 import { PLATE } from '../data/text/plate';
 import { GROVE_TOOL } from '../data/text/vines';
 import { WHARF_CARD } from '../data/text/waterCards';
@@ -82,6 +84,8 @@ interface Card {
   topic: string;
   met: Met;
   name: string;
+  /** What it is for: only a great work says it apart. */
+  purpose?: string;
   about?: string;
   /** Who says it, if it is not the thing itself. */
   who?: string;
@@ -106,7 +110,7 @@ const BUTTONS = {
 };
 
 // ---------- what it tells ----------
-type Words = Pick<Card, 'name' | 'about' | 'who' | 'says' | 'truth' | 'facts' | 'buttons'> & {
+type Words = Pick<Card, 'name' | 'purpose' | 'about' | 'who' | 'says' | 'truth' | 'facts' | 'buttons'> & {
   topic?: string;
 };
 /** The words of the file, with the line that fits now. */
@@ -146,7 +150,7 @@ function wordsOf(met: Met, turn: number): Words | undefined {
           buttons,
         });
       const isRiver = isWharf(town, b);
-      return told(
+      const words = told(
         isRiver ? WHARF_CARD : buildingCard(b.kind, book?.id),
         isRiver ? 'wharf' : b.kind,
         moments,
@@ -155,6 +159,7 @@ function wordsOf(met: Met, turn: number): Words | undefined {
           buttons,
         },
       );
+      return words && isGreat(b.kind) ? { ...words, purpose: GREAT_FOR[b.kind] } : words;
     }
     case 'ruin': {
       const ruin = ruinsOf(town).find(({ id }) => id === met.id);
@@ -348,13 +353,13 @@ export function refreshCard() {
     closeCard();
     return;
   }
-  const { met, name, about, who, says, truth, facts, turn } = card;
+  const { met, name, purpose, about, who, says, truth, facts, turn } = card;
   const isGone = met.is === 'person' && !walkerOf(met.id);
   const buttons = isGone ? [] : card.buttons;
   paint(
     $('card-words'),
     html(
-      `<header><h1 id="card-name">${name}</h1>${about ? `<p>${about}</p>` : ''}</header>`,
+      `<header><h1 id="card-name">${name}</h1>${purpose ? `<p><b>${purpose}</b></p>` : ''}${about ? `<p>${about}</p>` : ''}</header>`,
       facts &&
         `<dl>${facts.map(([row, value]) => `<div><dt>${row}</dt><dd>${value}</dd></div>`).join('')}</dl>`,
       says &&

@@ -28,7 +28,7 @@ import {
 import { FIELD_TOOL } from '../data/text/fields';
 import { DITCH_CARD, FIELD_WORDS, TROUGH_TIP } from '../data/text/fieldWater';
 import { GOD_PLACE } from '../data/text/gods';
-import { GREAT_TIPS } from '../data/text/greatWorks';
+import { GREAT_FOR, GREAT_TIPS, GREAT_WORDS } from '../data/text/greatWorks';
 import { GROVE_TOOL } from '../data/text/vines';
 import { removePieceAt } from '../sim/beautyBuildings';
 import { border, pieceAt, piecesOf, pieceTiles } from '../sim/beautyLayout';
@@ -41,6 +41,7 @@ import { cropsOn } from '../sim/ditchCrops';
 import { buildTrough, ditchCrossings, layPlanks, troughProblem, wetTiles } from '../sim/ditches';
 import { cutAt } from '../sim/ditchLine';
 import { fieldAt, withoutFarm } from '../sim/fields';
+import { bathsBelow, overflowGives, tooLittleForBaths } from '../sim/fountains';
 import { landingsBelow } from '../sim/gold';
 import { treesUnder } from '../sim/greatTrees';
 import { peopleFor, servesStakes } from '../sim/greatWorks';
@@ -48,12 +49,14 @@ import { doorsAt, isJoined, neighbours, path, tilesIn, tilesOf, whyNot } from '.
 import { groveAt, isPress, plantOf, plantsOf, yearsOf } from '../sim/groves';
 import { losersOf, yieldAt } from '../sim/land';
 import { closesLastRock } from '../sim/lastRock';
+import { landingsInLight } from '../sim/lighthouse';
 import { quietPlots } from '../sim/peace';
 import { homesOn, planRounds, proposeRound, roundSteps, turnsOnFerry } from '../sim/rounds';
 import { ruinAt } from '../sim/ruins';
 import { rockAt } from '../sim/stoneLand';
 import { keepersOf } from '../sim/stores';
 import { streetGaps } from '../sim/streetGaps';
+import { homesByHour } from '../sim/sundial';
 import type { Town } from '../sim/town';
 import { isOak } from '../sim/trees';
 import type { Kind, PlaceYield } from '../sim/types';
@@ -654,10 +657,23 @@ function lookBuilding(kind: Kind, tile: number) {
     hints.loses = [...(hints.loses ?? []), ...poorer];
     hints.closes = dry.flatMap((p) => pieceTiles(town, p));
   }
+  if (isGreat(kind)) notes.push(GREAT_FOR[kind].slice(0, -1));
   if (kind === 'peaceAltar') {
     const quiet = quietPlots(town, { x, y, kind });
     hints.marks = quiet.map(({ id }) => id);
     notes.push(GREAT_TIPS.quiet(quiet.length));
+  }
+  if (kind === 'fountainWall') {
+    hints.marks = bathsBelow(town, { kind, x, y }).map(({ id }) => id);
+    const left = tooLittleForBaths(town, { kind, x, y });
+    if (left !== undefined) notes.push(GREAT_WORDS.bathDry(left));
+    notes.push(GREAT_TIPS.overflow(overflowGives(town, { kind, x, y })));
+  }
+  if (kind === 'greatSundial') notes.push(GREAT_TIPS.bathers(homesByHour(town).length));
+  if (kind === 'lighthouse') {
+    const near = landingsInLight(town, x, y);
+    hints.marks = near.map(({ id }) => id);
+    notes.push(GREAT_TIPS.boats(near.length));
   }
   if (isGreat(kind)) notes.push(GREAT_TIPS.free, GREAT_TIPS.from(peopleFor(town, { kind })));
   const trees = isGreat(kind) ? treesUnder(town, { kind, x, y, front: frontInHand(kind) }).length : 0;

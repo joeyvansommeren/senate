@@ -12,6 +12,7 @@ import { publicWater } from './beautyCare';
 import { errandOf, fullPlace, hasUsualWay, markCartWay, markHallFood } from './errands';
 import { countUsed } from './goods';
 import { doorsOf, pathBetween, tileAt } from './ground';
+import { markReaders } from './library';
 import { pantryOf } from './meals';
 import { markPeace } from './peace';
 import { sendHomeLostWalkers } from './people';
@@ -107,6 +108,7 @@ function rerouteCarts(t: Town, b: Bld) {
   for (const way of t.carts.values()) markCartWay(t, way);
   markHallFood(t);
   markPeace(t);
+  markReaders(t);
   cartsChanged(t);
 }
 

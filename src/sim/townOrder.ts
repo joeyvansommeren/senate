@@ -21,6 +21,7 @@ import { OTHER_FOOD } from './meals';
 import { yearAhead } from './outlook';
 import { withinReach } from './places';
 import { rankOf } from './rank';
+import { keptBack, nextBought } from './resale';
 import { addNotice } from './story/wall';
 import type { Town } from './town';
 import { keptFromOrder, mostExports, mostLoads, onQuays, ownGoods, priceOf, tradeOrder } from './trade';
@@ -105,7 +106,12 @@ export const bonusOf = (order: TownOrder) =>
   order.smaller ? 0 : Math.round(coinsOfOrder(order) * ORDERS.bonus);
 /** The receipt: coins for what left the town, and the bonus when all of it is there. */
 export const paidFor = (order: TownOrder) =>
-  coinsOfOrder({ ...order, units: order.sent }) + (order.state === 'done' ? bonusOf(order) : 0);
+  coinsOfOrder({ ...order, units: order.sent }) -
+  (order.less ?? 0) +
+  (order.state === 'done' ? bonusOf(order) : 0);
+/** Coins that come off this order if it leaves now: the town had bought some of it. */
+export const lessForOrder = (t: Town, { good, units }: Pick<TownOrder, 'good' | 'units'>) =>
+  Math.round(keptBack(nextBought(t.state.freePlay?.trade.bought, good, units, t.month()), 0));
 
 // ---------- what he asks ----------
 const FULL = MAX_FLOORS[2];
@@ -325,6 +331,7 @@ export function countSent(
   t: Town,
   { partner, year }: Pick<TradeTrip, 'partner' | 'year'>,
   { good, units }: { good: Good; units: number },
+  less = 0,
 ) {
   const order = orderOfYear(t);
   if (order?.partner !== partner || order.good !== good || yearOf(order.due) !== year) return;
@@ -332,6 +339,7 @@ export function countSent(
   // What left too late for his thanks still stands on the receipt.
   if (!isTaken && !(order.state === 'late' && newsOf(t))) return;
   order.sent = Math.min(order.units, order.sent + units);
+  if (less) order.less = (order.less ?? 0) + less;
   if (isTaken && order.sent >= order.units) finish(t, order);
 }
 function finish(t: Town, order: TownOrder) {

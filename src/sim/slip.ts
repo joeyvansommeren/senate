@@ -10,6 +10,7 @@ import { MONTH, SCHEDULE } from '../data/year';
 import { today } from './calendar';
 import { note } from './coins';
 import { layCartWays } from './errands';
+import { returnBids } from './forum';
 import type { Wait } from './goods';
 import { doorsOf, tileAt } from './ground';
 import { recallBuilders } from './people';
@@ -91,7 +92,9 @@ export function orderHull(t: Town, id: number, kind: HullKind): string {
   if (problem) return problem;
   const { coins } = HULLS[kind];
   const home = homeFor(t, kind, launchTile(t, b), true)!;
+  const { tick } = t.state;
   const pay = (sign: 1 | -1) => {
+    if (sign < 0) returnBids(t, 'building', coins, tick);
     t.state.money -= sign * coins;
     note(t, 'building', -sign * coins);
   };

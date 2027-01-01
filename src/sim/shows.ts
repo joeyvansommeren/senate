@@ -195,7 +195,7 @@ export function stayForShow(t: Town, w: Walker) {
 }
 
 /** Guests buy from open shops on foot. Keep the last goods on the shelf for the usual round. */
-function shopSales(t: Town, b: Bld, visitors: number) {
+export function shopSales(t: Town, b: Bld, visitors: number) {
   const near = stepsAround(t, doorsOf(t, b), THEATRE.shops[b.work!.done]);
   let sold = 0;
   let coins = 0;

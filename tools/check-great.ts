@@ -299,6 +299,62 @@ export const greatChecks = (newTown: () => Promise<Page>): Record<string, () => 
     equal(front === 0 || front === 1, true);
     await picture(page, 'arch-done');
   },
+  'great works: the card of a tomb says what it is for, and its panel whose it is': async () => {
+    const page = await newTown();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const id = await page.evaluate(() => {
+      const { town, view } = freeTown();
+      town.state.freePlay!.queue = [];
+      Object.assign(town.place('plot', 12, 22)!, { live: true, floors: 100, q: 3 });
+      town.rebuild();
+      for (let x = 20; x < 60 && !town.listOf('roundTomb', ['roundTomb']).length; x++)
+        for (let y = 20; y < 60; y++) town.place('roundTomb', x, y);
+      const b = town.listOf('roundTomb', ['roundTomb'])[0];
+      view.goTo(town, (b.y + 2) * town.map.size + b.x + 2, [innerWidth - 400, innerHeight / 2]);
+      for (let i = 0; i < 40; i++) step();
+      return b.id;
+    });
+    await change(page, id, {});
+    match(await panel(page), /stays in this town/);
+    match(await panel(page), /Begins when a family lives in a great domus/);
+    await change(page, id, { done: 4, answer: 'house' });
+    match(await panel(page), /Each of them has a name on this wall/);
+    match(await panel(page), /Another great family may look after it/);
+    await page.evaluate(() => {
+      game.view.chosen = {};
+      game.refresh();
+    });
+    await page.mouse.click(1440 - 400, 450, { button: 'right' });
+    await page.evaluate(() => step());
+    const card = await page.locator('#card').innerText();
+    match(card, /A rich family stays in this town, and gives to it each year/);
+    match(card, /Old Fausta/);
+    await page.waitForTimeout(1200);
+    await picture(page, 'tomb-card');
+  },
+  'great works: the player invites a town to the amphitheatre, and it takes their turn again': async () => {
+    const page = await newTown();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const id = await page.evaluate(() => {
+      const { town } = freeTown();
+      town.state.freePlay!.queue = [];
+      Object.assign(town.place('plot', 12, 22)!, { live: true, floors: 100, q: 3 });
+      town.rebuild();
+      for (let x = 20; x < 56 && !town.listOf('amphitheatre', ['amphitheatre']).length; x++)
+        for (let y = 20; y < 56; y++) town.place('amphitheatre', x, y);
+      return town.listOf('amphitheatre', ['amphitheatre'])[0].id;
+    });
+    await change(page, id, {});
+    match(await panel(page), /Begins with 1500 people/);
+    equal(await page.locator('#info input[name="guests"]').count(), 0);
+    await change(page, id, { done: 4, answer: 'guests' });
+    match(await panel(page), /The day costs 120 coins, and 120 guests buy in our shops/);
+    await page.locator('#info input[name="guests"][value="cortona"]').check();
+    equal(await page.evaluate((bld) => game.town.bld(bld)!.games?.next, id), 'cortona');
+    await page.locator('#info input[name="guests"][value="nobody"]').check();
+    match(await panel(page), /No guests this year, and nobody is angry/);
+    await picture(page, 'games-panel');
+  },
   'great works: the circus turns in the hand, says who drives, and has its day in November': async () => {
     const page = await newTown();
     const [id, front] = await page.evaluate(() => {

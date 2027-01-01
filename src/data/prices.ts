@@ -3,7 +3,8 @@
 import type { Good } from '../sim/types';
 
 /** Why a price is not the usual one. Each has its sentence in text/money.ts. */
-export type PriceWhy = 'shelf' | 'season' | 'news' | 'building' | 'coin' | 'ship' | 'mercury';
+export type PriceWhy =
+  'shelf' | 'season' | 'news' | 'building' | 'coin' | 'ship' | 'mercury' | 'light' | 'guests';
 
 export const PRICES = {
   /** All reasons together never move a price further than this. */
@@ -21,6 +22,8 @@ export const PRICES = {
   building: 0.1,
   /** These come from far away, for whoever pays. No partner has a shelf of them. */
   noShelf: ['silver'] as Good[],
+  /** Coins that a load brings less when the town had bought it: somebody loads it twice. So nobody earns by rounding either. */
+  loadedTwice: 1,
   /** "Only when dear" and "Only when cheap" ask for this much. */
   best: 0.1,
   /** With food for fewer months the town buys food at any price. */

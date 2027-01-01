@@ -170,6 +170,8 @@ interface Coins {
   leaving: Map<number, { load: Partial<Record<Good, number>>; value: number }>;
   /** What all homes owe on the day before they pay. */
   taxes: number;
+  /** The repairs of a month for what stands there on the eve of pay day. */
+  repairs: number;
   paid: number;
   made: Map<Good, Line>;
   madeBefore: Map<Good, number>;
@@ -194,6 +196,7 @@ export const COINS_BALANCE: Law<Coins> = {
     before: new Map(),
     leaving: leavingNow(t),
     taxes: 0,
+    repairs: t.state.tick % MONTH ? 0 : monthlyUpkeep(t),
     paid: paidUnits(t),
     made: new Map(
       ALL_GOODS.map((good) => [good, new Line(t.state.tick, (s) => s.flows[good]?.made, t.state)]),
@@ -203,6 +206,8 @@ export const COINS_BALANCE: Law<Coins> = {
   *wrong(t, kept) {
     const happened = kept.watch.look(t);
     const before = kept.taxes;
+    const usualRepairs = kept.repairs;
+    kept.repairs = t.state.tick % MONTH ? 0 : monthlyUpkeep(t);
     kept.taxes = t.state.tick % MONTH ? 0 : t.state.blds.reduce((all, b) => all + monthlyTax(t, b), 0);
     const come = new Map<CoinKind, number>();
     for (const [kind, line] of kept.lines) {
@@ -242,7 +247,9 @@ export const COINS_BALANCE: Law<Coins> = {
     // A heavy tax can send families away on the very day on which they paid.
     if (!near(got('taxes'), sum) && !(isPayDay && near(got('taxes'), before)))
       yield `${got('taxes')} coins of taxes from homes that owe ${sum}`;
-    const repairs = (isPayDay ? monthlyUpkeep(t) : 0) + floodPaidNow(t) + stormPaidNow(t);
+    // The town pays first, and then its builders work. Stone under a timber bridge that is ready on this very day costs nothing from
+    // the next month on.
+    const repairs = (isPayDay ? usualRepairs : 0) + floodPaidNow(t) + stormPaidNow(t);
     if (!near(-got('upkeep'), repairs)) yield `${-got('upkeep')} coins of repairs for ${repairs}`;
     if (!isPayDay && got('wages')) yield `${got('wages')} coins of wages, and it is no pay day`;
   },

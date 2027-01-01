@@ -8,7 +8,8 @@ import { bigTown } from './big-town';
 
 test('a block and a district in a 192 by 192 town of 10,000 people take less than 20 ms to propose', () => {
   const t = bigTown(192, 10000)!;
-  Object.defineProperty(t, 'rules', { value: { ...t.rules, blocks: true } });
+  // The rules of a town that knows salt or iron inherit from others, and a spread would lose all of those.
+  Object.defineProperty(t, 'rules', { value: Object.create(t.rules, { blocks: { value: true } }) });
   expect(countPeople(t)).toBe(10000);
   const corners = t.state.beats[0].tiles;
   const block = frameBlock(t, Math.min(...corners), Math.max(...corners))!;

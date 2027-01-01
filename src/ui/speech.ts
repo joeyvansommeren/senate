@@ -175,6 +175,12 @@ export function topicOf(t: Town, w: Walker, turn = asked): Voice {
   if (w.stays !== undefined) {
     const place = templeOfGuest(t, w);
     if (place?.kind === 'peaceAltar') return 'peace';
+    if (place?.kind === 'greatSundial') return 'ship';
+    if (place?.kind === 'roundTomb') return 'grave';
+    if (place?.kind === 'fountainWall') return 'evening';
+    if (place?.kind === 'library') return 'books';
+    if (place?.kind === 'forum') return 'square';
+    if (place?.kind === 'amphitheatre') return 'guestsHere';
     return place?.kind === 'circus' ? 'races' : (godOf(place) ?? 'feast');
   }
   const home = t.bld(w.bld);

@@ -43,6 +43,7 @@ export const SHIP_WORDS = {
   october: 'Sails in October',
   /** Beside the switch. */
   storm: 'A storm can cost half the cargo',
+  safe: 'No storm takes her cargo now',
   sound: (until: string) => `Sound until ${until}`,
   leaks: 'She leaks. The yard mends her in winter',
   torn: 'She has no sail. The yard needs cloth',

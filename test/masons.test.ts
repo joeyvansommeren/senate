@@ -15,12 +15,15 @@ import {
 import { flow } from '../src/sim/goods';
 import { pathBetween } from '../src/sim/ground';
 import { callMasons, masonsOffer } from '../src/sim/masons';
+import { monthlyUpkeep } from '../src/sim/money';
 import { staffRows } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
 import type { Good, Stock } from '../src/sim/types';
 import { isWhole } from '../src/sim/whole';
 import { areCrossingsWhole } from '../src/sim/wholeCrossings';
+import { COINS_BALANCE } from './balance';
 import { ready } from './crossing-town';
+import { TownLaw } from './law';
 import { decadeCost, Mason } from './players/mason';
 import { playWith } from './switches';
 
@@ -181,4 +184,22 @@ test('stone under an aqueduct pays for itself with the last stage that it saves'
     const saved = last.coins + worth(last.goods) + last.hands * last.months;
     expect(pierCount(length) * stone * GOOD_DEFS.stone.sells!, `${length} tiles`).toBeLessThan(saved);
   }
+});
+
+test('the month in which the stone is ready still pays for the timber, also when that is pay day itself', () => {
+  const { t, c } = old();
+  expect(callMasons(t, c)).toBe('');
+  // The crew is at work, and its last hour is the first of a month.
+  while (t.state.tick % MONTH) t.step();
+  t.state.tick += MONTH - 200;
+  for (let i = 0; i < 200; i++) t.step();
+  expect(t.state.tick % MONTH).toBe(0);
+  c.masons = 1;
+  const law = new TownLaw(t, [COINS_BALANCE]);
+  const timber = monthlyUpkeep(t);
+  t.step();
+  expect(c.kind).toBe('stone');
+  expect(monthlyUpkeep(t)).toBeLessThan(timber);
+  expect(-t.state.coins!.upkeep!.at(-2)!).toBeCloseTo(timber);
+  expect(law.check()).toEqual([]);
 });

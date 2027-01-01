@@ -8,23 +8,22 @@
 // bun tools/works.ts row <map 0-3> <trade 0-4> <start>: a town that builds all its great works, one after the other.
 // bun tools/works.ts large <map 0-3> <trade 0-4> <start> [none]: a town that grows to 1,500 and more, one
 // closed street after the other, and builds every great work of its map beside that. "none": the same town without works.
-// bun tools/works.ts gift <arch|altar|fountains> <map 0-3> <trade 0-4> <start>: a town with one finished work of wave 2 and the same town
+// bun tools/works.ts gift <arch|altar|fountains|boats|ships|sundial|library|basilica|games> <map 0-3> <trade 0-4> <start>: a town with one finished work and the same town
 // without it, four years. Nobody pays for it: only what it does is compared.
 // The steward plays the same start twice: with the old bills, which take plates and clay, and with the new ones, which take bricks.
 
 import { FIRE } from '../src/data/fire';
 import { sizeOf } from '../src/data/footprint';
 import { LOAD } from '../src/data/goods';
-import { GREAT, type Great, STAKES_FROM } from '../src/data/greatWorks';
+import { GREAT, GREAT_WORKS, type Great, LIBRARY, STAKES_FROM } from '../src/data/greatWorks';
 import { FREE_MAPS } from '../src/data/maps';
 import { MODES } from '../src/data/modes';
 import { partnersOf } from '../src/data/trade';
 import { MONTH, SCHEDULE } from '../src/data/year';
-import { waterFor } from '../src/sim/aqueduct';
 import { archTurn } from '../src/sim/arch';
 import { publicWater } from '../src/sim/beautyCare';
 import { loadOf } from '../src/sim/errands';
-import { idleFountains } from '../src/sim/fountains';
+import { idleFountains, waterForWall } from '../src/sim/fountains';
 import { greatsOf, isFinished, restOf, whyNotBegin } from '../src/sim/greatWorks';
 import {
   distancesFromAll,
@@ -38,10 +37,12 @@ import {
   xyOf,
 } from '../src/sim/ground';
 import { countPeople } from '../src/sim/homes';
+import { landingsInLight } from '../src/sim/lighthouse';
 import { quietPlots } from '../src/sim/peace';
 import { homesOn } from '../src/sim/rounds';
 import { saveTown } from '../src/sim/save';
 import { remembersShow } from '../src/sim/shows';
+import { homesByHour } from '../src/sim/sundial';
 import { Town } from '../src/sim/town';
 import { mostExports } from '../src/sim/trade';
 import type { Bld } from '../src/sim/types';
@@ -253,7 +254,7 @@ function row() {
   };
 }
 /** The works in the order in which a sensible player takes them: the small ones first. */
-const ORDER: Great[] = ['greatBronze', 'greatTemple', 'circus', 'greatArch', 'peaceAltar', 'fountainWall'];
+const ORDER: Great[] = [...GREAT_WORKS];
 async function large() {
   const map = FREE_MAPS[mapAt];
   const isBare = process.argv.includes('none');
@@ -398,7 +399,17 @@ function placeArch(t: Town, isKept: (tile: number) => boolean): Bld | undefined 
   }
   return best && (t.place('greatArch', best.x, best.y, undefined, best.front) ?? undefined);
 }
-const GIFTS: Record<string, Great> = { arch: 'greatArch', altar: 'peaceAltar', fountains: 'fountainWall' };
+const GIFTS: Record<string, Great> = {
+  arch: 'greatArch',
+  altar: 'peaceAltar',
+  fountains: 'fountainWall',
+  boats: 'lighthouse',
+  ships: 'lighthouse',
+  sundial: 'greatSundial',
+  library: 'library',
+  basilica: 'forum',
+  games: 'amphitheatre',
+};
 /** The best place that the tool shows a player: the most homes beside it or in reach of it. The arch stands as near to the gate as it can. */
 function placeBest(t: Town, kind: Great, isKept: (tile: number) => boolean): Bld | undefined {
   if (kind === 'greatArch') return placeArch(t, isKept);
@@ -408,10 +419,15 @@ function placeBest(t: Town, kind: Great, isKept: (tile: number) => boolean): Bld
       if (placeProblem(t, kind, x, y)) continue;
       const tiles = tilesIn(t, x, y, sizeOf({ kind }));
       if (tiles.some(isKept)) continue;
-      const near = kind === 'fountainWall' && stepsAround(t, doorsAt(t, x, y, sizeOf({ kind })), 16);
+      const reach = ({ fountainWall: 16, library: LIBRARY.walk } as Partial<Record<Great, number>>)[kind];
+      const near = reach && stepsAround(t, doorsAt(t, x, y, sizeOf({ kind })), reach);
       const worth = near
         ? homesOn(t, [...near.keys()]).size
-        : quietPlots(t, { kind, x, y }).filter((b) => b.kind === 'plot').length;
+        : kind === 'lighthouse'
+          ? 1 + landingsInLight(t, x, y).length
+          : ['greatSundial', 'forum', 'amphitheatre'].includes(kind)
+            ? 1
+            : quietPlots(t, { kind, x, y }).filter((b) => b.kind === 'plot').length;
       if (!best || worth > best.worth) best = { x, y, worth };
     }
   return best?.worth ? (t.place(kind, best.x, best.y) ?? undefined) : undefined;
@@ -429,13 +445,20 @@ function gift() {
     player.t.step();
     player.t.news = [];
   }
-  const b = placeBest(player.t, kind, player.isKept);
+  // Its needle needs a quay. Both towns have it.
+  if (kind === 'greatSundial' && !player.t.listOf('quay', ['quay']).length) {
+    const quay = placeNear(player, 'quay', middle(player.t));
+    if (quay) quay.site = 0;
+    player.t.rebuild(true);
+  }
+  // This one wants a street and no homes near it.
+  const b =
+    kind === 'amphitheatre'
+      ? placeNear(player, kind, middle(player.t))
+      : placeBest(player.t, kind, player.isKept);
   const at = { kind, map, trade, from, month: player.t.month(), ready: isReady() };
   if (!b) return { ...at, no: 'place' };
-  if (
-    kind === 'fountainWall' &&
-    waterSupply(player.t) - publicWater(player.t) < waterFor(player.t, kind, b.x, b.y)
-  )
+  if (kind === 'fountainWall' && waterSupply(player.t) - publicWater(player.t) < waterForWall(player.t, b))
     return { ...at, no: 'water' };
   const saved = structuredClone(player.t.state);
   const live = (isThere: boolean) => {
@@ -444,6 +467,7 @@ function gift() {
     if (isThere) {
       Object.assign(work, { done: GREAT[kind].stages.length, inUse: true });
       work.answer = GREAT[kind].stages.find(({ asks, sets }) => asks && !sets)?.asks?.[0];
+      if (numbers[0] === 'ships') work.answer = 'ships';
     }
     t.rebuild(true);
     // The same player goes on in both towns.
@@ -454,10 +478,13 @@ function gift() {
         Object.assign(own, { [key]: structuredClone(value) });
     own.t = t;
     const people: number[] = [];
-    let [coins, lost, best, homes, came, sold, full, fine, hot] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let walkers = 0;
+    let [coins, lost, best, homes, came, sold, full, fine, hot, fish] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     let step = new Map(t.state.blds.map((one) => [one.id, one.q]));
     for (let i = 0; i < 4 * 12 * MONTH; i++) {
       // The panel of the wall says which small ones are idle, and he takes them away.
+      if (isThere && kind === 'greatSundial' && t.state.tick % MONTH === 400)
+        walkers = Math.max(walkers, homesByHour(t).filter(({ at }) => at.baths !== undefined).length);
       if (isThere && kind === 'fountainWall' && t.state.tick % MONTH === 400)
         for (const one of idleFountains(t)) t.remove(tileAt(t, one.x, one.y));
       if (t.state.tick % own.ways.pause === 0) own.act();
@@ -466,6 +493,7 @@ function gift() {
       t.news = [];
       if (t.state.tick % MONTH !== SCHEDULE.taxes) continue;
       coins += INCOME.reduce((sum, one) => sum + (t.state.coins?.[one]?.at(-2) ?? 0), 0);
+      fish += t.state.flows.fish?.made.at(-2) ?? 0;
       for (const one of t.state.blds) {
         if (one.kind !== 'plot' || !one.live) continue;
         homes++;
@@ -500,6 +528,10 @@ function gift() {
       full,
       idle,
       ...(kind === 'fountainWall' && { load: loadOf(t, b.id) }),
+      water: waterSupply(t) - publicWater(t),
+      fish: Math.round(fish / 4),
+      baths: t.state.blds.filter((one) => one.kind === 'baths' || one.kind === 'largeBaths').length,
+      ...(kind === 'greatSundial' && { further: walkers }),
       ...(kind === 'peaceAltar' && { quiet: t.peace.size }),
     };
   };

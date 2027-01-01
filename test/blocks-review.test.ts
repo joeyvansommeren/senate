@@ -147,7 +147,8 @@ test('any frame, any turn, any place in a real town on hills and a river: it bui
       t.step();
       t.news.length = 0;
     }
-    Object.defineProperty(t, 'rules', { value: { ...t.rules, blocks: true } });
+    // The rules of a town that knows salt or iron inherit from others, and a spread would lose all of those.
+    Object.defineProperty(t, 'rules', { value: Object.create(t.rules, { blocks: { value: true } }) });
     t.state.money = 20000;
     let seed = 7;
     const random = (most: number) => {

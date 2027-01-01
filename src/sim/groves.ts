@@ -121,7 +121,7 @@ function turnMonth(t: Town, b: Bld, month: number) {
   const { good } = PLANTS[plantOf(b)];
   const open = b.press ? turnPress({ plant: plantOf(b), press: b.press }, month) : 0;
   if (!open) return;
-  const all = open + gift(t, good, open);
+  const all = open + gift(t, good, open, spaceIn(t, b, good) - open);
   add(b, good, all);
   countMade(t, good, all);
 }
@@ -157,7 +157,7 @@ export function stepGroves(t: Town, tickOfMonth: number) {
     const run = runOf(t, b, b.press);
     const { oil } = workPress(run, month, seasonOf(t, plantOf(b)), share, spaceIn(t, b, good));
     if (oil) {
-      const all = oil + gift(t, good, oil);
+      const all = oil + gift(t, good, oil, spaceIn(t, b, good) - oil);
       add(b, good, all);
       countMade(t, good, all);
     }

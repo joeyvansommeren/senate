@@ -1,17 +1,31 @@
 // The wall of fountains: one fountain for 300 floors, which drinks from the day on which its pipes open.
+
 import { expect, test } from 'bun:test';
 import { BUILDINGS } from '../src/data/buildings';
 import { sidesOf } from '../src/data/footprint';
+import { EVENINGS } from '../src/data/fountains';
 import { FOUNTAIN_OPENS, GREAT } from '../src/data/greatWorks';
 import { FREE_MAPS } from '../src/data/maps';
+import { MONTH } from '../src/data/year';
+import { firstPipeSaves, waterFor, waterWith } from '../src/sim/aqueduct';
 import { publicWater } from '../src/sim/beautyCare';
 import { blockReach } from '../src/sim/blockReach';
+import { today } from '../src/sim/calendar';
 import { floorsServed, hasSecondRoom, isOpen, loadOf } from '../src/sim/errands';
 import { openRoofs } from '../src/sim/fire';
+import {
+  drinkers,
+  isEveningJoy,
+  overflowGives,
+  stepEvenings,
+  tooLittleForBaths,
+  waterForWall,
+} from '../src/sim/fountains';
 import { startGreat, whyNotBegin } from '../src/sim/greatWorks';
 import { dryPlaces, placeProblem, tileAt } from '../src/sim/ground';
 import { hasNeed } from '../src/sim/homes';
 import { loadTown, saveTown } from '../src/sim/save';
+import { remembersShow } from '../src/sim/shows';
 import { newBuilding, Town } from '../src/sim/town';
 import { isWhole } from '../src/sim/whole';
 import { waterSupply } from '../src/sim/works';
@@ -109,6 +123,46 @@ test('its homes have a second room, and their roofs are as good as beside water'
   expect(loadOf(t, b.id)).toBeLessThanOrEqual(300);
 });
 
+test('on summer evenings its homes sit there, and then bear trouble a month longer', () => {
+  const { t, b } = wallTown();
+  Object.assign(b.work!, { done: GREAT.fountainWall.stages.length, answer: 'frogs' });
+  t.rebuild(true);
+  const at = (month: number) => {
+    while (today(t).month !== month) t.state.tick += MONTH;
+    t.state.walkers = [];
+    stepEvenings(t, EVENINGS.start);
+  };
+  at(3);
+  expect(t.state.walkers.length).toBe(0);
+  t.state.tick = t.month() * MONTH + EVENINGS.start;
+  at(6);
+  const homes = drinkers(t, b);
+  expect(homes.length).toBeGreaterThan(10);
+  expect(homes.every((home) => remembersShow(t, home) && isEveningJoy(home))).toBe(true);
+  expect(t.state.walkers.some((w) => w.place === b.id)).toBe(true);
+  expect(isWhole(structuredClone(t.state), t.map)).toBe(true);
+  const again = loadTown(saveTown(t)).town!;
+  expect(drinkers(again, again.bld(b.id)!).every((home) => isEveningJoy(home))).toBe(true);
+});
+
+test('what runs over goes to the baths near it, so they take half of their water', () => {
+  const { t, b, near } = wallTown();
+  const bath = build(t, 'baths', near);
+  t.rebuild(true);
+  const own = BUILDINGS.baths.water!;
+  const takes = () => waterFor(t, 'baths', bath.x, bath.y);
+  expect(takes()).toBe(own);
+  const before = publicWater(t);
+  // The panel asks only for what the town really needs to have left.
+  expect(waterForWall(t, b)).toBe(Math.max(0, waterFor(t, 'fountainWall', b.x, b.y) - own / 2));
+  Object.assign(b.work!, { done: GREAT.fountainWall.stages.length, answer: 'frogs' });
+  t.rebuild(true);
+  expect(takes()).toBe(own / 2);
+  expect(publicWater(t)).toBe(before + waterFor(t, 'fountainWall', b.x, b.y) - own / 2);
+  const again = loadTown(saveTown(t)).town!;
+  expect(publicWater(again)).toBe(publicWater(t));
+});
+
 test('the card of new homes promises its water when its pipes are open, from all four sides', () => {
   const { t, b } = wallTown();
   // No other water anywhere.
@@ -140,4 +194,81 @@ test('the card of new homes promises its water when its pipes are open, from all
       expect(promised).toBe(done === GREAT.fountainWall.stages.length);
     }
   }
+});
+
+test('the tool and the panel say when a first bath would find too little water after it', () => {
+  const { t, b, near } = wallTown();
+  const left = waterSupply(t) - publicWater(t) - waterForWall(t, b);
+  const own = BUILDINGS.baths.water!;
+  expect(tooLittleForBaths(t, b)).toBe(left < own / 2 ? Math.max(0, Math.floor(left)) : undefined);
+  // Other fountains drink all but a little.
+  while (waterSupply(t) - publicWater(t) - waterForWall(t, b) >= own / 2) build(t, 'fountain', near);
+  expect(tooLittleForBaths(t, b)).toBeLessThan(own / 2);
+  // A town that has its bath needs no warning.
+  const bath = newBuilding(9999, 'baths', 0, 0);
+  t.state.blds.push(bath);
+  t.rebuild(true);
+  expect(tooLittleForBaths(t, b)).toBeUndefined();
+});
+
+test('a wall without water gives nothing to the baths, and gives again when its water is back', () => {
+  const { t, b, near } = wallTown();
+  const bath = build(t, 'baths', near);
+  Object.assign(b.work!, { done: GREAT.fountainWall.stages.length, answer: 'frogs' });
+  t.rebuild(true);
+  const own = BUILDINGS.baths.water!;
+  const takes = (town = t) => waterFor(town, 'baths', bath.x, bath.y);
+  expect(takes()).toBe(own / 2);
+  const conduit = t.state.blds.find(({ kind }) => kind === 'conduit')!;
+  const { done } = conduit.work!;
+  conduit.work!.done = 0;
+  t.rebuild(true);
+  expect(waterSupply(t)).toBe(0);
+  expect([...dryPlaces(t)].sort()).toEqual(
+    [b.id, bath.id, ...t.state.blds.filter(({ kind }) => kind === 'fountain').map(({ id }) => id)].sort(),
+  );
+  expect(takes()).toBe(own);
+  expect(takes(loadTown(saveTown(t)).town!)).toBe(own);
+  conduit.work!.done = done;
+  t.rebuild(true);
+  expect(takes()).toBe(own / 2);
+  expect(dryPlaces(t).has(bath.id)).toBe(false);
+});
+
+test('a wall and the first pipe of an aqueduct promise only what each of them still saves', () => {
+  // Who is first saves half, and the other one nothing more.
+  for (const kind of ['baths', 'largeBaths'] as const) {
+    const own = BUILDINGS[kind].water!;
+    expect(waterWith(kind, false, false)).toBe(own);
+    for (const [pipe, wall] of [
+      [true, false],
+      [false, true],
+      [true, true],
+    ] as const)
+      expect(waterWith(kind, pipe, wall)).toBe(own / 2);
+  }
+  const { t, b, near } = wallTown();
+  const bath = build(t, 'baths', near);
+  t.rebuild(true);
+  const own = BUILDINGS.baths.water!;
+  const takes = () => waterFor(t, 'baths', bath.x, bath.y);
+  const promised = overflowGives(t, b);
+  const before = takes();
+  Object.assign(b.work!, { done: GREAT.fountainWall.stages.length, answer: 'frogs' });
+  t.rebuild(true);
+  expect(before - takes()).toBe(promised);
+  expect(promised).toBe(own / 2);
+  // A tower that stands beside it now, and its first pipe leads to the baths.
+  const tower = newBuilding(9999, 'aqueduct', bath.x - 4, bath.y);
+  Object.assign(tower, {
+    line: [tileAt(t, bath.x, bath.y)],
+    work: { ...tower.work, done: 3, answer: 'streets' },
+  });
+  const saves = (town: typeof t) => firstPipeSaves(town, tower, 'baths');
+  const withWall = saves(t);
+  b.work!.done = 0;
+  t.rebuild(true);
+  const without = saves(t);
+  expect(without).toBe(own / 2);
+  expect(withWall).toBe(0);
 });

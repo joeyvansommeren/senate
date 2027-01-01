@@ -1,7 +1,9 @@
-// A saved town with a great work is the same town. Each of the six works is built from its stakes to its end by a player who cannot sit
+// A saved town with a great work is the same town. Each of the works is built from its stakes to its end by a player who cannot sit
 // still: he begins, stops, takes back, changes his mind and orders goods. At moments that nobody chose the town is saved and opened, and
 // both towns live on side by side. And no load and no coin is ever lost on the way: the books are asked after every tick.
+
 import { expect, test } from 'bun:test';
+import { ELITE } from '../src/data/elite';
 import { sizeOf } from '../src/data/footprint';
 import { LOAD } from '../src/data/goods';
 import { GREAT, GREAT_WORKS, type Great } from '../src/data/greatWorks';
@@ -9,6 +11,7 @@ import { FREE_MAPS, RIVER_MOUTH } from '../src/data/maps';
 import { partnersOf } from '../src/data/trade';
 import { MONTH } from '../src/data/year';
 import { note } from '../src/sim/coins';
+import { familyArrives } from '../src/sim/elite';
 import { add, countMade } from '../src/sim/goods';
 import { isFinished, restOf, stageNow } from '../src/sim/greatWorks';
 import { gapTo, placeProblem, tileAt, tilesIn } from '../src/sim/ground';
@@ -45,11 +48,17 @@ function worksTown(kind: Great) {
     GREAT[kind].maps.includes(RIVER_MOUTH.key) && kind !== 'greatArch'
       ? RIVER_MOUTH
       : FREE_MAPS.find(({ key }) => GREAT[kind].maps.includes(key))!;
-  const { t, near, store, granary } = greatTown({ map, homes: 40 });
+  const { t, near, store, granary } = greatTown({ map, homes: Math.max(40, GREAT[kind].people / 30 + 2) });
   t.state.freePlay!.rank = 4;
   t.state.freePlay!.deeds.push('founded');
   if (map === RIVER_MOUTH) build(t, 'quay', near);
   if (kind === 'fountainWall') withChannel(t, near);
+  // A rich family builds the tomb.
+  const rich = kind === 'roundTomb' ? build(t, 'elite', near) : undefined;
+  if (rich) {
+    familyArrives(t, rich);
+    rich.house!.level = 3;
+  }
   const b = stake(t, kind, near);
   build(t, 'camp', [b.x, b.y]);
   granary.stock.grain = 200;
@@ -61,7 +70,7 @@ function worksTown(kind: Great) {
   const seller = partnersOf(map).find((one) => mostLoads(t, one, 'grain', 'buy'))!;
   t.setTrade(seller, 'grain', { kind: 'buy', loads: 20 });
   t.rebuild(true);
-  return { t, b, store, granary };
+  return { t, b, store, granary, rich };
 }
 
 /** What is going on in the town at the moment of a save. */
@@ -87,11 +96,13 @@ function* momentsOf(t: Town, b: Bld): Generator<string> {
   const rest = restOf(t, b);
   if (rest) yield `waits: ${rest.why}`;
   if (isFinished(b)) yield 'finished';
+  if (t.state.blds.some(({ house }) => (house?.bad ?? 0) > ELITE.down))
+    yield 'a family holds out for its grave';
 }
 
 /** Gives the moments in which it was saved. */
 function play(kind: Great, seed: number): Set<string> {
-  const { t, b, store, granary } = worksTown(kind);
+  const { t, b, store, granary, rich } = worksTown(kind);
   let random = seed;
   const roll = (n: number) => {
     random = (Math.imul(random, 1103515245) + 12345) & 0x7fffffff;
@@ -107,14 +118,19 @@ function play(kind: Great, seed: number): Set<string> {
     countMade(t, good, units);
   };
   const moments = new Set<string>();
-  const end = 12 * 12 * MONTH;
-  for (let after = 0; t.state.tick < end && after < 3; ) {
+  // Stone and bricks for the large ring come by cart, a few loads a year.
+  const end = (kind === 'amphitheatre' ? 24 : 12) * 12 * MONTH;
+  for (let after = 0; t.state.tick < end && after < (rich ? 40 : 3); ) {
     if (isFinished(b)) after++;
     // What the town lives from: the same for every player.
-    for (const good of MADE_HERE) if ((store.stock[good] ?? 0) < LOAD) give(store, good, 2 * LOAD);
+    // The large ring wants nothing but these, and a store that is full of wine has no room for its stone.
+    for (const good of kind === 'amphitheatre' ? (['wood', 'cloth'] as const) : MADE_HERE)
+      if ((store.stock[good] ?? 0) < LOAD) give(store, good, 2 * LOAD);
     if ((granary.stock.grain ?? 0) < 60) give(granary, 'grain', 60);
     for (const home of t.state.blds)
       if (home.kind === 'plot') Object.assign(home, { floors: 3, q: 2, bad: 0, hungry: 0 });
+    // The rich family lacks this and that. When it falls for it, somebody helps it up again.
+    if (rich?.house?.level && rich.house.level < 3) Object.assign(rich.house!, { level: 3, bad: 0, good: 0 });
     if (t.state.money < 2000) {
       t.state.money += 5000;
       note(t, 'rewards', 5000);
@@ -132,6 +148,7 @@ function play(kind: Great, seed: number): Set<string> {
       if (roll(2)) t.pave([tile]);
       else if (t.state.roads[tile] && t.remove(tile)) t.undo();
     }
+    if (kind === 'amphitheatre' && !roll(6)) t.inviteGuests(b.id, roll(3) ? partnersOf(t.map)[0] : 'nobody');
     if (b.paused && roll(3)) t.pause(b.id, false);
     if (!t.bld(b.id)) throw new Error(`${kind}: Undo took the work away`);
     check('after an act');
@@ -184,5 +201,7 @@ const MOMENTS = [
   'waits: master',
   'waits: season',
   'waits: frost',
+  'waits: sea',
+  'a family holds out for its grave',
   'finished',
 ];

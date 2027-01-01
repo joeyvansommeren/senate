@@ -13,6 +13,7 @@ import { doorsOf, pathBetween } from './ground';
 import { countPeople } from './homes';
 import { send, setOff } from './people';
 import { giveBack, nearest, openPlaces } from './places';
+import { rememberBought } from './resale';
 import { roomFor } from './stores';
 import { addNotice } from './story/wall';
 import type { Town } from './town';
@@ -91,6 +92,7 @@ export function buyFromPedlar(t: Town): boolean {
   countMade(t, offer.good, offer.units);
   const left = giveBack(t, offer.good, offer.units);
   if (left) countUsed(t, offer.good, left);
+  rememberBought(t, offer.good, offer.units - left);
   t.state.money -= offer.coins;
   note(t, 'bought', -offer.coins);
   offer.taken = true;

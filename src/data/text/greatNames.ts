@@ -7,5 +7,11 @@ export const GREAT_NAMES: Partial<Record<Kind, string>> = {
   circus: 'The circus',
   greatArch: 'The great arch',
   peaceAltar: 'The altar of peace',
+  lighthouse: 'The lighthouse',
+  greatSundial: 'The great sundial',
+  roundTomb: 'The round tomb',
+  library: 'The library',
+  forum: 'The basilica',
+  amphitheatre: 'The amphitheatre',
   fountainWall: 'The wall of fountains',
 };

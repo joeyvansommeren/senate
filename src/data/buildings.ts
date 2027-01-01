@@ -105,6 +105,12 @@ export const BUILDINGS: Record<Kind, BuildingDef> = {
   greatArch: { size: 4, depth: 2, cost: 0, jobs: 0 },
   peaceAltar: { size: 4, cost: 0, jobs: 0 },
   // It takes its water when its last stage is done, and half of what three small fountains take: what runs over goes on to the next pipe.
+  lighthouse: { size: 4, cost: 0, jobs: 0 },
+  greatSundial: { size: 6, cost: 0, jobs: 0 },
+  roundTomb: { size: 5, cost: 0, jobs: 0 },
+  library: { size: 5, depth: 4, cost: 0, jobs: 0 },
+  forum: { size: 6, depth: 9, cost: 0, jobs: 0 },
+  amphitheatre: { size: 8, cost: 0, jobs: 0 },
   fountainWall: { size: 5, depth: 4, cost: 0, jobs: 0, reach: 16, maxFloors: 300, water: 6 },
   /** Its crew works only while a coin is struck. */
   mint: { size: 3, cost: 240, jobs: 6 },

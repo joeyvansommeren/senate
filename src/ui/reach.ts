@@ -6,12 +6,13 @@ import { WALK_TIP } from '../data/text/shortWalk';
 import { doorsAt, stepsAround } from '../sim/ground';
 import { homesOn } from '../sim/rounds';
 import { newShortWalks } from '../sim/shortWalk';
+import { moreSteps } from '../sim/sundial';
 import type { Town } from '../sim/town';
 import type { Kind } from '../sim/types';
 
 /** The street band, the ticks over homes and the words beside the pointer. */
 export function reachPreview(t: Town, kind: Kind, x: number, y: number, front = 0) {
-  const { reach = 0 } = BUILDINGS[kind];
+  const reach = (BUILDINGS[kind].reach ?? 0) + moreSteps(t, { kind });
   const near = stepsAround(t, doorsAt(t, x, y, sizeOf({ kind, front })), reach);
   const homes = homesOn(t, [...near.keys()]);
   const words = TIPS.homesNear(homes.size, reach);

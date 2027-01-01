@@ -2,7 +2,8 @@
 
 import { LARGE_BUILDINGS } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
-import { type Fronted, type Size, sizeOf, spanOf } from '../data/footprint';
+import { ELITE } from '../data/elite';
+import { type Fronted, type Size, sidesOf, sizeOf, spanOf } from '../data/footprint';
 import { FOUNTAINS } from '../data/fountains';
 import { isGod } from '../data/gods';
 import { FORESTER } from '../data/goods';
@@ -31,7 +32,7 @@ import { wantsMint } from './coin';
 import { crossingAt, onFerry, streetHeight, streetStep } from './crossingLine';
 import { soilAt } from './ditches';
 import { cutAt, dug } from './ditchLine';
-import { eliteLimitWords, eliteProblem, waterOfHouses } from './elite';
+import { eliteCount, eliteLimitWords, eliteProblem, waterOfHouses } from './elite';
 import { hasFields, isField } from './fieldLand';
 import { drinks, openWalls } from './fountains';
 import { godProblem, godRefusal } from './gods';
@@ -42,6 +43,7 @@ import { mayStake } from './greatWorks';
 import { hasOre, oreProblem, rockTiles } from './ironworks';
 import { landProblem } from './land';
 import { landingsCutOff } from './landing';
+import { isLightPlace } from './lighthouse';
 import { landRequest } from './patronHouse';
 import { isInSmoke } from './peace';
 import { pitBank } from './pit';
@@ -51,8 +53,10 @@ import { closedWater, closesWater, launchWater, needsShore, shoreSide } from './
 import { mayStrike } from './silver';
 import { bankAt } from './stoneLand';
 import { Distances, netOf } from './streetNet';
+import { hasQuayNear } from './sundial';
 import { canHaveClerks } from './taxes';
 import { theatreBack } from './theatreLand';
+import { areHomesNear, isGraveNear } from './tomb';
 import type { Town } from './town';
 import type { Bld, Kind } from './types';
 import { quaysCutOff, wayToEdge } from './water';
@@ -118,6 +122,13 @@ export function doorsOf(t: Town, b: Bld): number[] {
   const tiles = doorsAt(t, b.x, b.y, sizeOf(b));
   t.doors.set(b.id, { corner, tiles });
   return tiles;
+}
+
+type Place = Pick<Bld, 'kind' | 'x' | 'y' | 'front'>;
+/** Tiles from one building to the other, of any size. 1 = wall to wall. */
+export function wallGap(a: Place, b: Place) {
+  const [one, other] = [sidesOf(a), sidesOf(b)];
+  return Math.max(b.x - a.x - one[0], a.x - b.x - other[0], b.y - a.y - one[1], a.y - b.y - other[1]) + 1;
 }
 
 // ---------- ways along the streets ----------
@@ -350,6 +361,10 @@ export type PlaceProblem =
   | 'overStreet'
   | 'atGate'
   | 'inSmoke'
+  | 'openWater'
+  | 'homesNear'
+  | 'graveNear'
+  | 'quayFar'
   | 'dianaTrees'
   | 'godPlaces'
   | 'godWants'
@@ -382,11 +397,13 @@ const groundNow = (t: Town, kind: Kind) => {
 const drySoil = (kind: Kind): readonly number[] =>
   ON_FARMLAND.includes(kind)
     ? [TERRAIN.farmland]
-    : isGreat(kind)
-      ? ON_STAKES
-      : kind === 'farmhouse' || PRESSES.includes(kind)
-        ? [...BUILDABLE, TERRAIN.farmland]
-        : BUILDABLE;
+    : kind === 'lighthouse'
+      ? DEEP
+      : isGreat(kind)
+        ? ON_STAKES
+        : kind === 'farmhouse' || PRESSES.includes(kind)
+          ? [...BUILDABLE, TERRAIN.farmland]
+          : BUILDABLE;
 
 /** The first reason why this building cannot stand here. Undefined means that the place is good. */
 export function placeProblem(
@@ -398,7 +415,10 @@ export function placeProblem(
   streets?: ReadonlySet<number>,
   front = 0,
 ): PlaceProblem | undefined {
-  if (kind === 'patron' && !landRequest(t)) return 'closed';
+  if (kind === 'patron') {
+    if (!landRequest(t)) return 'closed';
+    if (eliteCount(t) >= ELITE.most) return 'limit';
+  }
   if (kind === 'clerks' && !canHaveClerks(t)) return 'closed';
   const rich = kind === 'elite' && eliteProblem(t);
   if (rich) return rich;
@@ -503,12 +523,16 @@ export function placeProblem(
     if (stretch === undefined) return 'noSand';
     if (drinksBelow(t, stretch)) return 'drinksBelow';
   }
-  if (kind === 'peaceAltar' && isInSmoke(t, x, y, size)) return 'inSmoke';
+  if ((kind === 'peaceAltar' || kind === 'library') && isInSmoke(t, x, y, size)) return 'inSmoke';
+  if ((kind === 'plot' || kind === 'elite') && isGraveNear(t, x, y, size)) return 'graveNear';
+  if (kind === 'roundTomb' && areHomesNear(t, x, y, size)) return 'homesNear';
+  if (kind === 'greatSundial' && !hasQuayNear(t, x, y, size)) return 'quayFar';
+  if (kind === 'lighthouse' && !isLightPlace(t, x, y)) return 'openWater';
   const stays = isGreat(kind) && treesStayAt(t, x, y, size);
   if (stays) return stays;
   if (kind === 'weir' && !isWeirPlace(t, x, y)) return 'river';
   if (kind === 'port' && !wayToEdge(t, { id: t.state.next, kind, x, y })) return 'noExit';
-  if (kind === 'port' || IN_WATER.includes(kind)) {
+  if (kind === 'port' || kind === 'lighthouse' || IN_WATER.includes(kind)) {
     const water = closesWater(t, { kind, x, y });
     if (water.some((tile) => crossingAt(t, tile) || closedWater(t).has(tile) || t.buildingAt[tile]))
       return kind === 'port' ? 'shore' : 'taken';

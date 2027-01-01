@@ -5,6 +5,7 @@ import { LOAD } from '../src/data/goods';
 import { GREAT, type Great, isGreat, MASTER_COMES } from '../src/data/greatWorks';
 import { TREES } from '../src/data/land';
 import { FREE_MAPS, RIVER_MOUTH } from '../src/data/maps';
+import { OFFER_WORDS } from '../src/data/text/gods';
 import { PARTNER_DEFS } from '../src/data/trade';
 import { MONTH } from '../src/data/year';
 import { beautyAt } from '../src/sim/beauty';
@@ -12,9 +13,9 @@ import { today } from '../src/sim/calendar';
 import { greatTempleStageDone, templeOfGod } from '../src/sim/gods';
 import { flow, onTheWay, stockOf } from '../src/sim/goods';
 import { treesUnder } from '../src/sim/greatTrees';
-import { partDone, pieceNow, restOf } from '../src/sim/greatWorks';
+import { partDone, peopleAt, pieceNow, restOf } from '../src/sim/greatWorks';
 import { canPave, doorsOf, gapTo, isJoined, placeProblem, tileAt } from '../src/sim/ground';
-import { giveOffering } from '../src/sim/offerings';
+import { giveOffering, offeringProblem } from '../src/sim/offerings';
 import { send } from '../src/sim/people';
 import { forgetPromises } from '../src/sim/promises';
 import { loadTown, saveTown } from '../src/sim/save';
@@ -504,4 +505,33 @@ test('the storm throws a block over the side, and never half of one', () => {
     ['marble', 0],
     ['grain', 30],
   ]);
+});
+
+test('while people build a great work the temple of Hercules never says that nobody is at work', () => {
+  const { t, b, temple } = casting();
+  const says = () => offeringProblem(t, temple);
+  expect(says()).toBe('');
+  // The same people at the same work. Only the order of the player is another one.
+  t.buildWhen(b.id);
+  while (!peopleAt(t, b)) t.step();
+  expect(says()).toBe(OFFER_WORDS.heFirst);
+  // Also when loads are still on their way: with all of them there he would not help either.
+  const whole = b.work!.got;
+  b.work!.got = { ...whole, bronze: 3 * LOAD };
+  expect(peopleAt(t, b)).toBeGreaterThan(0);
+  expect(says()).toBe(OFFER_WORDS.heFirst);
+  // It goes first, and a load or its hands are not there yet.
+  t.buildWhen(b.id, 'first');
+  expect(peopleAt(t, b)).toBeGreaterThan(0);
+  expect(says()).toBe(OFFER_WORDS.heWaits);
+  b.work!.got = whole;
+  b.staffed = false;
+  expect(peopleAt(t, b)).toBeGreaterThan(0);
+  expect(says()).toBe(OFFER_WORDS.heWaits);
+  b.staffed = true;
+  expect(says()).toBe('');
+  // When nobody is there the old sentence is true.
+  t.pause(b.id, true);
+  expect(peopleAt(t, b)).toBe(0);
+  expect(says()).toBe(OFFER_WORDS.nothing.hercules);
 });

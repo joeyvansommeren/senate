@@ -172,6 +172,9 @@ export const TOWN_ORDER = {
   short: (order: TownOrder) => `${amount(order)} for ${PARTNER_NAMES[order.partner]}`,
   /** The question. The first words are those on the button. The coins count what he adds when all of it is there in time. */
   offer: (good: Good, coins: number) => `of ${small(good)} before December, for ${number(coins)} coins.`,
+  /** The town would send loads of a partner. */
+  bought: (coins: number) =>
+    `Some of it was bought. That brings ${number(coins)} ${plural(coins, 'coin', 'coins')} less.`,
   less: (coins: number, inTime: number) =>
     `for ${number(coins)} coins. At this pace ${inTime || 'none'} ${inTime === 1 ? 'is' : 'are'} ready.`,
   thanks: ({ partner, good }: Pick<TownOrder, 'partner' | 'good'>) =>

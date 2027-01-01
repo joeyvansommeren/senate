@@ -3,16 +3,25 @@
 import type { Kind } from '../../sim/types';
 import { BUILDINGS } from '../buildings';
 import { RACES } from '../circus';
+import { OVERFLOW } from '../fountains';
 import {
   type BELOW_TERRACE,
   BRONZE_BEAUTY,
+  FORUM,
+  GAMES,
   GREAT_ARCH,
   GREAT_GODS,
+  type Great,
+  HOURS,
+  LIBRARY,
+  LIGHT,
   MASTERS,
   type Master,
   PEACE,
+  TOMB,
 } from '../greatWorks';
 import { ALTAR } from '../works';
+import { ELITE_LEVEL_NAMES } from './eliteNames';
 import { number } from './format';
 import { GOD_NAMES, POWER_LINES } from './gods';
 import { GREAT_NAMES } from './greatNames';
@@ -27,14 +36,22 @@ export const MASTER_NAMES: Record<Master, string> = {
   carvers: 'The stone carvers',
   painters: 'The painters',
   pipeLayers: 'The pipe layers',
+  divers: 'The divers',
+  pilot: 'The pilot',
+  mosaic: 'The mosaic layers',
 };
-const ARE_MANY: Master[] = ['caster', 'roofers', 'carvers', 'painters', 'pipeLayers'];
+const ARE_MANY: Master[] = ['caster', 'roofers', 'carvers', 'painters', 'pipeLayers', 'divers', 'mosaic'];
 const COUNTED: Record<number, string> = { 1: 'One is', 2: 'Two are', 4: 'Four are' };
 /** In the list of what makes a place beautiful. */
 export const BRONZE_BEAUTY_NAME = 'the great bronze';
+const share = (stages: number) => Math.round(FORUM.share[stages] * 100);
 export const GREAT_WORDS = {
   people: (n: number) => `Begins with ${n} people`,
+  /** The pipes of the wall would take the water of a bath that is not there yet. */
+  bathDry: (left: number) =>
+    `Then ${left} water is left. Baths take ${BUILDINGS.baths.water}, or ${BUILDINGS.baths.water! * OVERFLOW.takes} near it`,
   water: (needs: number, left: number) => `Needs ${needs} water. ${Math.max(0, left)} left`,
+  family: `Begins when a family lives in a ${ELITE_LEVEL_NAMES[TOMB.from].toLowerCase()}`,
   deeds: 'Begins when the town has a deed to show',
   rank: (roman: string) => `Begins when the town is a ${roman}`,
   other: (kind: Kind) => `The camp is busy with ${GREAT_NAMES[kind]?.toLowerCase() ?? 'another work'}`,
@@ -48,6 +65,8 @@ export const GREAT_WORDS = {
     season: 'Waits for November, when the fields rest',
     coins: 'Waits for coins',
     frost: 'Frost. Lime does not set in it',
+    sea: 'Waits for March. In winter no ship sails',
+    quay: `Needs a quay within ${HOURS.quay} tiles, with a way to the sea`,
     hands: 'The camp needs 6 builders',
   },
   master: (who: Master) => `${MASTER_NAMES[who]} ${ARE_MANY.includes(who) ? 'are' : 'is'} on the road`,
@@ -56,6 +75,21 @@ export const GREAT_WORDS = {
   /** The camp without a site. */
   idle: 'Nothing to build now. Nobody is paid',
   atWork: (n: number) => `${n} people at work`,
+};
+/** What each work is for, in one line: on its card, in its panel when it stands, and beside the tool. */
+export const GREAT_FOR: Record<Great, string> = {
+  greatBronze: 'It makes the streets around it the most beautiful of the town.',
+  greatTemple: 'One god gives this town all that he can, wherever the temple stands.',
+  circus: 'One day a year the whole town has something to remember.',
+  greatArch: 'New families come with full carts, and traders pay a toll.',
+  peaceAltar: 'Homes on a busy street sleep as well as homes on a quiet one.',
+  fountainWall: 'A whole part of the town drinks here, and baths near it need half their water.',
+  lighthouse: 'Boats find home in the dark, with more fish or with more trade.',
+  library: 'In winter somebody reads aloud, and a home near it lacks one thing less.',
+  forum: 'Builders offer their prices here, so a part of what the town pays them comes back.',
+  amphitheatre: 'Once a year a whole other town comes, buys in our shops, and pays more for our goods.',
+  greatSundial: 'Everybody knows the hour, so people come to the baths from further away.',
+  roundTomb: 'A rich family stays in this town, and gives to it each year.',
 };
 /** Its stages. "gives" is what the town has when the stage is done. */
 export const GREAT_STAGES: Record<string, { name: string; gives: string }> = {
@@ -102,6 +136,89 @@ export const GREAT_STAGES: Record<string, { name: string; gives: string }> = {
     gives: `Two sides of the town get seats, however far, and remember it ${RACES.joy.seat} months.`,
   },
   circusStone: { name: 'Rows of stone', gives: 'All four sides of the town have seats.' },
+  lightMole: {
+    name: 'The mole',
+    gives: 'Stone goes into the sea for months, and then the first block stays dry. People fish from it.',
+  },
+  lightFoot: { name: 'The foot', gives: 'A room with a door, and the sea on three sides of it.' },
+  lightFloors: {
+    name: 'Three floors',
+    gives: 'Each is smaller than the one below, so the wind finds less to push.',
+  },
+  lightFire: {
+    name: 'The fire',
+    gives: `Boats within ${LIGHT.reach} tiles bring a quarter more fish, or ships come in November and pay more. You choose.`,
+  },
+  sundialFloor: {
+    name: 'The floor',
+    gives: 'A pale floor of stone, as large as a small field. Children play on it.',
+  },
+  sundialShip: {
+    name: 'The ship',
+    gives: `The needle comes from Egypt, on a ship too long for the quay. Homes within ${HOURS.walk} steps come and look.`,
+  },
+  sundialNeedle: { name: 'Up it goes', gives: 'Thirty people pull, and one stone stands up from the floor.' },
+  sundialLines: {
+    name: 'The lines',
+    gives: `Everybody knows the hour. People walk ${HOURS.steps} steps more to the baths, and each bath has room for a quarter more.`,
+  },
+  tombRing: { name: 'The ring', gives: 'A low wall of stone in a circle, and nothing in it yet.' },
+  tombHill: {
+    name: 'The hill',
+    gives: 'Earth and grass. Children roll down it, and nobody from the family minds.',
+  },
+  tombRoom: { name: 'The room', gives: 'A small room behind a door of bronze, and names above it.' },
+  tombGarden: {
+    name: 'The garden',
+    gives: `On 21 February the family eats here, and gives the town up to 200 coins. It stays longer in hard times.`,
+  },
+  libraryWalls: { name: 'The walls', gives: 'Plain and thick, against damp and against mice.' },
+  libraryRoof: {
+    name: 'The roof and the cupboards',
+    gives: 'Shelves go in below the roof, in rows, with a number on each.',
+  },
+  libraryDoor: {
+    name: 'The door',
+    gives: `In the winter months homes within ${LIBRARY.walk} steps come for an evening, and somebody reads aloud.`,
+  },
+  libraryInside: {
+    name: 'Inside',
+    gives: 'A marble floor and white walls, so that one lamp is as good as three.',
+  },
+  libraryOpening: {
+    name: 'The opening',
+    gives: `Homes within ${LIBRARY.walk} steps become Handsome without new cloth, or without a third food.`,
+  },
+  forumSquare: {
+    name: 'The square',
+    gives: 'Flat stones, and room to stand and talk. Somebody always does.',
+  },
+  forumWalk: { name: 'The covered walk', gives: 'When it rains, the whole square moves below it.' },
+  forumHall: {
+    name: 'The walls of the hall',
+    gives: `Builders offer their prices here. In January ${share(3)} of each 100 coins paid for building comes back.`,
+  },
+  forumRoof: { name: 'The roof', gives: 'High windows and a dry floor, so the winter months work too.' },
+  forumOpening: {
+    name: 'The opening',
+    gives: `From now on ${share(5)} of each 100 coins that the town pays for building comes back each year.`,
+  },
+  bowlHollow: {
+    name: 'The hollow',
+    gives: `A bowl of earth with sand in it. On 1 May ${GAMES.strangers[1]} guests come, and athletes wrestle.`,
+  },
+  bowlRing: {
+    name: 'The ring of seats',
+    gives: `Rows all round, and a wall. ${GAMES.strangers[2]} guests come, and their town pays a tenth more for our goods for a year.`,
+  },
+  bowlStairs: {
+    name: 'Stairs and doors',
+    gives: `Four stairs, so nobody waits. ${GAMES.strangers[3]} guests come.`,
+  },
+  bowlAwning: {
+    name: 'The awning',
+    gives: `Cloth on masts against the sun. ${GAMES.strangers[4]} guests come, and stay until the evening.`,
+  },
   wallBasin: { name: 'The basin', gives: 'A long basin, and a trough at its end for the donkeys.' },
   wallBricks: {
     name: 'The wall',
@@ -110,7 +227,7 @@ export const GREAT_STAGES: Record<string, { name: string; gives: string }> = {
   wallColumns: { name: 'Six columns', gives: 'Marble before the brick, and figures between them.' },
   wallWater: {
     name: 'The water',
-    gives: `One fountain for ${WALL.maxFloors} floors within ${WALL.reach} steps. It keeps their roofs cool, and gives fine houses their second room.`,
+    gives: `One fountain for ${WALL.maxFloors} floors within ${WALL.reach} steps. What runs over goes to baths near it, and they take half their water.`,
   },
   altarSteps: { name: 'Three steps', gives: 'A place to sit, with the sun on it until evening.' },
   altarTable: {
@@ -154,6 +271,41 @@ export const GREAT_NEWS: Record<string, string> = {
   circusWall: 'The wall in the middle stands. Seven dolphins look over it. Children already swim on them.',
   circusGates: 'The four gates open at one pull of the rope. We pulled it eleven times, to be sure.',
   circusTimber: 'The benches are up. We all sat down together, and they held. Then we cheered the carpenter.',
+  lightMole: 'The stone stays above the water now. For months we threw it in, and the sea said thank you.',
+  lightFoot: 'The foot of the tower has a door. The keeper moved in the same day, with two cats.',
+  lightFloors: 'Three floors stand in the sea. From the top you can see who still hangs out washing.',
+  lightFire: 'They lit the fire at dusk. Six boats went out to look at it, and came home with fish.',
+  sundialFloor: 'The floor lies flat. Two boys raced a turtle over it. The turtle is still on the way.',
+  sundialShip:
+    'She lay off the quay, longer than the quay. The whole town stood on the bank and held its breath.',
+  sundialNeedle:
+    'It stands. Thirty people let go of the ropes, one after the other, and nobody wanted to be last.',
+  sundialLines: 'The shadow has lines now. At noon I stood on mine and was exactly on time for nothing.',
+  tombRing: 'The ring is closed. I walked round it twice and met myself at the door.',
+  tombHill: 'The hill is green. The old mother climbed it, sat down, and said that it would do.',
+  tombRoom: 'The names are cut. They left room for more, and everybody read that part twice.',
+  tombGarden:
+    'The garden has nine young cypresses. They will be right in thirty years. Nobody is in a hurry.',
+  libraryWalls:
+    'The walls of the library stand. The builder asked what goes inside. He thought it was for grain.',
+  libraryRoof:
+    'The roof is closed and the cupboards have numbers. They are empty. A boy has read all of them.',
+  libraryDoor: 'It has a door and one lamp. Thirty people came, and one of them could read. That was enough.',
+  libraryInside:
+    'The walls inside are white now. Nobody dares to lean. We all stood very straight and listened.',
+  libraryOpening: 'The library is open. I borrowed a book about bees. I have no bees. I think about it now.',
+  forumSquare: 'The square is ready. Two men met on it by chance and are still talking.',
+  forumWalk: 'The walk has a roof. We waited for rain all week, and now we all stand under it, pleased.',
+  forumHall:
+    'The walls of the hall stand. The first bid was for a well. Three men shouted, and the price fell.',
+  forumRoof: 'The hall has its roof. An echo lives in it. It agrees with everybody.',
+  forumOpening:
+    'The doors of the hall opened. A hundred people went in to look up, and nobody looked where he walked.',
+  bowlHollow: 'The hollow is dug. All day the boys roll down one side and climb up the other.',
+  bowlRing: 'The rows stand all round. You cannot hide there. Somebody always sits opposite.',
+  bowlStairs:
+    'Four stairs now, and a number over each. My aunt came in by three and left by one. We are still looking.',
+  bowlAwning: 'They pulled the cloth over us with forty ropes. The sun went out, and everybody said oh.',
   wallBasin: 'The basin is ready and dry. Eleven children have been told that it is not for them.',
   wallBricks:
     'The wall stands, curved like a hand. If you whisper at one end, your aunt hears it at the other.',
@@ -181,6 +333,20 @@ export const GREAT_TIPS = {
     n
       ? `Quiet streets for ${n} ${n === 1 ? 'home' : 'homes'} that ${n === 1 ? 'hears' : 'hear'} carts now`
       : 'No home near here hears a cart',
+  overflow: (units: number) =>
+    units ? `Baths near here would give back ${units} water` : 'No baths near enough for what runs over',
+  readers: (n: number) =>
+    n
+      ? `${n} ${n === 1 ? 'home' : 'homes'} could walk to the readings`
+      : 'No home is near enough for the readings',
+  bathers: (n: number) =>
+    n
+      ? `${n} ${n === 1 ? 'home' : 'homes'} more could walk to the baths`
+      : 'Every home that could walk to baths does so now',
+  boats: (n: number) =>
+    n
+      ? `${n} ${n === 1 ? 'landing sees' : 'landings see'} its light from here`
+      : 'No landing is near enough to see it',
   from: (people: number) => `The work begins with ${people} people`,
   camp: (tiles: number) => `Serves works within ${tiles} tiles`,
   far: 'Too far from the stakes',
@@ -217,6 +383,105 @@ export const GREAT_QUESTIONS: Record<
     ),
   },
   templeWalls: { ask: 'What is below the terrace?', answers: BELOW },
+  lightFire: {
+    ask: 'For whom does it burn?',
+    answers: {
+      boats: {
+        name: 'The fishing boats',
+        gives: `They go out in the dark, and fish swim to the light. A quarter more for each landing within ${LIGHT.reach} tiles.`,
+      },
+      ships: {
+        name: 'The ships from away',
+        gives:
+          'Partners sail to us in November too, and pay a tenth more for what we sell. No storm takes our cargo.',
+      },
+    },
+  },
+  sundialLines: {
+    ask: 'What do the lines tell?',
+    answers: {
+      months: {
+        name: 'The months',
+        gives: 'One line for each month. In December the shadow is the longest, and so are the faces.',
+      },
+      feasts: {
+        name: 'The feasts',
+        gives: 'A bronze leaf for each feast. Children know every one of them by heart.',
+      },
+      fields: {
+        name: 'The work in the fields',
+        gives: 'Sow here, prune there. The farmers say that they knew, and come to look.',
+      },
+    },
+  },
+  tombRoom: {
+    ask: 'Who may lie here?',
+    answers: {
+      freed: {
+        name: 'The family, and those they freed',
+        gives: 'Their names stand beside the name of the family, in letters of the same size.',
+      },
+      house: {
+        name: 'Everybody of the house',
+        gives: 'Also who is not free. Each of them has a name on this wall, and a place.',
+      },
+      family: {
+        name: 'The family alone',
+        gives: 'Three names, and much white wall. Who worked for them will lie somewhere else.',
+      },
+    },
+  },
+  libraryInside: {
+    ask: 'What is read there?',
+    answers: {
+      letters: {
+        name: 'Letters from other towns',
+        gives: 'Who married, who sank, what bread costs there. Everybody knows somebody in them.',
+      },
+      plays: {
+        name: 'Plays',
+        gives: 'One voice does all the parts. The old woman by the door does the mother better.',
+      },
+      fields: {
+        name: 'Books on fields and sickness',
+        gives: 'When to sow, what to do for a cough. The farmers come to hear where it is wrong.',
+      },
+    },
+  },
+  forumOpening: {
+    ask: 'What hangs on the board each morning?',
+    answers: {
+      work: {
+        name: 'Who may build what',
+        gives: 'The well, the wall, the roof of the baths. Who wants it, says his price aloud.',
+      },
+      names: {
+        name: 'Who was born and who married',
+        gives: 'People read it from below and then from above, in case somebody was left out.',
+      },
+      prices: {
+        name: 'What bread and oil cost',
+        gives: 'The baker reads it first. He says that it is wrong. It is his own price.',
+      },
+    },
+  },
+  bowlStairs: {
+    ask: 'Who sits in the first row?',
+    answers: {
+      guests: {
+        name: 'The guests',
+        gives: 'They see best, and we see them. It costs us nothing and they write home about it.',
+      },
+      builders: {
+        name: 'Who built it',
+        gives: 'They point at the stones, and explain all through the wrestling.',
+      },
+      children: {
+        name: 'The children',
+        gives: 'In front, where one can see them. The sand gets into every ear.',
+      },
+    },
+  },
   wallColumns: {
     ask: 'Where does the water come from?',
     answers: {
@@ -261,6 +526,45 @@ export const PEACE_NEWS = [
   'A cold morning at the altar. The smoke went straight up, and then we all went for soup.',
   'The priest forgot a line today. A child said it for him. Nobody at the altar laughed until later.',
 ];
+/** In June, the first evening of the year at the wall of fountains. */
+export const FOUNTAIN_EVENINGS = [
+  'The first warm evening at the fountains. We went for water and came home three hours later, without water.',
+  'Feet in the basin, all of us. The baker’s are white up to the knee.',
+  'We sat by the fountains until dark. Somebody brought figs. It was me, and I got two.',
+  'One does not hear the neighbours there, only the water. So we sat closer.',
+];
+/** On the last day of the year, a line for each year. */
+export const FORUM_NEWS = [
+  (coins: number) =>
+    `They read the bids of the year aloud in the basilica. ${coins} coins were left. Somebody clapped.`,
+  (coins: number) =>
+    `The builders shouted each other down all year. ${coins} coins stay in the chest because of it.`,
+  (coins: number) =>
+    `I wrote ${coins} on the board of the basilica, and “saved” below it. People came to look at the word.`,
+];
+/** On 1 May. "town" are the guests, "coins" what they left in the shops. */
+export const GAMES_NEWS = {
+  days: [
+    (town: string, coins: number) =>
+      `All of ${town} sat opposite us today. Their wrestler won and ours was older. They left ${coins} coins in the shops.`,
+    (town: string, coins: number) =>
+      `${town} came with a flute, we had a drum. By noon it was one song. They left ${coins} coins in the shops.`,
+    (town: string, coins: number) =>
+      `I know now who in ${town} looks like my cousin. Four people. They left ${coins} coins in the shops.`,
+  ],
+  poor: 'No guests this year. The chest is too low for the day. We sat in the ring and looked at each other.',
+  empty: (town: string) =>
+    `All of ${town} came on 1 May, and our shops had nothing to sell. They were kind about it.`,
+};
+/** On 21 February, a line for each year. */
+export const TOMB_NEWS = [
+  (coins: number) =>
+    `They ate at the tomb today, and left bread for who passes. The town got ${coins} coins. I got bread.`,
+  (coins: number) =>
+    `The whole house sat at the tomb in the wind. They told the old story and gave the town ${coins} coins.`,
+  (coins: number) =>
+    `Violets and salt at the tomb. The youngest asked if he can hear us. They gave the town ${coins} coins.`,
+];
 const NTH: Record<number, string> = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth' };
 export const GREAT_PANEL = {
   begin: 'Begin this stage',
@@ -276,10 +580,49 @@ export const GREAT_PANEL = {
       ? `There is room for a ${NTH[nth]} great work.`
       : `A ${NTH[nth]} great work can begin with ${number(people)} people.`,
   serves: (now: number, most: number) => `People from ${now} of ${most} floors fill their jars here.`,
+  gives: (units: number) => (units ? `Baths near it take ${units} water less.` : ''),
+  evenings: 'In summer they sit here in the evening, and bear trouble a month longer.',
+  eveningsAt: 'They talk about the evenings at the fountains, and bear trouble a month longer.',
   idle: (n: number) =>
     n
       ? `${n === 1 ? 'One small fountain has' : `${n} small fountains have`} no homes now, and ${n === 1 ? 'takes' : 'take'} water all the same.`
       : '',
+  readers: (n: number) =>
+    n
+      ? `${n} ${n === 1 ? 'home hears' : 'homes hear'} the readings. Handsome ones may lack new cloth or the third food.`
+      : 'No home is near enough to hear a reading.',
+  bids: (coins: number, part: number) =>
+    `In January ${part} of each 100 coins for building come back. So far that is ${coins}.`,
+  games: {
+    day: 'Guests on 1 May',
+    who: 'Which town do we invite?',
+    says: (coins: number, guests: number) =>
+      `The day costs ${coins} coins, and ${guests} guests buy in our shops.`,
+    none: 'Nobody',
+    noneSays: 'No guests this year, and nobody is angry.',
+    last: (town: string, guests: number, coins: number) =>
+      `${town} came last. ${guests} guests, and ${coins} coins in our shops.`,
+    thanks: (town: string) => `${town} pays a tenth more for our goods until May.`,
+  },
+  tomb: {
+    of: (family: string) => `The family of ${family}.`,
+    gives: (coins: number) => `On 21 February they eat here, and give the town ${coins} coins.`,
+    poor: 'Their house gives nothing now. They come all the same, on 21 February.',
+    gone: 'Nobody of the family lives here now. Another great family may look after it.',
+  },
+  hours: (n: number) =>
+    n
+      ? `${n} ${n === 1 ? 'home comes' : 'homes come'} to the baths from further away because of it.`
+      : 'It waits for baths with homes further away.',
+  light: {
+    boats: (n: number) =>
+      n
+        ? `Boats of ${n} ${n === 1 ? 'landing' : 'landings'} go out at night, and bring a quarter more fish.`
+        : 'No landing is near enough to see its light.',
+    noShips: 'No ship moors here yet. Build a quay or a port for them.',
+    ships:
+      'Partners who sail to us pay a tenth more, and still come in November. Storms take nothing from our ships.',
+  },
   dry: 'The pipes are dry. The aqueduct brings too little water.',
   toll: `New families go below it first, with a full cart. Traders pay ${GREAT_ARCH.toll} coins for each load by road.`,
   below: 'New families go below it first, and bring a full cart.',

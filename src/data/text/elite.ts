@@ -1,9 +1,12 @@
 // Words about the houses of rich families. "Elite" is a word of the code: a player reads the name of the family.
+
 import type { Kind } from '../../sim/types';
 import { ELITE, ELITE_GIFT, type EliteNeed, type EliteWare, type LikedWare } from '../elite';
 import { familyName } from '../families';
 import { TOWN_SHARE } from '../patron';
+import { ELITE_LEVEL_NAMES } from './eliteNames';
 import { number, plural } from './format';
+import { TAX_WORDS } from './money';
 import { BUILDING_NAMES } from './rules';
 
 /** Who speaks on the card of a house in which people live, besides Lygdus at the door. Nebris and Lygdus are not free. What they say
@@ -84,7 +87,7 @@ export const ELITE_WORDS = {
   tool: 'One rich family. No hands, high tax',
   limit: (people: number) => `One plot for each ${ELITE.peopleEach} people. The next at ${people}.`,
   most: `The town has its ${ELITE.most} rich houses.`,
-  levels: ['Domus plot', 'Modest town house', 'Domus', 'Great domus', 'Lavish house'],
+  levels: ELITE_LEVEL_NAMES,
   title: (name: number) => `House of the ${familyName(name)}`,
   people: (level: string, people: number) => `${level}. ${people} people, no hands.`,
   tax: (coins: number) => `They pay ${coins} ${plural(coins, 'coin', 'coins')} a month.`,
@@ -186,12 +189,15 @@ export const ELITE_WORDS = {
     tax: 'The tax has been heavy for more than a year',
     streetFirst: (n: number) => `Our street eats first. We have food for ${n} of ${ELITE.foodFirst} months`,
     noFood: 'No bread, grain, beans, pork or fish lies in a granary',
+    noRoad: (what: string, from: Kind) => `No cart can bring ${what} from the ${place(from)}`,
+    food: 'food',
     foodComes: 'The servant is on his way to the granary',
     kinds: (n: number, wants: number) =>
       `They ate ${n} ${n === 1 ? 'kind' : 'kinds'} of food in six months. They want ${wants}`,
     ware: (n: number, good: EliteWare) =>
       `The stores need more than ${ELITE.keepsBack} ${WARE_UNITS[good]}. We have ${n}`,
     wareComes: (good: EliteWare) => `The servant fetches ${WARE_UNITS[good]} from the store`,
+    saves: TAX_WORDS.homeRooms.slice(0, -1),
     otherOwner: (kind: Kind, why: string) =>
       `${BUILDING_NAMES[kind]}: ${why[0].toLowerCase()}${why.slice(1)}`,
   },

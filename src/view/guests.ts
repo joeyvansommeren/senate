@@ -15,12 +15,25 @@ import { shapeOf } from './height';
 import type { View } from './view';
 
 export const isGuest = (w: Walker) => w.stays !== undefined;
-/** The temples that somebody walks to on a feast day, the circus and the altar of peace. */
+/** The temples that somebody walks to on a feast day, the circus, the altar of peace, the sundial, the tomb and the wall of fountains. */
 export const templesOf = (t: Town) =>
-  t.listOf('temples of all gods', ['temple', ...GOD_HOUSES, 'circus', 'peaceAltar']);
-/** Whose guest he is. At the temple and on the way home the rules have forgotten it, but he turned round on its street. */
+  t.listOf('temples of all gods', [
+    'temple',
+    ...GOD_HOUSES,
+    'circus',
+    'peaceAltar',
+    'greatSundial',
+    'roundTomb',
+    'fountainWall',
+    'library',
+    'forum',
+    'amphitheatre',
+  ]);
+/** Whose guest he is. A guest from an older save does not know it any more at the temple and on the way home, but he turned round
+ * on its street. */
 export function templeOfGuest(t: Town, w: Walker): Bld | undefined {
-  if (w.place !== undefined) return t.bld(w.place);
+  const goal = w.place ?? w.feastAt;
+  if (goal !== undefined) return t.bld(goal);
   const all = templesOf(t);
   const here = all.filter((b) => doorsOf(t, b).includes(w.path[0]));
   // His street may be another one by now. Then he comes from the oldest temple, as in a town that has only one.

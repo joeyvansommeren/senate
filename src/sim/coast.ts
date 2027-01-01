@@ -80,6 +80,8 @@ function lookAtWater(t: Town, b: Spot): CoastProblem | undefined {
     if (!water || !wants.includes(water)) return TOO_SMALL[water ?? 'closed'];
     return isLevel(t, b, before[0]) ? undefined : 'highBank';
   }
+  // Ground.ts asks isLightPlace(), also in a town whose harbours are from before this table.
+  if (b.kind === 'lighthouse') return undefined;
   const beside = watersAt(t, { id: 0, ...b });
   const water = bestWater(t.map, [...waysOverWater(t, beside, LOOKS_OUT).keys(), ...beside]);
   // A step away from a pool it is still the pool that is wrong.

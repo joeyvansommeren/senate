@@ -4,7 +4,6 @@ import { BUILDINGS } from '../data/buildings';
 import { sidesOf, sizeOf } from '../data/footprint';
 import { isTemple, templeHas } from '../data/gods';
 import { HANDSOME, HANDSOME_WANTS } from '../data/homes';
-import { walkSteps } from '../data/patron';
 import { ALTAR } from '../data/works';
 import type { Site } from './blockFrame';
 import { onFerry, streetStep } from './crossingLine';
@@ -13,6 +12,7 @@ import { drinks } from './fountains';
 import { doorsAt, dryPlaces, neighbours } from './ground';
 import { hallOf, roundsFor, sellsGoods } from './market';
 import { assignRounds, checkRounds } from './rounds';
+import { moreSteps } from './sundial';
 import { newBuilding, Town } from './town';
 import type { Beat, Bld, Errand, Service } from './types';
 
@@ -84,7 +84,9 @@ export function blockReach(t: Town, sites: Site[], roads: Set<number>, rounds: n
     const errand = errandOf(b.kind);
     const [wide, deep] = sidesOf(b);
     const reach =
-      isTemple(b.kind) && templeHas(b, 'altar') ? ALTAR.reach : (BUILDINGS[b.kind].reach ?? 0) + walkSteps(b);
+      isTemple(b.kind) && templeHas(b, 'altar')
+        ? ALTAR.reach
+        : (BUILDINGS[b.kind].reach ?? 0) + moreSteps(t, b);
     // Every other site opens within weeks. A wall of fountains has no water for a year.
     if (!errand || !reach || b.paused || !drinks(b) || dry?.has(b.id)) continue;
     if (Math.max(left - b.x - wide, b.x - right - 1, top - b.y - deep, b.y - bottom - 1) > reach + 1)

@@ -16,7 +16,7 @@ import { annalDate } from '../sim/annals';
 import { isOnStocks, isSound, leaks, shipsOf, soundUntil } from '../sim/ships';
 import { hullProblem, orderHull, stepsOf } from '../sim/slip';
 import type { Bld, Good, Ship, Stock } from '../sim/types';
-import { isAway, setOctober } from '../sim/voyages';
+import { isAway, isSafeAtSea, setOctober } from '../sim/voyages';
 import { isSeenAtHome } from '../view/moorings';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
@@ -109,7 +109,7 @@ export function shipsHtml(): string {
     return html(
       `<li class="${isWell ? 'done' : 'lost'}">${mark(isWell ? 'done' : 'lost')}<span>${SHIP_NAMES[ship.kind]}<small>${stateOfShip(ship)}</small></span>`,
       HULLS[ship.kind].loads > 0 &&
-        `<label title="${words.storm}"><input type="checkbox" data-change="ship-october" data-id="${ship.id}"${ship.october ? ' checked' : ''}>${words.october}</label>`,
+        `<label title="${isSafeAtSea(town) ? words.safe : words.storm}"><input type="checkbox" data-change="ship-october" data-id="${ship.id}"${ship.october ? ' checked' : ''}>${words.october}</label>`,
       '</li>',
     );
   });

@@ -3,6 +3,7 @@
 
 import { CONTRACT } from '../data/contracts';
 import { ALL_GOODS, isBlock, LOAD, SMALLEST_TRIP } from '../data/goods';
+import { CARRIAGE } from '../data/hulls';
 import { exportRoom, exportSpace, IN_A_BOX, OX_CART, PARTNER_DEFS, partnersOf } from '../data/trade';
 import { SCHEDULE } from '../data/year';
 import { roadToll } from './arch';
@@ -15,14 +16,15 @@ import { add, countMade, countUsed } from './goods';
 import { goodAtRest } from './greatWorks';
 import { doorsOf, pathBetween } from './ground';
 import { sailsForPortunus } from './harbour';
-import { markUsed } from './offerings';
+import { favourRuns, markUsed, withoutFavour } from './offerings';
 import { wayFromAnchor } from './offshore';
 import { send, setOff } from './people';
 import { giveBack, nearest, placesFor, storeWithRoom } from './places';
 import { duesAt, visitOf, WATER_POSTS, waterPost } from './posts';
-import { marketOf, priceNow, stepMarket, waitsForPrice } from './prices';
+import { marketOf, plainPrice, priceNow, stepMarket, waitsForPrice } from './prices';
 import { forgetPromises } from './promises';
 import { roomBehind } from './quay';
+import { countBought, keptBack, nextBought, rememberBought, takeBought, unitsOf } from './resale';
 import { countByBoat, countFoodSent } from './scenario';
 import { isFromBefore } from './shoreSide';
 import { availableAt, has, isOpenStore, roomFor, spaceIn } from './stores';
@@ -41,7 +43,7 @@ import {
   priceOf,
   underOrder,
 } from './trade';
-import type { Bld, Good, Partner, Stock, TradeStop, TradeTrip, Walker } from './types';
+import type { Bld, BoughtUnits, Good, Partner, Stock, TradeStop, TradeTrip, Walker } from './types';
 import { helpOwnShip, ownShipArrives, sailOut } from './voyages';
 import { wayToEdge, wayUnderSail } from './water';
 import { canSail } from './ways';
@@ -67,8 +69,14 @@ function partnerComes(t: Town, partner: Partner) {
   if (!visit) return;
   const { by, post, ship } = visit;
   const isBoat = by === 'water';
-  if (isBoat && sailsForPortunus(t)) markUsed(t, 'portunus');
-  if (ship) return sailOut(t, ship, post!, partner);
+  /** An empty boat never leaves, and then Portunus did nothing. */
+  const sails = () => {
+    if (isBoat && sailsForPortunus(t, partner)) markUsed(t, 'portunus');
+  };
+  if (ship) {
+    if (sailOut(t, ship, post!, partner)) sails();
+    return;
+  }
   const trip: TradeTrip = { partner, year: today(t).year, stops: [], load: {} };
   const start = isBoat ? [...wayFor(t, partner, post!)].reverse() : [t.map.gate];
   // The trip is on the map before it is planned, so that each stop is a promise for the next one.
@@ -76,7 +84,10 @@ function partnerComes(t: Town, partner: Partner) {
   planBuying(t, trip, visit.room, post);
   planSelling(t, trip, visit.room, post);
   if (!trip.stops.length || !goOn(t, trader)) removeTrader(t, trader);
-  else trader.wait = 0;
+  else {
+    trader.wait = 0;
+    sails();
+  }
 }
 /** A grain ship is too deep for the pier, and lies at anchor. Boats bring the sacks in. At a port from before plan 38 she stops
  * so many tiles before it, and only the picture shows her farther out. */
@@ -178,6 +189,11 @@ export function planBuying(t: Town, trip: TradeTrip, room: number, quay?: Bld) {
     if (!waitsForPrice(t, trip.partner, good, 'buy')) buy(good);
 }
 
+/** How much of this he still takes, and what he pays for it where prices move. */
+const offerOf = (t: Town, partner: Partner, good: Good) => ({
+  left: leftThisYear(t, partner, 'sell', good),
+  price: marketOf(t) && priceNow(t, partner, good, 'sell'),
+});
 /** The town sells: first for the order of the year, then the dearest goods. A barge takes only what its quay has ready. */
 export function planSelling(t: Town, trip: TradeTrip, room: number, quay?: Bld) {
   let free = room;
@@ -208,7 +224,6 @@ export function planSelling(t: Town, trip: TradeTrip, room: number, quay?: Bld) 
       if (!place) break;
       const some = Math.min(units, availableAt(t, place, good));
       addStop(t, trip, { place: place.id, good, units: some, way: 'out', ...(forOrder && { forOrder }) });
-      if (!forOrder) markUsed(t, 'mercury');
       units -= some;
       free -= exportSpace(good, some);
     }
@@ -219,9 +234,16 @@ export function planSelling(t: Town, trip: TradeTrip, room: number, quay?: Bld) 
     if (waitsForPrice(t, trip.partner, good, 'sell')) continue;
     // One price for all that he takes today: the next cart sees a fuller shelf.
     const price = marketOf(t) && priceNow(t, trip.partner, good, 'sell');
+    const plain = marketOf(t) && plainPrice(t, trip.partner, good);
     const before = trip.stops.length;
+    const usual = favourRuns(t, 'mercury') && withoutFavour(t, () => offerOf(t, trip.partner, good));
     load(good, Math.min(mayLeave(t, trip.partner, good, quay), leftThisYear(t, trip.partner, 'sell', good)));
-    if (price !== undefined && trip.stops.length > before) trip.pays = { ...trip.pays, [good]: price };
+    const sold = trip.stops.slice(before).reduce((sum, { units }) => sum + units, 0);
+    // A load that he takes each year, at the price of each year, asks nothing of Mercury.
+    if (usual && sold && (sold > usual.left || price !== usual.price)) markUsed(t, 'mercury');
+    if (price === undefined || trip.stops.length === before) continue;
+    trip.pays = { ...trip.pays, [good]: price };
+    if (plain !== undefined && plain !== price) trip.plain = { ...trip.plain, [good]: plain };
   }
 }
 
@@ -294,6 +316,12 @@ export function traderArrives(t: Town, w: Walker): boolean {
   return true;
 }
 
+/** Coins that he pays less for these, which the town had bought. The order of the year has its price in writing, without extras. */
+function lessFor(t: Town, trip: TradeTrip, good: Good, lots: BoughtUnits[]): number {
+  const ordered = trip.ordered?.good === good ? trip.ordered.units : 0;
+  const extras = priceNamed(t, trip, good) - plainNamed(t, trip, good);
+  return keptBack(lots, extras) - (Math.min(unitsOf(lots), ordered) * extras) / LOAD;
+}
 export function trade(t: Town, trip: TradeTrip, stop: TradeStop, place: Bld): number {
   const { good, units, way, price = priceOf(t, good, 'buy') } = stop;
   const fits =
@@ -302,7 +330,14 @@ export function trade(t: Town, trip: TradeTrip, stop: TradeStop, place: Bld): nu
       : Math.min(units, has(place, good));
   // Nobody saws a block in two. He takes it home, and the town may order it again.
   const some = way === 'in' && isBlock(good) && fits < LOAD ? 0 : fits;
+  // Portunus asks each boat for something, whichever way the load goes, and the town where somebody counts for it. On the road the
+  // arch does.
+  const isByRoad = !WATER_POSTS.includes(place.kind);
+  const toll = duesAt(t, place) + (isByRoad ? roadToll(t) : 0);
+  let paysToll = some;
   if (way === 'in') {
+    const saved = trip.own === undefined ? 0 : CARRIAGE;
+    rememberBought(t, good, some, (some * (toll + saved)) / LOAD);
     add(place, good, some);
     countMade(t, good, some);
     if (stop.winter !== undefined) grainReceived(t, stop, some);
@@ -313,12 +348,13 @@ export function trade(t: Town, trip: TradeTrip, stop: TradeStop, place: Bld): nu
     add(place, good, -some);
     trip.load[good] = (trip.load[good] ?? 0) + some;
     trip.from = [...new Set([...(trip.from ?? []), place.id])];
+    const taken = takeBought(t.state.freePlay!.trade.bought, good, some, t.month());
+    if (taken.length) trip.resold ??= {};
+    for (const one of taken) countBought(trip.resold!, good, one);
+    paysToll -= unitsOf(taken);
     if (stop.forOrder) trip.ordered = { good, units: (trip.ordered?.units ?? 0) + some };
   }
-  // Portunus asks each boat for something, whichever way the load goes, and the town where somebody counts for it. On the road the
-  // arch does.
-  const isByRoad = !WATER_POSTS.includes(place.kind);
-  const dues = (some * (duesAt(t, place) + (isByRoad ? roadToll(t) : 0))) / LOAD;
+  const dues = (paysToll * toll) / LOAD;
   t.state.money += dues;
   note(t, 'sold', dues);
   if (way === 'out' && dues) trip.dues = (trip.dues ?? 0) + dues;
@@ -332,12 +368,20 @@ export function trade(t: Town, trip: TradeTrip, stop: TradeStop, place: Bld): nu
  * the usual price or Mercury's. */
 export const priceNamed = (t: Town, { partner, pays }: TradeTrip, good: Good) =>
   pays?.[good] ?? priceNow(t, partner, good, 'sell');
-/** Coins for a load on its way out. The part for the order of the year has its price in writing. */
+/** The same for a load that the town had bought. */
+export const plainNamed = (t: Town, trip: TradeTrip, good: Good) =>
+  trip.plain?.[good] ?? trip.pays?.[good] ?? plainPrice(t, trip.partner, good);
+/** Coins for a load on its way out. The part for the order of the year has its price in writing. For what the town had bought he
+ * pays less. */
 export const coinsForLoad = (t: Town, trip: TradeTrip) =>
   (Object.entries(trip.load) as [Good, number][]).reduce((sum, [good, units]) => {
     const [usual, now] = [priceOf(t, good, 'sell'), priceNamed(t, trip, good)];
     const written = trip.ordered?.good === good && now !== usual ? Math.min(units, trip.ordered.units) : 0;
-    return sum + (written * usual + (units - written) * now) / LOAD;
+    return (
+      sum +
+      (written * usual + (units - written) * now) / LOAD -
+      lessFor(t, trip, good, trip.resold?.[good] ?? [])
+    );
   }, 0);
 
 /** At the edge of the map he pays for what he took. */
@@ -347,6 +391,8 @@ export function payForLoad(t: Town, w: Walker) {
   const units = loadOf(load);
   if (units) trade.paid = paidUnits(t) + units;
   const coins = coinsForLoad(t, w.trip!);
+  // The order was loaded first, and what was bought goes first.
+  const less = ordered && keptBack(nextBought(w.trip!.resold, ordered.good, ordered.units, 0), 0);
   for (const [good, units] of Object.entries(load) as [Good, number][]) {
     countUsed(t, good, units);
     countFoodSent(t, good, units);
@@ -354,12 +400,13 @@ export function payForLoad(t: Town, w: Walker) {
   }
   w.trip!.load = {};
   delete w.trip!.ordered;
+  delete w.trip!.resold;
   delete w.trip!.dues;
   if (!coins) return;
   t.state.money += coins;
   note(t, 'sold', coins);
   t.news.push({ what: 'coin', id: w.bld });
-  if (ordered) countSent(t, w.trip!, ordered);
+  if (ordered) countSent(t, w.trip!, ordered, less);
 }
 
 // ---------- when the town changes under him ----------
@@ -373,6 +420,8 @@ function loseLoad(t: Town, w: Walker) {
     const forOrder = trip.ordered?.good === good ? trip.ordered.units : 0;
     countTrade(t, trip, 'sell', good, forOrder - units);
   }
+  for (const [good, lots] of Object.entries(trip.resold ?? {}) as [Good, BoughtUnits[]][])
+    for (const { month, units, coins } of lots) rememberBought(t, good, units, coins, month);
   if (trip.dues) {
     t.state.money -= trip.dues;
     note(t, 'sold', -trip.dues);
@@ -380,6 +429,7 @@ function loseLoad(t: Town, w: Walker) {
   trip.load = {};
   delete trip.ordered;
   delete trip.dues;
+  delete trip.resold;
 }
 function removeTrader(t: Town, w: Walker) {
   loseLoad(t, w);

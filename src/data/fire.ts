@@ -61,6 +61,12 @@ const NEVER_BURN: Kind[] = [
     'greatArch',
     'peaceAltar',
     'fountainWall',
+    'amphitheatre',
+    'forum',
+    'library',
+    'roundTomb',
+    'greatSundial',
+    'lighthouse',
   ] as const),
   ...GOD_IDS,
   ...([

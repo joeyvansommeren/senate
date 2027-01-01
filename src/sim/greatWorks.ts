@@ -28,16 +28,19 @@ import { GOOD_NAMES, PLACE_PROBLEMS, STAGE_PROBLEMS } from '../data/text/rules';
 import { partnersOf } from '../data/trade';
 import { SNOW_LIES } from '../data/weather';
 import { MONTH, SCHEDULE } from '../data/year';
-import { waterFor } from './aqueduct';
 import { publicWater } from './beautyCare';
 import { today } from './calendar';
 import { note } from './coins';
 import { layCartWays, shareErrands } from './errands';
+import { returnBids, stepForum } from './forum';
+import { stepEvenings, waterForWall } from './fountains';
+import { stepGames } from './games';
 import { greatGodRefusal, greatTempleStageDone } from './gods';
 import { add, countUsed, foodMonths, type Wait } from './goods';
 import { fellTrees, storeLogs, treesReturn, treesStay, treesUnder } from './greatTrees';
 import { doorsOf, isJoined, pathBetween, tileAt } from './ground';
 import { countPeople } from './homes';
+import { markReaders, stepReadings } from './library';
 import { markPeace, stepPeace } from './peace';
 import { recallBuilders, send } from './people';
 import { placesFor } from './places';
@@ -45,6 +48,8 @@ import { stepRaces } from './races';
 import { shareWorkers } from './staff';
 import { has } from './stores';
 import { addNotice } from './story/wall';
+import { hasQuayNear, isSailing, shipComes } from './sundial';
+import { areHomesNear, familyForTomb, stepTomb } from './tomb';
 import type { Town } from './town';
 import { mostLoads } from './trade';
 import type { Bld, Good, Kind, Walker, Work } from './types';
@@ -138,6 +143,8 @@ export type RestWhy =
   | 'goods'
   | 'coins'
   | 'frost'
+  | 'sea'
+  | 'quay'
   | 'hands';
 export interface Rest {
   why: RestWhy;
@@ -168,7 +175,11 @@ function restButHands(t: Town, b: Bld): Rest | undefined {
   if (work.master && !work.master.here && !isJoined(t, [t.map.gate], doorsOf(t, camp)))
     return { why: 'campStreet' };
   if (work.master && !work.master.here) return { why: work.master.away ? 'hunger' : 'master' };
-  if (work.when === 'winter' && !WINTER_WORK.includes(today(t).month)) return { why: 'season' };
+  if (stage.sails && !hasQuayNear(t, b.x, b.y, sidesOf(b))) return { why: 'quay' };
+  if (stage.sails && !isSailing(t)) return { why: 'sea' };
+  // No ship sails in the months of "in winter", so that answer waits for the next stage.
+  if (!stage.sails && work.when === 'winter' && !WINTER_WORK.includes(today(t).month))
+    return { why: 'season' };
   const good = lackedNow(b);
   if (good) return { why: 'goods', good, loads: (stage.goods[good]! - (work.got[good] ?? 0)) / LOAD };
   const piece = pieceNow(b);
@@ -191,6 +202,7 @@ const SIGNS: Partial<Record<RestWhy, Wait['why']>> = {
   street: 'gate',
   campStreet: 'gate',
   season: 'rest',
+  sea: 'rest',
   frost: 'rest',
 };
 export function greatWait(t: Town, b: Bld): Wait | undefined {
@@ -270,6 +282,9 @@ export function whyNotBegin(t: Town, b: Bld, answer?: string): string {
     return GREAT_WORDS.rank(RANK_CARDS[RANKS[rank - 1].id].roman);
   if (isStaked(b) && (t.state.freePlay?.deeds.length ?? 0) < (GREAT[b.kind as Great].deeds ?? 0))
     return GREAT_WORDS.deeds;
+  if (b.kind === 'roundTomb' && isStaked(b) && areHomesNear(t, b.x, b.y, sidesOf(b)))
+    return PLACE_PROBLEMS.homesNear;
+  if (b.kind === 'roundTomb' && isStaked(b) && !familyForTomb(t)) return GREAT_WORDS.family;
   const people = peopleFor(t, b);
   if (countPeople(t) < people) return GREAT_WORDS.people(people);
   const stays = !b.work!.done && treesStay(t, treesUnder(t, b));
@@ -277,7 +292,8 @@ export function whyNotBegin(t: Town, b: Bld, answer?: string): string {
   if (countPeople(t) < (stage.people ?? 0)) return GREAT_WORDS.people(stage.people!);
   if (!campNear(t, b)) return GREAT_WORDS.rest.noCamp;
   if (!doorsOf(t, b).length) return GREAT_WORDS.rest.street;
-  const water = b.kind === 'fountainWall' ? waterFor(t, b.kind, b.x, b.y) : 0;
+  if (stage.sails && !hasQuayNear(t, b.x, b.y, sidesOf(b))) return GREAT_WORDS.rest.quay;
+  const water = b.kind === 'fountainWall' ? waterForWall(t, b) : 0;
   const left = waterSupply(t) - publicWater(t);
   if (water && (!b.work!.done || b.work!.done === FOUNTAIN_OPENS) && water > left)
     return GREAT_WORDS.water(water, left);
@@ -299,6 +315,7 @@ export function startGreat(t: Town, b: Bld, answer?: string): string {
     work.god = answer as God;
     b.god = { whole: false };
   } else if (stage.asks) work.answer = answer;
+  if (b.kind === 'roundTomb' && !work.done) b.family = familyForTomb(t)?.family;
   if (stage.master) work.master = { due: t.month() + MASTER_COMES };
   layCartWays(t);
   shareWorkers(t);
@@ -323,10 +340,12 @@ function takeBack(t: Town, id: number, stageId: string): boolean {
     delete work.god;
     delete b.god;
   } else if (stage.asks) delete work.answer;
+  if (b.kind === 'roundTomb' && !work.done) delete b.family;
   endStage(t, b);
   // Nobody is called any more. Who is on the road turns round before he is seen.
   t.state.walkers = t.state.walkers.filter((w) => w.job !== 'master' || w.bld !== id || w.left);
   recallBuilders(t, b, got);
+  returnBids(t, 'works', coins);
   t.state.money += coins;
   note(t, 'works', coins);
   t.rebuild();
@@ -359,6 +378,11 @@ export function stepGreatWorks(t: Town, tickOfMonth: number) {
   if (!t.rules.greatWorks) return;
   stepRaces(t, tickOfMonth);
   stepPeace(t, tickOfMonth);
+  stepTomb(t, tickOfMonth);
+  stepEvenings(t, tickOfMonth);
+  stepReadings(t, tickOfMonth);
+  stepForum(t, tickOfMonth);
+  stepGames(t, tickOfMonth);
   for (const b of greatsOf(t)) {
     if (b.work!.master) stepMaster(t, b, tickOfMonth);
     if (!tickOfMonth && b.work!.ready === t.month() - TAKEN_IN_USE * 12) {
@@ -394,7 +418,9 @@ export function stepGreatWorks(t: Town, tickOfMonth: number) {
     tell(t, b, stage.id);
     if (b.kind === 'greatTemple') greatTempleStageDone(t, b);
     if (b.kind === 'peaceAltar') markPeace(t);
-    if (b.kind === 'fountainWall' && isFinished(b)) shareErrands(t);
+    if (b.kind === 'library') markReaders(t);
+    if (stage.sails) shipComes(t, b);
+    if ((b.kind === 'fountainWall' || b.kind === 'greatSundial') && isFinished(b)) shareErrands(t);
     shareWorkers(t);
     // People come to the new altar at once.
     if (b.kind === 'greatTemple') shareErrands(t);

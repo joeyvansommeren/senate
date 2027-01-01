@@ -3,6 +3,7 @@ import { TERRAIN, TREE } from '../data/terrain';
 import { partnersOf } from '../data/trade';
 import { treeChanged } from './beauty';
 import { note } from './coins';
+import { returnBids } from './forum';
 import { rockAt } from './stoneLand';
 import type { Town } from './town';
 import type { MapDef, State } from './types';
@@ -73,6 +74,7 @@ export function clearGround(t: Town, tile: number) {
   t.map = groundOf(t.map, t.state.cleared);
   t.state.money -= CLEAR_COST;
   note(t, 'building', -CLEAR_COST);
+  const { tick } = t.state;
   t.remember(() => {
     const list = t.state.cleared!;
     list.splice(list.indexOf(tile), 1);
@@ -80,6 +82,7 @@ export function clearGround(t: Town, tile: number) {
     t.map = groundOf(t.map, list);
     if (felled && cut !== undefined) felled[tile] = cut;
     if (tree && cut === undefined) treeChanged(t, tile, 1);
+    returnBids(t, 'building', CLEAR_COST, tick);
     t.state.money += CLEAR_COST;
     note(t, 'building', CLEAR_COST);
     t.rebuild();

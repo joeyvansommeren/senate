@@ -17,7 +17,7 @@ import type { Bld, Kind } from './types';
 const altarOf = (t: Town): Bld | undefined => t.listOf('peaceAltar', ['peaceAltar'])[0];
 type Spot = { x: number; y: number };
 /** Tiles between two pieces of ground, on the longest side. 0: they touch. */
-function between(a: Spot, sizeA: Size, b: Spot, sizeB: Size) {
+export function between(a: Spot, sizeA: Size, b: Spot, sizeB: Size) {
   const [[w, h], [i, j]] = [spanOf(sizeA), spanOf(sizeB)];
   return Math.max(b.x - a.x - w, a.x - b.x - i, b.y - a.y - h, a.y - b.y - j, 0);
 }

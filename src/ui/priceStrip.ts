@@ -32,6 +32,11 @@ function reason({ why, part, loads, until, event }: PriceReason, { good, way }: 
     case 'news':
       return PRICE_WORDS.news(event);
     case 'ship':
+      return PRICE_WORDS.ship;
+    case 'guests':
+      return PRICE_WORDS.guests;
+    case 'light':
+      return PRICE_WORDS.light;
     case 'mercury':
       return PRICE_WORDS.mercury;
     case 'building':

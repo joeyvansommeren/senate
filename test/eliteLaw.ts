@@ -18,7 +18,7 @@ export const RICH_HOUSES: Law<{ tick: number; levels: ReturnType<typeof levels> 
   *wrong(t, before) {
     const houses = elitesOf(t);
     const now = t.month();
-    if (houses.length > ELITE.most) yield `${houses.length} rich houses`;
+    if (houses.length > ELITE.mostInSave) yield `${houses.length} rich houses`;
     const names = houses.flatMap(({ family }) => (family === undefined ? [] : [family]));
     if (new Set(names).size < names.length) yield 'two rich houses with one name';
     for (const b of houses) {
@@ -43,8 +43,8 @@ export const RICH_HOUSES: Law<{ tick: number; levels: ReturnType<typeof levels> 
         if (!HOUSE_FAMILIES.some((one) => one === kind) || month > now)
           yield `house ${b.id} ate ${kind} in ${month}`;
       const old = before.levels.get(b.id);
-      // Three months lie between two steps, up or down.
-      const steps = Math.ceil((t.state.tick - before.tick) / (ELITE.up * MONTH)) + 1;
+      // Three months lie between two steps, up or down. Between two looks that lie close together there can be one.
+      const steps = Math.max(1, Math.ceil((t.state.tick - before.tick) / (ELITE.up * MONTH)));
       if (old?.level && Math.abs(old.level - house.level) > steps)
         yield `house ${b.id} went from level ${old.level} to ${house.level}`;
     }

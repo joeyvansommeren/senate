@@ -118,6 +118,8 @@ function detail(good: Good, rows: TradeRow[], place: number | undefined) {
   const winter = good === 'grain' && currentDeal(game.town);
   const first = rows.find(isOn);
   const kept = Math.max(...rows.map((row) => row.kept));
+  // Said once: the town counts its loads, whoever takes them.
+  const resold = rows.find((row) => row.resold)?.resold;
   const name = first && (first.way === 'sell' ? TRADE.keep : TRADE.under);
   const step = (loads: number, icon: string) =>
     `<button class="icon" data-do="trade-number" data-good="${good}" data-loads="${loads}" aria-label="${name} ${loads}"${loads < 0 || loads > MOST_IN_ORDER ? ' disabled' : ''}>${svg(icon, 16)}</button>`;
@@ -125,7 +127,7 @@ function detail(good: Good, rows: TradeRow[], place: number | undefined) {
     winter && `<p>${BARGAIN.locked(winter.partner)}</p>`,
     ...rows.map((row, i) =>
       html(
-        `<label><span>${TRADE[row.way === 'sell' ? 'sellTo' : 'buyFrom'](PARTNER_NAMES[row.partner])}</span><span class="dim price">${LEDGER.price(row.price)}${priceMark(row.price, priceOf(game.town, row.good, row.way))}</span><span class="dim">${ofLimit(row.done, row.most)}</span><input type="checkbox" role="switch" data-change="trade" data-good="${good}" data-partner="${row.partner}"${isOn(row) ? ' checked' : winter && row.way === 'sell' ? ' disabled' : ''}></label>`,
+        `<label><span>${TRADE[row.way === 'sell' ? 'sellTo' : 'buyFrom'](PARTNER_NAMES[row.partner])}</span><span class="dim price">${LEDGER.price(row.price)}${row.resold?.less ? TRADE.less(row.resold.less) : ''}${priceMark(row.price, priceOf(game.town, row.good, row.way))}</span><span class="dim">${ofLimit(row.done, row.most)}</span><input type="checkbox" role="switch" data-change="trade" data-good="${good}" data-partner="${row.partner}"${isOn(row) ? ' checked' : winter && row.way === 'sell' ? ' disabled' : ''}></label>`,
         // The same reason for two partners is said once, below the last one.
         isOn(row) &&
           row.why &&
@@ -134,6 +136,7 @@ function detail(good: Good, rows: TradeRow[], place: number | undefined) {
         priceStrip(row),
       ),
     ),
+    resold && `<p class="dim">${TRADE.resold(resold.units)}</p>`,
     `<p class="dim">${TRADE.counted}</p>`,
     rows.some((row) => row.way === 'sell') &&
       `<p class="dim">${TRADE.more}${BEDS.goods.includes(good) ? ` ${TRADE.beds(BEDS.loads)}` : ''}</p>`,

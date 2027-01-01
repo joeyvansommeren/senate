@@ -7,10 +7,24 @@ import { RACES } from '../circus';
 import { COIN } from '../coin';
 import { ELITE, ELITE_GIFT, ELITE_LEVELS } from '../elite';
 import { CROPS, FIELDS, PUMP } from '../fields';
+import { OVERFLOW } from '../fountains';
 import { godStages, isGod, isTemple } from '../gods';
 import { GOLD } from '../gold';
 import { BREAD_PER_MONTH, FARM, FIRING, FORESTER, GOOD_DEFS, LOAD, ROOM, SPOILS } from '../goods';
-import { CAMP, GREAT, GREAT_ARCH, GREAT_GODS, isGreat, PEACE, STAKES_FROM } from '../greatWorks';
+import {
+  CAMP,
+  FORUM,
+  GREAT,
+  GREAT_ARCH,
+  GREAT_GODS,
+  HOURS,
+  isGreat,
+  LIBRARY,
+  LIGHT,
+  PEACE,
+  STAKES_FROM,
+  TOMB,
+} from '../greatWorks';
 import { PEOPLE_PER_FLOOR } from '../homes';
 import { FISHING, HERDS, RHYTHMS, TREES, YIELDS } from '../land';
 import { BRINGS, FETCHES, MADE } from '../making';
@@ -247,9 +261,39 @@ function notes(r: Rules): Record<string, Notes> {
       'It may stand on a slope of one step, with its stairs on the low side. The first stage asks for a Municipium. For the feast at the end you need wine and oil of your own, so plant early.',
       'great-works',
     ],
+    lighthouse: [
+      'It stands in the water itself, in the open sea or a lake, and one side touches a shore where a street can come. Boats go round it.',
+      `Put it near your landings if it must burn for the boats. They look for it from ${LIGHT.reach} tiles away. For the ships it may stand anywhere. They then sail to us in November too, and pay a tenth more for what the town made itself. A storm takes nothing from our own ships.`,
+      'great-works',
+    ],
+    greatSundial: [
+      `The needle comes by ship, so it needs level ground within ${HOURS.quay} tiles of a quay or a port with an open way to the sea. The ship sails from March to October.`,
+      `When it has its lines, people walk ${(BUILDINGS.baths.reach ?? 0) + HOURS.steps} steps to the baths in place of ${BUILDINGS.baths.reach}, and each bath has room for a quarter more floors. It takes no more water and no more hands. Build it before your next bath.`,
+      'great-works',
+    ],
+    roundTomb: [
+      `A family in a ${ELITE_WORDS.levels[TOMB.from].toLowerCase()} builds it, so the first stage asks for one. It stands beside a street and at least ${TOMB.away} tiles from the homes, as the law wants.`,
+      `On 21 February the family eats there and gives the town ${ELITE_GIFT.coins[3]} coins, or ${ELITE_GIFT.coins[4]} from a ${ELITE_WORDS.levels[4].toLowerCase()}. That comes beside the gift of the year. When something fails in its house, it waits ${TOMB.stays} months longer before it falls.`,
+      'great-works',
+    ],
+    library: [
+      `Put it among good homes, and away from kilns. A Handsome home within ${LIBRARY.walk} steps may lack new cloth or the third food, one of the two. All else it still wants.`,
+      'For a rich family a reading here is as good as an afternoon at the theatre. In November, December, January and February people come for an evening.',
+      'great-works',
+    ],
+    forum: [
+      `It needs 6 x 9 tiles of level ground and a street. In January, when the books of the year close, ${FORUM.share[5] * 100} of each 100 coins that the town paid for building comes back. Before the last stage it is half of that.`,
+      'It counts all coins on the lines Building and Works of the page Money. So it gives most to a town that builds much.',
+      'great-works',
+    ],
+    amphitheatre: [
+      `On 1 May the people of one partner are our guests. You choose which town. They buy pots and bread in our shops, so fill these in April. From the second stage on that partner pays a tenth more for our goods until the next May.`,
+      'Athletes run and wrestle there. Nobody is made to fight, and no animal is killed. In Rome and in many towns that was so.',
+      'great-works',
+    ],
     fountainWall: [
       `One fountain for ${BUILDINGS.fountainWall.maxFloors} floors within ${BUILDINGS.fountainWall.reach} steps. It drinks ${BUILDINGS.fountainWall.water}, half of what three small ones take, and only from the day on which the pipes open.`,
-      'Homes near it go there first. Their roofs stay cool, as roofs beside water do, and Handsome homes have water for a second room. Then you can take small fountains away and give their water to baths or gardens.',
+      `Homes near it go there first. Their roofs stay cool, and Handsome homes have water for a second room. From June to September they sit there in the evening, and bear trouble a month longer. What runs over goes to baths within ${OVERFLOW.reach} tiles, which then take half their water. Then you can take small fountains away and give their water to baths or gardens.`,
       'great-works',
     ],
     peaceAltar: [
@@ -315,6 +359,12 @@ const art: Record<string, string> = {
   circus: building('gwf_circus', 0),
   greatArch: building('gwf_great_arch', 0),
   peaceAltar: building('gwf_peace_altar', 0),
+  lighthouse: building('gwf_lighthouse', 0),
+  greatSundial: building('gwf_great_sundial', 0),
+  roundTomb: building('gwf_round_tomb', 0),
+  library: building('gwf_library', 0),
+  forum: building('gwf_forum', 0),
+  amphitheatre: building('gwf_amphitheatre', 0),
   fountainWall: building('gwf_fountain_wall', 0),
   conduit: building('conduit', 5),
   temple: building('temple', 5),

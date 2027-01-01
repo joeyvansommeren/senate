@@ -173,11 +173,12 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
   mint: { silver: 2 * LOAD, wood: LOAD },
   brewhouse: { barley: 80, wood: 8, beer: 60 },
   brickyard: { clay: 2 * LOAD, wood: 10, brick: 2 * LOAD },
-  // What waits for the barge, and what the barge brought: one barge full of each.
-  winePress: { wine: 80 },
-  olivePress: { oil: 80 },
+  // All that the best hill gives in a year is 80. The gift of Minerva, 24 in 100, stands beside it.
+  winePress: { wine: 100 },
+  olivePress: { oil: 100 },
   // What her hunters bring waits in her yard for a cart.
   diana: { pork: 20 },
+  // What waits for the barge, and what the barge brought: one barge full of each.
   quay: {
     ...OLD_QUAY,
     beans: 80,

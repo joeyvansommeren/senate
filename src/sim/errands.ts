@@ -5,7 +5,6 @@ import { BUILDINGS } from '../data/buildings';
 import { FOUNTAINS, isFountain } from '../data/fountains';
 import { GOD_HOUSES, isTemple, templeHas } from '../data/gods';
 import { BEST_QUALITY, HANDSOME, HANDSOME_WANTS, MAX_FLOORS } from '../data/homes';
-import { walkSteps } from '../data/patron';
 import { DRY_MONTHS, DRY_WELL_FLOORS } from '../data/rules';
 import { PAVING } from '../data/stone';
 import { ALTAR } from '../data/works';
@@ -15,8 +14,10 @@ import { startOf, today } from './calendar';
 import { drinks } from './fountains';
 import { doorsOf, dryPlaces, pathBetween, stepsAround } from './ground';
 import { isPress } from './groveLand';
+import { markReaders } from './library';
 import { markPeace } from './peace';
 import { nearest, usualPartner } from './places';
+import { floorsByHour, knowsHours, moreSteps } from './sundial';
 import type { Town } from './town';
 import type { Bld, Errand, Kind } from './types';
 import { growsAtWork } from './works';
@@ -38,7 +39,8 @@ export const isDry = (t: Town) => startOf(t).dry && DRY_MONTHS.includes(today(t)
 export function floorsServed(t: Town, b: Bld): number {
   if (isTemple(b.kind)) return ALTAR.maxFloors;
   if (b.kind === 'well' && isDry(t)) return DRY_WELL_FLOORS;
-  return BUILDINGS[b.kind].maxFloors ?? 0;
+  const own = BUILDINGS[b.kind].maxFloors ?? 0;
+  return (b.kind === 'baths' || b.kind === 'largeBaths') && knowsHours(t) ? own + floorsByHour(b.kind) : own;
 }
 /** Can people go there now? */
 export function isOpen(b: Bld) {
@@ -157,8 +159,8 @@ export function streetsWithin(
 ) {
   const ways = stepsAround(t, doors, reach);
   for (const b of places) {
-    if (b.portico === undefined) continue;
-    for (const [tile, steps] of stepsAround(t, doorsOf(t, b), reach + walkSteps(b)))
+    if (!moreSteps(t, b)) continue;
+    for (const [tile, steps] of stepsAround(t, doorsOf(t, b), reach + moreSteps(t, b)))
       if (steps < (ways.get(tile) ?? Number.POSITIVE_INFINITY)) ways.set(tile, steps);
   }
   return ways;
@@ -168,8 +170,8 @@ export function streetsWithin(
 export function doorInReach(t: Town, home: Bld, place: Bld, near: Map<number, number>) {
   if (doorsOf(t, place).some((door) => near.has(door))) return true;
   return (
-    place.portico !== undefined &&
-    homesWithin(t, place, BUILDINGS[place.kind].reach! + walkSteps(place)).has(home)
+    moreSteps(t, place) > 0 &&
+    homesWithin(t, place, BUILDINGS[place.kind].reach! + moreSteps(t, place)).has(home)
   );
 }
 
@@ -191,7 +193,7 @@ function share(
     for (const place of t.state.blds) {
       if (place.kind !== kind || !isOpen(place) || dry?.has(place.id) || isCold(t, place)) continue;
       room.set(place.id, floorsServed(t, place) - (kept.get(place.id) ?? 0));
-      for (const [home, steps] of homesWithin(t, place, reach + walkSteps(place)))
+      for (const [home, steps] of homesWithin(t, place, reach + moreSteps(t, place)))
         pairs.push({ home, place, steps, isLast: Number(last.get(home.id)![errand] === place.id) });
     }
     pairs.sort(
@@ -315,5 +317,6 @@ export function layCartWays(t: Town) {
   }
   markHallFood(t);
   markPeace(t);
+  markReaders(t);
   cartsChanged(t);
 }

@@ -24,7 +24,16 @@ import { isPress, pressWait } from './groves';
 import { herderArrives, planLand, sendHerder, shareLand } from './herds';
 import { isBelowIron, stepIron } from './ironworks';
 import { atTrough } from './irrigation';
-import { boatArrives, fillGrounds, fisheryAt, isFishingTime, shareFish, stepLanding } from './landing';
+import {
+  boatArrives,
+  fillGrounds,
+  fisheryAt,
+  fishOfYear,
+  isFishingTime,
+  shareFish,
+  stepLanding,
+} from './landing';
+import { lightOnNet } from './lighthouse';
 import { oxArrives, reachOf } from './pit';
 import { hasPits } from './pitLand';
 import { nearest, storeWithRoom } from './places';
@@ -125,7 +134,11 @@ function estimates(
       });
       if (kind === 'pigs') for (const tile of tiles) pigs.add(tile);
     }
-  for (const [id, { units, ground }] of shareFish(t, more, true)) all.set(id, { units, tiles: ground.tiles });
+  for (const [id, { units, ground }] of shareFish(t, more, true)) {
+    const landing = t.bld(id) ?? more;
+    const light = landing?.kind === 'landing' ? lightOnNet(t, landing) : 1;
+    all.set(id, { units: Math.floor(units * light), tiles: ground.tiles });
+  }
   if (!t.rules.treesFall) return all;
   // Two foresters in one wood get half of the trees each.
   const huts: Place[] = t.state.blds.filter((b) => b.kind === 'forester');
@@ -367,8 +380,7 @@ export function landYear(t: Town, b: Bld): string {
     return STONE.year(rocksIn(bank), loadsWith(bank.perYear, helpers), yearsOf(bank, helpers));
   }
   if (b.kind === 'landing') {
-    const units = shareFish(t, b).get(b.id)?.units ?? 0;
-    return LAND.fishing(units, FISHING.months[0], FISHING.months[1]);
+    return LAND.fishing(fishOfYear(t, b), FISHING.months[0], FISHING.months[1]);
   }
   if (!isSeasonal(b)) return '';
   if (isShoreKind(b.kind)) return shoreYear(t, b);

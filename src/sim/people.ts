@@ -1,6 +1,7 @@
 // Everybody who walks: hawkers on their round, carts, families that arrive, and people with an errand.
 
 import { BUILDINGS } from '../data/buildings';
+import { GOD_HOUSES } from '../data/gods';
 import { ALL_GOODS } from '../data/goods';
 import { GREAT_ARCH } from '../data/greatWorks';
 import { FOOD_FOR_NEWCOMERS, FOOD_IN_BAGS } from '../data/homes';
@@ -369,6 +370,11 @@ function arrive(t: Town, w: Walker): boolean {
     w.i = 0;
     w.wait = w.stays ?? ERRAND_STAY;
     w.left = 1;
+    if (
+      w.stays !== undefined &&
+      t.listOf('feasts beside Ceres', [...GOD_HOUSES, 'circus', 'peaceAltar']).length
+    )
+      w.feastAt = w.place;
     w.place = undefined;
     if (w.path.length > 1) return false;
   }

@@ -204,6 +204,9 @@ export const OFFER_WORDS = {
   rests: 'The town gave not long ago.',
   goods: 'The stores have too little for it.',
   coins: 'The chest has too few coins for it.',
+  /** Hercules, while people build a great work of the camp: why he cannot help there yet. */
+  heWaits: 'He lifts when all loads and all hands of the stage are at the site.',
+  heFirst: 'He helps at a great work that is set to "First".',
   nothing: {
     jupiter: 'No home could lose a step now.',
     minerva: 'No bakery is at work.',

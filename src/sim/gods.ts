@@ -32,7 +32,7 @@ import { beautyBeside, beautyOf, isPleasant } from './beauty';
 import { today } from './calendar';
 import { coinTotal } from './coins';
 import { add, countMade, flow } from './goods';
-import { doorsAt, doorsOf, inside, stepsAround, tileAt, treesNear } from './ground';
+import { doorsAt, doorsOf, inside, stepsAround, tileAt, treesNear, wallGap } from './ground';
 import { monthlyTax } from './money';
 import { favourRuns, forgetFavour, markUsed } from './offerings';
 import { yearAhead } from './outlook';
@@ -55,7 +55,8 @@ const housesOf = (t: Town) => t.listOf('temples of the gods', GOD_HOUSES);
 /** So many places for gods has a town of this rank, beside Ceres. */
 export const godPlaces = (t: Town) => GOD_PLACES[t.state.freePlay?.rank ?? 0];
 /** The temples of the eight, the oldest first, also those that are still built. A save of another version may hold two for one
- * god, or more than there are places: they stay, and only the oldest ones do something. */
+ * god, or more than there are places: they stay, and only the oldest ones have a power, a feast and an offering. The altar of each
+ * still serves the homes around it, so that no home of an older town loses its level. */
 export function godTemples(t: Town): Bld[] {
   const all = housesOf(t);
   if (!all.length || !t.rules.gods) return NONE;
@@ -155,11 +156,6 @@ const gapTo = ({ kind, x, y }: Place, a: number, b: number) => {
   const { size } = BUILDINGS[kind];
   return Math.max(x - a, a - x - size + 1, y - b, b - y - size + 1, 0);
 };
-/** Tiles from one building to the other, 1 = wall to wall. */
-const gapBetween = (one: Place, other: Place) => {
-  const [a, b] = [BUILDINGS[one.kind].size, BUILDINGS[other.kind].size];
-  return Math.max(one.x - other.x - b, other.x - one.x - a, one.y - other.y - b, other.y - one.y - a) + 1;
-};
 const homesOf = (t: Town) => t.listOf('plot', ['plot']).filter(({ live }) => live);
 function grownTrees(t: Town, { kind, x, y }: Place, within: number) {
   const { size } = BUILDINGS[kind];
@@ -186,13 +182,13 @@ export function likesPlace(t: Town, god: God, place: Place): boolean {
     case 'diana':
       return grownTrees(t, place, LIKES.trees.within) >= LIKES.trees.count;
     case 'vulcan':
-      return homesOf(t).every((home) => gapBetween(place, home) > LIKES.homes);
+      return homesOf(t).every((home) => wallGap(place, home) > LIKES.homes);
     case 'hercules':
       return doors().some(isBusy);
     case 'portunus':
       return t
         .listOf('quays and ports', ['port', 'quay'])
-        .some((b) => !b.site && gapBetween(place, b) <= LIKES.quay);
+        .some((b) => !b.site && wallGap(place, b) <= LIKES.quay);
     case 'mercury': {
       const near = stepsAround(t, doors(), LIKES.shop);
       return t

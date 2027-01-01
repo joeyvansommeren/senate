@@ -20,6 +20,12 @@ const IN_SAVES: Record<string, string[]> = {
   greatArch: ['archPiers', 'archVault', 'archReliefs'],
   peaceAltar: ['altarSteps', 'altarTable', 'altarWalls', 'altarCarving', 'altarColours'],
   fountainWall: ['wallBasin', 'wallBricks', 'wallColumns', 'wallWater'],
+  lighthouse: ['lightMole', 'lightFoot', 'lightFloors', 'lightFire'],
+  greatSundial: ['sundialFloor', 'sundialShip', 'sundialNeedle', 'sundialLines'],
+  roundTomb: ['tombRing', 'tombHill', 'tombRoom', 'tombGarden'],
+  library: ['libraryWalls', 'libraryRoof', 'libraryDoor', 'libraryInside', 'libraryOpening'],
+  forum: ['forumSquare', 'forumWalk', 'forumHall', 'forumRoof', 'forumOpening'],
+  amphitheatre: ['bowlHollow', 'bowlRing', 'bowlStairs', 'bowlAwning'],
 };
 const ANSWERS: Record<string, string[]> = {
   bronzeClay: ['wheat', 'potter', 'god'],
@@ -28,6 +34,12 @@ const ANSWERS: Record<string, string[]> = {
   archReliefs: ['builders', 'welcome', 'year'],
   altarCarving: ['families', 'trades', 'fields'],
   wallColumns: ['river', 'jar', 'frogs'],
+  bowlStairs: ['guests', 'builders', 'children'],
+  forumOpening: ['work', 'names', 'prices'],
+  libraryInside: ['letters', 'plays', 'fields'],
+  tombRoom: ['freed', 'house', 'family'],
+  sundialLines: ['months', 'feasts', 'fields'],
+  lightFire: ['boats', 'ships'],
 };
 test('the names of the stages and of the answers that saves know are still there', () => {
   expect(Object.keys(IN_SAVES)).toEqual(GREAT_WORKS);

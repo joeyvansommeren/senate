@@ -32,6 +32,7 @@ import { isRoadShut } from './events';
 import { quayDues } from './gods';
 import { tileAt } from './ground';
 import { bargeSails } from './harbour';
+import { sailsByLight } from './lighthouse';
 import { crewsAt } from './ships';
 import { isFromBefore, isWharf } from './shoreSide';
 import { addNotice } from './story/wall';
@@ -87,6 +88,7 @@ function sailsIn(t: Town, partner: Partner, after: number) {
   const month = monthAfter(t, after);
   return (
     VESSELS[vessel].months.includes(month) ||
+    (vessel === 'coaster' && sailsByLight(t, month)) ||
     (vessel === 'coaster' && WALL_MONTHS.includes(month) && hasBreakwater(t))
   );
 }
@@ -128,6 +130,14 @@ export function moorsAtPort(t: Town, partner: Partner, after: number): boolean {
   const { guest, hasBarge } = PARTNER_DEFS[partner];
   if (!(guest === 'port' || (hasBarge && !guest))) return false;
   return !!portOf(t, guest ? stageFor(t, partner) : PORT.pier) && sailsIn(t, partner, after);
+}
+/** The same for any quay. */
+export function comesByWater(t: Town, partner: Partner, after: number): boolean {
+  const { guest, hasBarge } = PARTNER_DEFS[partner];
+  return (
+    (guest === 'port' ? !!portOf(t, stageFor(t, partner)) : !!hasBarge && !guest && !!waterPost(t)) &&
+    sailsIn(t, partner, after)
+  );
 }
 /** Units on a ship of our own. The crane loads her as well as any other. */
 export const roomOfShip = ({ kind }: Pick<Ship, 'kind'>, post: Bld) =>

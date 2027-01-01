@@ -16,8 +16,8 @@ import {
   type LikedWare,
   WARES,
 } from '../data/elite';
-import { sidesOf } from '../data/footprint';
 import { GOD_HOUSES } from '../data/gods';
+import { TOMB } from '../data/greatWorks';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import { ELITE_WORDS } from '../data/text/elite';
 import { reachOfShow } from '../data/theatre';
@@ -25,18 +25,30 @@ import { MONTH, SCHEDULE } from '../data/year';
 import { isCold } from './baths';
 import { beautyAt, beautyOf, careChanged } from './beauty';
 import { publicWater } from './beautyCare';
-import { hasDishes, isFed, kindsEaten, tableOf } from './eliteTable';
+import { foodInReach, hasDishes, isFed, kindsEaten, tableOf } from './eliteTable';
 import { homesWithin, isOpen } from './errands';
 import { foodMonths } from './goods';
-import { doorsAt, doorsOf, dryPlaces, isJoined, stepsAround, tileAt, tilesIn, towerReaches } from './ground';
+import {
+  doorsAt,
+  doorsOf,
+  dryPlaces,
+  isJoined,
+  stepsAround,
+  tileAt,
+  tilesIn,
+  towerReaches,
+  wallGap,
+} from './ground';
 import { countFloors, nameFamily } from './homes';
 import { sendFamily } from './people';
 import { quarryBank } from './quarry';
 import { rankOf } from './rank';
 import { remembersRace, remembersShow } from './shows';
 import { addNotice } from './story/wall';
+import { moreSteps } from './sundial';
 import { savesOnRooms, tooHeavy } from './taxes';
 import { theatreOf } from './theatre';
+import { staysForTomb } from './tomb';
 import type { Town } from './town';
 import type { Bld, EliteHouse, Kind } from './types';
 import { hasTempleRoof, waterSupply } from './works';
@@ -131,11 +143,6 @@ export function asksOf(level: number): EliteNeed[] {
 }
 
 const SMOKY = (Object.keys(BUILDINGS) as Kind[]).filter((kind) => BUILDINGS[kind].smoke !== undefined);
-/** Counted from wall to wall, for buildings of any size and shape. */
-export function wallGap(a: Bld, b: Bld) {
-  const [one, other] = [sidesOf(a), sidesOf(b)];
-  return Math.max(b.x - a.x - one[0], a.x - b.x - other[0], b.y - a.y - one[1], a.y - b.y - other[1]) + 1;
-}
 const isSmoky = (t: Town, b: Bld) =>
   b.kind !== 'quarry' || (!b.site && !b.paused && !!quarryBank(t, b)?.left);
 /** What makes the air bad here. */
@@ -152,7 +159,8 @@ export const clientHomes = (t: Town, b: Bld) =>
   [...homesWithin(t, b, ELITE.near).keys()].filter((home) => home.live);
 
 function isNear(t: Town, b: Bld, kinds: Kind[], works: (place: Bld) => boolean, steps: number = ELITE.near) {
-  const places = t.state.blds.filter((o) => kinds.includes(o.kind) && works(o));
+  // The servant asks this many times a day, so the town keeps the lists. If a place works now is asked afresh.
+  const places = t.listOf(kinds.join(), kinds).filter(works);
   if (!places.length) return false;
   const near = stepsAround(t, doorsOf(t, b), steps);
   return places.some((place) => doorsOf(t, place).some((door) => near.has(door)));
@@ -194,17 +202,24 @@ export function hasHouseNeed(t: Town, b: Bld, need: EliteNeed, level: number): b
     case 'clients':
       return clientsOf(t, b) >= ELITE.clients;
     case 'baths':
-      return isNear(t, b, ELITE_GIVERS.baths, (o) => isOpen(o) && isWet(t, o) && !isCold(t, o));
+      return isNear(
+        t,
+        b,
+        ELITE_GIVERS.baths,
+        (o) => isOpen(o) && isWet(t, o) && !isCold(t, o),
+        ELITE.near + moreSteps(t, { kind: 'baths' }),
+      );
     case 'pipe':
       return hasPipe(t, b);
     case 'show':
-      return sawShow(t, b);
+      // A reading at the library is as good.
+      return t.readers.has(b.id) || sawShow(t, b);
     case 'temple':
-      return t.state.blds.some(hasTempleRoof);
+      return t.listOf('houses of all gods', ['temple', ...GOD_HOUSES]).some(hasTempleRoof);
     case 'tax':
       return !tooHeavy(t, 'great');
     case 'food':
-      return isEmpty ? foodMonths(t) >= ELITE.foodFirst : isFed(t, b);
+      return isEmpty ? foodMonths(t) >= ELITE.foodFirst && foodInReach(t, b) : isFed(t, b);
     case 'kinds':
       return kindsEaten(t, b) >= ELITE_LEVELS[level].kinds;
     default:
@@ -228,7 +243,9 @@ export function houseGoal(t: Town, b: Bld): { level: number; missing: EliteNeed[
 }
 /** A supper in the street is a good memory in this house too. */
 const patienceOf = (t: Town, b: Bld) =>
-  ELITE.down + Number(remembersShow(t, b)) + Number(remembersRace(t, b));
+  ELITE.down + Number(remembersShow(t, b)) + Number(remembersRace(t, b)) + staysForTomb(t, b);
+/** The most bad months in a row that a house can have: with both memories, and with a grave of its own. The check of a save asks it. */
+export const MOST_BAD = ELITE.down + 1 + 1 + TOMB.stays - 1;
 export const monthsToFall = (t: Town, b: Bld) => Math.max(1, patienceOf(t, b) - (b.house?.bad ?? 0));
 
 // ---------- time ----------

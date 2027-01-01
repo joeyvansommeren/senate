@@ -82,8 +82,9 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     rankOldTown(town);
     if (save.bathGrant === true) newBathGrant(town);
     fireOldTown(town);
-    // The first ports could not buy the iron of their crane. A town that has one learns of it now.
-    if (town.state.blds.some(({ kind }) => kind === 'port')) openWaresOf(town, 'port');
+    // The first ports could not buy the iron of their crane, and who fished could not buy salt. A town that has one learns of it now.
+    for (const kind of ['port', 'landing', 'weir'] as const)
+      if (town.state.blds.some((b) => b.kind === kind)) openWaresOf(town, kind);
     return { town, stamp: stampOf(save) };
   } catch (error) {
     onError?.(error);

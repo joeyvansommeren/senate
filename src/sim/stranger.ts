@@ -17,11 +17,11 @@ function workOf(t: Town, temple: Bld): Bld | undefined {
   return nearest(t, doorsOf(t, temple), places, undefined, false)?.place;
 }
 /** No way, no stranger, and nobody misses him. */
-export function sendStranger(t: Town, temple: Bld) {
+export function sendStranger(t: Town, temple: Bld): Walker | undefined {
   const work = workOf(t, temple);
   const gate = [t.map.gate];
   const way = pathBetween(t, gate, doorsOf(t, work ?? temple));
-  if (way) send(t, 'stranger', temple.id, way, work && { place: work.id });
+  return way ? send(t, 'stranger', temple.id, way, work && { place: work.id }) : undefined;
 }
 /** He is at the end of his way. True if he is gone. */
 export function strangerArrives(t: Town, w: Walker): boolean {

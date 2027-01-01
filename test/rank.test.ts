@@ -260,7 +260,8 @@ for (const map of FREE_MAPS)
       expect(middleOf(last), `Months to the last rank: ${last.join(', ')}`).toBeLessThanOrEqual(
         FREE_YEARS * 12,
       );
-    }, 60000);
+      // Five towns of the fishers take 30 seconds alone, and 85 beside a full check.
+    }, 180000);
 
 test('after promotion the town asks and celebrates only after three months in a row', () => {
   const { t, homes } = townOf(COUNCIL.people);

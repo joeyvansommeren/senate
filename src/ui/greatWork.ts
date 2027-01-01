@@ -1,7 +1,8 @@
 // The panel of a great work: its stages, the one reason why it waits with one button, what the stage takes, and when we build.
 
+import { familyName } from '../data/families';
 import { LOAD } from '../data/goods';
-import { CAMP, GREAT_ARCH, type GreatStage, PEACE } from '../data/greatWorks';
+import { CAMP, GREAT_ARCH, type Great, type GreatStage, PEACE } from '../data/greatWorks';
 import {
   ACTIONS,
   BUILDING_NAMES,
@@ -11,17 +12,21 @@ import {
   loadCount,
   loadsOf,
   months,
+  PARTNER_NAMES,
   STAGES,
   WORK,
 } from '../data/text';
 import { COLOUR_NAMES, CIRCUS_WORDS as circus } from '../data/text/circus';
 import { GOD_NAMES } from '../data/text/gods';
-import { GREAT_WORDS, GREAT_PANEL as words } from '../data/text/greatWorks';
+import { GREAT_FOR, GREAT_WORDS, GREAT_PANEL as words } from '../data/text/greatWorks';
 import { STONE } from '../data/text/stone';
+import { partnersOf } from '../data/trade';
 import { MONTH } from '../data/year';
 import { wayBelowArch } from '../sim/arch';
 import { floorsServed, loadOf } from '../sim/errands';
-import { drinks, idleFountains } from '../sim/fountains';
+import { bidsSaved, shareOfForum } from '../sim/forum';
+import { drinks, idleFountains, overflowGives, tooLittleForBaths } from '../sim/fountains';
+import { dayOf, guestOf, thanksFor } from '../sim/games';
 import { treesUnder } from '../sim/greatTrees';
 import {
   campNear,
@@ -38,11 +43,16 @@ import {
 } from '../sim/greatWorks';
 import { doorsOf, dryPlaces } from '../sim/ground';
 import { countPeople } from '../sim/homes';
+import { homesNearBooks } from '../sim/library';
+import { landingsInLight } from '../sim/lighthouse';
 import { goodOfYard } from '../sim/marble';
+import { waterPost } from '../sim/posts';
 import { makesNow, quarryWait } from '../sim/quarry';
 import { gladHomes, partiesOf, priceOfRaces } from '../sim/races';
 import { kindsOf } from '../sim/story/facts';
-import type { Bld, Good, Kind, Work } from '../sim/types';
+import { homesByHour } from '../sim/sundial';
+import { giftOfTomb, houseOfTomb } from '../sim/tomb';
+import type { Bld, Good, Kind, Partner, Work } from '../sim/types';
 import { ask } from './ask';
 import { asText, html, onAction } from './dom';
 import { commands, game } from './game';
@@ -80,9 +90,11 @@ export function greatHtml(b: Bld, looksAt: number | undefined, refused: string) 
     return html(
       head,
       `<p class="state">${svg('check', 16)}${words.finished}</p>`,
+      `<p>${GREAT_FOR[b.kind as Great]}</p>`,
       answerRow(b),
       godHtml(b),
       racesHtml(b),
+      gamesHtml(b),
       givesNow(b),
       nextHtml(),
     );
@@ -104,25 +116,29 @@ export function greatHtml(b: Bld, looksAt: number | undefined, refused: string) 
       pauseButton(b),
       godHtml(b),
       racesHtml(b),
+      gamesHtml(b),
       givesNow(b),
     );
   const why = refused || whyNotBegin(town, b, answerNow(b, stage.asks));
   const needsCamp = !campNear(town, b);
+  const dryBath = b.kind === 'fountainWall' ? tooLittleForBaths(town, b) : undefined;
   const trees = work.done ? 0 : treesUnder(town, b).length;
   return html(
     head,
-    isStaked(b) && `<p class="state">${words.staked}</p>`,
+    isStaked(b) && `<p>${GREAT_FOR[b.kind as Great]}</p><p class="state">${words.staked}</p>`,
     about,
     stage.asks && questionHtml(b, stage),
     `<dl>${rows(b, stage)}</dl>`,
     trees > 0 && `<p class="dim">${words.trees(trees)}</p>`,
     stage.master && `<p class="dim">${words.company(stage.master)}</p>`,
     why && `<p class="warn">${why}</p>`,
+    dryBath !== undefined && `<p class="warn">${GREAT_WORDS.bathDry(dryBath)}.</p>`,
     needsCamp ? toolButton('camp') : startButton(b, why),
     own.length > 0 && `<p class="dim">${words.later(own)}</p>`,
     whenHtml(b),
     godHtml(b),
     racesHtml(b),
+    gamesHtml(b),
     givesNow(b),
   );
 }
@@ -232,7 +248,7 @@ function givesNow(b: Bld) {
     b.kind === 'fountainWall' && drinks(b)
       ? dryPlaces(town).has(b.id)
         ? words.dry
-        : `${words.serves(loadOf(town, b.id), floorsServed(town, b))} ${words.idle(idleFountains(town).length)}`.trim()
+        : `${words.serves(loadOf(town, b.id), floorsServed(town, b))} ${words.gives(overflowGives(town, b))} ${words.evenings} ${words.idle(idleFountains(town).length)}`.trim()
       : b.kind === 'peaceAltar' && done >= PEACE.from
         ? words.quietFor(town.peace.size)
         : b.kind === 'greatArch' && done >= GREAT_ARCH.from
@@ -241,8 +257,49 @@ function givesNow(b: Bld) {
             : isFinished(b)
               ? words.toll
               : words.below
-          : '';
+          : b.kind === 'forum' && shareOfForum(b)
+            ? words.bids(bidsSaved(town, b), Math.round(shareOfForum(b) * 100))
+            : b.kind === 'library' && isFinished(b)
+              ? words.readers(homesNearBooks(town, b).length)
+              : b.kind === 'roundTomb' && done
+                ? tombNow(b)
+                : b.kind === 'greatSundial' && isFinished(b)
+                  ? words.hours(homesByHour(town).filter(({ at }) => at.baths !== undefined).length)
+                  : b.kind === 'lighthouse' && isFinished(b)
+                    ? b.work!.answer === 'ships'
+                      ? waterPost(town)
+                        ? words.light.ships
+                        : words.light.noShips
+                      : words.light.boats(landingsInLight(town, b.x, b.y).length)
+                    : '';
   return text && `<p>${text}</p>`;
+}
+/** Whose it is, and what they give. */
+function tombNow(b: Bld) {
+  const house = houseOfTomb(game.town, b);
+  if (!house) return words.tomb.gone;
+  const coins = giftOfTomb(house);
+  const gives = isFinished(b) ? (coins ? words.tomb.gives(coins) : words.tomb.poor) : '';
+  return `${words.tomb.of(familyName(b.family!))} ${gives}`.trim();
+}
+/** Whom we invite on 1 May, and what the last ones left here. */
+function gamesHtml(b: Bld) {
+  if (b.kind !== 'amphitheatre' || !b.work!.done) return '';
+  const { town } = game;
+  const { last } = b.games ?? {};
+  const now = guestOf(town, b) ?? 'nobody';
+  const { coins, strangers } = dayOf(b);
+  const choice = (value: Partner | 'nobody', name: string, says: string) =>
+    `<label><input type="radio" name="guests" value="${value}" data-change="invite-guests" data-id="${b.id}"${value === now ? ' checked' : ''}><span><b>${name}</b>${value === now ? `<small>${says}</small>` : ''}</span></label>`;
+  return html(
+    `<section class="races"><h2>${words.games.day}</h2>`,
+    last && `<p class="dim">${words.games.last(PARTNER_NAMES[last.partner], last.strangers, last.sales)}</p>`,
+    last && thanksFor(town, last.partner) && `<p>${words.games.thanks(PARTNER_NAMES[last.partner])}</p>`,
+    `<fieldset class="ask when"><legend>${words.games.who}</legend>`,
+    ...partnersOf(town.map).map((one) => choice(one, PARTNER_NAMES[one], words.games.says(coins, strangers))),
+    choice('nobody', words.games.none, words.games.noneSays),
+    '</fieldset></section>',
+  );
 }
 /** The day of the circus: who drives for which colour, who has a seat, and whether there are races at all. */
 function racesHtml(b: Bld) {
@@ -270,6 +327,11 @@ function racesHtml(b: Bld) {
   );
 }
 onAction({
+  'invite-guests': (input) => {
+    const { value, dataset } = input as HTMLInputElement;
+    game.town.inviteGuests(Number(dataset.id), value as Partner | 'nobody');
+    commands.refresh();
+  },
   'hold-races': (input) => {
     const { value, dataset } = input as HTMLInputElement;
     game.town.holdRaces(Number(dataset.id), value === 'on');

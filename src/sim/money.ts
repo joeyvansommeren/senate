@@ -21,6 +21,7 @@ import { note, turnCoins } from './coins';
 import { crossingsOf, stride } from './crossingLine';
 import { houseTax } from './elite';
 import { farmYear } from './fieldWork';
+import { closeBids } from './forum';
 import { taxGift } from './gods';
 import { closeGold } from './gold';
 import { foodMonths, isKiln, stockOf } from './goods';
@@ -101,6 +102,7 @@ export function closeMonth(t: Town) {
   stepCopper(t);
   forgiveMonth(t);
   stepTaxes(t);
+  closeBids(t);
   turnCoins(t);
 }
 

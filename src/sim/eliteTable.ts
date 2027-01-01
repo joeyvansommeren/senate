@@ -17,8 +17,8 @@ import { fetch } from './carts';
 import { asksOf, hasHouseNeed, isShut, liveLevel } from './elite';
 import { add, countUsed, foodMonths } from './goods';
 import { doorsOf } from './ground';
-import { placesFor, withinReach } from './places';
-import { has, isOpenStore, unitsInStores } from './stores';
+import { withinReach } from './places';
+import { has } from './stores';
 import { savesOnRooms } from './taxes';
 import type { Town } from './town';
 import type { Bld, FoodFamily, Good } from './types';
@@ -39,15 +39,17 @@ export function isFed(t: Town, b: Bld) {
 export const kindsEaten = (t: Town, b: Bld) =>
   HOUSE_FAMILIES.filter((kind) => (b.house!.ate[kind] ?? -Infinity) > t.month() - ELITE.kindMonths).length;
 
-/** What nobody has asked for in the open stores. */
-const inStores = (t: Town, good: Good) => unitsInStores(t, placesFor(t, good).filter(isOpenStore), good);
-/** So much of this good would have to lie in the stores before he takes the pack of this level. */
-export const wareInStores = (t: Town, good: EliteWare) => Math.floor(inStores(t, good));
+/** What nobody has asked for in the open stores to which a cart can go from this house. */
+export const wareInReach = (t: Town, b: Bld, good: Good) => Math.floor(withinReach(t, doorsOf(t, b), good));
+/** Is there a meal that the servant could fetch? */
+export const foodInReach = (t: Town, b: Bld) =>
+  HOUSE_FAMILIES.some((kind) => HOUSE_FOOD[kind]!.some((good) => wareInReach(t, b, good) >= 1));
 
 export function hasDishes(t: Town, b: Bld, good: EliteWare, level: number) {
   const now = liveLevel(b);
-  if (!now) return inStores(t, good) >= ELITE.keepsBack + packOf(level, good);
-  return level <= now ? (b.house!.left[good] ?? 0) > 0 : has(b, good) >= packOf(level, good);
+  if (!now) return wareInReach(t, b, good) >= ELITE.keepsBack + packOf(level, good);
+  // A whole pack that waits for the next meal is there too: new rooms open theirs in the month after the builders.
+  return (level <= now && (b.house!.left[good] ?? 0) > 0) || has(b, good) >= packOf(level, good);
 }
 
 // ---------- the servant ----------
@@ -76,7 +78,7 @@ export function supplyElite(t: Town, b: Bld) {
       if (next) wanted += more;
     }
     if (wanted <= 0) continue;
-    const over = Math.floor(withinReach(t, doorsOf(t, b), good)) - ELITE.keepsBack;
+    const over = wareInReach(t, b, good) - ELITE.keepsBack;
     if (over > 0) fetch(t, b, good, Math.min(wanted, over));
   }
 }
@@ -86,7 +88,7 @@ function fetchLiked(t: Town, b: Bld, level: number) {
   for (const good of LIKED_WARES) {
     const { from, pack } = LIKED[good];
     if (level < from || !knowsWare(t, good) || has(b, good) >= pack) continue;
-    const over = Math.floor(withinReach(t, doorsOf(t, b), good)) - ELITE.keepsBack;
+    const over = wareInReach(t, b, good) - ELITE.keepsBack;
     if (over > 0) fetch(t, b, good, Math.min(pack - has(b, good), over));
   }
 }
@@ -99,7 +101,7 @@ function fetchFood(t: Town, b: Bld, level: number) {
   if (!lacking.length || foodMonths(t) < ELITE.foodFirst) return;
   for (const kind of lacking) {
     const goods = HOUSE_FOOD[kind]!;
-    const good = goods.find((one) => inStores(t, one) >= 1);
+    const good = goods.find((one) => wareInReach(t, b, one) >= 1);
     if (good) fetch(t, b, good, each - shelfOfKind(b, kind));
   }
 }

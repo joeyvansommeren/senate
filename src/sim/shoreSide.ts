@@ -5,6 +5,7 @@ import { BUILDINGS } from '../data/buildings';
 import { IN_WATER, WIDE_WATER } from '../data/shore';
 import { BUILDABLE, DEEP, TERRAIN } from '../data/terrain';
 import { inside, tileAt, tilesIn } from './ground';
+import { waterUnderLight } from './lighthouse';
 import type { Town } from './town';
 import type { Kind } from './types';
 import { bestWater, canLeave, waterAt } from './waters';
@@ -232,8 +233,10 @@ export const closesWater = (t: Town, b: Spot & { id?: number; roomy?: true }): n
     ? (weirLine(t, b.x, b.y)?.tiles ?? [])
     : b.kind === 'oysterbed'
       ? tilesIn(t, b.x, b.y, BUILDINGS.oysterbed.size)
-      : pilesOf(t, b);
-const CLOSES: Kind[] = ['port', ...IN_WATER];
+      : b.kind === 'lighthouse'
+        ? waterUnderLight(t, b.x, b.y)
+        : pilesOf(t, b);
+const CLOSES: Kind[] = ['port', 'lighthouse', ...IN_WATER];
 const NOTHING: ReadonlySet<number> = new Set();
 const closed = new WeakMap<Town, { key: string; tiles: ReadonlySet<number> }>();
 /** All tiles of deep water on which something stands. No boat goes there, and no bridge. The same set as long as nothing changes. */

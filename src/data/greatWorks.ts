@@ -8,7 +8,19 @@ import { LOAD } from './goods';
 import { DAY } from './theatre';
 import type { StageDef } from './works';
 
-export type Great = 'greatBronze' | 'greatTemple' | 'circus' | 'greatArch' | 'peaceAltar' | 'fountainWall';
+export type Great =
+  | 'greatBronze'
+  | 'greatTemple'
+  | 'circus'
+  | 'greatArch'
+  | 'peaceAltar'
+  | 'fountainWall'
+  | 'lighthouse'
+  | 'greatSundial'
+  | 'roundTomb'
+  | 'library'
+  | 'forum'
+  | 'amphitheatre';
 export const GREAT_WORKS: Great[] = [
   'greatBronze',
   'greatTemple',
@@ -16,12 +28,28 @@ export const GREAT_WORKS: Great[] = [
   'greatArch',
   'peaceAltar',
   'fountainWall',
+  'lighthouse',
+  'greatSundial',
+  'roundTomb',
+  'library',
+  'forum',
+  'amphitheatre',
 ];
 export const isGreat = (kind: Kind): kind is Great => (GREAT_WORKS as Kind[]).includes(kind);
 
 /** The small companies that come by road for one stage, and go on when it is done. */
 export type Master =
-  'surveyor' | 'sculptor' | 'caster' | 'crane' | 'roofers' | 'carvers' | 'painters' | 'pipeLayers';
+  | 'surveyor'
+  | 'sculptor'
+  | 'caster'
+  | 'crane'
+  | 'roofers'
+  | 'carvers'
+  | 'painters'
+  | 'pipeLayers'
+  | 'divers'
+  | 'pilot'
+  | 'mosaic';
 export const MASTERS: Record<Master, { people: number; notFree: number }> = {
   surveyor: { people: 2, notFree: 0 },
   sculptor: { people: 3, notFree: 1 },
@@ -31,6 +59,9 @@ export const MASTERS: Record<Master, { people: number; notFree: number }> = {
   carvers: { people: 4, notFree: 1 },
   painters: { people: 3, notFree: 1 },
   pipeLayers: { people: 3, notFree: 2 },
+  divers: { people: 3, notFree: 0 },
+  pilot: { people: 2, notFree: 0 },
+  mosaic: { people: 4, notFree: 2 },
 };
 /** Months between the letter and the day on which they set out at the gate. */
 export const MASTER_COMES = 2;
@@ -50,6 +81,8 @@ export interface GreatStage extends StageDef {
   sets?: 'god';
   /** Lime does not set in snow. Digging, wood and bronze go on. */
   frost?: true;
+  /** What this stage builds with comes on a ship of its own: a quay lies near, and she sails from March to October. */
+  sails?: true;
 }
 const stage = (
   id: string,
@@ -91,6 +124,12 @@ export const ARCH_WORDS = ['builders', 'welcome', 'year'] as const;
 export const ON_THE_WALLS = ['families', 'trades', 'fields'] as const;
 export const POURS = ['river', 'jar', 'frogs'] as const;
 export const BELOW_TERRACE = ['shops', 'stores', 'green'] as const;
+export const LIGHTS_FOR = ['boats', 'ships'] as const;
+export const HOUR_LINES = ['months', 'feasts', 'fields'] as const;
+export const WHO_LIES = ['freed', 'house', 'family'] as const;
+export const WHAT_IS_READ = ['letters', 'plays', 'fields'] as const;
+export const ON_THE_BOARD = ['work', 'names', 'prices'] as const;
+export const FIRST_ROW = ['guests', 'builders', 'children'] as const;
 export const GREAT: Record<Great, GreatDef> = {
   greatBronze: {
     maps: ['arretium-open', 'river-mouth', 'faesulae'],
@@ -186,6 +225,83 @@ export const GREAT: Record<Great, GreatDef> = {
       stage('wallWater', 150, ['bronze'], 6, 1, { master: 'pipeLayers' }),
     ],
   },
+  lighthouse: {
+    maps: ['river-mouth'],
+    people: 1200,
+    stages: [
+      stage('lightMole', 500, mixed(['stone', 10], ['wood', 4]), 24, 5, { master: 'divers' }),
+      stage('lightFoot', 200, mixed(['stone', 4], ['brick', 4]), 12, 3, { frost: true }),
+      stage('lightFloors', 450, mixed(['brick', 14], ['wood', 3]), 12, 6, { frost: true, master: 'crane' }),
+      stage('lightFire', 150, ['bronze', 'wood'], 6, 1, { asks: LIGHTS_FOR }),
+    ],
+  },
+  greatSundial: {
+    maps: ['river-mouth'],
+    people: 900,
+    stages: [
+      stage('sundialFloor', 200, mixed(['stone', 5]), 16, 3, { frost: true, master: 'surveyor' }),
+      stage('sundialShip', 400, mixed(['wood', 4]), 20, 3, { master: 'pilot', sails: true }),
+      stage('sundialNeedle', 350, mixed(['wood', 4]), 30, 2, { master: 'crane' }),
+      stage('sundialLines', 200, ['bronze', 'marble', 'bronze'], 6, 3, {
+        master: 'surveyor',
+        asks: HOUR_LINES,
+      }),
+    ],
+  },
+  roundTomb: {
+    maps: ['arretium-open', 'faesulae', 'comum'],
+    people: 600,
+    stages: [
+      stage('tombRing', 250, mixed(['stone', 6], ['brick', 4]), 14, 3, { frost: true, master: 'surveyor' }),
+      stage('tombHill', 100, [], 20, 3),
+      stage('tombRoom', 200, ['marble', 'marble', 'marble'], 6, 3, { master: 'carvers', asks: WHO_LIES }),
+      stage('tombGarden', 100, ['pottery'], 6, 2),
+    ],
+  },
+  library: {
+    maps: ['river-mouth', 'faesulae', 'comum'],
+    people: 900,
+    stages: [
+      stage('libraryWalls', 300, mixed(['brick', 8], ['stone', 3]), 12, 4, {
+        frost: true,
+        master: 'surveyor',
+      }),
+      stage('libraryRoof', 250, mixed(['wood', 5], ['brick', 4]), 10, 3, { master: 'roofers' }),
+      stage('libraryDoor', 200, mixed(['wood', 3], ['stone', 1]), 6, 2, { frost: true }),
+      stage('libraryInside', 300, ['marble', 'marble', 'marble'], 6, 4, {
+        master: 'painters',
+        asks: WHAT_IS_READ,
+      }),
+      stage('libraryOpening', 50, ['pottery'], 4, 1),
+    ],
+  },
+  forum: {
+    maps: ['arretium-open', 'river-mouth', 'comum'],
+    people: 1000,
+    stages: [
+      stage('forumSquare', 200, mixed(['stone', 4], ['brick', 4]), 20, 3, {
+        frost: true,
+        master: 'surveyor',
+      }),
+      stage('forumWalk', 300, mixed(['brick', 6], ['wood', 4]), 14, 3, { frost: true }),
+      stage('forumHall', 450, mixed(['brick', 12], ['stone', 4]), 16, 5, { frost: true, master: 'crane' }),
+      stage('forumRoof', 350, mixed(['wood', 8], ['brick', 6]), 14, 4, { master: 'roofers' }),
+      stage('forumOpening', 100, ['pottery', 'bronze'], 6, 2, { master: 'mosaic', asks: ON_THE_BOARD }),
+    ],
+  },
+  amphitheatre: {
+    maps: ['arretium-open', 'river-mouth', 'faesulae', 'comum'],
+    people: 1500,
+    stages: [
+      stage('bowlHollow', 200, ['wood', 'wood'], 30, 4, { master: 'surveyor' }),
+      stage('bowlRing', 500, mixed(['brick', 16], ['stone', 8]), 18, 6, { frost: true, master: 'crane' }),
+      stage('bowlStairs', 700, mixed(['brick', 14], ['stone', 8], ['wood', 6]), 18, 7, {
+        frost: true,
+        asks: FIRST_ROW,
+      }),
+      stage('bowlAwning', 300, mixed(['cloth', 4], ['wood', 4]), 10, 2, { master: 'roofers' }),
+    ],
+  },
 };
 /** From so many people on a player may put stakes and a cord round the ground. It costs nothing, and nothing else is built there. */
 export const STAKES_FROM = 300;
@@ -215,3 +331,38 @@ export const BRONZE_BEAUTY = { reach: 7, points: 10 };
 export const BRONZE_SEATS = { from: 2 };
 /** The same for the stairs of the great temple. */
 export const TEMPLE_SEATS = { from: 2 };
+/** The fire of the lighthouse burns for the fishing
+ * boats of every landing so near, or for the ships: then partners still sail in one month more and pay more for what we
+ * sell, and a storm takes nothing from our own ships. */
+export const LIGHT = { reach: 16, fish: 0.25, month: 11, price: 0.1 };
+/** The great sundial. Its needle comes over the water, so a quay lies so near. Homes within so many steps come to the bank when it
+ * lands. Everybody knows the hour after that. Who knows when it is his turn walks so many steps more to the baths, and women before
+ * noon and men after it leave room for so many more floors. */
+export const HOURS = { quay: 12, walk: 40, floors: 0.25, steps: 6 };
+/** The round tomb belongs to a family in a house of this level or better. It lies so many tiles outside the homes. On 21 February they eat
+ * there, and give the town what their house gives in any year. A family with a grave here stays so many months longer when
+ * something fails. */
+export const TOMB = { from: 3, away: 4, month: 2, start: 20 * DAY, stays: 3 };
+/** The library. From the door on people come on an evening in each of these months, from so many steps. When it is open, a home so near
+ * may lack one of the two wishes of a Handsome home that are for the table and the chest: it talks about the book. For a rich house a
+ * reading here is as good as an afternoon at the theatre. */
+export const LIBRARY = { door: 3, walk: 24, months: [11, 12, 1, 2], start: 19 * DAY };
+/** The forum. Who builds for the town offers his price there, and everybody hears it. In January, when the books of the year close, this part of all
+ * that the town paid for building comes back, by finished stages. From the square on people stand there on the first morning of a
+ * month. */
+export const FORUM = {
+  share: [0, 0, 0, 0.05, 0.05, 0.1],
+  walk: 24,
+  morning: 10,
+  guests: 12,
+};
+/** The amphitheatre. On the first of May one town of a partner is the guest. By finished stages: what the day costs, and how many
+ * strangers buy in our shops. From the ring on that partner then pays so much more for our goods, for a year. */
+export const GAMES = {
+  month: 5,
+  start: DAY / 2,
+  price: [0, 20, 60, 100, 120],
+  strangers: [0, 15, 40, 80, 120],
+  walk: 36,
+  thanks: { from: 2, part: 0.1, months: 12 },
+};

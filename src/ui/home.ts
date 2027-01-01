@@ -12,7 +12,6 @@ import {
   MEALS,
   PEOPLE_PER_FLOOR,
 } from '../data/homes';
-import { walkSteps } from '../data/patron';
 import {
   ACTIONS,
   BUILDING_NAMES,
@@ -33,6 +32,7 @@ import {
 import { SUPPER_PLACE } from '../data/text/beer';
 import { CIRCUS_WORDS } from '../data/text/circus';
 import { ELITE_WORDS } from '../data/text/elite';
+import { GREAT_PANEL } from '../data/text/greatWorks';
 import { missedTable } from '../data/text/meals';
 import { TAX_WORDS } from '../data/text/money';
 import { roomLine } from '../data/text/poet';
@@ -45,7 +45,7 @@ import { placeAtSupper } from '../sim/beerTables';
 import { doorShop, stillHungry } from '../sim/doorShop';
 import { isSupperJoy } from '../sim/eliteGift';
 import { fullPlace } from '../sim/errands';
-import { drinks } from '../sim/fountains';
+import { drinks, isEveningJoy } from '../sim/fountains';
 import { doorsOf, stepsAround } from '../sim/ground';
 import { tableCause } from '../sim/hawkers';
 import { hasNeed, isSettled, missingNeeds, needsOf } from '../sim/homes';
@@ -56,6 +56,7 @@ import { homesOn } from '../sim/rounds';
 import { shortWalks } from '../sim/shortWalk';
 import { remembersRace, remembersShow } from '../sim/shows';
 import { trouble } from '../sim/staff';
+import { moreSteps } from '../sim/sundial';
 import { supper } from '../sim/supper';
 import { savesOnAll, savesOnRooms } from '../sim/taxes';
 import { monthsToWait } from '../sim/trust';
@@ -152,7 +153,7 @@ function serves(b: Bld, home: Bld) {
     return town.state.beats.some(
       (beat) => b.beats.includes(beat.id) && homesOn(town, beat.tiles).has(home.id),
     );
-  const near = stepsAround(town, doorsOf(town, b), reach + walkSteps(b));
+  const near = stepsAround(town, doorsOf(town, b), reach + moreSteps(town, b));
   return doorsOf(town, home).some((door) => near.has(door));
 }
 
@@ -247,7 +248,7 @@ export function homeHtml(home: Bld) {
       `<p>${LAMP_WINDOW[lampWindow(game.town, home)]}</p>`,
     game.town.rules.theatre &&
       remembersShow(game.town, home) &&
-      `<p>${isSupperJoy(game.town, home) ? ELITE_WORDS.remembers : REMEMBERS}</p>`,
+      `<p>${isEveningJoy(home) ? GREAT_PANEL.eveningsAt : isSupperJoy(game.town, home) ? ELITE_WORDS.remembers : REMEMBERS}</p>`,
     remembersRace(game.town, home) && `<p>${CIRCUS_WORDS.remembers}</p>`,
     event && `<p>${HOME.events[event]}</p>`,
     lenderOf(home) && `<p>${lenderOf(home)}</p>`,

@@ -1,17 +1,19 @@
 // A man nobody knows catches the rope of a barge, and is gone when it leaves. Whoever wants to can light a lamp for
 // him at the end of the quay. Then the partner with a barge still finds the way in November. See events.ts for when he comes, and
 // view/harbour.ts for how it looks.
+
 import { BUILDINGS } from '../data/buildings';
 import { HARBOUR_WORDS } from '../data/text/visits';
-import { BARGE_MONTHS } from '../data/trade';
+import { BARGE_MONTHS, PARTNER_DEFS } from '../data/trade';
 import { BOATMAN } from '../data/visits';
 import { SCHEDULE } from '../data/year';
 import { startOf, today } from './calendar';
 import { note } from './coins';
 import { xyOf } from './ground';
+import { sailsByLight } from './lighthouse';
 import { favourRuns } from './offerings';
 import type { Town } from './town';
-import type { Bld, TownEvent, Walker } from './types';
+import type { Bld, Partner, TownEvent, Walker } from './types';
 import { hushOf } from './visits';
 
 /** The boatman of this town and his quay, once he came and as long as that quay stands. */
@@ -65,14 +67,16 @@ export function bargeSails(t: Town, after = 0): boolean {
   return (
     (month >= BARGE_MONTHS[0] && month <= BARGE_MONTHS[1]) ||
     t.month() + after === lampMonth(t) ||
+    sailsByLight(t, month) ||
     favourRuns(t, 'portunus', t.month() + after)
   );
 }
-/** Does a barge sail now only because Portunus keeps the way open? */
-export function sailsForPortunus(t: Town): boolean {
+/** Does the boat of this partner sail now only because Portunus keeps the way open? Coasters and grain ships never ask him. */
+export function sailsForPortunus(t: Town, partner: Partner): boolean {
+  if ((PARTNER_DEFS[partner].vessel ?? 'barge') !== 'barge') return false;
   const { month } = today(t);
   const isSeason = month >= BARGE_MONTHS[0] && month <= BARGE_MONTHS[1];
-  return !isSeason && t.month() !== lampMonth(t) && favourRuns(t, 'portunus');
+  return !isSeason && t.month() !== lampMonth(t) && !sailsByLight(t, month) && favourRuns(t, 'portunus');
 }
 /** Gives the reason if that is not possible, else an empty text. */
 export function lightLamp(t: Town): string {
