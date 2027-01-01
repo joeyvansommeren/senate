@@ -60,34 +60,18 @@ def prepare(model):
 def heap(m, name, f):
     # The larger loads are lashed for the cart. Keep the low footprint of a
     # single piece and the empty space between stacked jars.
-    if name in ('pile_oil', 'pile_wine'):
-        # The same arrangement as groves.heap. A daub on the shoulder
-        # and a coloured seal distinguish the contents on the cart.
-        rows = (((0,0),), ((-.1,.02),(.1,.03),(0,-.09)),
-                ((-.17,.05),(0,.08),(.17,.05),(-.085,-.07),(.085,-.075)))
-        wine = name == 'pile_wine'
-        for u,w in rows[f-1]:
-            x,y = (u-w)*.7071, (u+w)*.7071
-            r,h = (.066,.133) if wine else (.088,.091)
-            m.rod((x,y-r,h-.018),(x,y-r,h+.024),.017,None,'linen' if wine else 'oliveB',6)
-            z = .289 if wine else .224
-            m.cyl(x,y,z,z+.012,.023,None,'wine' if wine else 'cut',8)
     if name == 'pile_beer':
         x,y = ((0,0),(-.014,.014),(-.078,-.035))[f-1]
         for offset in (-.039, .026):
             m.box(x-.066,y+offset,.267,x+.066,y+offset+.009,.27,'wood')
     if name == 'pile_pork':
         m.rod((-.042,-.026,.082),(-.009,.045,.086),.009,None,'fat',6)
-    if name in ('pile_wool', 'pile_cloth'):
+    if name == 'pile_cloth':
         knots = (((0,0),), ((-.085,0),(.085,0)), ((-.08,-.1),(.08,-.1)))
         for x,y in knots[f-1]:
             a, b = (x-y)*.7071, (x+y)*.7071
-            if name == 'pile_cloth':
-                m.box(a-.036,b-.059,0,a-.018,b-.051,.11,'sack')
-                m.box(a-.036,b-.058,.105,a-.018,b+.053,.114,'sack')
-            else:
-                m.rod((a,b-.083,.042), (a,b-.05,.123), .009,None,'rope',5)
-                m.rod((a,b-.05,.123), (a,b+.045,.13), .009,None,'rope',5)
+            m.box(a-.036,b-.059,0,a-.018,b-.051,.11,'sack')
+            m.box(a-.036,b-.058,.105,a-.018,b+.053,.114,'sack')
     if name.startswith('pile_stone'):
         # Three blows of the point beside the mason's chalk square.
         m.at(0, .08 if f == 3 else 0, .115 if f == 3 else 0, .78)

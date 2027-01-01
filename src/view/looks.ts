@@ -100,7 +100,9 @@ export const lightOf = ({ tint, cloth }: HomeLook, quality: number) =>
 // ---------- people ----------
 /** The golden ratio: numbers that follow each other lie far apart. */
 const STEP = 0.618034;
-const spreadOver = (id: number, many: number) => Math.floor(((id * STEP) % 1) * many);
+const spreadOver = (id: number, many: number) =>
+  // Of two looks it would give some people the same one as the next.
+  many === 2 ? id % 2 : Math.floor(((id * STEP) % 1) * many);
 /** The number of a person or of a house gives a look, and those that come one after the other never wear the same. When he
  * takes up a load he keeps his number, and so his clothes: the lists in data/cast.ts have the same order. */
 export function lookOf(role: string, id: number) {

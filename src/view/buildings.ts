@@ -12,7 +12,7 @@ import { tilesOf } from '../sim/ground';
 import { hasPits } from '../sim/pitLand';
 import { ruinsOf } from '../sim/ruins';
 import type { Town } from '../sim/town';
-import type { Bld } from '../sim/types';
+import type { Bld, Kind } from '../sim/types';
 import { aqueductUnder, topOfTower } from './aqueducts';
 import { ARCH_BEHIND } from './archFront';
 import { frontOf, hasArt, show, sprite } from './art';
@@ -69,6 +69,7 @@ import { quarryLook } from './quarry';
 import { clothOfWinner, forgetRace, raceBodies } from './race';
 import { isLitterOut } from './richPeople';
 import { blocksOf, stoneOf } from './rockKinds';
+import { siteWorkOf } from './siteWork';
 import { groundPart, highOf, partsAbove, roofMark, type StackPart } from './stack';
 import { type State, stateOf, turnsGrey } from './states';
 import { isOpenHall, type Places, placesOf, withoutPlace } from './stock';
@@ -374,7 +375,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
       if (isPen(b.kind) && !b.site) pen ??= newPen();
       if (pen) made.box.addChild(pen.box);
       addProps(made.box, props, Number(name.slice(-1)));
-      addHeaps(made.box, heaps, BUILDINGS[b.kind].size, stoneOf(t));
+      addHeaps(made.box, b.kind, heaps, stoneOf(t));
       if (silver) addSilver(made.box, silver, Number(name.slice(-1)));
     }
     const flames = burns && !flat ? newFlames(name) : undefined;
@@ -520,26 +521,30 @@ function drawBuilding(
   if (isVisible && picture.flames) moveFlames(v, picture.flames, name);
   const isHome = b.kind === 'plot';
   if (isHome && !v.smoke.has(b.id) && !(v.hasSnow && isHearthLit(b))) return;
-  const isWarm = isHome
-    ? v.hasSnow && isHearthLit(b)
-    : b.kind in PRESS_NAMES
-      ? !b.site && pressSmokes(t, b)
-      : isGod(b.kind)
-        ? (b.work?.done ?? 0) >= OPEN
-        : isGreat(b.kind)
-          ? !!smokeOfGreat(t, b)
-          : picture.state === 'works';
+  const hasPot = !!siteWorkOf(t, b, name)?.fire;
+  const isWarm = hasPot
+    ? true
+    : isHome
+      ? v.hasSnow && isHearthLit(b)
+      : b.kind in PRESS_NAMES
+        ? !b.site && pressSmokes(t, b)
+        : isGod(b.kind)
+          ? (b.work?.done ?? 0) >= OPEN
+          : isGreat(b.kind)
+            ? !!smokeOfGreat(t, b)
+            : picture.state === 'works';
   const smokes = isVisible && !!picture.sprite && isWarm;
   drawSmoke(
     v,
     t,
     b,
     smokes ? foot : undefined,
-    isGod(b.kind) ? sideOf(v, t, b) : Number(name.slice(-1)),
+    isGod(b.kind) && !hasPot ? sideOf(v, t, b) : Number(name.slice(-1)),
     picture.depth,
     picture.alpha,
     clock,
     picture.high,
+    name,
   );
 }
 
@@ -657,11 +662,16 @@ function addSilver(box: Container, size: number, side: number) {
   box.addChild(sprite(`pile_silver_${size}`, x, y));
 }
 
+/** Pixels further down. Every corner of a sauce yard has a vat, a kettle or a wall, so its heaps stand
+ * on the kerb before it. */
+const HEAPS_DOWN: Partial<Record<Kind, number>> = { sauceyard: 11 };
 /** Heaps of goods at the front corner, where no wall hides them. In a store only those that found no place inside. */
-function addHeaps(box: Container, heaps: ReturnType<typeof heapsOf>, size: number, stone: number) {
+function addHeaps(box: Container, kind: Kind, heaps: ReturnType<typeof heapsOf>, stone: number) {
+  const down = HEAPS_DOWN[kind] ?? 0;
+  const { size } = BUILDINGS[kind];
   heaps.forEach(({ good, size: much }, i) => {
     const x = (i - (heaps.length - 1) / 2) * 30;
-    const y = size * TILE_Y - 7 - Math.abs(x) / 2;
+    const y = size * TILE_Y - 7 - Math.abs(x) / 2 + down;
     const rock = blocksOf(good, stone);
     box.addChild(sprite(`pile_${rock === undefined ? good : `stone${rock}`}_${much}`, x, y));
   });

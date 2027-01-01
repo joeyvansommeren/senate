@@ -1,5 +1,6 @@
 # Fire and what it leaves: low flames on a building, the ruin with its ash and its first weeds, the tents of a family, and
 # the people who help. It is quiet work: no high flames, nobody hurt, and a ruin is a place where something stood.
+import workplaces
 import math
 from mathutils import Vector
 from kit import F, Model, S
@@ -220,7 +221,7 @@ def in_size(draw, name, k=1): return lambda m, p: put(m, lambda q: draw(q, p, **
 LOOP = FLAMES * 3
 MODELS = {
     'home0_burns': (burns(homes.home0, eaves=hut_edge), 2, [1], LOOP), 'home1_burns': (burns(homes.home1), 2, [1, 2], LOOP), 'home2_burns': (burns(homes.home2), 2, [1, 2, 3], LOOP), 'home3_burns': (burns(homes.home3), 2, [1, 2, 3, 4], LOOP),
-    **{f'{name}_burns': (burns(getattr(part, name)), size, [1], FLAMES) for part, size, names in ((town, 1, ('food', 'goods')), (town, 2, ('bakery', 'yard', 'forester')), (town, 3, ('store', 'granary', 'baths')), (farms, 2, ('weaver', 'pighut', 'fold'))) for name in names},
+    **{f'{name}_burns': (burns(getattr(part, name), eaves=workplaces.EAVES.get(name)), size, [1], FLAMES) for part, size, names in ((town, 1, ('food', 'goods')), (town, 2, ('bakery', 'yard', 'forester')), (town, 3, ('store', 'granary', 'baths')), (farms, 2, ('weaver', 'pighut', 'fold'))) for name in names},
     'watch_burns': (burns(town.watch_whole), 2, [1], FLAMES),
     'ruinhome': (ruinhome, 2, [1], 1), 'ruin1': (ruin1, 1, [1], 1), 'ruin2': (ruin2, 2, [1], 1), 'ruin3': (ruin3, 3, [1], 1),
     'ash1': (lambda m, f, v: ash(m, 1, v), 1, [1], 1), 'ash2': (lambda m, f, v: ash(m, 2, v), 2, [1], 1), 'ash3': (lambda m, f, v: ash(m, 3, v), 3, [1], 1),

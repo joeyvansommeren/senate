@@ -30,8 +30,18 @@ export const LOOKS: Record<string, string[]> = {
   farmer: ['farmer', 'farmerB', 'farmerC'],
   /** The same three as the farmers: whoever comes back with a sack wears what he wore on the field. */
   sack: ['sackB', 'sack', 'sackC'],
-  /** Driver and donkey. The cart itself shows what it carries. */
-  cart: ['A A', 'B B', 'C A', 'D B', 'B A', 'C B', 'D A', 'A B'],
+  /** Driver and donkey. The cart itself shows what it carries. Seven of the eight also go on foot with a small load, see porterOf() in
+   * porters.ts. Who does that seldom drives more often here. */
+  cart: [
+    ...['D A', 'A B', 'C A', 'H B', 'D B', 'F A', 'C B', 'E B'],
+    ...['D A', 'B A', 'H A', 'A A', 'D B', 'C A', 'F B', 'G A'],
+  ],
+  /** A second person of the same trade. */
+  watchman: ['watchman', 'watchmanB'],
+  baker: ['baker', 'bakerB'],
+  builder: ['builder', 'builderB'],
+  /** Who comes out of the door and takes a load: the letter of its pictures, take_. */
+  hand: ['A', 'B', 'C', 'D', 'E', 'F'],
 };
 
 /** Who comes to the temple of a god. He wears what anybody here could wear. */

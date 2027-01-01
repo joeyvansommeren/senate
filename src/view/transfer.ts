@@ -4,7 +4,7 @@
 import { Container } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { BRINGS } from '../data/making';
-import { CARRIERS } from '../data/porters';
+import { porterOf } from '../data/porters';
 import { DEEP } from '../data/terrain';
 import { TILE_TICKS } from '../data/year';
 import { inside, stepCost, tileAt } from '../sim/ground';
@@ -13,6 +13,7 @@ import type { Town } from '../sim/town';
 import type { Bld, Kind, Walker } from '../sim/types';
 import { hasArt, show, sprite } from './art';
 import { depthOf, type Point, project, SIDES } from './camera';
+import { lookOf } from './looks';
 import type { Figure } from './people';
 import type { View } from './view';
 
@@ -253,8 +254,8 @@ function cartNow({ at, hadRest, hasRest }: Stop, pose: number) {
   return pose >= 2 && !hasRest ? 'cart_empty' : `cart_${at.carry!}`;
 }
 /** A porter with the load still on his shoulder, or without it. */
-const carrierNow = ({ at, hasRest }: Stop, pose: number) =>
-  pose === 0 || hasRest ? `carrier_${at.carry!}` : `carrier${CARRIERS[at.carry!]}`;
+export const carrierNow = ({ at, hasRest }: Stop, pose: number) =>
+  porterOf(at.carry!, at.bld)[pose === 0 || hasRest ? 'loaded' : 'empty'];
 
 function peopleAt(
   v: View,
@@ -280,10 +281,9 @@ function peopleAt(
   if (stop.side === NOBODY || !hasRoom) return [];
   const side = (stop.side + v.turn) % 4;
   const back = (side + 2) % 4;
-  const letter = onFoot ? CARRIERS[at.carry!] : parts[2].slice(-1);
+  const letter = onFoot ? porterOf(at.carry!, at.bld).letter : parts[2].slice(-1);
   const giver = `Pgive${letter}_${pose}_${pose ? side : back}`;
-  const who = door.kind === 'goods' || door.kind === 'food' ? (door.id % 2 ? 'A' : 'B') : 'C';
-  const taker = `Ptake${who}_${pose}_${back}`;
+  const taker = `Ptake${lookOf('hand', door.id)}_${pose}_${back}`;
   const piece = `Ppiece_${at.carry!}_${pose}_${pose === 1 ? side : back}`;
   if (![giver, taker, piece].every(hasArt)) return [];
 

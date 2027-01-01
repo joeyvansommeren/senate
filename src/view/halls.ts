@@ -1,6 +1,7 @@
 // The market hall and the large baths stand on 5 x 5 tiles. A building of that size is a set of parts: the ring of the hall
 // has four wings, and each is the same picture seen from another side. This file says which parts stand where, and who is
 // in them. It knows nothing of the rules: hallState.ts reads those. The pictures are described in art/halls.py.
+
 import { Container, type Sprite } from 'pixi.js';
 import { HOME_CLOTHS } from '../data/cast';
 import { tileHash } from '../data/hash';
@@ -8,11 +9,13 @@ import type { Good } from '../sim/types';
 import { type PagePicture, pictureOfAll, show, sprite } from './art';
 import { type Point, TILE_X, TILE_Y, turned } from './camera';
 import { type Post, type Stop, WALK, whereIs } from './day';
+import { HEIGHT_UNIT } from './effects';
 import { chance } from './life';
 import { someResident } from './looks';
 import { HEIGHT, setPlume } from './plume';
 import { POSES, type Pose, workBeat } from './poses';
 import { newQuarry, partsOfQuarry, QUARRY_NAME, type QuarryLook } from './quarry';
+import { HALL_WORK, POT_SMOKE } from './siteWork';
 import { heightOfTheatre, newTheatre, partsOfTheatre, THEATRE_NAME, type TheatreLook } from './theatre';
 import { newYard, partsOfYard, YARD_HIGH, YARD_NAME, type YardLook } from './yard';
 
@@ -358,6 +361,37 @@ function cloud({ at, up, puffs, alpha, rises, steam }: Vent, seed: number): Move
 }
 
 // ---------- the building site ----------
+/** In the court while it is open to the sky. Later the walls are high, and the form of a vault stands there. */
+function siteBuilders(side: number, seed: number): Mover[] {
+  const { people, fire } = HALL_WORK;
+  const movers = people.map(({ who, does, ...post }, i): Mover => {
+    return (clock) => {
+      const time = clock + (seed * 8 + i) * 3571;
+      const now = whereIs([{ from: 0, does, ...post }], time);
+      if (!now) return undefined;
+      const pose = does ? poseAt(does, clock, seed + i) : `P${who}_${Math.floor(now.way * 8) % 8}`;
+      return {
+        name: `${pose}_${facing(now.looks, side)}`,
+        at: now.post,
+        depth: depthAt(now.post, side),
+      };
+    };
+  });
+  const at: Post = [fire.x, fire.y];
+  movers.push((clock) => ({
+    name: 'puff_0',
+    at,
+    up: fire.up * HEIGHT_UNIT,
+    depth: depthAt(at, side) + 0.2,
+    alpha: POT_SMOKE.thick,
+    plume: {
+      phase: clock / (POT_SMOKE.puffs * PUFF_TIME) + seed * 0.3,
+      scale: POT_SMOKE.scale,
+      steam: false,
+    },
+  }));
+  return movers;
+}
 function site(stage: number, side: number): Part[] {
   const raw = stage ? 2 : 1;
   const parts: Part[] = [{ name: 'hallcourt_4_0_0', depth: 2 * FAR }];
@@ -389,7 +423,11 @@ export function partsOfHall(look: GreatLook, side: number, seed = 0): { parts: P
   if (look.what === 'quarry') return partsOfQuarry(look, side, seed, poseAt, depthAt);
   if (look.what === 'yard') return partsOfYard(look, side, seed, poseAt, depthAt);
   if (look.what === 'theatre') return partsOfTheatre(look, side, seed, poseAt, depthAt);
-  if (look.what === 'site') return { parts: site(look.stage, side), movers: [] };
+  if (look.what === 'site')
+    return {
+      parts: site(look.stage, side),
+      movers: look.hasBuilders && look.stage < 2 ? siteBuilders(side, seed) : [],
+    };
   return look.what === 'market' ? market(look, side, seed) : baths(look, side, seed);
 }
 

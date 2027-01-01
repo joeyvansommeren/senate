@@ -9,7 +9,7 @@ from people import bend, body, burden, cart_wheel, good, loft, ox, person, put, 
 
 S.update({
  'bristle': ('#6a584a', '#43372f', 30, ''), 'bristleL': ('#8d7865', '#6d5a4a', 24, ''), 'snout': ('#d3a08c', '#b9836f', 9, ''), 'boar': ('#6b5440', '#4a392c', 24, ''), 'hide': ('#a9754a', '#8a5c39', 9, ''), 'hideL': ('#d8bd97', '#bfa27b', 9, ''), 'hare': ('#a78a66', '#86694a', 16, ''),
- 'oxW': ('#e3d8c0', '#c9bb9c', 7, ''), 'oxWD': ('#c3b496', '#a6977a', 7, ''), 'shorn': ('#dba898', '#d29d90', 3, ''), 'face': ('#8a7866', '#6f5f50', 9, ''), 'ink': ('#2f3a4c', '#222b3a', 9, ''), 'gullW': ('#f3f0e8', '#dcd9d0', 9, ''), 'gullG': ('#9aa5ac', '#7f8a92', 9, ''), 'dove': ('#b3aca8', '#948d8a', 9, ''), 'duckG': ('#3f6650', '#2f4f3e', 9, ''), 'duckB': ('#a08c74', '#80705c', 12, ''),
+ 'oxW': ('#e3d8c0', '#c9bb9c', 7, ''), 'oxWD': ('#c3b496', '#a6977a', 7, ''), 'shorn': ('#d5c5a2', '#c1b08c', 5, ''), 'ewe': ('#57483c', '#43372e', 9, ''), 'face': ('#8a7866', '#6f5f50', 9, ''), 'ink': ('#2f3a4c', '#222b3a', 9, ''), 'gullW': ('#f3f0e8', '#dcd9d0', 9, ''), 'gullG': ('#9aa5ac', '#7f8a92', 9, ''), 'dove': ('#b3aca8', '#948d8a', 9, ''), 'duckG': ('#3f6650', '#2f4f3e', 9, ''), 'duckB': ('#a08c74', '#80705c', 12, ''),
 })
 frame = lambda p: round(p * 4) % 4
 
@@ -144,7 +144,7 @@ def spine(m, stock, coat, shorn):
     # Read across the spine from breast to tail. The second height in
     # each section is the underside. A hollow flank separates hip and rib.
     h, d, w = stock.hip, stock.depth, stock.width
-    fleece = .078 if shorn else 0
+    fleece = .058 if shorn else 0
     rows = [(-.146, .874, 1.07-d, .59), (0, 1, 1-d, .94),
             (h*.38, .968, .999-d, 1), (h*.68, .941, 1.083-d, .8),
             (h, .979, 1.048-d, .95), (h+.137, .933, 1.074-d, .78),
@@ -250,10 +250,11 @@ def flock_head(m, stock, coat, raised):
     base = Vector((0, .014, .797))
     poll = Vector((0, -.416 - .115 * math.sin(math.pi * raised), .311 + (.803 if goat else .607) * raised))
     nose = poll + Vector((0, -.237 - .042 * raised, -.204 + .035 * raised))
-    n = .71 if coat == 'shorn' else 1
+    n = .78 if coat == 'shorn' else 1
+    face = 'ewe' if coat == 'shorn' else 'face' # short wool is paler than the grass: the dark head and legs give the outline
     taper(m, base, poll, [(0, .179*n, .184*n), (.42, .155*n, .17*n), (.99, .107, .118)], coat)
     taper(m, poll, nose, [(-.19, .093, .091), (.12, .13, .142), (.62, .096, .114),
-                          (1, .082, .076)], coat if goat else 'face')
+                          (1, .082, .076)], coat if goat else face)
     m.ball(*nose, .078, 'face' if goat else 'hair', .76, 8)
     if goat:
         jaw = nose + Vector((0, .106, -.019))
@@ -261,7 +262,7 @@ def flock_head(m, stock, coat, raised):
     for s in (-1, 1):
         m.ball(*(poll + Vector((s*.106, -.102, -.018))), .033, 'dark', .84, 6)
         m.rod(poll + Vector((s*.077, .031, .008)), poll + Vector((s*.239, .086, -.043)),
-              .049, .021, coat if goat else 'face', 6)
+              .049, .021, coat if goat else face, 6)
         y, z = poll.y, poll.z
         if goat:
             horn(m, s, [(.061, y, z+.092, .046), (.084, y+.049, z+.23, .041),
@@ -277,7 +278,7 @@ def quadruped(m, stock, p, moves, coat, dark, blanket=None, shorn=False, turn=0)
     for side in (-1, 1):
         for rear in (False, True):
             points = joints(stock, p, side, rear, moves)
-            limb(m, stock, side, rear, points, coat, 'face' if stock == SHEEP else coat)
+            limb(m, stock, side, rear, points, coat, 'ewe' if shorn else 'face' if stock == SHEEP else coat)
     nod = .024 * math.sin(4*math.pi*p - .7) if moves else .018 * math.sin(2*math.pi*p)
     root = Vector((0, stock.hip+.153, .842))
     if stock in (PIG, BOAR):

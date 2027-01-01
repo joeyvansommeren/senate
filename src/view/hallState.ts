@@ -1,4 +1,5 @@
 // What the rules say about a market hall or about large baths, in the words of halls.ts.
+
 import { ROOM } from '../data/goods';
 import { isCold } from '../sim/baths';
 import { floorsServed, loadOf } from '../sim/errands';
@@ -7,6 +8,7 @@ import { dryPlaces } from '../sim/ground';
 import { siteStage } from '../sim/sites';
 import type { Town } from '../sim/town';
 import type { Bld, Good } from '../sim/types';
+import { isBeingBuilt } from '../sim/works';
 import { HALL_NAME, HALL_SITE, type HallLook } from './halls';
 
 export const isHall = ({ kind }: Pick<Bld, 'kind'>) => kind === 'marketHall' || kind === 'largeBaths';
@@ -28,7 +30,7 @@ const crowdOf = (part: number) => (part < CROWDS.few ? 0 : part < CROWDS.full ? 
 /** Undefined for all other buildings. */
 export function hallLook(t: Town, b: Bld): HallLook | undefined {
   if (!isHall(b)) return undefined;
-  const { done = 0, running = false, answer, crew = false } = b.work ?? {};
+  const { done = 0, running = false, answer } = b.work ?? {};
   const isMarket = b.kind === 'marketHall';
   // While it burns nobody is inside.
   const isOpen = b.staffed && !b.paused && fireStage(t, b) !== 'burning';
@@ -36,7 +38,7 @@ export function hallLook(t: Town, b: Bld): HallLook | undefined {
     what: isMarket ? 'market' : 'baths',
     stage: done,
     isRunning: running,
-    hasBuilders: crew && !b.paused,
+    hasBuilders: isBeingBuilt(t, b),
     isOpen,
     crowd: 0,
     goods: [],

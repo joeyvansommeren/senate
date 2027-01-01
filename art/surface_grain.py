@@ -86,6 +86,10 @@ FINISHES = (
     ('timber', 26, 'public:timber public:timberL public:worn public:cent public:centD public:char public:charL'),
     ('earth', 30, 'public:ashA public:ashL public:siteAsh'),
     ('vault', 24, 'rib vault vaultD vaultB vaultL vaultJoint'),
+    # The loads of packed.py.
+    ('clay', 13, 'works:jarW works:jarO works:jarOD works:dishL'),
+    ('wool', 9, 'works:baleA works:baleB works:baleC'),
+    ('bark', 21, 'works:pad works:earB works:earBD works:tray'),
 )
 MATERIAL = {key: i for i, (_, _, keys) in enumerate(FINISHES, 1) for key in keys.split()}
 

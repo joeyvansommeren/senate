@@ -1,5 +1,8 @@
 # All other buildings of the town. Each function fills a Model; the front looks to -y (to the street).
 import math
+import packed
+import building
+import workplaces
 from kit import ghost, inside
 from people import good, put, vegetables
 from work import knead, turnpot
@@ -86,20 +89,9 @@ def goods(m, f, v): # f: 1 open, 2 shut
         fronts.pottery(m)
     else:
         m.jar(.38, -.36, 0, 1.7)
-    canopy(m, False, 'clothB') if f == 1 else shut(m, R, 'clothB'); m.gable(-.44, -.16, .44, .44, .5, .2, 'x', 'lime', .05); m.window(R, 'r', .3, .2, .1, .12); m.window(R, 'l', .3, .2, .1, .12); m.door(R, 'b', .44, .2, .43); m.jar(-.34, .47, 0, 1.2, 'samian'); sign(m, -.46, -.26, 'pot')
+    canopy(m, False, 'clothB') if f == 1 else shut(m, R, 'clothB'); m.gable(-.44, -.16, .44, .44, .5, .2, 'x', 'lime', .05); m.window(R, 'r', .3, .2, .1, .12); m.window(R, 'l', .3, .2, .1, .12); m.door(R, 'b', .44, .2, .43); sign(m, -.46, -.26, 'pot'); workplaces.shop_back(m)
 
-def yard(m, f, v):
-    m.ground(2, 'gravel', .06); R = (-.85, .12, .3, .82); m.box(*R[:2], 0, *R[2:], .46, 'mud'); m.on(R, 'f', .1, 1.05, 0, .38, 0, .01, 'dark')
-    for i in range(4): m.box(-.83 + i * .36, .06, 0, -.78 + i * .36, .12, .46, 'wood')
-    m.gable(-.85, .08, .3, .82, .46, .24, 'x', 'mud'); m.window(R, 'b', .5, .2, .12, .13); m.window(R, 'l', .35, .2, .12, .13); m.window(R, 'r', .35, .2, .12, .13)
-    for i in range(3): # cut stone
-        for j in range(3 - i): m.box(-.8 + j * .22 + i * .11, -.72, i * .13, -.61 + j * .22 + i * .11, -.5, i * .13 + .12, 'marble' if (i + j) % 2 else 'stone')
-    for i in range(6): m.rod((-.75, -.3 + (i % 3) * .06, .03 + i // 3 * .05), (-.05, -.3 + (i % 3) * .06, .03 + i // 3 * .05), .028, None, 'woodL', 7)
-    for i in range(3):
-        for j in range(4): m.box(.55 + i * .09, .4 + j * .1, 0, .63 + i * .09, .48 + j * .1, .1 + .05 * ((i + j) % 3), 'brick')
-    a = (.45, -.45); T = (.18, -.62, 1.25) # the crane: two legs, a wheel and a rope
-    m.rod((.3, -.2, 0), T, .03, .022, 'wood', 7); m.rod((.75, -.45, 0), T, .03, .022, 'wood', 7); m.rod((.5, -.33, .3), (.48, -.31, .3), .2, None, 'woodL', 14); m.rod((.51, -.34, .3), (.47, -.3, .3), .15, None, 'woodD', 14); m.rod(T, (.18, -.62, .42), .007, None, 'sack', 4); m.rod(T, (.49, -.32, .45), .007, None, 'sack', 4); m.rod(T, (.85, .1, .05), .006, None, 'sack', 4); m.box(-.12, -.85, 0, .02, -.75, .13, 'woodD')
-
+def yard(m, f, v): workplaces.yard(m, f, v)
 WATCH_UP = 1.78 # the floor of the look-out: above the roofs of homes with four floors
 def watch_look(m, x0, y0, x1, y1, z, post, rail, cap, wide=.42): # the look-out: open on all sides, with a wide gap below its cap, bells and lamps
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2; m.box(x0, y0, z, x1, y1, z + .05, rail); t = z + .05 + wide
@@ -172,6 +164,7 @@ def baths(m, f, v):
 # ---- halls that are open in front and behind, so that the stock shows from all four sides ----
 def stock(m, what, f, high=True, w=.78):
     """One bay, f = 1 to 3. The last row comes forward on a shelf under the eaves."""
+    if what in packed.WARES: packed.stock(m, what, f, high, w); return
     if what == 'silver': import clerks; clerks.silver_stock(m, f, high, w); return
     if what in ('iron', 'salt', 'sauce'): import wares; wares.stock(m, what, f, high, w); return
     gap = {'pottery': .118, 'grain': .155, 'bread': .165, 'beans': .165, 'fish': .165, 'shellfish': .165, 'vegetables': .165, 'pork': .13, 'wool': .165, 'cloth': .15, 'clay': .13, 'wood': .1, 'wine': .125, 'oil': .165, 'barley': .155, 'beer': .16, 'brick': .155, 'bronze': .165}[what]; n = int(w / gap); X = [(k - (n - 1) / 2) * gap for k in range(n)]
@@ -264,7 +257,7 @@ def granary_goods(what):
     def draw(m, f, v): # v = the bay, 0 to 2 from the left
         granary(m, 1, 0); m.cover('lit'); x = (v - 1) * (GRANARY[2] - GRANARY[0]) / 3
         for y, turn in ((GRANARY[1] + .08, 0), (GRANARY[3] - .08, math.pi)): m.at(x, y, .22, turn); stock(m, what, f, True, .62)
-        m.at(x, GRANARY[1] - .19, .23); [good(m, what, (k - 1) * .17, (k % 2) * .05 - .02, 0, 1.1, k) for k in range(f)]; m.at() # the last loads stand on the platform
+        m.at(x, GRANARY[1] - .19, .23); [(packed.thing if what in packed.WARES else good)(m, what, (k - 1) * .17, (k % 2) * .05 - .02, 0, 1.1, k) for k in range(f)]; m.at() # the last loads stand on the platform
     return draw
 
 def vine(m, x0, y0, x1, y1, z=.6): # a frame of poles with vine leaves on it
@@ -325,18 +318,62 @@ def rack(m, x0, y, x1, levels, goods, n=5): # shelves with pots that dry
         z = .09 + k * .13; m.box(x0 - .02, y - .065, z, x1 + .02, y + .065, z + .014, 'woodL')
         for i in range(n): X = x0 + .03 + (x1 - x0 - .06) * i / (n - 1); g = goods[(i + k) % len(goods)]; m.plates(X, y, z + .014, 3, .7, g) if (i + k) % 3 == 0 else m.jar(X, y, z + .014, .52, g)
 
+def first_home(m, K):
+    """Here every game begins. They came with what one cart holds, and found an old kiln and four walls. The top of the kiln has
+    fallen in, and it burns again. Nothing here was bought: the roof is patched, the shed is a sail, and the first pots dry on two
+    boards. But the door is blue, and something green grows already."""
+    m.ground(3, 'earth', .2); building.ways(m, [(.2, -1.42), (.16, -.9), (-.1, -.4)], .11, .013)
+    R = (.06, .22, 1.16, 1.1); h = .4; x0, y0, x1, y1 = R
+    # the house: clay on sticks, lime on the front as far as the bucket went
+    m.box(*R[:2], 0, *R[2:], h, 'daub'); m.box(x0 - .02, y0 - .02, 0, x1 + .02, y1 + .02, .07, 'rubble')
+    m.on(R, 'f', .03, 1.07, .07, h - .03, 0, .009, 'lime'); [m.on(R, 'f', a, b, c, d, .008, .012, 'daub') for a, b, c, d in ((.03, .13, .07, .17), (.9, 1.0, .25, .34), (.56, .64, .07, .13), (1.0, 1.07, .07, .2))]; m.on(R, 'r', .03, .5, .07, .3, 0, .009, 'lime'); m.on(R, 'r', .5, .62, .07, .18, 0, .009, 'lime')
+    for i in range(6): t = x0 + i * (x1 - x0) / 5; m.pole(t, y0 - .012, h, .013); m.pole(t, y1 + .012, h, .013)
+    m.on(R, 'f', .32, .54, 0, .32, .008, .016, 'dark'); m.on(R, 'f', .29, .32, 0, .34, .008, .03, 'wood'); m.on(R, 'f', .54, .57, 0, .34, .008, .03, 'wood'); m.on(R, 'f', .28, .58, .32, .36, .008, .034, 'wood')
+    m.box(x0 + .55, y0 - .17, .01, x0 + .575, y0 - .02, .31, 'blue'); m.box(x0 + .28, y0 - .13, 0, x0 + .58, y0 - .02, .03, 'stone2') # the door stands open
+    m.window(R, 'f', .84, .17, .13, .13, 'blue', 'wood'); m.window(R, 'r', .42, .17, .11, .12, 'blue', 'wood'); m.window(R, 'l', .42, .17, .1, .1, None, 'wood'); m.window(R, 'b', .6, .17, .1, .1, None, 'wood')
+    m.thatch(*R, h, .42); mid = (y0 + y1) / 2
+    on = lambda x, t, e=.05: (x, y0 - .09 + (mid - y0 + .09) * t, h - .09 + (.42 + .09) * t + e) # a place on the front of the roof
+    for i in range(6): m.rod(on(.66 + .058 * i, .12 + .03 * (i % 2)), on(.66 + .058 * i, .6 - .04 * (i % 3)), .036, .026, 'wheatL' if i % 3 else 'straw', 7) # new straw in the old roof
+    for t in (.24, .48): m.rod(on(.62, t, .085), on(1.0, t, .085), .01, None, 'woodL', 5)
+    m.ladder(on(.3, -.12, -.3), on(.36, .74, .07), .05, 8)
+    m.box(.94, mid - .06, h + .3, 1.06, mid + .06, h + .54, 'brickD'); m.turn(1.0, mid, h + .54, [(.05, 0), (.06, .05), (.045, .1), (.055, .11)], 'clay', 9) # a broken pot is a good chimney
+    # the vine that was here before them, on a few sticks at the door
+    for x in (1.0, 1.24): m.pole(x, -.1, .44, .014, 'wood'); m.rod((x, -.12, .43), (x, y0, .46), .011, None, 'woodL', 5)
+    for k in range(3): m.rod((.96, -.08 + .13 * k, .45), (1.29, -.08 + .13 * k, .45), .009, None, 'woodL', 4)
+    for x, y, r in ((1.06, .0, .12), (1.18, .12, .13), (1.02, .17, .09)): m.leaves(x, y, .47, r, ('leafB', 'leafA', 'leafC'), .34, 60, .036)
+    m.rod((1.27, -.06, 0), (1.22, .02, .45), .018, .012, 'bark', 6)
+    # the kiln. Clay and straw close the worst of it
+    potters_kiln(m, *K, .42, 0); kx, ky = K
+    m.box(kx - .07, ky - .565, .015, kx + .07, ky - .552, .1, 'fire'); m.box(kx - .1, ky - .66, 0, kx + .1, ky - .56, .012, 'soot')
+    for i, a in enumerate((-2.25, -1.95, -.9, -.55)): m.ball(kx + .405 * math.cos(a), ky + .405 * math.sin(a), .2 + .07 * (i % 2), .075, 'bankL' if i % 2 else 'bank', 1.1, 8)
+    m.logs(-1.34, .14, -1.0, 4, 3, .034); m.box(-1.36, .1, 0, -1.32, .42, .03, 'wood')
+    # the shed: posts of the old one, and the sail of the cart over them. Below it the wheel
+    building.shelter(m, -.98, -.62, .34, .26, .54, .5, ('tarpA', 'linen'), bench=False); wheel(m, -.95, -.6); m.dome(-1.2, -.5, .012, .1, 'bank', .8, 11); m.dome(-1.13, -.42, .012, .065, 'bankL', .8, 9); detail_pail(m, -.74, -.5)
+    # the first pots. Pale ones are wet, and dark ones may go into the fire
+    for k in range(2):
+        y = -.14 - .24 * k; [m.box(x - .02, y - .05, 0, x + .02, y + .05, .07, 'wood') for x in (-.5, .0)]; m.box(-.58, y - .075, .07, .08, y + .075, .088, 'woodL')
+        for i in range(5): x = -.5 + .125 * i; (m.plates(x, y, .088, 3, .85, 'bankL') if (i + k) % 3 == 1 else m.jar(x, y, .088, .82, ('bankL', 'bank', 'cream2')[(i + 2 * k) % 3]))
+    # broken pots from before them, swept to one side, and five that came out well
+    for i in range(16): a, q = i * 2.4, .035 * math.sqrt(i); x, y = .62 + q * math.cos(a), -1.2 + q * math.sin(a) * .8; m.at(x, y, .012 + .03 * (i < 6), a); m.box(-.032, -.02, 0, .032, .02, .022, ('clay', 'samian', 'brickD')[i % 3])
+    m.at(); [m.jar(.34 + .1 * i, -.98 - .03 * (i % 2), .012, .95, 'samian' if i % 2 else 'clay') for i in range(3)]
+    # washing, beans, a hen and the dog that came along
+    m.pole(-.22, 1.24, .5, .015, 'wood'); m.pole(-1.3, 1.3, .5, .015, 'wood'); m.rod((-.22, 1.24, .48), (-1.3, 1.3, .48), .006, None, 'rope', 4)
+    for a, w, c, d in ((-.34, .17, 'linen', .24), (-.56, .09, 'ochre', .14), (-.7, .2, 'clothG', .2), (-.98, .15, 'linen', .22)): m.box(a - w, 1.26, .48 - d, a, 1.275, .485, c)
+    m.box(.5, -.62, 0, 1.3, -.2, .02, 'dig')
+    for k in range(3):
+        y = -.55 + .14 * k; m.box(.54, y - .04, .018, 1.26, y + .04, .032, 'soil')
+        for i in range(7): (m.bush(.6 + .1 * i, y, .034, ('leafC', 'leafB', 'sproutL')) if k != 1 else (m.rod((.6 + .1 * i, y, .03), (.6 + .1 * i, y + .01, .2), .006, None, 'woodL', 4), m.leaves(.6 + .1 * i, y, .12, .035, ('leafB', 'leafA', 'leafC'), 1.5, 9, .03)))
+    homes_fence(m, [(.46, -.68), (1.34, -.68), (1.34, -.16)]); homes_hen(m, .1, -.72, 'white', .8); homes_hen(m, .28, -.62, 'sack', -1.2)
+    m.at(.42, .0, .014, .7); m.ball(0, 0, .035, .062, 'furL', .62, 9); m.ball(.055, -.03, .04, .034, 'furL', .9, 8); m.rod((.07, -.04, .045), (.1, -.062, .03), .018, .012, 'sack', 6); m.rod((-.05, .03, .03), (.01, .07, .02), .014, .008, 'furL', 5); m.rod((.05, -.02, .065), (.035, -.045, .045), .012, .006, 'bark', 5); m.at() # asleep in the sun
+    m.basket(.16, .06, 0, 1.05, 'bread'); m.box(-.12, .1, 0, .0, .2, .08, 'wood')
+    for x, y, r in ((-1.34, .62, .08), (-.34, 1.32, .07), (1.34, .9, .08), (-1.3, -1.3, .08)): m.bush(x, y, r, ('leafB', 'oliveB', 'leafA'))
+def homes_fence(m, pts): import homes; homes.fence(m, pts, .15)
+def homes_hen(m, x, y, mat, rot): import homes; homes.hen(m, x, y, mat, rot)
+def detail_pail(m, x, y): import detail_fittings; detail_fittings.pail(m, x, y, .012, 'water')
+
 def family(m, f, v):
     H = (-.02, .2, 1.24, 1.18); K = (-.82, .72); m.tiles = ('tileA', 'tileB', 'tileC', 'tileD') if f == 2 else m.tiles
-    if f == 1: # a cold kiln and a poor house
-        m.ground(3, 'earth', .22); R = (.08, .24, 1.12, 1.08); h = .34; m.box(*R[:2], 0, *R[2:], h, 'daub'); potters_kiln(m, *K, .4, 0)
-        for i in range(6): t = R[0] + i * 1.04 / 5; m.pole(t, R[1] - .008, h, .012); m.pole(t, R[3] + .008, h, .012)
-        m.thatch(*R, h, .4); m.on(R, 'f', .3, .5, 0, .29, 0, .012, 'dark'); m.on(R, 'f', .43, .5, 0, .28, .01, .025, 'wood'); m.window(R, 'r', .42, .16, .1, .09, None, 'wood'); m.window(R, 'l', .42, .16, .1, .09, None, 'wood')
-        for x, y, z in ((-1.22, -.95, .4), (-.62, -.95, .4), (-1.22, -.45, .46), (-.62, -.45, .2)): m.rod((x, y, 0), (x + .02, y, z), .016, None, 'woodD', 5) # what is left of a shed
-        m.rod((-1.24, -.95, .38), (-.6, -.95, .4), .013, None, 'wood', 5); m.rod((-1.22, -.97, .38), (-1.2, -.43, .45), .013, None, 'wood', 5); m.rod((-.62, -.45, .2), (-.42, -.7, .01), .013, None, 'wood', 5)
-        m.jar(-1.0, -.72, 0, 1.1); m.turn(-.8, -.7, 0, [(.02, 0), (.05, .05), (.045, .05)], 'clay', 9); m.at(-.75, -.86, .045, .6); m.rod((0, -.08, 0), (0, .06, 0), .045, .02, 'clay', 8); m.at()
-        for i in range(9): a, q = m.r.uniform(0, 6.3), m.r.uniform(0, .17); m.at(-.35 + q * math.cos(a), -.2 + q * math.sin(a), 0, a); m.box(-.025, -.015, 0, .025, .015, .02, 'clay') # broken pots
-        m.at(); m.logs(.86, -.32, 1.16, 3, 1); m.fence((.35, -1.2), (1.2, -1.2), .16, 'wood', 1, .21); m.rod((-.2, -1.22, .03), (.3, -1.14, .02), .011, None, 'wood', 5); m.basket(.3, .04, 0, .9)
-        for x, y, r in ((-1.28, .3, .08), (-.4, 1.2, .1), (-1.2, 1.1, .09), (1.25, -.7, .07), (-.45, .3, .06), (-1.25, -1.2, .07)): m.bush(x, y, r, ('leafB', 'oliveB', 'leafA'))
+    if f == 1: first_home(m, K); return
     if f == 2: # a working yard
         m.ground(3, 'earth', .12); R = H; h = .4; m.box(*R[:2], 0, *R[2:], h, 'mud'); m.box(R[0] - .015, R[1] - .015, 0, R[2] + .015, R[3] + .015, .11, 'stone2'); potters_kiln(m, *K, .42, 1)
         m.gable(*R, h, .28, 'x', 'mud'); m.door(R, 'f', .34, .19, .32, 'wood', 'woodD'); m.window(R, 'f', .86, .19, .13, .14, 'green', 'wood'); m.window(R, 'r', .5, .2, .11, .13, None, 'wood'); m.window(R, 'l', .5, .2, .11, .13, None, 'wood'); m.window(R, 'b', .4, .2, .11, .13, None, 'wood'); m.window(R, 'b', .9, .2, .11, .13, None, 'wood')
@@ -373,67 +410,8 @@ def family(m, f, v):
         m.cypress(-1.1, -.92, .8, .085); m.cypress(-.84, -.92, .7, .075); [m.bush(-.4 + i * .2, -.92 + (i % 2) * .08, .07, ('leafB', ('flower', 'flowerW', 'yellow')[i % 3], 'leafC')) for i in range(3)]; m.box(1.05, -1.02, 0, 1.21, -.86, .16, 'marble'); m.turn(1.13, -.94, .16, [(.03, 0), (.034, .1), (.05, .17), (.02, .2)], 'bronzeL', 8); m.ball(1.13, -.94, .385, .032, 'bronzeL', 1, 8)
         m.logs(-.4, .96, -.12, 4, 3); m.plates(.1, -.62, 0, 6, 1); m.jar(.98, -.62, 0, 1.3, 'samian')
 
-def claypit(m, f, v): # a real pit: it goes below the ground, and "hold" hides what the ground hides
-    N = 28; J = [m.r.uniform(-.045, .045) for _ in range(N)]; J = [(J[i - 1] + J[i] * 2 + J[(i + 1) % N]) / 4 for i in range(N)]
-    def line(r, z, dx=0, dy=0): # a rounded square with small bays
-        P = []
-        for i in range(N): a = i * 2 * math.pi / N; c, s = math.cos(a), math.sin(a); q = r / max(abs(c) ** 3 + abs(s) ** 3, .01) ** (1 / 3) * .94 + J[(i * 3) % N] * 1.3; P.append((dx + q * c, dy + q * s, z))
-        return P
-    def band(A, B, mt): n = len(A); m.add(A + B, [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)], mt)
-    edge = [];
-    for i in range(N): a = i * 2 * math.pi / N; c, s = math.cos(a), math.sin(a); q = 1 / max(abs(c), abs(s)); edge.append((c * q, s * q))
-    out = [(x * (.95 - abs(J[i]) * 1.6), y * (.95 - abs(J[i]) * 1.6), .012) for i, (x, y) in enumerate(edge)]
-    L = [line(.76, .012), line(.73, -.15), line(.56, -.16, .05, -.04), line(.53, -.31, .05, -.04), line(.36, -.32, .1, -.08), line(.33, -.42, .1, -.08)]
-    band(out, L[0], 'earth'); band([(x, y, 0) for x, y, _ in out], out, 'earth'); band(L[0], L[1], 'bank'); band(L[1], L[2], 'bankL'); band(L[2], L[3], 'bank'); band(L[3], L[4], 'bankL'); band(L[4], L[5], 'bankD'); m.add(L[5], [tuple(range(N))], 'bankD')
-    W = line(.31, -.405, .13, -.1); m.add(W, [tuple(range(N))], 'mudwater'); band([(x * 3, y * 3, -.003) for x, y in edge], [(x, y, -.003) for x, y, _ in L[0]], 'hold')
-    for i in range(16): a = m.r.uniform(0, 6.3); q = m.r.uniform(.6, .68); m.ball(q * math.cos(a), q * math.sin(a), -.15, m.r.uniform(.02, .035), 'bankD', .7, 6) # clods
-    m.ladder((-.32, .3, -.16), (-.36, .74, .1), .05, 5); m.ladder((.05, .16, -.32), (.02, .5, -.08), .045, 4)
-    for x, y, z, k in ((-.5, -.55, -.15, 1), (-.36, -.6, -.15, .9), (.62, .42, -.15, 1), (-.32, -.1, -.3, .9)): m.basket(x, y, z, k, 'bankL')
-    m.dome(-.72, .8, 0, .17, 'bank', .8, 10); m.dome(-.52, .86, 0, .1, 'bankL', .8, 10); m.basket(-.84, .55, 0, 1, 'bankL'); m.basket(-.86, .4, 0, 1)
-    T = (.62, .3, .78); m.rod((.88, .06, 0), T, .022, .016, 'wood', 7); m.rod((.88, .56, 0), T, .022, .016, 'wood', 7); m.rod(T, (.9, .84, .02), .01, None, 'rope', 4) # a pole with a rope lifts the baskets
-    m.rod((-.62, -.2, -.15), (-.66, -.16, .14), .009, None, 'woodL', 5); m.box(-.65, -.23, -.16, -.58, -.18, -.06, 'iron'); m.rod((.5, -.62, -.15), (.56, -.66, .12), .009, None, 'woodL', 5)
-    m.bush(.86, .86, .06); m.bush(-.88, -.84, .05, ('oliveB', 'oliveA', 'leafA'))
-
-def forester(m, f, v):
-    m.ground(2, 'earth', .16)
-    # Fire takes its window and eave positions directly from this rectangle,
-    # before the mesh is drawn. Keep both in yard coordinates.
-    R = (-.72, .12 + CABIN_SHIFT, .22, .8 + CABIN_SHIFT)
-    h = .36; m.box(*R[:2], 0, *R[2:], .05, 'stone2'); n = 7 # a hut of round wood
-    for i in range(n):
-        z = .07 + i * .045; e = .05 * (i % 2)
-        for y in (R[1], R[3]): m.rod((R[0] - .05, y, z), (R[2] + .05, y, z), .025, None, ('wood', 'bark')[i % 2], 7)
-        for x in (R[0], R[2]): m.rod((x, R[1] - .05, z + .02), (x, R[3] + .05, z + .02), .025, None, ('bark', 'wood')[i % 2], 7)
-    m.box(R[0] + .01, R[1] + .01, .04, R[2] - .01, R[3] - .01, h, 'woodD'); m.on(R, 'f', .3, .5, 0, .28, .02, .03, 'dark'); m.on(R, 'f', .28, .31, 0, .3, .02, .04, 'woodL'); m.on(R, 'f', .49, .52, 0, .3, .02, .04, 'woodL'); m.on(R, 'f', .28, .52, .28, .31, .02, .04, 'woodL')
-    m.thatch(*R, h, .3, 'x', 'wood', .1, ('shingle', 'shingleD'), 6); m.window(R, 'r', .34, .17, .1, .1, None, 'woodL')
-    m.logs(-.86, -.78, .1, 4, 3, .052) # trunks with fresh ends
-    # The saw and trestle stand clear of the cabin. Stack the low boards
-    # between the saw and the chopping block, away from the long handles.
-    for x in (.413, .824):
-        for d in (-1, 1):
-            m.rod((x,.59+d*.153,0), (x,.59-d*.106,.366), .029, .025, 'woodD', 6)
-        m.rod((x-.04,.59,.202), (x+.04,.59,.202), .031, None, 'cut', 7)
-        m.rod((x,.517,.212), (x,.663,.212), .029, None, 'rope', 7)
-    m.rod((.299,.59,.317), (.96,.59,.317), .081, .087, 'bark', 10)
-    for x in (.293, .954):
-        m.rod((x,.59,.317), (x+.014,.59,.317), .069, None, 'cut', 10)
-    m.box(.578,.254,.322,.606,.93,.392,'steel')
-    for y in (.31, .874):
-        m.rod((.592,y,.291), (.592,y,.759), .025, None, 'woodD', 7)
-        m.rod((.592,y,.675), (.592,y,.789), .027, None, 'cut', 7)
-    m.rod((.592,.301,.64), (.592,.883,.64), .034, None, 'woodL', 7)
-    m.rod((.592,.306,.743), (.592,.877,.743), .012, None, 'rope', 6)
-    m.dome(.57, .64, 0, .06, 'straw', .3, 9); m.dome(.62, .5, 0, .05, 'straw', .3, 9)
-    for i in range(5):
-        for j in range(3): m.box(.42 + j * .1, -.34, i * .035, .5 + j * .1, .16, i * .035 + .028, 'woodL' if (i + j) % 3 else 'wood')
-    m.cyl(.613,-.659,0,.183,.124,.11,'bark',11)
-    m.cyl(.613,-.659,.182,.194,.099,None,'cut',11)
-    m.rod((.61,-.659,.242),(.893,-.557,.536),.023,None,'cut',7)
-    m.box(.551,-.689,.18,.661,-.625,.281,'iron')
-    for x, y in ((.42, -.82), (.85, -.4), (-.86, -.3)): m.cyl(x, y, 0, .06, .055, .05, 'bark', 9); m.cyl(x, y, .06, .064, .045, None, 'cut', 9)
-    for i in range(7): m.rod((.72 + m.r.uniform(-.06, .06), -.85 + i * .025, .02 + (i % 2) * .03), (.92, -.85 + i * .025, .02 + (i % 2) * .03), .016, None, 'woodL', 5)
-    m.bush(-.8, .62, .07); m.bush(.9, .92, .06, ('oliveB', 'oliveA', 'leafA'))
-
+def claypit(m, f, v): workplaces.claypit(m, f, v) # a real pit: it goes below the ground, and "hold" hides what the ground hides
+def forester(m, f, v): workplaces.forester(m, f, v)
 def mill(m, x, y, turn=0): # an hourglass of black stone on a cone, with a beam to push
     m.cyl(x, y, 0, .06, .17, .16, 'stone2', 14); m.cyl(x, y, .055, .07, .15, None, 'flour', 14); m.turn(x, y, .06, [(.115, 0), (.105, .05), (.055, .13), (.1, .23), (.105, .25), (.08, .25), (.05, .2)], 'basalt', 14); c, s = math.cos(turn), math.sin(turn); m.rod((x - .27 * c, y - .27 * s, .2), (x + .27 * c, y + .27 * s, .2), .014, None, 'woodL', 6)
 

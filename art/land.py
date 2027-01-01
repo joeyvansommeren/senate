@@ -2,6 +2,7 @@
 import math
 from kit import S
 import roof_families
+import packed
 from woodland import litter, spray
 import public_street as street
 import detail_fittings as detail
@@ -148,7 +149,7 @@ GOODS = ('grain', 'bread', 'clay', 'wood', 'pottery')
 # name: (function, size in tiles, floors or pictures, variants)
 MODELS = {
     'farm': (farm, 3, [1, 2, 3, 4], 1), 'farm_dry': (farm_dry, 3, [1], 1),
-    **{f'pile_{good}': (heap(good), 1, [1, 2, 3], 1) for good in GOODS},
+    **{f'pile_{good}': (packed.heap(good) if good == 'pottery' else heap(good), 1, [1, 2, 3], 1) for good in GOODS},
     'gate': (gate, 1, [1], 2),
 }
 # These look the same from all sides, so they are drawn once.

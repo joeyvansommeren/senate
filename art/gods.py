@@ -22,14 +22,16 @@ import math
 from contextlib import contextmanager
 from random import Random
 from mathutils import Vector
+import building
 import elite
 import plants
 import public_life as life
 import roof_families as families
 import detail_fittings as detail
+import yard_tools as tools
 from beauty import flame, on_ball
 from kit import S
-from sites import basket, blocks, bricks, ladder, logs, rough_wall, scaffold, stones, tiles
+from sites import basket, blocks, bricks, ladder, lime_pit, logs, spade, rough_wall, scaffold, stones, tiles
 from woodland import bough, spray
 from works import brazier, crane, swag
 
@@ -37,7 +39,7 @@ S.update({
     'godGold': ('#d9ab43', '#c0923a', 8, ''), 'godBronze': ('#80633a', '#6b5130', 8, ''), 'godBronzeD': ('#4f3c26', '#40301f', 8, ''), 'godTablet': ('#6d8f78', '#557463', 8, ''),
     'godRain': ('#5f5a57', '#46423f', 8, ''), 'godWet': ('#8f8268', '#7b6f59', 6, ''), 'godTrod': ('#a98a62', '#927551', 9, ''), 'godScorch': ('#7d6c58', '#645645', 8, ''), 'godAsh': ('#5e5349', '#4a4039', 9, ''),
     'godTufa': ('#a08c70', '#84725a', 7, 'block'), 'godTufaL': ('#b8a485', '#a28f72', 7, ''), 'godEmber': ('#f08e34', '#d9632a', 9, 'glow'), 'godSea': ('#4d8e8c', '#3c7674', 7, ''), 'godBlue': ('#446a89', '#365570', 7, ''),
-    'godPool': ('#2f6470', '#27505f', 6, ''), 'godTar': ('#4a3a30', '#382b24', 9, ''), 'godTarL': ('#5d493a', '#4a392d', 9, ''), 'godMoss': ('#6b7a45', '#566438', 11, ''), 'godChar': ('#3a302a', '#2a221d', 9, ''), 'godOakA': ('#4e6938', '#3d5530', 14, ''), 'godOakL': ('#637f42', '#4e6938', 14, ''), 'godOakD': ('#2d4229', '#1f2f22', 14, ''),
+    'godRose': ('#d9a393', '#c58d7e', 6, ''), 'godPool': ('#2f6470', '#27505f', 6, ''), 'godTar': ('#4a3a30', '#382b24', 9, ''), 'godTarL': ('#5d493a', '#4a392d', 9, ''), 'godMoss': ('#6b7a45', '#566438', 11, ''), 'godChar': ('#3a302a', '#2a221d', 9, ''), 'godOakA': ('#4e6938', '#3d5530', 14, ''), 'godOakL': ('#637f42', '#4e6938', 14, ''), 'godOakD': ('#2d4229', '#1f2f22', 14, ''),
 })
 ROSES = ('roseA', 'roseL', 'whiteF')
 
@@ -48,7 +50,7 @@ def begin(m, name, seed=8):
     turn = m.turn
     def seen(x, y, z, prof, mat, n=12): mat == 'fire' and m.lights.append((x + m.off.x, y + m.off.y, z + m.off.z + prof[-1][1] / 2)); turn(x, y, z, prof, mat, n)
     m.turn = seen
-PLAIN = dict.fromkeys('friezeR stuccoR paintRed'.split(), 'cream') | {'godSea': 'oakL', 'godBlue': 'oakL', 'roomR': 'houseRoom', 'fire': 'houseRoom', 'gilt': 'travB', 'godGold': 'antef'} # before stage 4
+PLAIN = dict.fromkeys('friezeR stuccoR paintRed'.split(), 'cream') | {'godSea': 'oakL', 'godBlue': 'oakL', 'godRose': 'stucco', 'roomR': 'houseRoom', 'fire': 'houseRoom', 'gilt': 'travB', 'godGold': 'antef'} # before stage 4
 @contextmanager
 def recolour(m, change): # change = what becomes of the name of a material
     add = m.add; m.add = lambda vs, fs, mat: add(vs, fs, change(mat))
@@ -233,10 +235,12 @@ class Minerva:
             for y in (-.44, .18, .82, 1.44): m.box(s * 1.56 - .06, y - .06, z, s * 1.56 + .06, y + .06, .93, 'ivory'); m.box(s * 1.56 - .08, y - .08, z, s * 1.56 + .08, y + .08, z + .16, 'tufaL'); m.box(s * 1.56 - .08, y - .08, .87, s * 1.56 + .08, y + .08, .93, 'travL'); m.rod((s * 1.6, y, .98), (s * .66, y, 1.3), .026, None, 'oakL', 6)
             m.box(s * 1.56 - .055, -.52, .93, s * 1.56 + .055, 1.52, 1.0, 'oakL'); m.hang += [((s * 1.6, a, .92), (s * 1.6, b, .92)) for a, b in ((-.44, .18), (.18, .82), (.82, 1.44))]; m.box(min(s * .68, s * 1.56), 1.4, z, max(s * .68, s * 1.56), 1.47, .62, 'ivory')
     def roof(m):
-        m.top = pitched(m, (-.68, -.55, .68, 1.52), MT + .13, .38, .26, .18, 'ivory', new=(((12, 1, 'Buff'),), ((5, 2, 'Buff'),)))
+        m.top = pitched(m, (-.68, -.55, .68, 1.52), MT + .13, .38, .26, .18, 'godBlue', rake='gilt', orn='godGold'); owl(m, 0, -.58, MT + .2, 'gilt')
+        for s in (-1, 1): [shield(m, s * 1.625, y, .64, s) for y in (-.44, .18, .82, 1.44)]
+        arms(m, 0, -.72, m.top)
         for s in (-1, 1):
             q = ((s * 1.84, -.66, .92), (s * 1.84, 1.64, .92), (s * .67, 1.64, 1.34), (s * .67, -.66, 1.34)); q = q if s > 0 else (q[1], q[0], q[3], q[2])
-            with repaired(m, ((13, 2, 'Buff'),) if s > 0 else ((4, 1, 'Buff'),)), recolour(m, lambda mat: 'oakL' if mat == 'houseShade' else mat): m.slope(*q)
+            with recolour(m, lambda mat: 'oakL' if mat == 'houseShade' else mat): m.slope(*q)
             m.quads.append(q); m.rod((s * .68, -.66, 1.37), (s * .68, 1.64, 1.37), .03, None, 'mortar', 7); [m.rod((s * 1.84, y, .93), (s * .67, y, 1.35), .028, None, 'travL', 7) for y in (-.66, 1.64)]; [m.ball(s * 1.86, y, .95, .03, 'antef', 1.2, 6) for y in spread(-.55, 1.53, 13)]
     def garden(m):
         z = MH + .006; m.cyl(-1.3, -1.32, .018, .09, .27, None, 'travL', 18); m.cyl(-1.3, -1.32, .09, .096, .22, None, 'soil', 18); m.at(0, 0, .08); plants.twisted(m, -1.3, -1.32, 1, 13, .92); m.at(); loom(m, 1.2, -1.2, .018, 1.2)
@@ -247,6 +251,10 @@ class Minerva:
         weave(m, -.34, MID[3] + .035, .5, 1.24, .5)
         for i in range(7): m.jar(.75 + .13 * (i % 4), 1.72 + .1 * (i // 4), .018, 1.2, ('clay', 'samian', 'oldClay')[i % 3])
         for s in (-1, 1): m.box(s * .86 - .16, -.98, .018, s * .86 + .16, -.84, .12, 'travA'); m.box(s * .86 - .18, -1.0, .12, s * .86 + .18, -.82, .15, 'travL')
+def owl(m, x, y, z, mat): m.ball(x, y, z + .07, .065, mat, 1.3, 9); m.ball(x, y - .01, z + .17, .05, mat, .95, 9); [m.ball(x + s * .02, y - .05, z + .178, .014, 'dark', 1, 6) or m.rod((x + s * .03, y, z + .2), (x + s * .045, y, z + .235), .012, .004, mat, 5) or m.rod((x + s * .05, y, z + .1), (x + s * .1, y, z + .03), .026, .012, mat, 6) for s in (-1, 1)]
+def shield(m, x, y, z, s): m.rod((x, y, z), (x + s * .025, y, z), .095, .09, 'godBronze', 16); m.rod((x + s * .025, y, z), (x + s * .032, y, z), .07, None, 'festivalRed', 14); m.ball(x + s * .035, y, z, .024, 'gilt', 1, 7)
+def arms(m, x, y, z): # a helmet on a post, and the long spear that one sees from the harbour
+    m.cyl(x, y, z, z + .1, .03, None, 'travL', 8); m.ball(x, y, z + .17, .075, 'godBronze', 1.05, 10); m.box(x - .012, y - .1, z + .2, x + .012, y + .1, z + .3, 'festivalRed'); m.rod((x + .14, y, z - .1), (x + .14, y, z + .62), .014, None, 'oakL', 6); m.rod((x + .14, y, z + .6), (x + .14, y, z + .76), .03, .004, 'gilt', 6)
 def loom(m, x, y, z, k=1): # it stands against its own posts; the cloth is half woven and the weights hang below
     for s in (-1, 1): m.rod((x + s * .24 * k, y - .05 * k, z), (x + s * .24 * k, y + .06 * k, z + .74 * k), .022 * k, None, 'oakL', 7); m.rod((x + s * .24 * k, y + .2 * k, z), (x + s * .24 * k, y + .05 * k, z + .6 * k), .016 * k, None, 'oakD', 6)
     m.rod((x - .28 * k, y + .055 * k, z + .72 * k), (x + .28 * k, y + .055 * k, z + .72 * k), .028 * k, None, 'oakL', 8); m.rod((x - .26 * k, y - .02 * k, z + .22 * k), (x + .26 * k, y - .02 * k, z + .22 * k), .014 * k, None, 'oakD', 6); Y = lambda h: y - .06 * k + .12 * k * h / .74
@@ -269,8 +277,9 @@ class Venus:
     def walls(m):
         with shifted(m, VX): shut(m, (-.64, .34, .64, 1.22), 'f', .64, VH, .34, .62, 'oakL')
         walls(m, VC, VH, VT, 'stucco', 'travA', 'rbl', .44, 'pearl', .14); row(m, [(VX + x, .04) for x in (-.62, -.22, .22, .62)], VH, VT, r=.058, shaft='pearl', trim='travL'); beam(m, (VX - .7, -.03, VX + .7, 1.26), VT, VT + .12, 'stucco', 'friezeR')
-    def roof(m): m.top = pitched(m, (VX - .7, -.03, VX + .7, 1.26), VT + .12, .32, .25, .16, 'stucco', dot='friezeR', new=(((9, 1, 'Sunpale'),), ((4, 2, 'Sunpale'),)))
+    def roof(m): m.top = pitched(m, (VX - .7, -.03, VX + .7, 1.26), VT + .12, .32, .25, .16, 'godRose', rake='pearl', orn='pearl', dot='friezeR'); shell(m, VX, -.045, VT + .2, .15, 'pearl'); shell(m, VX, -.06 - .13, m.top + .03, .11, 'gilt')
     def garden(m):
+        for s in (-1, 1): climbing_rose(m, VC, 'r' if s > 0 else 'l', .44, .6); climbing_rose(m, VC, 'f' if s < 0 else 'b', .12 if s < 0 else .7, .5)
         h = .47; lowwall(m, (-1.88, -1.86), (-1.88, 1.93), h, 'stuccoW', 'travL', .05, 'Buff'); lowwall(m, (1.88, -1.86), (1.88, 1.93), h, 'stuccoW', 'travL', .05, 'Buff'); lowwall(m, (-1.83, 1.88), (1.83, 1.88), h, 'stuccoW', 'travL', .05, 'Buff')
         # The pergola: pillars in stucco, beams of oak, and a vine that leaves holes for the sun.
         P = [(-1.42, y) for y in (-1.62, -.98, -.34, .3, .94)] + [(-1.42, 1.5)] + [(x, 1.5) for x in (-.74, -.06, .62, 1.3)]
@@ -290,6 +299,11 @@ def shifted(m, x):
     keep = m.off.copy(); m.off.x += x
     try: yield
     finally: m.off = keep
+def shell(m, x, y, z, r, mat): # the shell on which she came over the sea
+    for a in spread(-1.25, 1.25, 7): m.rod((x, y, z), (x + r * math.sin(a), y, z + r * math.cos(a)), .012, .026, mat, 6)
+    m.box(x - r * .35, y - .02, z - .03, x + r * .35, y + .02, z + .015, mat)
+def climbing_rose(m, R, side, u, high): # it has had its way for thirty years
+    for i in range(16): t = (i + .5) / 16; q = u + .17 * math.sin(i * 2.4) * (1 - .4 * t); z = VH + high * t; P = {'r': (R[2] + .05, R[1] + q, z), 'l': (R[0] - .05, R[3] - q, z), 'f': (R[0] + q, R[1] - .05, z), 'b': (R[2] - q, R[3] + .05, z)}[side]; m.leaves(*P, .07, ('leafB', 'leafA', 'leafC'), .9, 16, .034); i % 2 and m.ball(P[0], P[1] - .05 * (side == 'f'), P[2] + .05, .03, ROSES[i % 3], .9, 6)
 def myrtle(m, x, y): m.turn(x, y, .02, [(.05, 0), (.085, .08), (.08, .15), (.095, .17)], 'terra', 11); m.cyl(x, y, .18, .3, .014, None, 'bark', 6); m.leaves(x, y, .38, .13, ('leafB', 'godOakA', 'leafA'), .95, 46, .032); on_ball(m, x, y, .38, .13, .95, 7, .017, ('whiteF',), .1)
 def rosebush(m, x, y, r): m.leaves(x, y, r * 1.1, r, ('leafB', 'leafA', 'leafC'), .95, 36, .034); on_ball(m, x, y, r * 1.15, r * 1.02, .95, 12, .03, ROSES, 0)
 
@@ -484,14 +498,29 @@ class Portunus:
         for s in (-1, 1): [column(m, s * (R[2] + .01), y, z, PT, .058, 'stucco', 'travL') for y in spread(R[1] + .02, R[3] - .34, 4)]; [column(m, s * x, R[1] - .01, z, PT, .058, 'stucco', 'travL') for x in (.32, .66)]
         shut(m, R, 'f', .68, z, .42, .74, 'godSea', 'bronzeL', open_=False); beam(m, (-.76, -.36, .76, 1.22), PT, PT + .12, 'stucco', 'antef')
         m.hang += [((s * .32, -.36, PT - .06), (s * .66, -.36, PT - .06)) for s in (-1, 1)]
-    def roof(m): m.top = pitched(m, (-.76, -.36, .76, 1.22), PT + .12, .33, .26, .17, 'ivory', new=(((10, 2, 'Terracotta'),), ((5, 1, 'Terracotta'),)))
+    def roof(m): m.top = pitched(m, (-.76, -.36, .76, 1.22), PT + .12, .33, .26, .17, 'godSea', rake='travL', orn='travL'); hull_relief(m, 0, -.375, PT + .17)
+    def sea(m): # what the harbour gave him
+        for x in (-.52, .52): beak(m, x, PP[1] - .02, PH_ * .62)
+        mast(m, -1.16, -.3, 2.25)
     def garden(m):
+        Portunus.sea(m)
         for x in (-1.08, .0, 1.08): m.box(x - .17, -1.45, .07, x - .07, -1.34, .4, 'tufaL'); m.box(x + .07, -1.45, .07, x + .17, -1.34, .4, 'tufaL'); m.box(x - .07, -1.45, .34, x + .07, -1.34, .4, 'tufaL'); m.box(x - .07, -1.45, .07, x + .07, -1.34, .2, 'tufaL'); m.box(x - .14, -1.44, .4, x + .14, -1.35, .44, 'travL'); detail.line(m, [(x + a, -1.4 + b, c) for a, b, c in ((-.02, -.08, .24), (0, .08, .25), (.08, .16, .08), (.24, .18, .08))], .018, 'rope') # pierced, so that a rope can go through
         barge(m, 1.17, .36); detail.coil(m, .98, -.62, .036, .13); detail.coil(m, -1.2, .02, .036, .12)
         for i in range(7): wine(m, .74 + .13 * (i % 4), -1.0 - .14 * (i // 4), .036, 1.1, ('oldClay', 'terra', 'samian')[i % 3])
         for x, y, z, k in ((-1.2, .5, .03, .15), (-1.18, .84, .03, .13), (-1.2, .52, .33, .11)): m.box(x - k, y - k, z, x + k, y + k, z + 2 * k, 'oakL'); [m.box(x - k - .008, y - k - .008, z + q * k, x + k + .008, y + k + .008, z + q * k + .025, 'oakD') for q in (.35, 1.5)]
         m.sack(-1.1, 1.18, .036, 1.4); m.sack(-1.28, 1.14, .036, 1.2)
         for i in range(5): wine(m, -.5 + .15 * i, 1.38, .036, 1.05, ('terra', 'oldClay', 'samian')[i % 3])
+def beak(m, x, y, z): # the bronze ram of a ship, fixed to the foot of the temple
+    m.box(x - .07, y - .05, z - .07, x + .07, y + .02, z + .09, 'oakD')
+    for d in (-.045, .01, .065): m.rod((x, y - .03, z + d), (x, y - .27 + .05 * abs(d - .01) * 10, z + d * .8), .03, .012, 'godBronze', 6)
+    m.rod((x, y - .04, z + .1), (x, y - .2, z + .2), .024, .014, 'godBronze', 6)
+def hull_relief(m, x, y, z): # a ship in the gable
+    P = [(x - .24, y, z + .09), (x - .17, y, z + .01), (x + .17, y, z + .01), (x + .26, y, z + .11), (x + .19, y, z + .07), (x - .19, y, z + .07)]; m.add(P, [tuple(range(6))], 'travL'); m.rod((x, y - .005, z + .06), (x, y - .005, z + .24), .01, None, 'travL', 5); m.add([(x - .1, y - .004, z + .1), (x + .1, y - .004, z + .1), (x + .08, y - .004, z + .21), (x - .08, y - .004, z + .21)], [(0, 1, 2, 3)], 'pearl')
+def mast(m, x, y, high): # the mast of the first ship that came home
+    m.box(x - .12, y - .12, .03, x + .12, y + .12, .13, 'travA'); m.rod((x, y, .1), (x, y, high), .035, .02, 'oakL', 8); z = high - .32; m.rod((x - .42, y, z), (x + .42, y, z), .02, None, 'oakL', 6)
+    for s in (-1, 1): m.rod((x, y, high - .06), (x + s * .42, y, z), .007, None, 'rope', 4); m.rod((x, y, high - .1), (x + s * .1, y + .34, .05), .007, None, 'rope', 4)
+    for k in range(6): a = x - .36 + .12 * k; m.rod((a, y - .01, z - .02), (a + .12, y - .01, z - .02), .036, .03, 'linen' if k % 2 else 'canvas', 7)
+    n = 7; F = lambda i, t: (x + .05 * i, y + .02 * math.sin(i * 1.1), high - .02 - .15 * t + .012 * math.sin(i * 1.3)); [m.add([F(i, 0), F(i + 1, 0), F(i + 1, 1 - .5 * (i == n - 1)), F(i, 1)], [(0, 1, 2, 3)], 'godSea' if t else 'godSea') for t in (1,) for i in range(n)]
 def barge(m, x, y): # upside down on low trestles, freshly tarred: the gift of the bargemen
     for q in (-.3, .3): [m.box(x + s * .15 - .025, y + q - .03, .035, x + s * .15 + .025, y + q + .03, .13, 'oakD') for s in (-1, 1)]; m.box(x - .22, y + q - .03, .12, x + .22, y + q + .03, .16, 'oakL')
     n = 14; Q = []; A = ((-1, 0), (-.97, .4), (-.72, .78), (0, 1), (.72, .78), (.97, .4), (1, 0))
@@ -505,15 +534,39 @@ def wine(m, x, y, z, k, mat): m.turn(x, y, z, [(.02 * k, 0), (.055 * k, .06 * k)
 # ---------- the stages ----------
 GODS = {'jupiter': Jupiter, 'minerva': Minerva, 'venus': Venus, 'mercury': Mercury, 'vulcan': Vulcan, 'diana': Diana, 'hercules': Hercules, 'portunus': Portunus}
 OWN_WALLS = ('vulcan', 'diana', 'hercules') # their plan fits no other, so they have a stage 2 of their own
+def first_works(m, n, h, e):
+    """The trench is dug and the first stones lie in it. An altar of any of the gods may come on top, on this side or on the
+    opposite one. So the places of all eight stay low and empty: see "altar" in godPoints.json."""
+    for s in (-1, 1): building.trench(m, -e - .1, s * e, e + .1, s * e); building.trench(m, s * e, -e + .1, s * e, e - .1)
+    T = ('tufa', 'tufaL', 'tufa', 'tufaD'); building.course(m, -e - .07, e - .07, e + .07, e + .07, .1, T, seed=1); building.course(m, -e - .07, e - .06, e * .3, e + .06, .1, T, z=.118, seed=2)
+    building.course(m, -e - .07, -e * .2, -e + .07, e - .07, .1, T, seed=3); n > 2 and building.course(m, e - .07, e * .35, e + .07, e - .07, .1, T, seed=4)
+    building.profiles(m, e, .13 if n == 2 else .18, .24 if n == 2 else .3); detail.prints(m, (-e * .7, -e * .6), (e * .5, e * .6), .018, 2 * n + 2, 'dig')
+    building.dug(m, -e + .16, e * .12, e - .16, e - .14); building.trench(m, -e + .1, 0, e - .1, 0, .07) # the wall between the room and the porch
+    for k in range(2): m.box(-.1 + .1 * k, -e - .2, .03, -.01 + .1 * k, -e + .22, .05, ('woodN', 'woodL')[k]) # two boards over the trench
+    m.r.seed(n + 7)
+    for i in range(6 * n): x, y = m.r.uniform(-e, e) * .8, m.r.uniform(-e, -.1) * .85; g = m.r.uniform(.05, .11); m.box(x - g, y - g * .4, .0162, x + g, y + g * .4, .0172, ('wayA', 'spoilA', 'trenchL')[i % 3])
+    if n == 2:
+        building.spoil(m, -.86, -.3, -.86, .5, .07, .08); building.shelter(m, .72, .74, .17, .13, .4, math.pi / 4, bench=False); blocks(m, -.94, -.94, (2, 1), 'tufa', (.17, .14, .11)); m.basket(.5, .88, 0, .9); return
+    x = h - .28; building.ways(m, [(x + .2, -h * .55), (x - .06, -h * .4), (x - .04, h * .28)], .1); building.sledge(m, x - .03, -h * .12, 0, 'tufaL')
+    building.spoil(m, -h + .25, -e * .9, -h + .25, e * .45, .1, .13); building.spoil(m, -e * .15, h - .2, e * .8, h - .2, .09, .11)
+    building.shelter(m, -h + .46, h - .44, .27 if n == 3 else .34, .19 if n == 3 else .24, .5, math.pi / 4); building.hearth(m, -h + (.98 if n == 3 else 1.14), h - .22, .8 if n == 3 else 1)
+    blocks(m, h - .68, -h + .13, (3, 2, 1), 'tufa', (.18, .15, .11))
+    if n == 3: return
+    blocks(m, h - .74, -h + .36, (4, 3), 'tufaL', (.16, .14, .11)); logs(m, h - .22, h * .4, .62, 6, 'y'); building.shears(m, -h + .52, -e * .1, 1.0, 'travL', .32)
+    lime_pit(m, -h + .42, -h + .3); m.turn(-h + .85, -h + .3, .014, [(.19, 0), (.1, .08), (.01, .13)], 'gravel', 10); spade(m, -h + .92, -h + .24, .05)
+    if n == 5: bricks(m, h - .42, .1, 3, 3, 5); blocks(m, -e * .8, -h + .14, (3, 2), 'travL', (.2, .16, .13)); tools.survey(m, -.1, .2, .75)
+def floor_inside(m, n, a): # earth in the shade of the walls, and what the masons need there
+    slab(m, (-a + .1, -a + .1, a - .1, a - .1), .25, .262, 'trenchD'); m.off.z = .26; m.r.seed(n); w = a - .14
+    for i in range(3 + 2 * n): x, y = m.r.uniform(-w, w) * .85, m.r.uniform(-w, w) * .85; m.box(x - .09, y - .05, 0, x + .09, y + .05, .003, 'wayB' if i % 3 else 'wayA')
+    for k in range(3): m.box(-w * .9, -.1 + .085 * k, .005, w * .9 - .06 * (k % 2), -.03 + .085 * k, .022, 'woodL' if k % 2 else 'woodN')
+    bricks(m, -w * .9, w * .55, min(4, n), 2, 3); lime_pit(m, w * .45, w * .6, .14, .1); detail.pail(m, w * .2, w * .25, .005, 'water')
+    if n > 3: blocks(m, -w * .85, -w * .7, (3, 2), 'tufa', (.17, .14, .11)); logs(m, w * .1, -w * .75, .7, 5); basket(m, w * .7, -w * .3, 'lime2')
+    m.off.z = 0
 def site(m, n, f): # the ground for any god of this size. The same from all sides at stage 1, and from opposite sides at stage 2
-    m.r.seed(n + 40); h = n / 2; e = {2: .62, 3: .82, 4: 1.12, 5: 1.6}[n]; m.public = True; slab(m, (-h + .04, -h + .04, h - .04, h - .04), 0, .016, 'gravel' if f == 1 else 'earth')
-    if f == 1:
-        slab(m, (-e, -e, e, e), .016, .02, 'pave')
-        for i in range(4):
-            m.rot = i * math.pi / 2; m.box(-e - .03, -e - .035, .018, e + .03, -e + .035, .026, 'dig'); m.rod((-e, -e, .2), (e, -e, .2), .009, None, 'white', 4); m.rod((-e, -e, 0), (-e, -e, .26), .021, None, 'woodN', 6)
-            if n > 2: x = h - .3; m.box(x - .2, -h + .16, .016, x, -h + .3, .1, 'travA'); m.box(x - .15, -h + .17, .1, x + .02, -h + .29, .18, 'travL'); m.rod((-h + .15, -h + .2, .045), (-h + .6, -h + .16, .045), .028, None, 'woodN', 6)
-        m.rot = 0; return
-    a = e - .12; slab(m, (-e, -e, e, e), .016, .24, 'tufa'); slab(m, (-e - .03, -e - .03, e + .03, e + .03), .2, .25, 'travL'); slab(m, (-a + .1, -a + .1, a - .1, a - .1), .25, .27, 'houseRoom')
+    m.r.seed(n + 40); h = n / 2; e = {2: .62, 3: .82, 4: 1.12, 5: 1.6}[n]; m.public = True
+    if f == 1: m.ground(n, 'siteE', .1, .016, .03); first_works(m, n, h, e); return
+    slab(m, (-h + .04, -h + .04, h - .04, h - .04), 0, .016, 'earth')
+    a = e - .12; slab(m, (-e, -e, e, e), .016, .24, 'tufa'); slab(m, (-e - .03, -e - .03, e + .03, e + .03), .2, .25, 'travL'); floor_inside(m, n, a)
     for i in range(2): # each half is the other, turned round
         m.r.seed(n + 40); m.rot = i * math.pi; m.off.z = .25
         for q in ((-a, -a, -.2, -a + .12), (.2, -a, a, -a + .12), (a - .12, -a + .12, a, a - .12)): rough_wall(m, *q, .62, 'rawbrick' if n < 5 else 'tufaL', .1)

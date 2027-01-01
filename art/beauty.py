@@ -325,6 +325,7 @@ def orchard(m, f, v): # the yard on 3 x 3 tiles; the game sets the trees in it. 
     for x, y in ((-.36, -1.39), (.36, -1.39)): plinth(m, x, y, .075, .34); m.ball(x, y, .41, .075, 'potT', 1, 12)
     for i in range(3): y = .5 + i * .27; m.box(1.02, y - .08, .05, 1.24, y + .08, .1, 'wood'); m.dome(1.13, y, .1, .1, 'straw', 1.35, 12); m.ball(1.03, y, .13, .016, 'dark', 1, 5) # straw hives
     m.basket(-.5, .42, 0, 1.2, 'fruitR' if f == 1 else None); m.ladder((-1.0, .52, 0), (-.86, .82, .62), .06, 6)
+    import workplaces; workplaces.orchard_grown(m, f == 1)
     m.cyl(0, 0, .012, .1, .2, .18, 'travA', 18); m.cyl(0, 0, .1, .12, .21, None, 'travL', 18); m.cyl(0, 0, .12, .125, .16, None, 'waterS', 16)
     # The wall catches leaves. The gate and the centre of both paths stay clear.
     for side in (-1, 1):

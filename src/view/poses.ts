@@ -16,6 +16,7 @@ export const POSES = {
   netB: 180,
   haul: 160,
   sweep: 170,
+  sweepB: 170,
   // Gardeners take their time.
   prune: 260,
   pour: 300,

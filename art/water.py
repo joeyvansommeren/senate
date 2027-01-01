@@ -8,7 +8,10 @@ import math
 from math import cos, pi, sin, tau
 from mathutils import Vector
 
+import building
 import people
+import workplaces
+import packed
 import detail_fittings as detail
 import kit
 import water_lines
@@ -299,8 +302,8 @@ def coaster(m, p, full=False, rig='sail'):
     deck(m, h, .06, .33, .2); deck(m, h, .64, .95, .2); frames(m, h, (.36, .42, .48, .54, .6), 'wtOldB', 0); lap(m, h, p if moving else p * .5, moving, deep, rig != 'bare')
     if rig != 'bare':
         z = h.z + (.12 if full else .06)
-        for r in range(4 if full else 3): [m.jar(-.17 + c * .085, h.y(.39) + r * .1 - .06, z, 1.12, ('clay', 'samian', 'clay', 'clay')[(r + c) % 4]) for c in range(5)]
-        if full: [m.sack(x, h.y(.6) + y, z + .02, 1.1, 'sack') for x, y in ((-.15, 0), (-.03, .01), (.1, 0), (-.09, -.09), (.04, -.09))]; m.box(-.17, h.y(.72), h.z + .21, -.03, h.y(.79), h.z + .3, 'cream2'); m.box(-.171, h.y(.72) + .03, h.z + .205, -.029, h.y(.72) + .045, h.z + .302, 'rope'); [m.jar(-.12 + c * .08, h.y(.22) + .06 * (c % 2), h.z + .215, 1.1, 'clay') for c in range(4)]
+        packed.cargo(m, 'wine', [(-.16 + c * .1, h.y(.39) + r * .11 - .06) for r in range(4 if full else 3) for c in range(4)], z, 1.05)
+        if full: [m.sack(x, h.y(.6) + y, z + .02, 1.1, 'sack') for x, y in ((-.15, 0), (-.03, .01), (.1, 0), (-.09, -.09), (.04, -.09))]; m.box(-.17, h.y(.72), h.z + .21, -.03, h.y(.79), h.z + .3, 'cream2'); m.box(-.171, h.y(.72) + .03, h.z + .205, -.029, h.y(.72) + .045, h.z + .302, 'rope'); packed.cargo(m, 'oil', [(-.11, h.y(.22)), (.07, h.y(.22) + .05)], h.z + .215, .85)
         else: m.sack(.12, h.y(.58), z, 1.1, 'sack')
     detail.coil(m, .07, h.y(.17), h.z + .225, .055); m.basket(-.08, h.y(.13), h.z + .23, .9)
     # an awning of old sail behind the mast, where they cook and sleep
@@ -322,7 +325,7 @@ def coaster(m, p, full=False, rig='sail'):
     q = h.z + .235; t = Vector((0, h.y(.86) - .1, q + .15 + .15)); z = at_hand(t - Vector((0, 0, q)))[2]
     if rig != 'bare': mate(m, standing((-.075, -.07, .25), (.075, -.07, .25), .12), 0, h.y(.885), q, 0, tunic='blue', skin='skinD', beard=True, hair='hairG', belt='leather', hem='cream', actor='ship')
     if moving: mate(m, standing((-.06, .02, .19), (.055, -.09, .4), .02, -.3, -.08), .02, h.y(.17), h.z + .23, 0, tunic='wine', skin='skin', head='cap', belt='ochre', hem='ochre', actor='deckhand')
-    if rig == 'moored': mate(m, brace((-.05, -.11, .2), (.05, -.12, .2), .5 + .08 * i, 0, nod=.4), .13, h.y(.25), h.z + .23, -1.4, tunic='yellow', skin='skinD', head='cap', belt='leather', hem='wine', actor='deckhand'); m.jar(.03, h.y(.25), h.z + .25 + .02 * i, 1.1, 'clay')
+    if rig == 'moored': mate(m, brace((-.05, -.11, .2), (.05, -.12, .2), .5 + .08 * i, 0, nod=.4), .13, h.y(.25), h.z + .23, -1.4, tunic='yellow', skin='skinD', head='cap', belt='leather', hem='wine', actor='deckhand'); packed.wine(m, .03, h.y(.25), h.z + .25 + .02 * i, .95)
     if rig == 'bare':
         for k, (x, w) in enumerate(((-.06, .2), (.07, .26))): mate(m, brace((-.02, -.1, .37), (.02, -.09, .3), .02 + .1 * k, 0, nod=-.25), x, h.y(.3) - .05 + .13 * k, h.z + .22, pi, tunic=('red', 'cream')[k], skin=('skinD', 'skinL')[k], belt='woodD', head=('cap', None)[k], hem='ochre', actor=('hauler', 'sawyer')[k])
 
@@ -339,7 +342,7 @@ def grainship(m, p, anchor=False):
     D = h.z + .37; rail = lambda a, b, s: ([m.rod(h.at(t, 1, s, -.01), tuple(Vector(h.at(t, 1, s, -.01)) + Vector((0, 0, .075))), .009, None, 'woodD', 5) for t in [a + (b - a) * j / 8 for j in range(9)]], detail_line(m, [tuple(Vector(h.at(a + (b - a) * j / 8, 1, s, -.01)) + Vector((0, 0, .078))) for j in range(9)], .01, 'wtOldC'))
     for s in (-1, 1): rail(.68, .97, s); rail(.03, .24, s)
     for y in (.33, .56): m.box(-.15, h.y(y) - .1, D, .15, h.y(y) + .1, D + .045, 'wtOldC'); [m.box(-.14 + .056 * k, h.y(y) - .09, D + .045, -.09 + .056 * k, h.y(y) + .09, D + .055, ('wtOldB', 'wtOldA')[k % 2]) for k in range(5)]
-    [m.sack(x, h.y(.33) + y, D + .05, 1.15, 'sack') for x, y in ((-.08, -.04), (.04, -.05), (-.03, .05), (.09, .04))]; [m.sack(x, h.y(.62) + y, D, 1.15, ('sack', 'cream2')[k % 2]) for k, (x, y) in enumerate(((.22, 0), (.23, .1), (.24, -.1)))]; detail.coil(m, -.2, h.y(.62), D, .07); [m.jar(-.25, h.y(.5) + .09 * k, D, 1.2, 'clay') for k in range(3)]
+    [m.sack(x, h.y(.33) + y, D + .05, 1.15, 'sack') for x, y in ((-.08, -.04), (.04, -.05), (-.03, .05), (.09, .04))]; [m.sack(x, h.y(.62) + y, D, 1.15, ('sack', 'cream2')[k % 2]) for k, (x, y) in enumerate(((.22, 0), (.23, .1), (.24, -.1)))]; detail.coil(m, -.2, h.y(.62), D, .07); packed.cargo(m, 'oil', [(-.25, h.y(.5) + .17 * k) for k in range(2)], D, .85)
     # the house at the stern: boards, two windows and a roof of tiles
     a, b, w, z = h.y(.73), h.y(.87), .21, D; top = z + .3; m.box(-w, a, z, w, b, top, 'wtOldB'); R = (-w, a, w, b); [m.on(R, q, u - .035, u + .035, z + .13, z + .22, 0, .006, 'dark') for q, u in (('l', .1), ('l', .28), ('r', .1), ('r', .28))]; m.on(R, 'f', .14, .28, z, z + .22, 0, .008, 'dark'); [m.on(R, q, 0, w * 2 if q in 'fb' else b - a, z + e, z + e + .012, .001, .007, 'wtOldC') for q in 'frbl' for e in (.07, .16, .25)]
     for s in (-1, 1):
@@ -458,10 +461,10 @@ def boarded(m, R, sides, z0, z1, paint=('wtOldA', 'wtOldC', 'wtOldB'), step=.1):
         for i in range(n): m.on(R, f, w * i / n, w * (i + .9) / n, z0, z1 - .02 * ((i * 5) % 3 == 0), 0, .016, paint[(i * 2 + i // 3) % len(paint)])
 def crates(m, x, y, z, w=.2, d=.16, h=.13, paint='wtOldB'): m.box(x - w / 2, y - d / 2, z, x + w / 2, y + d / 2, z + h, paint); [m.box(x - w / 2 - .004, y - d / 2 - .004, z + h * q, x + w / 2 + .004, y + d / 2 + .004, z + h * q + .012, 'wtOldC') for q in (.12, .8)]
 def bale(m, x, y, z, k=1, paint='sack', turn=0): m.box(x - .1 * k, y - .075 * k, z, x + .1 * k, y + .075 * k, z + .13 * k, paint); [m.box(x + e * k - .006, y - .078 * k, z, x + e * k + .006, y + .078 * k, z + .133 * k, 'rope') for e in (-.05, .05)]
-def jars(m, x, y, z, a, b, k=1.35, gap=.1, paint=('clay', 'samian', 'clay')): # they stand in sand, neck beside neck
+def jars(m, x, y, z, a, b, k=1.35, gap=.1): # wine: the points stand in sand, neck beside neck
     m.box(x - .06, y - .06, z, x + gap * (a - 1) + .06, y + gap * (b - 1) + .06, z + .03, 'sand')
     for i in range(a):
-        for j in range(b): kit.Model.jar(m, x + i * gap + .01 * (j % 2), y + j * gap, z + .01, k, paint[(i + 2 * j) % len(paint)]); m.cyl(x + i * gap + .01 * (j % 2), y + j * gap, z + .01 + .165 * k, z + .01 + .175 * k, .02 * k, None, 'cream2' if (i + j) % 4 else 'wtPitch', 7)
+        for j in range(b): packed.wine(m, x + i * gap + .01 * (j % 2), y + j * gap, z, k * .88, i + j, (.1 * (-1) ** (i + j), .06 * (i % 3 - 1), 1))
 def bollard(m, x, y, z): m.cyl(x, y, z - .02, z + .15, .06, .052, 'wtQuayW', 10); m.cyl(x, y, z + .15, z + .175, .07, .06, 'wtQuayS', 10); m.cyl(x, y, z + .05, z + .09, .066, None, 'rope', 10)
 def sprawl(m, fn, x, y, z, pitch, k=FIGURE, **options): # as put(), and tilted along its length
     small = kit.Model(3); fn(small, **options); c, s = cos(pitch), sin(pitch)
@@ -564,11 +567,7 @@ def office(m): # two floors: below they weigh, above they write down who came an
     under(m, family_of('port office')); m.hip(*R, z, .34, .1); x, y = (R[0] + R[2]) / 2, (R[1] + R[3]) / 2; m.cyl(x, y - .1, z + .3, z + .86, .016, .011, 'wtOldC', 6); m.add([(x, y - .1, z + .84), (x + .1, y - .24, z + .8), (x + .16, y - .42, z + .83), (x + .16, y - .42, z + .74), (x + .1, y - .24, z + .7), (x, y - .1, z + .72)], [(0, 1, 4, 5), (1, 2, 3, 4)], 'flower')
 def port(m, f, v): # f: 1 the works, 2 pier and shed, 3 warehouse, 4 foot of the crane, 5 harbour office
     m.r.seed(8); dress(m); shoreline(m); quayside(m, f > 1)
-    if f == 1:
-        for y in (-1.3, -.6, .1): [m.box(x, y, Q - .02, x + .38, y + .3, Q + .11, ('travA', 'wtQuayS')[(k) % 2]) for k, x in enumerate((-1.7, -1.25)) if y < 0 or k]
-        m.logs(-.4, 1.2, 1.0, 5, 3, .055, 'bark', Q); planks(m, .4, -1.2, 1.7, -.5, Q + .05, FRESH[:3]); [m.rod((x, -1.93, -.02), (x, -1.93, .5 - .06 * (k % 2)), .045, .04, 'wtOldC', 8) for k, x in enumerate((-1.2, -.7, -.2, .3))]; [m.rod((x, y, Q), (x, y, Q + .28), .016, None, 'white', 5) for x in (-1.8, 1.8) for y in (-.2, 1.8)]; [m.rod((a, y, Q + .24), (b, y, Q + .24), .006, None, 'rope', 4) for a, b, y in ((-1.8, 1.8, -.2), (-1.8, 1.8, 1.8))]
-        m.turn(-1.4, 1.2, Q, [(.3, 0), (.16, .12), (.02, .2)], 'gravel', 12); m.box(.9, .3, Q, 1.6, .9, Q + .03, 'wtOldC'); m.turn(1.25, .6, Q + .03, [(.22, 0), (.1, .08), (.01, .12)], 'lime2', 10); detail.pail(m, .75, .5, Q)
-        return
+    if f == 1: building.port_works(m, Q); return
     pier_shed(m)
     for x in (-.42, .5): bollard(m, x, -1.83, Q)
     if f >= 3: warehouse(m); jars(m, -.46, -1.02, Q, 5, 4); [crates(m, -.95 + .24 * k, -.12, Q) for k in range(2)]; crates(m, -.85, -.12, Q + .13, .17)
@@ -652,10 +651,7 @@ INN_VERGE = ((-1.78, -1.92, .12), (1.8, 1.7, .13), (1.24, -1.93, .1), (-1.92, .3
 def gateinn(m, f, v): # f: 1 the works, 2 the inn, 3 with the stable, 4 with the weigh house. The street is at the front, the yard in the middle
     m.r.seed(8); dress(m); m.ground(4, 'gravel', .16, .014, .03); m.box(-.72, -1.96, .014, .72, .5, .018, 'trodD'); [m.box(x - .03, -1.94, .018, x + .03, .3, .022, 'trod') for x in (-.28, .24)]
     I = (-1.86, .8, 1.04, 1.86); z1, z = .5, .98
-    if f == 1:
-        m.box(*I[:2], .014, *I[2:], .12, 'stone2'); [m.box(I[0] + .04 + .5 * k, .84, .12, I[0] + .3 + .5 * k, 1.82, .124, 'wtMortarP') for k in range(5)]; m.box(-1.85, 1.75, .12, -.4, 1.85, .42, 'wtLimeP'); m.box(-1.849, .81, .12, -1.75, 1.75, .3, 'wtLimeP')
-        for x in (-1.6, -.8, 0): m.rod((x, .66, 0), (x, .66, .9), .02, None, 'wtOldA', 6)
-        m.rod((-1.7, .66, .55), (.1, .66, .55), .017, None, 'wtOldA', 6); planks(m, -1.7, .56, .1, .74, .58, FRESH[:3], .06, .02); m.logs(-1.6, -1.0, -.7, 4, 2, .05, 'bark', .014); planks(m, .8, -1.2, 1.7, -.7, .09, FRESH[:3]); [m.box(.9 + .24 * i, .0 + .16 * j, .014, 1.1 + .24 * i, .13 + .16 * j, .1, 'brick') for i in range(3) for j in range(3)]; m.turn(-1.3, -.2, .014, [(.28, 0), (.14, .11), (.02, .18)], 'gravel', 11); verge(m, INN_VERGE); return
+    if f == 1: building.inn_works(m, I); verge(m, INN_VERGE); return
     # the inn: two floors, a gallery of old wood over the yard, a stair, a kitchen with a chimney
     m.box(*I[:2], 0, *I[2:], z, 'wtLimeP'); w, d = I[2] - I[0], I[3] - I[1]; [m.on(I, s, 0, w if s in 'fb' else d, 0, .15, 0, .014, 'wtRedP') for s in 'frbl']; [m.on(I, s, 0, w if s in 'fb' else d, z1 + .02, z, 0, .008, 'wtOchreP') for s in 'frbl']; [m.on(I, s, -.015, (w if s in 'fb' else d) + .015, z1 - .02, z1 + .02, 0, .028, 'wtOldA') for s in 'rbl']
     y = I[1]; g = y - .32
@@ -699,23 +695,7 @@ def gateinn(m, f, v): # f: 1 the works, 2 the inn, 3 with the stable, 4 with the
     f < 3 and m.lowwall((1.87, -1.8), (1.87, .5), .34, 'wtLimeP'); m.lowwall((-1.87, -.92 if f >= 4 else -1.8), (-1.87, .5), .34, 'wtLimeP'); lamp(m, b - .11, -1.86, .52); verge(m, INN_VERGE)
 
 # ---------- the works of the shore ----------
-def pans(m, f, v): # f: 1 flooded, 2 drying, 3 white, 4 heaps, 5 winter
-    m.r.seed(6); m.ground(3, 'wtFlatM', .16, .012, .0); n = 3; floor, top = {1: ('wtBrineD', 'wtBrineL'), 2: ('wtBrineL', 'wtCrust'), 3: ('wtCrust', 'wtSaltW'), 4: ('wtClayP', 'wtCrust'), 5: ('wtGreenP', 'wtBrineD')}[f]; w = .79
-    for i in range(n):
-        for j in range(n):
-            x0, y0 = -1.285 + i * .89, -1.285 + j * .89; x1, y1 = x0 + w, y0 + w
-            for a, b, c, d in ((x0 - .05, y0 - .05, x1 + .05, y0), (x0 - .05, y1, x1 + .05, y1 + .05), (x0 - .05, y0, x0, y1), (x1, y0, x1 + .05, y1)): m.box(a, b, .02, c, d, .055 + .004 * ((i + j) % 2), 'wtClayP')
-            m.box(x0, y0, .02, x1, y1, .03, floor); k = i * 3 + j
-            if f == 1: [detail_strip(m, [(x0 + .1 + .2 * e, y0 + .16 + .19 * e), (x0 + .32 + .2 * e, y0 + .18 + .19 * e)], .014, 'wtBrineL', .032) for e in range(3)]
-            if f in (2, 3, 4): # the crust begins at the edges
-                for e in range((8, 22, 5)[f - 2]):
-                    a, q = m.r.uniform(0, tau), (m.r.uniform(.6, 1) if f == 2 else m.r.uniform(.1, 1)); X, Y = (x0 + x1) / 2 + .36 * q * cos(a), (y0 + y1) / 2 + .36 * q * sin(a); t = m.r.uniform(.05, .1); m.prism([(X + t * cos(c) * m.r.uniform(.7, 1.2), Y + t * .8 * sin(c)) for c in [g * tau / 7 for g in range(7)]], .03, .034 + .002 * (e % 3), top if e % 3 else 'wtCrust')
-            if f == 4: X, Y = x0 + .42, y0 + .42; m.turn(X, Y, .03, [(.25, 0), (.14, .11), (.05, .2), (.004, .22)], 'wtSaltW', 11); m.turn(X - .16, Y + .13, .03, [(.12, 0), (.05, .07), (.003, .1)], 'wtCrust', 9)
-            if f == 5 and k % 2 == 0: detail_strip(m, [(x0 + .2, y0 + .4), (x0 + .5, y0 + .44)], .016, 'wtBrineL', .032)
-            if j < 2: m.box(x0 + .34, y1 - .01, .02, x0 + .5, y1 + .11, .06, floor); m.box(x0 + .36, y1 + .035, .02, x0 + .48, y1 + .055, .14, 'wtOldB') # a small sluice
-    m.rod((-.9, -1.4, .02), (.1, -1.38, .03), .013, None, 'woodL', 6); m.box(.09, -1.46, .012, .115, -1.3, .05, 'cut'); verge(m, ((-1.36, -1.42, .1), (1.42, 1.2, .12), (.3, 1.42, .08)))
-    if f in (3, 4): [m.basket(-1.1 + .17 * k, 1.41, .012, 1.2, 'wtSaltW') for k in range(3)]
-    if f == 5: m.logs(-.8, 1.4, -.1, 3, 1, .03, 'wtOldC', .012)
+def pans(m, f, v): workplaces.salt_pans(m, f) # f: 1 flooded, 2 drying, 3 white, 4 heaps, 5 winter
 def oysterbed(m, f, v): # f: 1 bare stakes, 2 twigs, 3 full, 4 low water. All of it stands in the sea
     sea(m, 3); m.r.seed(2); low = f == 4
     if low: m.prism([(.9 * cos(a) * (1 + .06 * sin(3 * a)), .86 * sin(a) * (1 + .08 * cos(2 * a))) for a in [k * tau / 18 for k in range(18)]], .0, .006, 'wtFlatM'); [m.prism([(x + .13 * cos(a), y + .06 * sin(a)) for a in [k * tau / 9 for k in range(9)]], .006, .008, 'waterS') for x, y in ((.3, -.45), (-.4, .1), (.35, .5))]
@@ -746,16 +726,7 @@ def shorehut(m, f, v): # f: 1 empty, 2 some baskets, 3 full. The gatherers sort 
     m.turn(-.66, -.42, .01, [(.27, 0), (.2, .07), (.09, .13), (.01, .15)], 'wtCockle', 12); [m.ball(-.66 + .24 * m.r.uniform(-1, 1), -.42 + .22 * m.r.uniform(-1, 1), .05 + .05 * m.r.random(), .024, ('wtSaltW', 'wtMussel', 'wtCockle')[k % 3], .6, 6) for k in range(26)]
     m.cyl(.1, -.34, .012, .06, .16, None, 'stone2', 9); m.box(.02, -.42, .06, .18, -.26, .075, 'soot'); m.turn(.1, -.34, .1, [(.08, 0), (.13, .06), (.13, .12), (.11, .12)], 'iron', 11); m.cyl(.1, -.34, .19, .2, .11, None, 'waterS', 11); [m.rod((.1 + .2 * cos(a), -.34 + .2 * sin(a), 0), (.1, -.34, .5), .012, None, 'wtOldC', 5) for a in (.4, 2.5, 4.6)]; m.rod((.1, -.34, .5), (.1, -.34, .3), .007, None, 'iron', 4)
     [m.rod((R[2] + .03, .2 + .07 * k, 0), (R[2] + .02, .22 + .07 * k, .5), .011, None, 'woodL', 5) for k in range(3)]; m.basket(.55, -.35, .012, 1.3, None if f == 1 else 'wtMussel'); m.basket(.76, -.44, .012, 1.2, None if f < 3 else 'wtCockle'); detail.pail(m, -.24, -.12, .012); m.box(-.3, -.62, .012, .0, -.52, .1, 'wtOldB')
-def sauceyard(m, f, v): # f: 1 lids on, 2 the vats lie open to the sun, 3 the jars are full. Everybody knows where it is
-    m.r.seed(4); dress(m); m.box(-.97, -.97, 0, .97, .97, .014, 'pavingT'); m.box(-.95, -.95, .014, .95, .18, .03, 'wtMortarP')
-    for i in range(3):
-        for j in range(2):
-            x, y = -.62 + .52 * i, -.62 + .5 * j; m.box(x - .23, y - .22, .03, x + .23, y + .22, .085, 'wtLimeP'); m.box(x - .18, y - .17, .085, x + .18, y + .17, .09, 'wtSauceV' if (i + j) % 2 or f == 3 else 'fish')
-            if f == 1 or (f == 2 and (i, j) == (2, 0)): [m.box(x - .19 + .13 * k, y - .2, .09, x - .07 + .13 * k, y + .2, .108, ('wtOldB', 'wtOldA', 'wtOldB')[k]) for k in range(3)]; m.ball(x + .05, y + .06, .12, .045, 'stone2', .7, 7); m.ball(x - .08, y - .06, .12, .04, 'stone2', .7, 7)
-            else: [m.rod((x - .1 + .06 * k, y - .08 + .05 * (k % 3), .092), (x - .05 + .06 * k, y - .04 + .05 * (k % 3), .094), .014, .006, 'fishL', 5) for k in range(4) if not ((i + j) % 2 or f == 3)]; (i + j) % 2 and m.add([(x - .1, y - .05, .092), (x + .05, y - .09, .092), (x + .08, y - .06, .092), (x - .06, y - .02, .092)], [(0, 1, 2, 3)], 'clay')
-    R = (-.92, .36, .92, .92); z = .5; m.box(R[0], R[3] - .05, 0, R[2], R[3], z, 'wtLimeP'); [m.box(x - .03, R[1], 0, x + .03, R[3], z, 'wtLimeP') for x in (R[0] + .03, R[2] - .03)]; m.on(R, 'b', 0, 1.84, 0, .13, 0, .012, 'wtRedP'); [m.on(R, s, 0, .56, 0, .13, 0, .012, 'wtRedP') for s in 'lr']; [m.rod((x, R[1] + .02, 0), (x, R[1] + .02, z), .026, None, 'wtOldC', 7) for x in (-.3, .3)]; m.box(R[0], R[1], z - .04, R[2], R[1] + .05, z + .01, 'wtOldA'); under(m, family_of('sauceyard')); m.gable(*R, z, .25, 'x', 'wtLimeP', .08)
-    n = (4, 5, 14)[f - 1]; [m.jar(-.78 + .12 * (k % 14), .5 + .1 * (k % 2), .014, 1.35, ('clay', 'samian')[k % 3 == 1]) for k in range(n)]; f == 3 and [m.jar(.62 + .1 * (k % 3), .16 + .1 * (k // 3) - .02, .014, 1.3, 'clay') for k in range(6)]; m.basket(.8, -.72, .014, 1.35, 'fish' if f < 3 else None); m.basket(.8, -.5, .014, 1.3, 'wtSaltW'); m.rod((.72, .3, .014), (.6, .38, .56), .013, None, 'woodL', 6); m.rod((.7, .28, .02), (.72, .3, .1), .02, .03, 'wtSauceV', 6)
-
+def sauceyard(m, f, v): workplaces.sauceyard(m, f, v) # f: 1 lids on, 2 the vats lie open to the sun, 3 the jars are full. Everybody knows where it is
 FIGURES = {'wade': wade, 'rake_wade': rake_wade, 'feel_wade': feel_wade, 'oyster_wade': oyster_wade, 'castnet': castnet, 'angler': angler, 'haulnet': haulnet, 'panrake': panrake, 'saucestir': saucestir,
            'adze': adze, 'pegs': pegs, 'tarbrush': tarbrush, 'sawpair': sawpair, 'launchpull': launchpull, 'launchpullB': lambda m, p: launchpull(m, p, 1), 'launchpullC': lambda m, p: launchpull(m, p, 2),
            'coaster': coaster, 'coaster_full': lambda m, p: coaster(m, p, True), 'coaster_pier': lambda m, p: coaster(m, p, True, 'moored'), 'coaster_rig': lambda m, p: coaster(m, p, False, 'bare'),
@@ -770,4 +741,4 @@ MODELS = {'slip': (slip, 4, [1, 2], 1), **{f'slip_{k}': (on_slip(k), 4, list(ran
           'port': (port, 4, [1, 2, 3, 4, 5], 1), 'portcrane': (crane, 4, list(range(1, 10)), 1), 'pier': (pier, 3, [1, 2], 1), 'breakwater': (breakwater, 2, [1, 2], 2),
           'gateinn': (gateinn, 4, [1, 2, 3, 4], 1),
           'pans': (pans, 3, [1, 2, 3, 4, 5], 1), 'oysterbed': (oysterbed, 2, [1, 2, 3, 4], 1), 'weir': (weir, 2, [1, 2], 1), 'shorehut': (shorehut, 2, [1, 2, 3], 1), 'sauceyard': (sauceyard, 2, [1, 2, 3], 1)}
-TWO_SIDES = {'pans'} # nearly flat: opposite sides show nothing new
+TWO_SIDES = set() # a model that is nearly flat may name itself here: then opposite sides share one picture

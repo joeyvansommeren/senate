@@ -6,11 +6,10 @@ import { MONTH } from '../data/year';
 import { cartsOut } from './carts';
 import { onTheWay, stockOf } from './goods';
 import { greatHands, sendGreatHands } from './greatWorks';
-import { doorsOf } from './ground';
 import { countWorkers, filledJobs, paidHands } from './staff';
 import type { Town } from './town';
 import type { Bld, Good, Kind, State } from './types';
-import { hasBuilders, lackingGoods, runningStage, stagesOf } from './works';
+import { hasBuilders, isAtWork, lackingGoods, runningStage, stagesOf } from './works';
 
 /** The works that take a second crew: not the old conduit, where a small town learns how a stage goes. */
 /** A scenario was weighed with one crew, so it has only one. */
@@ -22,9 +21,6 @@ const handsOf = (b: Bld) => runningStage(b)?.hands ?? 0;
 export const secondHands = (t: Town) =>
   sharing(t).reduce((sum, b) => sum + (b.work!.second ? handsOf(b) : 0), greatHands(t));
 
-/** A crew is at work here, so a second one has something to do. */
-const isAtWork = (t: Town, b: Bld) =>
-  !!runningStage(b) && !b.paused && !lackingGoods(b).length && hasBuilders(b) && doorsOf(t, b).length > 0;
 /** Sends the second crews, or calls them home. Everybody else has his people before this. */
 export function sendSecondCrews(t: Town) {
   if (!mayShare(t)) return;
@@ -32,6 +28,7 @@ export function sendSecondCrews(t: Town) {
   for (const b of sharing(t)) {
     const work = b.work!;
     delete work.second;
+    // Only where a crew is at work a second one has something to do.
     if (!work.double || !isAtWork(t, b) || free < handsOf(b)) continue;
     work.second = true;
     free -= handsOf(b);

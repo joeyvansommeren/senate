@@ -23,6 +23,13 @@ FAMILIES = {
     'Plank': dict(make='plank', moss=7, ramp='2a1d17 372c22 4a3728 604732 685e55 6f6b62 7f6b57 8a755f 958067 a08a6f af9a7c bfa57a d3bf9c'),
     'Sunpale': dict(mend=('Terracotta', 'Umber'), ramp='5c3229 794b35 9a6647 a5704f b07a56 bb9468 c39a5e c49d70 d4ad6c dbab83 e2b58d e1c887'),
     'Buff': dict(mend=('Terracotta', 'Sunpale'), ramp='5c3229 84543a 9a6647 a5704f b38a60 b98d6a c39a5e c49d70 cfaa84 dbab83 e2b58d'),
+    # Neighbours in a row: fired last year and still red, and a grandfather's roof, brown and green at the foot.
+    'Russet': dict(run=True, mend=('Terracotta', 'Sunpale'), ramp='4a2020 65382d 784535 875246 925843 9c6352 aa5b4b b26353 ba6c5a c27c5e cc976f'),
+    'Lichen': dict(moss=9, mend=('Sunpale', 'Terracotta'), ramp='372c22 4a3728 5a3c29 5e4f42 684d36 745037 815c48 8b644d 8f6747 aa8158 b38a60'),
+    # Wood and straw of the poor: split chestnut, boards that the sun made grey, and old straw.
+    'Chestnut': dict(make='shake', moss=8, ramp='2a1d17 40291e 5a3c29 65382d 745037 784535 84543a 8f5c40 956c52 9a6647 a5704f b07a56'),
+    'Drift': dict(make='plank', moss=4, ramp='372c22 4a3728 5e4f42 6f6b62 7f6b57 8a755f 958067 a08a6f af9a7c bda687 d3bf9c d3d1c9'),
+    'Thatch': dict(make='rush', moss=12, ramp='40291e 5a3c29 765229 815b2d 8c6330 927a56 a27639 a98f67 b79550 bfa57a cfb068 d2ba8f'),
     'Terracotta': dict(run=True, crest='Buff', ramp='40241e 5c3229 73332c 784535 925843 b26353 c27c5e c38d67 cc976f d3a179'),
     'Madder': dict(ramp='361910 4a2020 542523 5f2926 73332c 7d3830 873d33 904439 994b3e a25244 b26353 c27c5e', joint='mortar'),
     # Food and drink. The great store of grain has courses of darker clay.
@@ -40,6 +47,9 @@ FAMILIES = {
     # Market and stage. The large market is the palest roof in town.
     'Chalk': dict(crest='Buff', ramp='7f6b57 a08a6f bda687 cfaa84 d2ba8f d3bf9c e4d4b2 f1e6cb fbf5e4 fef4c2'),
     'Rose': dict(rim='Honey', crest='Honey', ramp='40241e 5f2926 692e29 7d3830 904439 a25244 aa5b4b b26353 ba6c5a c27c5e d09a80'),
+    # The roof of Venus is as pale as a shell with a rose edge, that of the harbour old and dark between white rims.
+    'Shell': dict(rim='Rose', crest='Rose', joint='mortar', ramp='925843 a5704f b9845e c38d67 cc976f d09f81 dbab83 e2b58d e2bb9e f1e6cb'),
+    'Harbour': dict(rim='Lime', crest='Lime', moss=5, ramp='2a1d17 372c22 4a3728 5e4f42 685e55 6f6b62 7c7368 89847a 918f8a a39d90'),
     # Bronze plates with a gilded ridge.
     'Bronze': dict(crest='Honey', ramp='1f2f22 2c3722 374a2d 4c5840 556146 5d6a4d 6e7b5a 778460 88946f 919d78 9aa580 a4ae89 aeb692 b8bf9b'),
     # The domus: its court, its porch and its hall.
@@ -65,8 +75,8 @@ FAMILIES = {
 # One family, or one for each variant. A stage is written name/stage.
 ROOFS = {
     'home0': 'Hut',
-    'home1': ('Shingle', 'Plank', 'Shingle'), 'home1 shed': ('Plank', 'Shingle', 'Plank'),
-    'home2': ('Sunpale', 'Buff', 'Sunpale'), 'home2 wing': ('Buff', 'Sunpale', 'Shingle'),
+    'home1': ('Chestnut', 'Drift', 'Thatch'), 'home1 shed': ('Drift', 'Chestnut', 'Plank'),
+    'home2': ('Sunpale', 'Russet', 'Lichen'), 'home2 wing': ('Russet', 'Sunpale', 'Terracotta'),
     'home3': 'Terracotta', 'home4': 'Madder',
     # The new piece in an old roof.
     'home1_roof': 'Sooty', 'home2_roof': 'Terracotta', 'home3_roof': 'Buff',
@@ -76,7 +86,7 @@ ROOFS = {
     'oilpress': 'Amber', 'winepress': 'Amber', 'brewhouse': 'Honey',
 
     'goods': 'Umber', 'weaver': 'Umber', 'store': 'Smoked', 'store_hall': 'Smoked', 'mint': 'Smoked',
-    'kiln': 'Sooty', 'quarryyard': 'Bark', 'hewyard': 'Bark', 'yard': 'Bark',
+    'kiln': 'Sooty', 'quarryyard': 'Bark', 'hewyard': 'Bark', 'yard': 'Terracotta',
 
     'clerks': 'Oxblood', 'watch': 'Oxblood', 'watch_top': 'Oxblood', 'watchfine': 'Oxblood',
     'watchfine_top': 'Bronze', 'shrinefine': 'Bronze',
@@ -96,10 +106,10 @@ ROOFS = {
     'elite/1': 'Rosso', 'elite/3': 'Wine', 'elite/4': 'Palace',
 
     # The temples in gods.py.
-    'god_jupiter': 'Terracotta', 'god_minerva': 'Smoked', 'god_venus': 'Buff', 'god_mercury': 'Madder',
-    'god_vulcan': 'Umber', 'god_diana': 'Smoked', 'god_hercules': 'Apricot', 'god_portunus': 'Umber',
+    'god_jupiter': 'Terracotta', 'god_minerva': 'Smoked', 'god_venus': 'Shell', 'god_mercury': 'Madder',
+    'god_vulcan': 'Umber', 'god_diana': 'Smoked', 'god_hercules': 'Apricot', 'god_portunus': 'Harbour',
 
-    'farmhouse': 'Farm', 'forester': 'Bark', 'pighut': 'Straw', 'fold': 'Straw', 'landing': 'Straw', 'goldyard': 'Straw',
+    'farmhouse': 'Farm', 'forester': 'Chestnut', 'pighut': 'Straw', 'fold': 'Straw', 'landing': 'Straw', 'goldyard': 'Straw',
     # The port, the slip, the gate inn and the shore, see water.py.
     'port': 'Smoked', 'port shed': 'Plank', 'port office': 'Oxblood', 'slip': 'Bark', 'wharf': 'Plank', 'wharf store': 'Bark',
     'gateinn': 'Amber', 'gateinn stable': 'Shingle', 'gateinn weigh': 'Umber',
@@ -107,6 +117,8 @@ ROOFS = {
     # The wooden porch of the farmhouse, and the potter's shed.
     'porch': 'Shingle',
 }
+
+ROOFS['sauceyard'] = 'Straw' # reed from the marsh, so that nobody takes it for a store
 
 
 def straw():

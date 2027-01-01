@@ -9,8 +9,10 @@ HEAD = .92
 SLIM = .93
 # The picture of each figure in game pixels: width, height, and the ground above the lower edge.
 BOXES = {'person': (112, 96, 20), 'cart': (144, 124, 44), 'team': (188, 164, 64), 'beast': (56, 52, 18), 'boat': (150, 126, 52), 'barge': (212, 176, 78), 'ship': (252, 260, 92), 'wide': (150, 126, 52), 'grain': (300, 330, 110)}
-KINDS = {'cart': 'cart', 'cartless': 'cart', 'viper': 'cart', 'silverwolf': 'cart', 'beermule': 'cart', **{n: 'cart' for n in ('driverA', 'driverB', 'driverC', 'driverD', 'donkeyA', 'donkeyB')}, 'merchant': 'team', 'troupe': 'team', 'litter': 'team', 'plough': 'team', 'oxcart': 'team', 'oxload': 'team', 'oxled': 'team', 'oxrest': 'team', 'barge': 'barge', 'raft': 'barge', 'boat': 'boat', 'ship': 'ship',
+KINDS = {'cart': 'cart', 'cartless': 'cart', 'viper': 'cart', 'silverwolf': 'cart', 'beermule': 'cart', **{n: 'cart' for n in ('driverA', 'driverB', 'driverC', 'driverD', 'driverE', 'driverF', 'driverG', 'driverH', 'donkeyA', 'donkeyB')}, 'merchant': 'team', 'troupe': 'team', 'litter': 'team', 'plough': 'team', 'oxcart': 'team', 'oxload': 'team', 'oxled': 'team', 'oxrest': 'team', 'barge': 'barge', 'raft': 'barge', 'boat': 'boat', 'ship': 'ship',
          # In and at the water, on the slip and on the road: see water.py.
          'masters': 'team', 'coaster': 'ship', 'grainship': 'grain', **{n: 'wide' for n in ('castnet', 'haulnet', 'rake', 'panrake', 'sawpair', 'launchpull', 'launchpullB', 'launchpullC', 'mulepack', 'muleled')},
          **{n: 'beast' for n in ('goat', 'dog', 'warmcat', 'hen', 'sheep', 'shorn', 'lamb', 'pig', 'boar', 'hare', 'deer', 'stag', 'swallow', 'gull', 'dove', 'heron', 'duck')}}
+# Each good has a second porter, in the same pose and with the same load: carrier_grain is man B, and carrier_grain_G is man G.
+SECOND = {'grain': 'G', 'bread': 'E', 'beans': 'H', 'pork': 'G', 'wood': 'H', 'fish': 'E', 'clay': 'G', 'pottery': 'F', 'wool': 'F', 'cloth': 'E', 'wine': 'G', 'oil': 'E', 'barley': 'F', 'beer': 'H', 'silver': 'G', 'iron': 'H', 'salt': 'F', 'sauce': 'H', 'shellfish': 'F', 'brick': 'H', 'bronze': 'G'}
 def figure_box(name): return BOXES[KINDS.get(name.split('_')[0], 'person')]

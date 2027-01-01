@@ -1,5 +1,6 @@
 # Boats. They look to -y and lie on the water at z = 0. Loads and people are the same as on land.
 import math
+import packed
 import bridges # its colours of old wood
 from mathutils import Vector
 from kit import S
@@ -48,11 +49,10 @@ def barge(m, p, full=False, low=False): # low = the men bend down, to pass below
     i = frame(p, 4); hull(m, BARGE); foam(m, BARGE, i, True); ribs(m, (-.52, -.2, .12, .44), .2, .122); m.box(-.15, -.79, .15, .15, -.62, .165, 'woodL'); m.box(-.16, .58, .14, .16, .79, .155, 'woodL')
     if low: bent(m, i, full)
     if full:
-        for k in range(12): good(m, 'pottery', -.14 + (k % 4) * .092, -.44 + k // 4 * .1, .046, 1.12, k)
-        for k in range(6 * (not low)): good(m, 'pottery', -.095 + (k % 3) * .092, -.39 + k // 3 * .1, .17, 1.05, k + 1)
+        packed.cargo(m, 'pottery', [(-.105 + (k % 2) * .19, -.42 + k // 2 * .175) for k in range(5 if low else 6)], .046, 1.05)
         for k in range(8): good(m, 'grain', -.12 + (k % 3) * .115, .0 + k // 3 * .12, .046, 1.12, k)
         for k in range(2): good(m, 'grain', -.06 + k * .12, .06, .18, 1.05, k)
-        for k in range(4): good(m, 'wool', -.09 + (k % 2) * .18, .36 + k // 2 * .13, .05, 1.1, k)
+        packed.cargo(m, 'wool', [(-.095, .36), (.1, .37), (0, .5)], .05, 1)
     else: detail.coil(m, .052, -.3, .046); m.basket(-.1, .3, .046, 1); m.box(-.17, -.1, .046, -.02, .02, .052, 'straw')
     if low: return
     if i in (1, 3): pull(m, .04 if i == 1 else -.04, 1.09, .09, 1 if i == 1 else -1) # the long oar sweeps aside
@@ -160,7 +160,7 @@ def ship(m, p, moored=False):
     ribs(m, (-.5, -.2, .1, .4), .235, .2); m.box(-.17, .56, .22, .17, .8, .235, 'woodL'); m.box(-.12, -.78, .24, .12, -.6, .255, 'woodL')
     detail.coil(m, -.022, -.689, .255, .063)
     detail.lash(m, 0, -.06, 1.2, .024)
-    for k in range(9): good(m, 'pottery', -.13 + (k % 3) * .125, -.47 + k // 3 * .11, .05, 1.35, k)
+    packed.cargo(m, 'wine', [(-.15 + (k % 4) * .1, -.5 + k // 4 * .115) for k in range(12)], .05, 1.12)
     for k in range(6): good(m, 'grain', -.12 + (k % 3) * .12, .18 + k // 3 * .13, .06, 1.25, k)
     m.box(-.15, .42, .05, .15, .54, .2, 'cream2'); T = 1.3; m.rod((0, -.06, .05), (0, -.06, T), .024, .015, 'wood', 8); yard = T - .1; m.rod((-.46, -.08, yard), (.46, -.08, yard), .014, None, 'woodL', 7)
     for s in (-1, 1): [m.rod((0, -.06, T - .02), (s * .26, y, .22), .0035, None, 'rope', 3) for y in (-.25, .2)]

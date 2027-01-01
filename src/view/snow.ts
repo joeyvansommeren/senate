@@ -57,14 +57,17 @@ float snowDice(int x, int y) {
   h = (h ^ (h >> 13u)) * 1274126177u;
   return float((h ^ (h >> 16u)) & 1023u) / 1023.0;
 }
-// Soft drifts of some tiles, with a rough edge: 0 is covered first, 1 last.
-float snowPlace(ivec2 at) {
+// Soft drifts of some tiles: 0 is covered first, 1 last. Open ground is covered in these closed patches.
+float snowDrift(ivec2 at) {
   vec2 cell = vec2(at) / vec2(13.0, 7.0);
   ivec2 c = ivec2(floor(cell));
   vec2 f = fract(cell);
   f = f * f * (3.0 - 2.0 * f);
-  float drift = mix(mix(snowDice(c.x, c.y), snowDice(c.x + 1, c.y), f.x), mix(snowDice(c.x, c.y + 1), snowDice(c.x + 1, c.y + 1), f.x), f.y);
-  return clamp((0.75 * drift + 0.25 * snowDice(at.x / 2 + 91, at.y) - 0.12) / 0.76, 0.0, 1.0);
+  return mix(mix(snowDice(c.x, c.y), snowDice(c.x + 1, c.y), f.x), mix(snowDice(c.x, c.y + 1), snowDice(c.x + 1, c.y + 1), f.x), f.y);
+}
+// The same with the rough edge of tiles, straw and leaves.
+float snowPlace(ivec2 at) {
+  return clamp((0.75 * snowDrift(at) + 0.25 * snowDice(at.x / 2 + 91, at.y) - 0.12) / 0.76, 0.0, 1.0);
 }`;
 
 /** For the pictures of art/. "textures" is how many of them one batch holds. */
@@ -108,7 +111,11 @@ export const sheetSnow = (textures: number) => {
       // Moss and old bronze are green too, so the roofs come before the leaves.
       bool isRoof = sheet > 0 && isRoofAt(at, sheet);
       bool isUnderSky = kindAt(at + ivec2(0, -1)) == ${SKY}, isNearSky = isUnderSky || kindAt(at + ivec2(0, -2)) == ${SKY};
-      if (isRoof) {
+      // Open ground has both bits, that of a roof and that of green paint: see GROUND in art/roofs.py.
+      bool isGround = isRoof && KIND[number] != ${LEAF} && (sheet - 1) % ${ON_PAGE} < ${PAINTED} && isBitAt(at, sheet, ${PAINT_FROM});
+      if (isGround) {
+        if (snowDrift(at) < uSnow * 1.01) tone = TONE[number];
+      } else if (isRoof) {
         // Straw is warm and rough, and holds only a thin layer. At the lower edge and before a wall the roof looks out.
         bool isStraw = STRAW[number] == 1;
         bool isEdge = !isRoofAt(at + ivec2(0, 5), sheet) || !isRoofAt(at + ivec2(0, -5), sheet) && !isNearSky && kindAt(at + ivec2(0, -5)) != ${SKY};

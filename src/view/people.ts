@@ -7,7 +7,7 @@ import { godOf } from '../data/gods';
 import { isBlock } from '../data/goods';
 import { TREES } from '../data/land';
 import { COLOURS, roundColour } from '../data/look';
-import { CARRIERS } from '../data/porters';
+import { porterOf } from '../data/porters';
 import { TILE_TICKS } from '../data/year';
 import { today } from '../sim/calendar';
 import { crossingsOf } from '../sim/crossingLine';
@@ -374,8 +374,8 @@ export function setPose(f: Figure, heading: number, way: number) {
   });
 }
 
-function roleOf(t: Town, w: Walker, kind: Kind) {
-  if (isPorter(t, w)) return w.units ? `carrier_${w.carry!}` : `carrier${CARRIERS[w.carry!]}`;
+export function roleOf(t: Town, w: Walker, kind: Kind) {
+  if (isPorter(t, w)) return porterOf(w.carry!, w.bld)[w.units ? 'loaded' : 'empty'];
   // One block fills an ox cart. Oxen also go back with it when it is empty.
   if (w.job === 'cart' && isBlock(w.carry))
     return w.units ? `${OX_CART}_${blocksOf(w.carry, stoneOf(t))}` : OX_CART;
@@ -460,7 +460,7 @@ export function drawPeople(v: View, t: Town, part: number) {
   for (const id of v.guests.keys()) if (!seen.has(id)) v.guests.delete(id);
 }
 
-function lookOfWalker(t: Town, w: Walker, role: string) {
+export function lookOfWalker(t: Town, w: Walker, role: string) {
   // Who fetches water works in the house, on the way there and with the full jar.
   const isErrand = role === 'resident' && !fetchesWater(t, w);
   return isErrand ? memberOf(t.bld(w.bld), w.id) : lookOf(role, OF_THE_HOUSE.includes(w.job) ? w.bld : w.id);

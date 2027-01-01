@@ -9,7 +9,7 @@ import sys
 import numpy as np
 
 OX, CLAY, OIL, WOOL, GOAT, WHITE, LIP, GLINT = range(1, 9)
-PIGMENT = {'oxW': OX, 'oxWD': OX, 'clay': CLAY, 'samian': CLAY, 'oiljar': OIL,
+PIGMENT = {'oxW': OX, 'oxWD': OX, 'clay': CLAY, 'samian': CLAY, 'oiljar': OIL, 'jarO': OIL, 'jarOD': OIL, 'jarW': OIL, 'dishL': CLAY,
            'wool': WOOL, 'woolD': WOOL, 'shorn': WOOL, 'goat': GOAT, 'white': WHITE}
 
 

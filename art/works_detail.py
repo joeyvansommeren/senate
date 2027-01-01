@@ -82,7 +82,11 @@ def build(m, name, draw, stage, variant):
         finish(m, name, stage, paint)
 
 
+# workplaces.py draws these with all that belongs to them. The fittings of the older models have other places.
+DRAWN_WHOLE = ('fold', 'pighut', 'forester', 'yard', 'landing', 'claypit')
 def finish(m, name, f, v):
+    if name in DRAWN_WHOLE:
+        return
     import works_yards as yards
     import works_market as market
     state = m.r.getstate()

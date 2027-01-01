@@ -98,6 +98,13 @@ export const GROWS_AT_WORK: Kind[] = ['marketHall', ...POST_KINDS];
 export const growsAtWork = ({ kind }: Pick<Bld, 'kind'>) => GROWS_AT_WORK.includes(kind);
 export const hasBuilders = (b: Bld) => (growsAtWork(b) ? !!b.work!.crew : b.staffed);
 
+/** Somebody works on its next part now. It has a street, its goods and its hands, and nobody stopped it. */
+export const isAtWork = (t: Town, b: Bld) =>
+  !!b.work?.running && !b.paused && hasBuilders(b) && !lackingGoods(b).length && doorsOf(t, b).length > 0;
+/** The same for any building that is not ready. A new site needs nothing more: see sites.ts. Great works have hands of their own,
+ * see restOf() in greatWorks.ts. */
+export const isBeingBuilt = (t: Town, b: Bld) => !!b.site || isAtWork(t, b);
+
 const worksOf = (t: Town) =>
   t.listOf('great works', [
     'conduit',
@@ -204,9 +211,7 @@ export function stepWorks(t: Town, tickOfMonth: number) {
   stepGreatWorks(t, tickOfMonth);
   for (const b of worksOf(t)) {
     const { work } = b;
-    if (isGreat(b.kind)) continue;
-    if (!work?.running || !hasBuilders(b) || b.paused || lackingGoods(b).length || !doorsOf(t, b).length)
-      continue;
+    if (!work || isGreat(b.kind) || !isAtWork(t, b)) continue;
     // Two crews do in one day what one does in two.
     work.ticksLeft -= work.second ? 2 : 1;
     if (work.ticksLeft > 0) continue;

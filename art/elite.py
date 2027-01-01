@@ -104,38 +104,54 @@ def mosaic(m, x0, y0, x1, y1, z): # a dark band with pale lozenges, on the floor
 
 # ---------- 1: the modest town house ----------
 def modest(m):
-    begin(m, 1); R, HOLE, ROOM, z = (-1.8, -1.7, 1.8, .86), (-.98, -1.0, .98, .2), (-1.13, -1.14, 1.13, .34), .42; back = (-1.8, .86, -.42, 1.8)
-    m.box(-1.95, -1.95, 0, 1.95, 1.95, .016, 'gravel'); m.box(-1.95, -1.95, .016, 1.95, -1.7, .024, 'pave'); wings(m, R, ROOM, 0, z, 'lime'); wings(m, R, ROOM, 0, .09, 'tufa', .014)
-    m.box(back[0], back[1], 0, back[2], back[3], z, 'lime'); [m.on(back, s, 0, 1.38 if s == 'b' else .94, 0, .09, 0, .014, 'tufa') for s in 'brl']
-    m.box(ROOM[0], ROOM[1], 0, ROOM[2], ROOM[3], .03, 'travA'); m.box(-.4, -.62, .03, .4, -.12, .075, 'travL'); m.box(-.34, -.56, .075, .34, -.18, .079, 'waterS')
-    m.leaves(-.82, .04, .18, .15, ('leafB', 'leafA', 'leafC'), 1.1, 60, .04); m.notes.balls.append((-.82, .04, .18, .13)); m.notes.pools.append((-.34, -.56, .34, -.18, .079)); [m.jar(x, .2, .03, 1) for x in (.3, .44)]
-    court_roof(m, R, z, .16, HOLE, .09); m.gable(back[0], .56, back[2], back[3], z, .16, 'y', 'lime', .08)
-    m.box(-1.6, .3, z, -1.44, .46, .8, 'brick'); m.box(-1.625, .275, .8, -1.415, .485, .83, 'travL') # the kitchen
-    # Bare plaster. A door between two half columns, under a small gable of its own.
-    y0 = R[1]
+    """Money is new here. Two shops pay the rent, the best room looks out from a tower, and behind it they still grow their own beans.
+    No ring of rooms yet: that is what the second level buys. The door, the lamp and the chimney stand where they always stood."""
+    from kit import Model
+    begin(m, 1); z, up = .44, 1.0; F, T, L = (-1.8, -1.7, .66, -.74), (.66, -1.7, 1.8, -.56), (-1.8, -.74, -1.02, .78); y0 = F[1]
+    m.box(-1.95, -1.95, 0, 1.95, 1.95, .016, 'gravel'); m.box(-1.95, -1.95, .016, 1.95, -1.7, .024, 'pave'); m.box(-1.02, -.74, .016, 1.8, .42, .03, 'travA')
+    for R, h, wall in ((F, z, 'lime'), (L, z - .1, 'lime'), (T, up, 'lime')):
+        m.box(*R[:2], 0, *R[2:], h, wall); m.box(R[0] - .014, R[1] - .014, 0, R[2] + .014, R[3] + .014, .1, 'tufa')
+    m.box(T[0] - .01, T[1] - .01, .52, T[2] + .01, T[3] + .01, up, 'ochre'); m.box(T[0] - .03, T[1] - .03, .49, T[2] + .03, T[3] + .03, .535, 'travL'); m.box(T[0] - .025, T[1] - .025, up - .035, T[2] + .025, T[3] + .025, up, 'travL')
+    # the roofs: one along the street, one that leans over the kitchen, and a cap on the tower
+    m.gable(*F, z, .25, 'x', 'lime', .1); m.slope((L[0] - .09, L[3] + .09, z - .08), (L[0] - .09, L[1] + .08, z - .08), (L[2] + .1, L[1] + .08, z + .14), (L[2] + .1, L[3] + .09, z + .14)); m.add([(L[0], L[3], z - .05), (L[2], L[3], z - .05), (L[2], L[3], z + .06)], [(0, 1, 2)], 'lime'); m.add([(L[2], L[1], z - .05), (L[2], L[3], z - .05), (L[2], L[3], z + .065), (L[2], L[1], z + .065)], [(0, 1, 2, 3)], 'lime')
+    hips(m, T, up, .3, .11); acroter(m, (T[0] + T[2]) / 2, (T[1] + T[3]) / 2, up + .33, 1.1)
+    m.box(-1.6, .3, .3, -1.44, .46, .8, 'brick'); m.box(-1.625, .275, .8, -1.415, .485, .83, 'travL') # the kitchen
+    # the room upstairs is open to the street between small columns. There they sit, and there one sees them sit
+    m.on(T, 'f', .2, .94, .6, .9, .008, .014, 'dark'); m.on(T, 'f', .17, .97, .575, .605, 0, .1, 'travL'); [m.on(T, 'f', u - .008, u + .008, .605, .7, .075, .092, 'woodL') for u in [.19 + .075 * i for i in range(11)]]; m.on(T, 'f', .17, .97, .7, .72, .07, .1, 'woodD')
+    for x in (.86, 1.1, 1.36, 1.6): m.column(x, T[1] - .035, .605, .92, .026, 'travL', 'travL')
+    m.on(T, 'f', .14, 1.0, .92, .955, 0, .075, 'travL'); m.on(T, 'f', .5, .68, .72, .8, .012, .03, 'wine')
+    # the door between two half columns, under a small gable of its own
     m.box(-.46, y0 - .24, .016, .46, y0, .045, 'travA'); m.box(-.4, y0 - .19, .045, .4, y0, .07, 'travL'); m.box(-.36, y0 - .05, .07, .36, y0 + .5, .55, 'lime'); entrance(m, y0 - .05, .07, .38, .125, 'oakD', None)
     for x in (-.27, .27): m.column(x, y0 - .062, .07, .49, .042, 'travL', 'travL')
     m.box(-.36, y0 - .125, .49, .36, y0 - .05, .55, 'travL'); porch_roof(m, .43, y0 - .17, y0 + .5, .55, .14, 'lime', 'antef'); bracket(m, .46, y0, .2)
-    for x in (-.64, .64): m.turn(x, y0 - .13, .024, [(.04, 0), (.085, .06), (.08, .16), (.09, .18)], 'terra', 11); round_box(m, x, y0 - .13, .3, .095); m.cyl(x, y0 - .13, .18, .26, .016, None, 'bark', 6)
-    for s, places in (('f', (.45, .95, 2.65, 3.15)), ('l', (.6, 1.35, 2.1)), ('r', (.55, 1.3, 2.05))):
-        for u in places: small(m, R, s, u, .2, *SMALL, 'shutG')
-    for s, places in (('b', (.4, .98)), ('l', (.5,)), ('r', (.68,))):
-        for u in places: small(m, back, s, u, .2, *SMALL, 'shutG')
-    m.door(back, 'r', .3, .17, .3, 'oakD', 'travL'); vine(m, (.0, .885, .02), (.02, .885, .33), (.6, .885, .35), (1.2, .885, .31), (1.62, .885, .35)); m.box(1.05, y0 - .15, .024, 1.5, y0 - .03, .11, 'travA')
-    # The kitchen garden: two rows grow, two are only dug, and the wall round it waits for its stones.
-    m.box(-.2, 1.0, .016, 1.86, 1.86, .026, 'earth')
-    for j, y in enumerate((1.12, 1.32, 1.52, 1.7)):
-        m.box(.02, y - .07, .026, 1.12 if j < 3 else .7, y + .07, .055, 'soil')
-        for i in range(6):
-            x = .12 + i * .18
-            if j < 2: m.leaves(x, y, .08, .066, ('leafB', 'leafA', 'leafC'), .75, 20, .034)
-            elif j == 2 and i < 3: m.ball(x, y, .06, .028, 'sproutL', .8, 6)
-    m.box(1.8, .9, 0, 1.9, 1.38, .27, 'lime'); m.box(1.78, .9, .27, 1.92, 1.36, .3, 'tileRossoRoll')
+    # two shops, let to a baker and to a man who sells pots
+    own, m.awning = m.awning, lambda *where: Model.awning(m, *where); Model.shop(m, F, 'f', .46, .42, .32, 'ochre', 'bread'); Model.shop(m, T, 'f', .58, .44, .32, 'blue', 'samian'); m.awning = own
+    [m.jar(1.52 + .1 * i, y0 - .1, .024, 1.15, ('samian', 'clay')[i % 2]) for i in range(2)]; m.basket(-1.68, y0 - .12, .024, 1.1, 'bread')
+    small(m, F, 'f', 1.02, .2, *SMALL, 'shutG'); small(m, F, 'l', .5, .2, *SMALL, 'shutG'); [small(m, L, 'l', u, .18, *SMALL, 'shutG') for u in (.45, 1.1)]; [small(m, T, 'r', u, h, *SMALL, 'shutG') for u in (.3, .84) for h in (.2, .68)]; small(m, T, 'b', .57, .68, *SMALL, 'shutG'); small(m, L, 'b', .4, .18, *SMALL, 'shutG'); m.door(T, 'b', .57, .17, .32, 'oakD', 'travL')
+    # the court is half a yard: a walk of wooden posts, a basin, washing, and a stair to the room upstairs
+    for x in (-.86, -.36, .14, .6): m.rod((x, -.42, .03), (x, -.42, .4), .024, .02, 'oakL', 7)
+    m.slope((.64, -.34, .385), (-1.0, -.34, .385), (-1.0, -.74, .5), (.64, -.74, .5)); m.box(-.4, -.16, .03, .3, .26, .075, 'travL'); m.box(-.34, -.1, .075, .24, .2, .079, 'waterS'); m.notes.pools.append((-.34, -.1, .24, .2, .079))
+    for k in range(8): m.box(1.02 + .09 * k, T[3], .03, 1.11 + .09 * k, T[3] + .2, .03 + .06 * (k + 1), 'stone2')
+    m.leaves(-.82, .2, .18, .15, ('leafB', 'leafA', 'leafC'), 1.1, 60, .04); m.notes.balls.append((-.82, .2, .18, .13)); [m.jar(x, .34, .03, 1) for x in (-.56, -.42)]
+    for x in (.38, 1.34): m.rod((x, .3, .03), (x, .3, .46), .014, None, 'woodL', 6)
+    m.rod((.38, .3, .44), (1.34, .3, .44), .006, None, 'rope', 4); [m.box(x, .295, .44 - h, x + w, .305, .445, c) for x, w, h, c in ((.46, .2, .2, 'linen'), (.7, .1, .13, 'ochre'), (.84, .22, .17, 'linen'), (1.12, .13, .22, 'clothG'))]
+    vine(m, (-1.3, .8, .02), (-1.28, .8, .33), (-1.1, .8, .36))
+    # The kitchen garden: rows that feed them, a pergola, and a wall that waits for its stones.
+    m.box(-1.8, .9, .016, 1.86, 1.86, .026, 'earth'); m.box(-.14, .42, .026, .14, 1.86, .03, 'gravel')
+    for side, X in ((-1, -1.66), (1, .26)):
+        for j, y in enumerate((1.04, 1.26, 1.48, 1.7)):
+            n = 8 if j < 3 or side < 0 else 4; m.box(X - .06, y - .07, .026, X + .18 * n - .06, y + .07, .055, 'soil')
+            for i in range(n):
+                x = X + .05 + i * .18
+                if (j + (side > 0)) % 3 == 0: m.leaves(x, y, .09, .07, ('leafB', 'leafA', 'leafC'), .75, 20, .034)
+                elif (j + (side > 0)) % 3 == 1: m.ball(x, y, .08, .05, ('cabbageL', 'cabbage')[i % 2], .8, 7)
+                elif side < 0 or i < 5: m.rod((x, y, .05), (x, y + .01, .3), .008, None, 'woodL', 4); m.leaves(x, y, .18, .045, ('leafB', 'leafA', 'leafC'), 1.9, 12, .03)
+    m.box(1.8, .5, 0, 1.9, 1.38, .27, 'lime'); m.box(1.78, .5, .27, 1.92, 1.36, .3, 'tileRossoRoll')
     for i, h in enumerate((.2, .14, .08)): m.box(1.805, 1.38 + i * .11, 0, 1.895, 1.49 + i * .11, h, 'stone2')
-    m.box(-.42, 1.81, 0, .1, 1.9, .2, 'stone2'); m.box(.1, 1.815, 0, .28, 1.895, .1, 'stone2')
-    for x in (.62, 1.2, 1.84): m.rod((x, 1.85, 0), (x, 1.85, .2), .014, None, 'woodN', 6)
-    m.rod((.28, 1.85, .15), (1.84, 1.85, .15), .007, None, 'white', 4); stones(m, 1.48, 1.62, .17, 18); spade(m, .86, 1.7, .05); basket(m, 1.3, 1.36, 'soil', 1.1)
-    m.cyl(1.5, 1.14, .02, .36, .018, .012, 'bark', 6); m.rod((1.56, 1.14, 0), (1.56, 1.14, .5), .011, None, 'woodL', 5); m.leaves(1.5, 1.14, .46, .14, ('oliveB', 'oliveA', 'oliveL'), .9, 60, .04)
+    m.box(-1.9, .84, 0, -1.8, 1.9, .24, 'lime'); m.box(-1.92, .84, .24, -1.78, 1.9, .27, 'tileRossoRoll'); m.box(-1.8, 1.81, 0, -.6, 1.9, .2, 'stone2'); m.box(-.6, 1.815, 0, -.3, 1.895, .1, 'stone2')
+    for x in (.2, .8, 1.84): m.rod((x, 1.85, 0), (x, 1.85, .2), .014, None, 'woodN', 6)
+    m.rod((-.2, 1.85, .15), (1.84, 1.85, .15), .007, None, 'white', 4); stones(m, 1.48, 1.62, .17, 18); spade(m, 1.1, 1.72, .05); basket(m, .0, 1.3, 'soil', 1.1)
+    m.cyl(1.5, .7, .02, .36, .022, .014, 'bark', 6); m.leaves(1.5, .7, .52, .2, ('oliveB', 'oliveA', 'oliveL'), .9, 90, .045)
 
 
 # ---------- 2: the domus, with a painted base ----------

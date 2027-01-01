@@ -1,5 +1,7 @@
 """Names used by the works models, single-view proofs, reduction and snow."""
 
+from sizes import SECOND
+
 # Make room for the tall frame saw beside the forester's cabin. The
 # roof, hanging tools and sunlight mask all follow the same wall.
 CABIN_SHIFT = -.32
@@ -57,6 +59,7 @@ BOATS = ('barge', 'barge_full', 'barge_low', 'barge_low_full',
 FREIGHT = (('cart_empty', 'beermule', 'oxcart', 'oxcart_drag', 'merchant', 'troupe') + BOATS
            + tuple(prefix + g for prefix in ('cart_', 'cartless_', 'piece_') for g in CARGO)
            + tuple('carrier_' + g for g in CARGO if g != 'vegetables')
+           + tuple(f'carrier_{g}_{SECOND[g]}' for g in CARGO if g != 'vegetables')
            + tuple('oxload_' + g for g in ('grain', 'great', 'stone0', 'stone1', 'stone2', 'stone3')))
 PROJECTED = frozenset('P' + name for name in FREIGHT)
 # A handoff is drawn as a figure, but only the goods survive the hand cutout.

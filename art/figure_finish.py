@@ -73,7 +73,7 @@ def apron(paint, role):
     def colour(row, side):
         # A broad smear where the baker wipes his hand. Leave the bib plain.
         if not row and side in (9, 10):
-            if role in ('bakery_work', 'baker'): return 'flour'
+            if role in ('bakery_work', 'baker', 'bakerB'): return 'flour'
             if role in ('potman', 'potmanB', 'potwoman', 'kiln_work'): return 'clay'
         if side in (8, 12): return shade(paint, -25)
         return shade(paint, 14) if side == 11 else paint

@@ -10,6 +10,7 @@ from work import brace, stand
 from farms import heap
 import fields
 import fire
+import packed
 import roof_families
 import town
 
@@ -237,7 +238,7 @@ def tap(m, f, v):
 
 MODELS.update({'brewhouse': (brewhouse, 2, [1], 1), 'food_tap': (tap, 1, [1], 1),
                'brewhouse_burns': (fire.burns(brewhouse, 1), 2, [1], fire.FLAMES),
-               'pile_barley': (heap('barley'), 1, [1, 2, 3], 1), 'pile_beer': (heap('beer'), 1, [1, 2, 3], 1)})
+               'pile_barley': (packed.heap('barley'), 1, [1, 2, 3], 1), 'pile_beer': (heap('beer'), 1, [1, 2, 3], 1)})
 
 
 def northman(m, pose):

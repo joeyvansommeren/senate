@@ -124,13 +124,14 @@ def haul(m, p): # pulls a rope down, hand over hand, for the crane
     body(m, brace(*hands, .29-.4*weight, .21*reach, weight=weight, nod=-.32),
          tunic='ochre', skin='skinD', belt='leather', hair='hairR'); m.rod((0, -.1, .06), (0, -.1, .5), .006, None, 'rope', 5); m.turn(0, -.1, 0, [(.045, 0), (.05, .02), (.035, .035)], 'rope', 10)
 
-def sweep(m, p):
+def sweepB(m, p): sweep(m, p, tunic='wine', long=True, head='scarfW', hair='hairG', skin='skinL', hem='cream2', apron='sack')
+def sweep(m, p, **look):
     i = frame(p)
     q = (0, .35, .8, 1, .65, .25)[i]
     foot = Vector((.136-.272*q, -.255-.02*math.sin(q*math.pi), .035+.02*(i in (4,5))))
     right = Vector((.045, -.1, .29))
     left = right.lerp(foot, .35)
-    body(m, stand(left, right, .24, .1-.22*q, nod=.35), tunic='green', hair='hairR', skin='skinD', hem='ochre')
+    body(m, stand(left, right, .24, .1-.22*q, nod=.35), **(look or dict(tunic='green', hair='hairR', skin='skinD', hem='ochre')))
     broom(m, right, foot)
 
 def ferryman(m, p): # takes the rope at his side, hand over hand, and leans back
@@ -217,6 +218,6 @@ def pigboy_rest(m, p): # taps with the stick
     u = (0, .5, 1, .5)[frame(p, 4)]; put(m, lambda q: stick(q, body(q, stand((-.085, .02, .19), (.1, -.08, .23 + .09 * u), .08, feet=((-.045, 0, 0), (.045, .03, 0)), nod=.25), **BOY)['right'], -.07 + .12 * u), k=.86)
 
 # knead and turnpot are no figures of their own now: they are parts of the bakery and the kiln, see README.md.
-ON_THE_SPOT = {'hammer': hammer, 'sledge': sledge, 'split': split, 'chop': chop, 'dig': dig, 'cut': cut, 'bind': bind, 'net': net, 'netB': lambda m, p: net(m, p, **OTHER_FISHERMAN), 'haul': haul, 'ferryman': ferryman, 'sweep': sweep, 'prune': prune, 'pour': pour, 'weed': weed}
+ON_THE_SPOT = {'hammer': hammer, 'sledge': sledge, 'split': split, 'chop': chop, 'dig': dig, 'cut': cut, 'bind': bind, 'net': net, 'netB': lambda m, p: net(m, p, **OTHER_FISHERMAN), 'haul': haul, 'ferryman': ferryman, 'sweep': sweep, 'sweepB': sweepB, 'prune': prune, 'pour': pour, 'weed': weed}
 FIGURES = {**ON_THE_SPOT, 'sow': sow, 'porter': porter, 'fisher': fisher, 'fisherB': lambda m, p: fisher(m, p, **OTHER_FISHERMAN), 'shepherd': shepherd, 'shepherd_rest': shepherd_rest, 'pigboy': pigboy, 'pigboy_rest': pigboy_rest}
 FRAMES = {**{n: 6 for n in ON_THE_SPOT}, 'shepherd_rest': 4, 'pigboy_rest': 4}

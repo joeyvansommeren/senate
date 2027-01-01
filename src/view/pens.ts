@@ -14,6 +14,22 @@ const LAYERS: Record<Pen, string> = { sheep: 'fold_sheep', pigs: 'pighut_pig' };
 export const isPen = (kind: Kind): kind is Pen => kind in LAYERS;
 export const placesIn = (kind: Pen) => places[kind].length;
 
+/** Places by day, while the herd is out: sheep that lie by the wall or stand at the hay, and a pig in the mud, one at the trough and
+ * one that roots. Each is one of the herd, which has the number of its place. */
+const STAY: Record<Pen, { places: number[]; most: number }> = {
+  sheep: { places: [2, 1, 10, 11], most: 2 },
+  pigs: { places: [0, 1, 4], most: 3 },
+};
+/** One in so many stays at most, so that the meadow never looks empty. */
+const STAYS_ONE_IN = 4;
+/** Who stays at home today. He is always the same, and does not walk outside too. So whoever counts the herd still counts right. */
+export function staysIn(kind: Pen, house: number, count: number): ReadonlySet<number> {
+  const { places: all, most } = STAY[kind];
+  const free = all.filter((place) => place < count);
+  const many = Math.min(most, free.length, Math.floor(count / STAYS_ONE_IN));
+  return new Set(Array.from({ length: many }, (_, i) => free[(house + i) % free.length]));
+}
+
 export interface PenLayer {
   box: Container;
   /** The animals that are there or that just leave, by their number in the herd. */

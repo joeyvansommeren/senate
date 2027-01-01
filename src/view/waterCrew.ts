@@ -62,21 +62,33 @@ export function slipCrew(b: Bld, side: number): Worker[] {
   }
 }
 
-/** Squares of the pans in which somebody rakes now. */
-const RAKES = [1, 5, 6];
-/** The people of the pans, of the vats and of an oyster bed. */
-export function shoreCrew(t: Town, b: Bld): Worker[] {
+/** Squares of the pans in which somebody rakes now: the white ones, because there is salt under the rake in the picture. */
+const RAKES = [8, 7, 5];
+/** On the bank between the first and the second row. */
+const GATES: Worker = { who: 'manC', at: [-0.43, -1.25], to: [-0.43, 1.15], looks: 1, looksThere: 1 };
+/** Do you see the front of a building that looks this way in the picture, or its back? */
+export const showsFront = (side: number) => {
+  const [a, b] = turned(0, 1, 0, side);
+  return a + b > 0;
+};
+/** The people of the pans, of the vats and of an oyster bed. "side" is the way it looks in the picture. */
+export function shoreCrew(t: Town, b: Bld, side: number): Worker[] {
   if (b.kind === 'pans') {
+    // The first sea water stands in them, so there is no salt to rake yet. One of them goes along the bank and looks at the gates.
     const { month } = today(t);
-    // In the first months there is little more to do than to open the gates.
-    const some = month < 6 ? RAKES.slice(0, 1) : RAKES;
-    return some.map((i) => ({
+    if (month < 6) return [GATES];
+    // The third square is white only when the heaps stand there.
+    return RAKES.slice(0, month < 8 ? 2 : 3).map((i) => ({
       ...at('panrake', points.pans.spots.panrake[i]),
       who: i % 2 ? 'womanB' : 'manC',
     }));
   }
-  if (b.kind === 'sauceyard')
-    return points.sauceyard.spots.saucestir.map((spot) => ({ ...at('saucestir', spot), who: 'manE' }));
+  if (b.kind === 'sauceyard') {
+    // The first one stands before the roof, so from behind the roof hides him. The one at the kettle stands beside it.
+    const [first, second] = points.sauceyard.spots.saucestir;
+    const seen = showsFront(side) ? [first, second] : [second];
+    return seen.map((spot) => ({ ...at('saucestir', spot), who: 'manE' }));
+  }
   // The hut sends one of them, while the others wade.
   const { month } = today(t);
   if (b.kind !== 'oysterbed' || month === 7 || month === 8 || !hutOf(t, b)?.staffed) return [];

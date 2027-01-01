@@ -30,7 +30,7 @@ SPOTS = {
     'port': {'portclerk': [(.1, -.3, 3)]},
     'pier': {'angler': [(-.5, -1.25, 0)]},
     'breakwater': {'angler': [(.2, -.2, 3)]},
-    'sauceyard': {'saucestir': [(-.1, .27, 0), (.8, -.1, 1)]},
+    'sauceyard': {'saucestir': [(-.1, .27, 0), (.8, -.1, 0)]},
     'pans': {'panrake': [(-.89 + .89*i, -.89 + .89*j + .35, 0) for i in range(3) for j in range(3)]},
     'oysterbed': {'oyster_wade': [(-.64 + .64*i + .04*((i+j) % 2), -.62 + .62*j + REACH, 0) for i in range(3) for j in range(3)]},
 }

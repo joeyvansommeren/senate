@@ -13,9 +13,11 @@ import { crossingAt } from '../sim/crossingLine';
 import { cutAt, dug } from '../sim/ditchLine';
 import { isHarvest } from '../sim/farms';
 import { fieldAt } from '../sim/fieldLand';
+import { restOf } from '../sim/greatWorks';
 import { inside, tileAt } from '../sim/ground';
 import type { Town } from '../sim/town';
 import type { Bld, Kind } from '../sim/types';
+import { isAtWork } from '../sim/works';
 import { hasArt } from './art';
 import type { BuildingPicture } from './buildings';
 import { floorOf, groundAt, turned } from './camera';
@@ -25,6 +27,7 @@ import { isQuayWatching } from './harbour';
 import { surfaceAt } from './height';
 import { chance, place } from './life';
 import { someResident } from './looks';
+import type { GreatPart } from './partsTable';
 import { landingKind } from './pictures';
 import { portFloorAt, postCrew } from './port';
 import { beatOfPose, type Pose } from './poses';
@@ -33,6 +36,7 @@ import {
   BUYERS,
   CREWS,
   type Crew,
+  chooseCrew,
   FARMER,
   harvesters,
   IDLE,
@@ -50,10 +54,11 @@ import {
   YARD_KEEPER,
 } from './posts';
 import { crewSize, goesEarly, hasHelper, PARTS, shiftAt, shiftStarts } from './shift';
+import { siteWorkOf } from './siteWork';
 import type { State } from './states';
 import type { View } from './view';
 import { clockOf, isHushed, isVisited, looksAtHer } from './visit';
-import { shoreCrew, slipCrew } from './waterCrew';
+import { shoreCrew, showsFront, slipCrew } from './waterCrew';
 
 /** Where each workplace is in its shift. It stays as long as the layout. */
 export interface Shifts {
@@ -112,8 +117,9 @@ const helperDay = (kind: Kind, helper: Worker): Stop[] => [
   { from: PARTS.opens + 4400, ...helper },
   { from: PARTS.works - 6000, at: streetAt(kind, helper.at[0]), looks: 0, isLast: true },
 ];
-const sweeperDay = (kind: Kind): Stop[] => {
-  const worker = sweeper(kind);
+const sweeperDay = (b: Bld): Stop[] => {
+  const { kind } = b;
+  const worker = sweeper(b);
   return [
     { from: PARTS.worksOn - 8000, at: streetAt(kind, worker.at[0]), looks: 2 },
     { from: PARTS.worksOn - 7600, ...worker },
@@ -134,7 +140,7 @@ function shiftCrew(b: Bld, crew: Crew, clock: number, start: number): Person[] {
   if (isInside) day.shift();
   if (helper && hasHelper(b.id, shift))
     day.push({ key: 'helper', who: helper.who, stops: helperDay(b.kind, helper), time });
-  if (isSwept) day.push({ key: 'sweeper', who: sweeper(b.kind).who, stops: sweeperDay(b.kind), time });
+  if (isSwept) day.push({ key: 'sweeper', who: sweeper(b).who, stops: sweeperDay(b), time });
   return day;
 }
 
@@ -208,23 +214,33 @@ function quayCrew(t: Town, b: Bld): Worker[] {
   return isMoored ? QUAY : lies ? QUAY.slice(0, 1) : [];
 }
 
-function peopleAt(v: View, t: Town, b: Bld, state: State, clock: number, side: number): Person[] {
+function peopleAt(
+  v: View,
+  t: Town,
+  b: Bld,
+  state: State,
+  clock: number,
+  side: number,
+  work?: Worker[],
+): Person[] {
+  if (work) return always(b, work, clock);
   if (b.site) return always(b, siteCrew(b.kind), clock);
   if (b.change) return always(b, [IMPROVERS[b.id % IMPROVERS.length]], clock);
   if (state === 'waits' || state === 'full')
     return BUILDINGS[b.kind].size > 2 && b.crop ? [] : idleCrew(b, clock);
-  if (state === 'enough') return [...idleCrew(b, clock).slice(0, 1), ...always(b, [sweeper(b.kind)], clock)];
+  if (state === 'enough') return [...idleCrew(b, clock).slice(0, 1), ...always(b, [sweeper(b)], clock)];
   if (isGreat(b.kind)) return greatCrew(v, t, b, clock);
   if (b.kind === 'slip' && (state === 'works' || state === 'rests'))
     return always(b, slipCrew(b, side), clock);
-  if (isPostKind(b.kind) && !b.work?.running && state === 'works') return always(b, postCrew(t, b), clock);
+  // While its next part waits for goods, the place goes on as before.
+  if (isPostKind(b.kind) && !isAtWork(t, b) && state === 'works') return always(b, postCrew(t, b), clock);
   if (state !== 'works') return [];
-  if (b.work) return always(b, workCrew(b.kind), clock);
+  if (b.work) return isAtWork(t, b) ? always(b, workCrew(b.kind), clock) : [];
   switch (b.kind) {
     case 'pans':
     case 'sauceyard':
     case 'oysterbed':
-      return always(b, shoreCrew(t, b), clock);
+      return always(b, shoreCrew(t, b, side), clock);
     case 'farm':
       return always(b, fieldCrew(t, b), clock);
     case 'beans':
@@ -260,13 +276,22 @@ const TRADES: Record<string, Pose> = {
 };
 /** Those who set the part that comes next, at the height where they stand. The others go to and fro with what they need. */
 function greatCrew(v: View, t: Town, b: Bld, clock: number): Person[] {
-  const crowd = t.state.walkers.length;
-  const part = partNow(b);
-  const men = menAt(t, b, crowd);
-  const seated = crowd > GREAT_LIMITS.crowd ? [] : sitters(b, clock);
-  if (!part || !men.length) return seated;
-  const { size, depth = size } = BUILDINGS[b.kind];
-  const set = men.map(
+  const seated = t.state.walkers.length > GREAT_LIMITS.crowd ? [] : sitters(b, clock);
+  return [...always(b, greatBuilders(v, t, b), clock), ...seated];
+}
+/** Who sets this part, and who goes to and fro before the work if he has room beside them. */
+interface PartCrew {
+  set: Worker[];
+  walks: Worker[];
+  all: Worker[];
+}
+const partCrews = new WeakMap<GreatPart, PartCrew>();
+/** A part has the same people each time, so they are made once. */
+function crewOfPart(kind: Kind, part: GreatPart): PartCrew {
+  const known = partCrews.get(part);
+  if (known) return known;
+  const { size, depth = size } = BUILDINGS[kind];
+  const set = part.men.slice(0, GREAT_LIMITS.menAtPart).map(
     ([x, y, up, looks]): Worker => ({
       who: 'builder',
       does: TRADES[part.who] ?? 'hammer',
@@ -275,13 +300,24 @@ function greatCrew(v: View, t: Town, b: Bld, clock: number): Person[] {
       lift: up * TILE_HIGH,
     }),
   );
+  const before = workCrew(kind)
+    .slice(-1)
+    .map((one) => ({ ...one, at: [one.at[0], -depth / 2 - 0.3] as Post }));
+  const walks = chooseCrew(before, set, () => true);
+  const crew = { set, walks, all: [...set, ...walks] };
+  partCrews.set(part, crew);
+  return crew;
+}
+function greatBuilders(v: View, t: Town, b: Bld): Worker[] {
+  const crowd = t.state.walkers.length;
+  const part = partNow(b);
+  const men = menAt(t, b, crowd);
+  if (!part || !men.length) return [];
+  const { set, walks } = crewOfPart(b.kind, part);
   const side = Number(v.buildings.get(b.id)?.name.slice(-1)) || 0;
-  // One goes to and fro before the work, unless there is water or a cliff.
-  const walks = (crowd > GREAT_LIMITS.crowd ? [] : workCrew(b.kind).slice(-1))
-    .map((one) => ({ ...one, at: [one.at[0], -depth / 2 - 0.3] as Post }))
-    .filter(({ at }) => isWayClear(v, t, b, side, at, at));
-  const all = [...set, ...walks];
-  return [...always(b, all, clock), ...seated];
+  // He stays away when there is water or a cliff.
+  const isOut = crowd <= GREAT_LIMITS.crowd && walks.every(({ at }) => isWayClear(v, t, b, side, at, at));
+  return [...set.slice(0, men.length), ...(isOut ? walks : [])];
 }
 /** On the steps, with the back to it. Now and then a place is empty, and later somebody else sits there. */
 const SEATS: Record<Great, { from: number; lift: number; at: Post[] }> = {
@@ -365,6 +401,13 @@ const TILE_HIGH = 46;
 // ---------- drawing ----------
 /** These lie flat, so nobody stands behind them. */
 const FLAT: Kind[] = ['farm', 'beans', 'quay', 'slip', 'port', 'gateInn', 'pans', 'oysterbed', 'weir'];
+/** Others lie flat from some sides: the forum before its hall, and the vats of a sauce yard before its roof. From behind, the
+ * hall and the roof stand before them. */
+const liesFlat = (b: Bld, side: number) =>
+  FLAT.includes(b.kind) || (b.kind === 'forum' && side < 2) || (b.kind === 'sauceyard' && showsFront(side));
+
+/** Do the hands of this work have something to do now? */
+const hasHands = (t: Town, b: Bld) => (isGreat(b.kind) ? !restOf(t, b) : isAtWork(t, b));
 
 export function drawCrews(v: View, t: Town) {
   const { townLife } = v;
@@ -374,23 +417,36 @@ export function drawCrews(v: View, t: Town) {
     if (b.kind === 'plot' && !b.site && !b.change) continue;
     const picture = v.buildings.get(b.id);
     if (!picture?.sprite || !picture.box.visible || picture.state === 'burns') continue;
-    // Sites and fields do not turn to a street, but the map turns.
-    const side = b.site || b.change ? 0 : Number(picture.name.slice(-1)) || 0;
-    if (b.work?.second) drawSecondCrew(v, t, b, picture, side);
+    const siteWork = siteWorkOf(t, b, picture.name)?.people;
+    // Other sites and fields do not turn to a street, but the map turns.
+    const side = !siteWork && (b.site || b.change) ? 0 : Number(picture.name.slice(-1)) || 0;
+    if (b.work?.second && hasHands(t, b)) drawSecondCrew(v, t, b, picture, side, siteWork);
     // The people of a hall are a part of its picture.
     if (picture.hall && !b.site) continue;
     // While somebody visits, the street before the door belongs to him: see visit.ts.
     if (isVisited(t, b) || isQuayWatching(t, b)) continue;
     const clock = clockOf(v, b);
     const hushed = isHushed(t, b);
-    for (const { key, who, stops, time } of peopleAt(v, t, b, picture.state, clock, side)) {
+    const isFlat = !!siteWork || liesFlat(b, side);
+    for (const { key, who, stops, time } of peopleAt(v, t, b, picture.state, clock, side, siteWork)) {
       const now = whereIs(stops, time);
       if (!now) continue;
       const looks = hushed && hasArt(`P${who}_0_0`) ? looksAtHer(v, t, b, side, now.post) : undefined;
       if (looks === undefined)
-        stand(v, t, b, picture, side, key, poseOf(who, now, clock, b.id * 8 + key.length), now, now.lift);
+        stand(
+          v,
+          t,
+          b,
+          picture,
+          side,
+          key,
+          poseOf(who, now, clock, b.id * 8 + key.length),
+          now,
+          now.lift,
+          isFlat,
+        );
       // He lets his hands rest, and turns to her.
-      else stand(v, t, b, picture, side, key, `P${who}_0`, { post: now.post, looks });
+      else stand(v, t, b, picture, side, key, `P${who}_0`, { post: now.post, looks }, 0, isFlat);
     }
     if (picture.state !== 'works') continue;
     const team = teamOf(t, b);
@@ -402,10 +458,19 @@ export function drawCrews(v: View, t: Town) {
 }
 
 /** They stand on the ground beside the work: not in a wall, not in water, and on nobody else's place. */
-function drawSecondCrew(v: View, t: Town, b: Bld, picture: BuildingPicture, side: number) {
+function drawSecondCrew(
+  v: View,
+  t: Town,
+  b: Bld,
+  picture: BuildingPicture,
+  side: number,
+  siteWork: Worker[] | undefined,
+) {
   // Their hands rest while the street is quiet: see visit.ts.
   const clock = clockOf(v, b);
-  const free = secondCrew(b.kind).filter(({ at, to = at }) => isWayClear(v, t, b, side, at, to));
+  const part = partNow(b);
+  const first = siteWork ?? (part ? crewOfPart(b.kind, part).all : workCrew(b.kind));
+  const free = chooseCrew(secondCrew(b.kind), first, ({ at, to = at }) => isWayClear(v, t, b, side, at, to));
   for (const { key, who, stops, time } of always(b, free.slice(0, secondCrewSize(b.kind)), clock)) {
     const now = whereIs(stops, time);
     const name = `second ${key}`;
@@ -522,12 +587,13 @@ export function stand(
   { post: [x, y], looks }: Pick<Moment, 'post' | 'looks'>,
   /** Pixels above the ground. */
   lift = 0,
+  /** The building lies flat in this picture. */
+  isFlat = liesFlat(b, side),
 ) {
   const [a, c] = turned(x, -y, 0, side);
-  const flat = FLAT.includes(b.kind) || (b.kind === 'forum' && side < 2);
   // The hall hides him.
   if (isSquareSeat(b, who) && side >= 2) return;
-  const forward = flat ? Math.max(0.05, a + c) : a + c;
+  const forward = isFlat ? Math.max(0.05, a + c) : a + c;
   const [mapX, mapY] = onMap(v, b, side, [x, y]);
   place(v, t, `crew ${b.id} ${who}`, `${pose}_${(looks + side) % 4}`, {
     x: mapX,

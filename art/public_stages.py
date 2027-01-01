@@ -20,8 +20,6 @@ def court(m):
     tools.hod(m, -.53, .548, .019, 'soil')
     p.coil(m, .269, .097, .019, .123)
     p.pail(m, .789, -.292, .02, 'lime2')
-    tools.bench(m, -1.094, -.535)
-    tools.canopy(m, -1.115, -.518, .614, .481, .363)
 
 
 def wing(m, f, outer):

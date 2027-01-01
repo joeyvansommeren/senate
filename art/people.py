@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from mathutils import Vector
 from kit import Model, S
 import figure_finish as finish
-from sizes import FIGURE, HEAD, SLIM, TALL
+from sizes import FIGURE, HEAD, SECOND, SLIM, TALL
 
 S.update({
+  'scarfW': ('#ece3cf', '#d3c8ae', 7, ''),
  'skinL': ('#e5b68f', '#d5a179', 5, ''), 'copper': ('#a35831', '#773d22', 7, ''),
  'cabbage': ('#7f9678', '#667f62', 14, ''), 'cabbageL': ('#a3b592', '#8da17d', 14, ''), 'lettuce': ('#93a94f', '#7a913f', 14, ''), 'lettuceL': ('#b3c06d', '#9dac58', 14, ''),
  'leek': ('#6f8b55', '#587345', 14, ''), 'leekW': ('#dfe0bd', '#c9cca4', 14, ''), 'gourd': ('#d0a24a', '#b9853a', 9, ''),
@@ -95,6 +96,7 @@ def hood(paint):
 
 PER_CYCLE = 1 / FIGURE  # one tile in model units
 CALM, DRESS = .084, .068
+SCARVES = ('scarfW',)
 
 def walk(p, stride=.085, arms='swing', scale=1):
     """Four planted frames per foot. Stride changes the swing, never the speed of a planted sole."""
@@ -192,9 +194,23 @@ CAST = {role: shape for roles, shape in (
     ('driverB', Build(hips=.025, chest=.052, jaw=.022, brow=.012, nose=.018, cut='fringe', sleeve=.25)),
     ('driverC', Build(hips=.039, chest=.069, belly=.029, reach=.012, brow=.004, nose=.017, cut='crest')),
     ('driverD', Build(hips=.027, chest=.061, rise=.013, jaw=.026, brow=.012, cut='waves')),
+    # Four more porters. Two are women. E is broad and fifty, F is twenty, G is old and still the strongest, H is a long boy.
+    ('driverE', Build(hips=.047, chest=.068, belly=.019, waist=.083, jaw=.025, brow=.006)),
+    ('driverF', Build(hips=.034, chest=.054, waist=.066, rise=.008, jaw=.021, brow=.013, nose=.011, cut='plait', sleeve=.42)),
+    ('driverG', Build(hips=.041, chest=.083, belly=.034, neck=.026, reach=.013, jaw=.033, nose=.019, brow=.003, cut='bald', sleeve=.2)),
+    ('driverH', Build(hips=.024, chest=.05, rise=.016, neck=.016, jaw=.022, nose=.012, brow=.012, cut='curls', sleeve=.31)),
+    # The second one of a trade, so that two of them can meet.
+    ('watchmanB', Build(hips=.039, chest=.08, belly=.03, neck=.025, jaw=.034, nose=.019, brow=.004, sleeve=.36)),
+    ('bakerB', Build(hips=.044, chest=.066, waist=.082, jaw=.025, brow=.006, sleeve=.33)),
+    ('builderB', Build(hips=.026, chest=.056, rise=.012, reach=.012, jaw=.024, nose=.019, brow=.011, cut='fringe', sleeve=.22)),
+    ('sweepB', Build(hips=.037, chest=.057, reach=.022, rise=-.011, waist=.072, jaw=.023, brow=.003, nose=.017)),
     ('takeA', Build(hips=.042, chest=.064, waist=.072, cut='knot', brow=.013)),
     ('takeB', Build(hips=.035, chest=.074, jaw=.034, cut='curls', brow=.004)),
     ('takeC', Build(hips=.026, chest=.054, reach=.018, jaw=.022, nose=.019, cut='fringe')),
+    # Three more hands at the store: a stout man of forty, an old woman, a girl of seventeen.
+    ('takeD', Build(hips=.043, chest=.079, belly=.036, neck=.025, jaw=.034, nose=.018, brow=.004, cut='crest', sleeve=.33)),
+    ('takeE', Build(hips=.04, chest=.058, reach=.024, rise=-.01, waist=.075, jaw=.023, nose=.018, brow=.003)),
+    ('takeF', Build(hips=.033, chest=.051, rise=.009, waist=.06, jaw=.02, nose=.01, brow=.013, cut='knot', sleeve=.44)),
     ('foodman', Build(hips=.026, chest=.057, rise=.012, nose=.019, sleeve=.4)),
     ('foodmanB', Build(hips=.042, chest=.075, belly=.026, brow=.004, cut='bald')),
     ('foodwoman', Build(hips=.041, chest=.063, jaw=.023, brow=.011, cut='plait', waist=.073)),
@@ -449,6 +465,9 @@ def body(m, pose, tunic='white', skin='skin', hair='hair', long=False, mantle=No
         base, axis = H - front * .007, (face - front * .28).normalized()
         loft(m, [(base + axis * z, r, r, 0) for z, r in ((.013, .0505), (.026, .049), (.04, .041), (.051, .027), (.056, .008))], 'felt', right, axis.cross(right))
         m.rod(base + axis * .01, base + axis * .018, .0515, .0515, 'feltD', 12)
+    if head in SCARVES: # a cloth over the crown, tied in the neck. The two ends move with the head
+        loft(m, [(H - front * f + face * z, w, d, 0) for z, f, w, d in ((-.034, .026, .034, .022), (-.012, .017, .048, .035), (.014, .012, .0505, .044), (.036, .012, .043, .039), (.052, .015, .026, .025), (.059, .016, .007, .007))], head, right, -front)
+        knot = H - front * .05 - face * .026; m.ball(*knot, .016, head, 1, 7); [m.rod(knot, knot - face * .038 - front * .012 + right * s * .016, .011, .007, head, 5) for s in (-1, 1)]
     if head == 'white': m.turn(H.x, H.y, H.z + .012, [(.046, 0), (.054, .03), (.03, .05)], 'white', 10)
     if head == 'bun': m.ball(*(H - front * .046 + face * .012), .021, hair, 1, 8); m.rod(H - front * .02 + face * .02, H - front * .046 + face * .012, .03, .02, hair, 7)
     if head == 'veil' and living:
@@ -486,6 +505,7 @@ def vegetables(m, x, y, z, k, fill): # a basket: 1 cabbages, 2 leeks, 3 all toge
         for i in (-1, 0, 1): a, b = (x + .02 * i * k, y - .01, t - .02), (x + (.02 * i + .03) * k, y + .02, t + .045 * k); m.rod(a, b, .012 * k, None, 'leekW', 5); [m.rod(b, (b[0] + q * k, b[1] + .02 * k, t + .12 * k), .01 * k, .004, 'leek', 4) for q in (-.02, .015, .04)]
     if fill == 3: m.ball(x - .03 * k, y - .03 * k, t + .012, .024 * k, 'gourd', .8, 7)
 WARES = ('iron', 'salt', 'sauce', 'shellfish') # see wares.py
+PACKED = ('pottery', 'wine', 'oil', 'barley', 'wool') # as a load they have a shape of their own: see packed.py
 def good(m, what, x, y, z=0, k=1, i=0):
     """One piece of a good. i makes neighbours a little different."""
     if getattr(m, 'actor', None):
@@ -521,18 +541,13 @@ def good(m, what, x, y, z=0, k=1, i=0):
 # ---- the donkey cart: the bed goes from x -.16 to .16, y .1 to .6, z = .19 ----
 # Cart, donkey and driver are three pictures with one anchor, so that the game can mix them.
 def load(m, what):
+    if what in PACKED: import packed; packed.cart(m, what); return
     if what == 'empty': m.box(-.15, .1, .19, .15, .6, .195, 'straw'); m.turn(.06, .5, .195, [(.05, 0), (.06, .015), (.05, .03)], 'rope', 9)
-    if what in ('grain', 'barley'):
+    if what == 'grain':
         for i in range(6): good(m, what, -.08 + (i % 2) * .16, .18 + (i // 2) * .17, .19, 1.05)
         for i in range(2): good(m, what, 0, .26 + i * .17, .32)
     if what in ('bread', 'beans', 'fish', 'vegetables'):
         for i in range(6): good(m, what, -.08 + (i % 2) * .16, .18 + (i // 2) * .17, .19, 1.02, i)
-    if what == 'wine': # they stand close, in straw
-        m.box(-.155, .1, .19, .155, .6, .215, 'straw')
-        for i in range(8): good(m, 'wine', -.075 + (i % 2) * .15, .155 + (i // 2) * .13, .2, 1.1, i)
-    if what == 'oil':
-        m.box(-.155, .1, .19, .155, .6, .205, 'straw')
-        for i in range(6): good(m, 'oil', -.077 + (i % 2) * .154, .175 + (i // 2) * .165, .195, 1, i)
     if what == 'beer':
         for i in range(6): good(m, 'beer', -.076 + (i % 2) * .152, .18 + (i // 2) * .165, .19, 1, i)
     if what == 'silver': # three small boxes over the axle, tied down: more would break it
@@ -541,10 +556,6 @@ def load(m, what):
     if what == 'pork':
         for i in range(8): good(m, 'pork', -.07 + (i % 2) * .14, .17 + (i // 2) * .12, .19, 1.05, i)
         for i in range(3): good(m, 'pork', 0, .24 + i * .12, .275, 1.05, i + 3)
-    if what == 'wool':
-        for i in range(6): good(m, 'wool', -.075 + (i % 2) * .15, .18 + (i // 2) * .165, .19, 1.2, i)
-        for i in range(2): good(m, 'wool', 0, .26 + i * .17, .3, 1.25, i + 1)
-        for y in (.24, .46): m.rod((-.17, y, .27), (0, y, .43), .007, None, 'rope', 4); m.rod((.17, y, .27), (0, y, .43), .007, None, 'rope', 4)
     if what == 'cloth':
         for i in range(12): good(m, 'cloth', -.075 + (i % 2) * .15, .17 + (i // 2 % 3) * .125, .19 + i // 6 * .055, 1, i * 5 + i // 6)
         for i in range(3): m.rod((-.13, .52, .225 + i * .066), (.13, .52, .225 + i * .066), .035, None, ('blue', 'wine', 'yellow')[i], 9)
@@ -560,10 +571,6 @@ def load(m, what):
         for x, y, r, c in ((-.05, .22, .12, 'bank'), (.06, .34, .13, 'bankL'), (-.04, .48, .12, 'bank'), (.07, .5, .09, 'bankL'), (.08, .19, .08, 'bankL')): m.dome(x, y, .19, r, c, 1.1, 9)
     if what == 'wood':
         for i, (x, z) in enumerate(((-.11, .235), (-.02, .235), (.07, .235), (-.07, .31), (.03, .31), (-.02, .385), (.13, .3))): e = .02 * (i % 3); m.rod((x, .04 + e, z), (x, .72 + e, z), .045, None, 'bark', 9); m.rod((x, .035 + e, z), (x, .04 + e, z), .038, None, 'cut', 9); m.rod((x, .72 + e, z), (x, .726 + e, z), .038, None, 'cut', 9)
-    if what == 'pottery':
-        m.box(-.155, .1, .19, .155, .6, .23, 'straw')
-        for i in range(6): good(m, 'pottery', -.08 + (i % 2) * .15, .17 + (i // 2) * .12, .22)
-        m.plates(-.08, .53, .23, 6, 1.15); m.plates(.07, .53, .23, 4, 1.15)
 
 def cart_wheel(m, x, y, r, p, w=.015):
     m.rod((x - w, y, r), (x + w, y, r), r, None, 'wood', 16); m.rod((x - w - .005, y, r), (x + w + .005, y, r), r * .72, None, 'woodD', 14)
@@ -673,6 +680,9 @@ def mallet(m, hand):
 def person(m, p=0, arms='swing', pace=1, load=None, **look):
     role = look.get('actor') or getattr(m, 'actor', None)
     P = walk(p, DRESS if look.get('long') else CALM, arms, .86 if role == 'pigboy' else pace)
+    if role in ('driverG', 'watchmanB'): P.update(lean=.11, nod=.05)
+    elif role == 'driverH': P.update(lean=-.01, nod=-.12)
+    elif role == 'driverE': P.update(lean=.05, nod=.02)
     if role in ('watchman', 'driverD'): P.update(lean=.005, nod=-.14)
     elif role == 'pigboy': P.update(lean=.15, nod=.04)
     elif role == 'merchant': P.update(lean=-.055, nod=-.09)
@@ -887,6 +897,11 @@ def potman(m, p, **look): # a yoke with jars
         firm(m, .19, lambda q: (q.turn(x, .012 + sway, .165, [(.05, 0), (.066, .03), (.055, .03)], 'cane', 10), [q.jar(x + a, .012 + b + sway, .178, .74, 'samian') for a, b in ((-.03, -.02), (.03, -.02), (0, .03))]))
     m.at()
 
+def builderB(m, p): # two long boards on the shoulder, a bucket of lime in the other hand
+    grip = person(m, p, arms='ladder', load=(.32, .94), tunic='slate', skin='skinD', hair='hair', head='cap', belt='leather', apron='leather', hem='cream2')
+    h, g = grip['left'], grip['right']
+    for i, (x, z) in enumerate(((-.022, .012), (.006, .03))): a, b = g + Vector((x, -.25 + .05 * i, -.02 + z)), g + Vector((x, .38 + .04 * i, .06 + z)); m.rod(a, b, .021, .021, 'cut' if i else 'woodL', 4)
+    m.turn(h.x, h.y, h.z - .1, [(.03, 0), (.042, .065), (.034, .065)], 'woodD', 9); m.cyl(h.x, h.y, h.z - .046, h.z - .04, .034, None, 'white', 9); [m.rod((h.x, h.y + d, h.z - .035), (h.x, h.y, h.z), .0045, None, 'rope', 4) for d in (-.036, .036)]
 def builder(m, p): # a ladder on the shoulder, a box of tools
     grip = person(m, p, arms='ladder', load=(.32, .94), tunic='ochre', hair='hairR', head='browncap', belt='leather')
     h, g = grip['left'], grip['right']
@@ -899,6 +914,11 @@ def builder(m, p): # a ladder on the shoulder, a box of tools
         q = a.lerp(b, (i+.5)/5)
         m.rod(q, q+w*2, .0115, None, 'woodD', 6)
     m.box(h.x - .02, h.y - .05, h.z - .075, h.x + .02, h.y + .05, h.z - .02, 'woodD'); m.rod((h.x, h.y - .045, h.z), (h.x, h.y + .045, h.z), .006, None, 'wood', 4)
+def watchmanB(m, p): # the older one: a cap of leather, a pole with a hook to pull a burning roof down, and a rope over his shoulder
+    B = person(m, p, arms='tool', tunic='wine', skin='skinD', hair='hairG', beard=True, mantle='oliveB', head='browncap', belt='leather', hem='white'); h = B['right']
+    m.rod((h.x, h.y, .015), (h.x, h.y, .6), .0125, None, 'woodL', 7); m.rod((h.x, h.y, .58), (h.x, h.y, .655), .017, .006, 'steel', 6); m.rod((h.x, h.y, .612), (h.x + .05, h.y - .016, .622), .0115, .01, 'steel', 6); m.rod((h.x + .05, h.y - .016, .622), (h.x + .052, h.y - .017, .575), .01, .004, 'steel', 6)
+    ring = [Vector((-.052 + .078 * math.cos(q * math.pi / 5), -.052, .3 + .058 * math.sin(q * math.pi / 5))) for q in range(10)]
+    for w in (0, .016): [m.rod(a + Vector((w, .012 * w / .016, -w)), b + Vector((w, .012 * w / .016, -w)), .0095, None, 'rope', 5) for a, b in zip(ring, ring[1:] + ring[:1])]
 def watchman(m, p): # a spear and a bucket: he looks for fire too
     B = person(m, p, arms='tool', tunic='wine', mantle='iron', head='helmet', belt='leather', hem='white')
     h = B['right']
@@ -963,6 +983,10 @@ def woodman(m, p):
 
 def baker(m, p): # a board with loaves, a white cap
     z = person(m, p, arms='front', load=(.18, .64), tunic='yellow', belt='white', head='white', apron='white', hem='white')['left'].z + .012; m.box(-.13, -.215, z, .13, -.09, z + .012, 'woodL'); [m.ball(-.085 + (i % 3) * .085, -.182 + (i // 3) * .06, z + .03, .036, 'bread', .7, 8) for i in range(6)]
+def bakerB(m, p): # she carries flat loaves in a round basket, before her
+    z = person(m, p, arms='front', load=(.18, .64), tunic='sack', skin='skinD', long=True, belt='white', head='scarfW', apron='white', hem='wine')['left'].z + .004; x, y = 0, -.155
+    m.turn(x, y, z, [(.075, 0), (.118, .036), (.105, .036)], 'cane', 13); m.turn(x, y, z, [(.112, .027), (.122, .037), (.109, .043)], 'straw2', 13)
+    for i in range(7): a, q = i * math.tau / 6, .066 * (i < 6); m.ball(x + q * math.cos(a), y + q * math.sin(a), z + (.048 if i < 6 else .072), .037, 'bread', .6, 8)
 def mason(m, p): # a cut stone on the shoulder, a hammer in the hand, a leather apron
     B = person(m, p, arms='stone', load=(.34, 1.13), tunic='blue', belt='woodD', apron='leather', head='cap')
     h = B['left']
@@ -970,7 +994,9 @@ def mason(m, p): # a cut stone on the shoulder, a hammer in the hand, a leather 
     mallet(m, B['right'])
 
 # ---- the same people in other clothes ----
-DRIVERS = {'A': dict(tunic='yellow', head='plainhat', skin='skinL', hem='ochre'), 'B': dict(tunic='blue', skin='skinD', head='cap', hem='cream', belt='leather'), 'C': dict(tunic='sack', mantle='leafB', hair='hairG', beard=True), 'D': dict(tunic='green', hair='hairR', head='plainhat', belt='leather', hem='yellow')}
+DRIVERS = {'A': dict(tunic='yellow', head='plainhat', skin='skinL', hem='ochre'), 'B': dict(tunic='blue', skin='skinD', head='cap', hem='cream', belt='leather'), 'C': dict(tunic='sack', mantle='leafB', hair='hairG', beard=True), 'D': dict(tunic='green', hair='hairR', head='plainhat', belt='leather', hem='yellow'),
+           'E': dict(tunic='iron', long=True, head='scarfW', skin='skinL', hair='hairG', apron='cream2', hem='cream2'), 'F': dict(tunic='white', long=True, skin='skinD', belt='red', hem='red'),
+           'G': dict(tunic='oliveB', hair='hairG', beard=True, belt='leather', apron='leather', hem='ochre'), 'H': dict(tunic='cream2', skin='skinD', hair='hair', belt='wine', hem='wine')}
 for letter, look in DRIVERS.items(): look['actor'] = 'driver' + letter
 DONKEYS = {'A': dict(), 'B': dict(skin='bark', light='sack', blanket='oliveB')}
 OTHERS = {'foodmanB': (foodman, dict(tunic='blue', skin='skinD', beard=True, belt='cream', hem='cream')), 'foodwoman': (foodman, dict(tunic='leafB', long=True, belt='cream', hem='cream')),
@@ -982,6 +1008,8 @@ GOODS = ('grain', 'bread', 'beans', 'pork', 'fish', 'clay', 'wood', 'pottery', '
 TAKERS = {'A': dict(tunic='leafB', long=True, belt='cream', hem='cream', head='bun', apron='cream2'), 'B': dict(tunic='white', skin='skinD', belt='red', hem='red', apron='sack'), 'C': dict(tunic='red', hair='hairR', belt='leather', hem='cream', head='cap')}
 GRIP = .062 # half the way between the two hands
 HOLDS = ((-.17, .17), (-.2, .275), (-.115, .262)) # where the piece is, before him and above the ground: in the cart, held out, at his chest
+# Three more, so that two stores beside each other have other people.
+TAKERS |= {'D': dict(tunic='slate', skin='skinL', beard=True, belt='leather', hem='cream', apron='leather'), 'E': dict(tunic='ochre', long=True, hair='hairG', head='scarfW', belt='wine', hem='wine', apron='sack'), 'F': dict(tunic='cream2', long=True, skin='skinD', belt='blue', hem='blue')}
 def hand_pose(i, gives):
     """Three calm poses. Who gives: over the bed of the cart, held out, empty. Who takes: open hands, both hands on it, at his chest."""
     where = ((0, 1, None) if gives else (None, 1, 2))[i]
@@ -1002,25 +1030,24 @@ def piece(m, p, what):
         if what == 'wood': q.rod((-.17, y, z + .03), (.17, y, z + .035), .036, .034, 'bark', 9); [q.rod((x, y, z + .03), (x * 1.02, y, z + .03), .029, None, 'cut', 9) for x in (-.17, .17)]; return
         if what == 'cloth': q.rod((-.095, y, z + .03), (.095, y, z + .03), .036, None, 'wine', 10); [q.rod((x, y, z + .03), (x * 1.02, y, z + .03), .024, None, 'cream2', 9) for x in (-.095, .095)]; return
         if what == 'clay': q.basket(0, y, z - .02, 1.05); q.dome(0, y, z + .06, .062, 'bankL', .7, 9); return
+        if what in PACKED: import packed; k, down = packed.HELD[what]; packed.thing(q, what, 0, y, z - down + .02, k); return
         if what in WARES: import wares; k, down = wares.HELD[what]; wares.thing(q, what, 0, y, z - down + .02, k); return
         k, down = {'pottery': (1.15, .055), 'grain': (.95, .05), 'barley': (.95, .05), 'beer': (.9, .05), 'bread': (.95, .03), 'beans': (.92, .03), 'fish': (.92, .03), 'vegetables': (.92, .03), 'pork': (1.0, .02), 'wool': (.95, .03), 'wine': (1.05, .07), 'oil': (1.0, .05), 'silver': (.92, .03), 'brick': (.95, .03), 'bronze': (.95, .03)}[what]; good(q, what, 0, y, z - down + .02, k)
     firm(m, HOLDS[i][1], thing)
 def half(m, p, what): # the cart when half of the load is gone. What stays lies in front, near the donkey: they take from the open end
     cart(m, p, None)
+    if what in PACKED: import packed; packed.cart(m, what, True); return
     if what == 'beer': [good(m, what, x, y, .19, 1, i) for i, (x, y) in enumerate(((-.075, .19), (.075, .19), (-.07, .38)))]
     if what == 'silver': m.box(-.155, .1, .19, .155, .6, .2, 'straw'); good(m, what, 0, .25, .198)
     if what in WARES: import wares; wares.cart(m, what, True)
-    if what in ('grain', 'barley'): [good(m, what, x, y, .19, 1.05) for x, y in ((-.08, .18), (.08, .18), (0, .33))]
+    if what == 'grain': [good(m, what, x, y, .19, 1.05) for x, y in ((-.08, .18), (.08, .18), (0, .33))]
     if what in ('bread', 'beans', 'fish', 'vegetables'): [good(m, what, x, y, .19, 1.02, i) for i, (x, y) in enumerate(((-.08, .18), (.08, .18), (-.05, .35)))]
-    if what in ('wine', 'oil'): m.box(-.155, .1, .19, .155, .6, .21, 'straw'); [good(m, what, x, y, .2, 1.1 if what == 'wine' else 1, i) for i, (x, y) in enumerate(((-.076, .165), (.076, .165), (-.076, .32)))]
     if what == 'pork': [good(m, 'pork', -.07 + (i % 2) * .14, .17 + (i // 2) * .12, .19, 1.05, i) for i in range(4)]; good(m, 'pork', 0, .24, .275, 1.05, 3)
-    if what == 'wool': [good(m, 'wool', x, y, .19, 1.2, i) for i, (x, y) in enumerate(((-.075, .18), (.075, .18), (-.04, .34)))]
     if what == 'cloth': [good(m, 'cloth', -.075 + (i % 2) * .15, .17 + (i // 2) * .125, .19, 1, i * 5) for i in range(4)]; good(m, 'cloth', -.075, .17, .245, 1, 3)
     if what in ('brick', 'bronze'): import bricks; bricks.half(m, what)
     if what == 'clay': [m.dome(x, y, .19, r, c, 1.1, 9) for x, y, r, c in ((-.05, .22, .11, 'bank'), (.07, .27, .1, 'bankL'))]
     if what == 'wood':
         for x, e in ((-.11, 0), (-.02, .02), (.07, .04)): m.rod((x, .04 + e, .235), (x, .72 + e, .235), .045, None, 'bark', 9); m.rod((x, .035 + e, .235), (x, .04 + e, .235), .038, None, 'cut', 9); m.rod((x, .72 + e, .235), (x, .726 + e, .235), .038, None, 'cut', 9)
-    if what == 'pottery': m.box(-.155, .1, .19, .155, .6, .23, 'straw'); [m.jar(x, y, .22, 1.1, 'samian') for x, y in ((-.08, .17), (.07, .17), (-.08, .29))]
 
 # ---- a small load goes with a man and not with a cart: the drivers themselves, so the same man stands at the door (give, take) ----
 CARRIES = {'grain': 'B', 'barley': 'B', 'beer': 'A', 'bread': 'B', 'pork': 'B', 'wood': 'B', 'fish': 'A', 'clay': 'A', 'pottery': 'A', 'beans': 'C', 'wool': 'C', 'cloth': 'C', 'wine': 'A', 'oil': 'C', 'silver': 'C', 'brick': 'A', 'bronze': 'B', 'iron': 'A', 'salt': 'B', 'sauce': 'A', 'shellfish': 'A'} # A has a wide hat, so nothing lies on his shoulder
@@ -1032,7 +1059,7 @@ def yoke(m, p, hang, out=.2):
         for a, b in ((-.05, 0), (.05, 0), (0, .05), (0, -.05)): m.rod((x, .012, z), (x + a, y + b, .215), .0035, None, 'rope', 4)
         firm(m, .235, lambda q: hang(q, x, y))
 def carrier(m, p, who, what=None):
-    look = DRIVERS[who]; up = walk(p, CALM)['hip'][2] - .19
+    look = DRIVERS[who]; up = walk(p, DRESS if look.get('long') else CALM)['hip'][2] - .19
     if what is None: person(m, p, **look); return
     if what == 'silver': import clerks; clerks.silver_porter(m, p, **look); return
     if what in WARES: import wares; wares.carrier(m, p, what, **look); return
@@ -1048,31 +1075,26 @@ def carrier(m, p, who, what=None):
             m.basket(x, y, .15, 1.15)
             if what == 'fish': fishes(m, x, y, .248, 1, 6)
             else: m.dome(x, y, .225, .066, 'bankL' if x > 0 else 'bank', .75, 9)
-        yoke(m.at(*grip['shift']), p, hang)
+        import packed
+        yoke(m.at(*grip['shift']), p, (lambda q, x, y: packed.hang(q, what, x, y)) if what in PACKED else hang)
         m.at()
         return
-    heavy = what in ('grain', 'barley', 'wood', 'wool')
-    arms = 'right' if what in ('grain', 'barley', 'wool') else 'bundle'
+    heavy = what in ('grain', 'wood', 'wool')
+    arms = 'right' if what in ('grain', 'wool') else 'bundle'
     grip = person(m, p, arms=arms, load=(.436, 1.15) if heavy else (.276, .77), **look)
     m.at(*grip['shift'])
-    z = .33 + up if what in ('bread', 'beans') else .318 + up
+    z = .33 + up if what in ('bread', 'beans', 'barley') else .318 + up
     def bundle(q):
-        if what in ('grain', 'barley'): # the neck of the sack lies on his shoulder
+        if what in PACKED: import packed; packed.on_back(q, what, up); return
+        if what == 'grain': # the neck of the sack lies on his shoulder
             # Follow the sack's rise. The same dyer's mark goes on the cart goods.
-            tie = 'green' if what == 'barley' else 'wine'
-            cloth = 'straw' if what == 'barley' else 'sack'
+            tie, cloth = 'wine', 'sack'
             q.ball(.01, .112, .275 + up, .094, cloth, 1.08, 11)
             q.ball(.03, .105, .36 + up, .08, cloth, .95, 10)
             q.turn(.013, .112, .275 + up, [(.096, -.012), (.095, .014)], tie, 11)
             q.rod((.055,.07,.42+up), (.062,.03,.452+up), .03, .02, cloth, 7)
             q.rod((.062,.026,.455+up), (.066,0,.475+up), .018, .032, cloth, 7)
             q.rod((.057,.042,.442+up), (.063,.02,.462+up), .026, .024, tie, 8)
-        if what == 'wool': # a round bale on his back, tied with rope
-            c = Vector((.0, .125, .3 + up)); q.ball(*c, .1, 'woolD', 1.05, 12)
-            for k in range(22): a, b = k * 2.4, math.asin(-.9 + 1.85 * (k + .5) / 22); d = Vector((math.cos(a) * math.cos(b), math.sin(a) * math.cos(b), math.sin(b))); q.ball(*(c + d * .088), .032, 'wool', 1, 7)
-            for t in range(10): # the rope goes round and up to his hand
-                g, h = t * math.pi / 5, (t + 1) * math.pi / 5; q.rod(c + Vector((0, math.cos(g), math.sin(g))) * .12, c + Vector((0, math.cos(h), math.sin(h))) * .12, .008, None, 'bark', 4)
-            q.rod(c + Vector((0, -.06, .105)), (.058, -.015, .45 + up), .007, None, 'bark', 4)
         if what in ('bread', 'beans'): # a flat basket on his shoulder
             x, y = .13, .016; q.turn(x, y, z, [(.052, 0), (.084, .06), (.072, .06)], 'cane', 12)
             q.turn(x, y, z, [(.075, .039), (.086, .055), (.085, .062)], 'straw', 12)
@@ -1096,7 +1118,8 @@ FIGURES = {
     'foodman': foodman, 'potman': potman, 'builder': builder, 'watchman': watchman, 'mover': mover, 'farmer': farmer, 'sack': sack, 'digger': digger, 'woodman': woodman, 'baker': baker, 'mason': mason,
     **{f'give{n}': (lambda m, p, look=look: hands(m, p, True, look)) for n, look in DRIVERS.items()}, **{f'take{n}': (lambda m, p, look=look: hands(m, p, False, look)) for n, look in TAKERS.items()},
     **{f'piece_{g}': (lambda m, p, g=g: piece(m, p, g)) for g in GOODS}, **{f'cartless_{g}': (lambda m, p, g=g: half(m, p, g)) for g in GOODS},
-    **{f'carrier{n}': (lambda m, p, n=n: carrier(m, p, n)) for n in 'ABC'}, **{f'carrier_{g}': (lambda m, p, g=g, n=n: carrier(m, p, n, g)) for g, n in CARRIES.items()},
+    **{f'carrier{n}': (lambda m, p, n=n: carrier(m, p, n)) for n in 'ABCEFGH'}, **{f'carrier_{g}': (lambda m, p, g=g, n=n: carrier(m, p, n, g)) for g, n in CARRIES.items()},
+    **{f'carrier_{g}_{SECOND[g]}': (lambda m, p, g=g: carrier(m, p, SECOND[g], g)) for g in CARRIES}, 'watchmanB': watchmanB, 'bakerB': bakerB, 'builderB': builderB,
     'matron': matron, 'matron_stand': matron_stand, 'nurse': nurse, 'nurse_stand': nurse_stand,
 }
 FRAMES = {'matron_stand': 4, 'nurse_stand': 4, **{f'give{n}': 3 for n in DRIVERS}, **{f'take{n}': 3 for n in TAKERS}, **{f'piece_{g}': 3 for g in GOODS}} # all others have 8 pictures of a walk

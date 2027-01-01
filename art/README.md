@@ -4,7 +4,7 @@
 
 - `unpack.py` fills the work folder from the present sheets, in seconds. Then a named draw is enough and all other pictures stay the same: `python3 art/unpack.py && art/make.sh kiln`. Use it after a merge.
 - `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, water, gods, elite, elite_life, iron` hold the models. `models.py` is their table.
-- `people, work, animals, boats, water` hold the figures. `figures.py` is their table. `sizes.py` says how large they are.
+- `people, work, animals, boats, water` hold the figures. `figures.py` is their table. `sizes.py` says how large they are. `building.py` holds what makes a building site live: trenches, ways, piles, a roof of canvas, a fire. `workplaces.py` holds the places of work that got an outline of their own (fold, pigsty, forester, yard, landing, clay pit, sauce yard, salt pans), and it says where a fire looks out there. `packed.py` and `wares.py` hold the loads that have a shape of their own. After a new shape of a heap or a piece, measure its brightness again in `works_stock.json`: that file holds the brightness of the old shape.
 - `ground.py` draws kerbs, smoke and fish. The ground itself, cliffs, walls and mountains have no pictures: the page works them out (`src/view/groundPatches.ts`, `groundNoise.ts`, `height.ts`, `rocks.ts`, `relief.ts`). `reduce.py` makes pixels, `pack.py` the sheets, `sheet.py` a page to judge.
 
 ## A new picture, step by step
@@ -85,6 +85,8 @@ Run `blender -b --factory-startup --python-exit-code 1 -P art/home_layers.py` to
 blender -b --factory-startup --python-exit-code 1 -P art/roofs.py -- "$TMPDIR" art/out
 python3 art/roofs.py "$TMPDIR" art/out
 ```
+
+Open ground takes snow too where `OPEN` in `roofs.py` names the picture: sites, ore, loose stones.
 
 Snow uses one sample per two pixels in each direction. Moving a picture by one
 pixel on its sheet can change which eaves get snow. `roof_grid.json` records

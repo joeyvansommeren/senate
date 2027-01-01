@@ -1,7 +1,7 @@
 // Who works where: the table of all workplaces. A new building needs one row here. The logic is in crews.ts.
 // Places are tiles from the middle of the building, as in day.ts. The front edge is at y = -size / 2.
 import { BUILDINGS } from '../data/buildings';
-import type { Kind } from '../sim/types';
+import type { Bld, Kind } from '../sim/types';
 import type { Post } from './day';
 import type { Pose } from './poses';
 
@@ -40,7 +40,7 @@ export const CREWS: Partial<Record<Kind, Crew>> = {
   baths: {
     isSwept: true,
     people: [
-      { who: 'womanD', at: [0.95, EDGE_3], to: [-0.2, EDGE_3], looks: FRONT, looksThere: FRONT },
+      { who: 'womanD', at: [0.95, EDGE_3], to: [0, EDGE_3], looks: FRONT, looksThere: FRONT },
       { who: 'manE', at: [-0.75, EDGE_3], looks: RIGHT },
       { who: 'manC', at: [-0.42, EDGE_3], looks: LEFT },
       { who: 'woodman', at: [1.4, EDGE_3], to: [1.4, -1.2], looks: LEFT, looksThere: BACK },
@@ -60,15 +60,22 @@ export const CREWS: Partial<Record<Kind, Crew>> = {
     isSwept: true,
     people: [
       { who: 'mason', does: 'hammer', at: [-0.4, EDGE_2], looks: RIGHT },
-      { who: 'builder', at: [0.85, EDGE_2], to: [0.1, EDGE_2], looks: BACK, looksThere: LEFT },
+      { who: 'builderB', at: [0.85, EDGE_2], to: [0.1, EDGE_2], looks: BACK, looksThere: LEFT },
     ],
     helper: { who: 'mason', at: [-0.95, EDGE_2], looks: BACK },
   },
   watch: {
     people: [
       { who: 'watchman', at: [0.3, EDGE_2], looks: FRONT },
-      { who: 'watchman', at: [0.8, EDGE_2], to: [-0.6, EDGE_2 - 0.06], looks: FRONT, looksThere: LEFT },
-      { who: 'watchman', at: [0.55, EDGE_2 + 0.12], looks: LEFT },
+      // Round the other two, over the street.
+      {
+        who: 'watchmanB',
+        at: [0.95, EDGE_2 - 0.44],
+        to: [-0.6, EDGE_2 - 0.44],
+        looks: FRONT,
+        looksThere: LEFT,
+      },
+      { who: 'watchman', at: [0.72, EDGE_2 + 0.12], looks: LEFT },
     ],
   },
   store: {
@@ -87,14 +94,14 @@ export const CREWS: Partial<Record<Kind, Crew>> = {
       { who: 'sack', at: [-0.95, EDGE_3], to: [0.62, EDGE_3], looks: BACK, looksThere: BACK },
       { who: 'manD', at: [1.05, EDGE_3], looks: LEFT },
     ],
-    helper: { who: 'baker', at: [0.2, EDGE_3], looks: BACK },
+    helper: { who: 'bakerB', at: [-1.38, EDGE_3], looks: BACK },
   },
   kiln: {
     isSwept: true,
     isInside: true,
     people: [
       { who: 'manD', at: [0, 0], looks: FRONT },
-      { who: 'digger', at: [-0.3, EDGE_2], to: [0.55, EDGE_2], looks: BACK, looksThere: BACK },
+      { who: 'digger', at: [-0.3, EDGE_2], to: [0.42, EDGE_2], looks: BACK, looksThere: BACK },
       { who: 'manF', at: [-0.4, -0.42], looks: BACK },
     ],
     helper: { who: 'porter', at: [0.85, EDGE_2], looks: LEFT },
@@ -104,14 +111,14 @@ export const CREWS: Partial<Record<Kind, Crew>> = {
     people: [
       { who: 'manD', at: [-0.8, -0.35], looks: BACK },
       { who: 'digger', at: [-0.6, EDGE_3], to: [0.4, EDGE_3], looks: BACK, looksThere: BACK },
-      { who: 'oldman', at: [0.75, EDGE_3 + 0.1], looks: FRONT },
+      { who: 'oldman', at: [0.82, EDGE_3 + 0.1], looks: FRONT },
     ],
-    helper: { who: 'porter', at: [1.2, EDGE_3], looks: LEFT },
+    helper: { who: 'porter', at: [1.26, EDGE_3], looks: LEFT },
   },
   claypit: {
     people: [
       { who: 'digger', does: 'dig', at: [-0.42, -0.62], looks: RIGHT },
-      { who: 'digger', at: [0.75, -0.98], to: [-0.5, -0.98], looks: BACK, looksThere: BACK },
+      { who: 'digger', at: [0.45, -1.04], to: [-0.5, -1.04], looks: BACK, looksThere: BACK },
       { who: 'digger', at: [0.9, -0.55], to: [0.9, -1.15], looks: BACK, looksThere: FRONT },
     ],
   },
@@ -127,11 +134,11 @@ export const CREWS: Partial<Record<Kind, Crew>> = {
     isInside: true,
     people: [
       { who: 'baker', at: [0, 0], looks: FRONT },
-      { who: 'baker', at: [-0.3, EDGE_2], to: [0.45, EDGE_2], looks: BACK, looksThere: BACK },
+      { who: 'bakerB', at: [-0.3, EDGE_2], to: [0.45, EDGE_2], looks: BACK, looksThere: BACK },
       { who: 'manC', at: [0.6, -0.16], looks: BACK },
-      { who: 'sack', at: [0.9, EDGE_2], to: [0.9, -0.3], looks: LEFT, looksThere: LEFT },
+      { who: 'sack', at: [0.9, EDGE_2], to: [0.9, -0.45], looks: LEFT, looksThere: LEFT },
     ],
-    helper: { who: 'womanD', at: [-0.66, EDGE_2], looks: BACK },
+    helper: { who: 'womanD', at: [-0.72, EDGE_2], looks: BACK },
   },
   weaver: {
     isSwept: true,
@@ -199,10 +206,13 @@ export const YARD_KEEPER: Worker = {
   looks: LEFT,
   looksThere: BACK,
 };
-/** Somebody sweeps before the door. */
-export const sweeper = (kind: Kind): Worker => ({
-  who: 'manB',
-  does: 'sweep',
+/** Somebody sweeps before the door. Each house has its own of these two. */
+const SWEEPERS: Pick<Worker, 'who' | 'does'>[] = [
+  { who: 'manB', does: 'sweep' },
+  { who: 'womanB', does: 'sweepB' },
+];
+export const sweeper = ({ kind, id }: Pick<Bld, 'kind' | 'id'>): Worker => ({
+  ...SWEEPERS[id % SWEEPERS.length],
   at: [-0.25, -BUILDINGS[kind].size / 2 - 0.08],
   looks: BACK,
 });
@@ -228,24 +238,33 @@ export function siteCrew(kind: Kind): Worker[] {
     },
   ];
 }
+/** The ways of a crew never change, so each kind of building has one list. */
+function once(make: (kind: Kind) => Worker[]) {
+  const known = new Map<Kind, Worker[]>();
+  return (kind: Kind): Worker[] => {
+    const crew = known.get(kind) ?? make(kind);
+    known.set(kind, crew);
+    return crew;
+  };
+}
 /** A great work has one more, with a rope. */
-export const workCrew = (kind: Kind): Worker[] => {
+export const workCrew = once((kind) => {
   const half = BUILDINGS[kind].size / 2;
   return [
     ...siteCrew(kind),
     { who: 'builder', does: 'haul', at: [half * 0.45, -half - 0.05], looks: BACK },
     {
-      who: 'builder',
+      who: 'builderB',
       at: [-0.3 * half, -half - 0.12],
-      to: [0.2 * half, -half - 0.12],
+      to: [Math.min(0.2 * half, 0.45 * half - 0.42), -half - 0.12],
       looks: 2,
       looksThere: 2,
     },
   ];
-};
+});
 /** Twice the hands: they work round all four sides, so that you see them wherever the front looks. The first ones that find
  * free ground come, see crews.ts, so there are more places here than people. */
-export const secondCrew = (kind: Kind): Worker[] => {
+export const secondCrew = once((kind) => {
   const half = BUILDINGS[kind].size / 2;
   const out = half + 0.12;
   const walks = (at: Post, to: Post, looks: number, who: string): Worker => ({
@@ -261,16 +280,59 @@ export const secondCrew = (kind: Kind): Worker[] => {
     { who: 'builder', does: 'haul', at: [half * 0.35, out], looks: FRONT },
     { who: 'builder', does: 'haul', at: [-half * 0.55, -half - 0.05], looks: BACK },
     walks([-out, half - 0.3], [-out, 0.1], RIGHT, 'porter'),
-    walks([half - 0.4, out + 0.1], [-half * 0.6, out + 0.1], FRONT, 'builder'),
+    walks([half - 0.4, out + 0.45], [-half * 0.6, out + 0.45], FRONT, 'builderB'),
     walks([out, 0.1 - half * 0.2], [out, 0.3 - half], LEFT, 'porter'),
     // Where a side is closed.
     { who: 'mason', does: 'hammer', at: [-half * 0.5, out], looks: FRONT },
     { who: 'mason', does: 'hammer', at: [half * 0.7, -out], looks: BACK },
-    walks([-half * 0.8, -out - 0.1], [half * 0.4, -out - 0.1], BACK, 'porter'),
+    walks([-half * 0.8, -out - 0.45], [half * 0.4, -out - 0.45], BACK, 'porter'),
     { who: 'builder', does: 'haul', at: [-out, half * 0.05], looks: RIGHT },
     { who: 'builder', does: 'haul', at: [out, -half * 0.6], looks: LEFT },
   ];
-};
+});
+/** Tiles between two people who work. Nearer than this they stand in each other in the picture. */
+const APART = 0.4;
+/** The ground that somebody needs: his place, or all of his way, first along x and then along y as in day.ts. */
+export function groundOf({ at: [x, y], to = [x, y] }: Worker): Post[] {
+  const steps = (from: number, end: number) => Math.ceil(Math.abs(end - from) / (APART / 4));
+  const along = (from: number, end: number, place: (n: number) => Post) =>
+    Array.from({ length: steps(from, end) + 1 }, (_, i) =>
+      place(from + ((end - from) * i) / Math.max(1, steps(from, end))),
+    );
+  return [...along(x, to[0], (n) => [n, y]), ...along(y, to[1], (n) => [to[0], n])];
+}
+/** Do these two stand or walk so near that they are in each other? */
+function isTooNear(one: Worker, other: Worker): boolean {
+  const taken = groundOf(other);
+  return groundOf(one).some(([x, y]) => taken.some(([a, c]) => Math.hypot(x - a, y - c) < APART - 1e-6));
+}
+/** Who of this crew has no room beside the first crew, and which two of them have no room together. */
+interface Room {
+  hasRoom: boolean[];
+  tooNear: boolean[][];
+}
+const rooms = new WeakMap<Worker[], WeakMap<Worker[], Room>>();
+/** The ways are fixed, so two lists are compared once, and not again in each picture. */
+function roomOf(people: Worker[], first: Worker[]): Room {
+  const known = rooms.get(first) ?? new WeakMap<Worker[], Room>();
+  rooms.set(first, known);
+  const room = known.get(people) ?? {
+    hasRoom: people.map((one) => !first.some((other) => isTooNear(one, other))),
+    tooNear: people.map((one) => people.map((other) => one !== other && isTooNear(one, other))),
+  };
+  known.set(people, room);
+  return room;
+}
+/** Those who find clear ground, in the order of the list. Each one keeps away from the first crew, and from who was chosen before
+ * him. */
+export function chooseCrew(people: Worker[], first: Worker[], isClear: (one: Worker) => boolean): Worker[] {
+  const { hasRoom, tooNear } = roomOf(people, first);
+  const chosen: number[] = [];
+  people.forEach((one, i) => {
+    if (hasRoom[i] && !chosen.some((other) => tooNear[i][other]) && isClear(one)) chosen.push(i);
+  });
+  return chosen.map((i) => people[i]);
+}
 /** So many of them. Round the tower of an aqueduct there is room for a few. */
 export const secondCrewSize = (kind: Kind) => (BUILDINGS[kind].size > 2 ? 7 : 4);
 /** Scaffolding at a home that improves: one man, with planks or with a hammer. */

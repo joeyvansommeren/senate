@@ -7,6 +7,7 @@
 #
 # Noble and quiet: long pale walls, few openings, one deep red band, and the light on the columns.
 import math
+import building
 import public_ruins as remains
 import public_stages as stages
 from works_market import section
@@ -18,7 +19,7 @@ from kit import S, ghost
 import public_life as life
 from work import brace
 from people import body, catch, fishes, good, person, put, tool
-from sites import basket, blocks, bricks, logs, rough_wall, stones
+from sites import basket, blocks, bricks, ladder, lime_pit, logs, spade, rough_wall, stones
 import public_baths
 import detail_fittings as detail
 import public_site as trade
@@ -188,17 +189,29 @@ def hallcloth(m, f, v): # a roof of pale cloth on four poles. The game gives it 
         detail.line(m, [(i*.0675, d*.446, z+(.1 if d > 0 else 0)+dip(i*.0675)) for i in range(-8, 9)], .011, 'canvasD')
 
 # ---------- a building site of 5 x 5 tiles ----------
+def hall_works(m):
+    """The court while people build: each kind of stone in its own pile, a way for the carts, a roof of canvas and a fire.
+    One picture serves all four turns, and the walls rise before it and behind it: see site() in src/view/halls.ts."""
+    building.ways(m, [(.55, -2.45), (.55, -1.2), (.2, -.3), (.1, .5)], .13); building.sledge(m, .42, -.9, .25, 'travL')
+    building.shelter(m, -.55, .55, .42, .28, .56, math.pi / 4); building.hearth(m, .25, 1.0, 1.05); building.shears(m, .95, .55, 1.15, 'travL', .3, (.13, .13, .26))
+    for k in range(3): bricks(m, -1.2, -1.18 + .34 * k, 4, 3, (6, 5, 3)[k], ('brick', 'rawbrick', 'brick')[k])
+    blocks(m, -.35, -1.24, (4, 3, 2), 'travL', (.17, .15, .12)); logs(m, .95, -.5, .8, 7, 'y'); lime_pit(m, .98, -1.05, .22, .15); m.turn(-.3, -.72, .014, [(.24, 0), (.12, .1), (.015, .16)], 'gravel', 11); spade(m, -.2, -.8, .06)
+    building.spoil(m, 1.84, -1.5, 1.84, .9, .1, .12); building.spoil(m, -1.3, -1.84, .1, -1.84, .1, .12); detail.prints(m, (.5, -.2), (-.3, .2), .016, 7, 'dig')
 def site_floor(m):
     if getattr(m, 'works_detail', False): stages.court(m)
     m.r.seed(9); m.ground(5, 'siteE', .16, .012, .04)
     for a in (-O, O, -I, I): m.box(a - .05, -O, .01, a + .05, O, .018, 'dig'); m.box(-O, a - .05, .01, O, a + .05, .018, 'dig')
-    stones(m, .4, .5, .3, 34); logs(m, -.9, .1, -.6, 6); bricks(m, .3, -.6, 4, 3, 4); basket(m, -.3, -.7, 'soil', 1.1)
+    m.at(); hall_works(m)
 @section
 def hallraw(m, f, v): # one side of the ring. f: 1 footings with pegs and cord, 2 raw walls and the wood of the roof
     m.r.seed(12 + f)
     if getattr(m, 'works_detail', False): stages.wing(m, f, O)
     if f == 1:
         rough_wall(m, -O, -O, O, -O + .12, .14, 'rubble', .05, .16); rough_wall(m, -I, -I - .12, I, -I, .12, 'rubble', .05, .16)
+        for k in range(6): # each corner goes ahead of its wall, in steps
+            building.course(m, -O, -O, -O + .96 - .15 * k, -O + .1, .062, ('rawbrick', 'brick', 'rawbrick', 'rawbrick'), .14, .14 + .062 * k, k)
+        for k in range(3): building.course(m, O - .46 + .15 * k, -O, O, -O + .1, .062, ('rawbrick', 'rawbrick', 'brick'), .14, .14 + .062 * k, k)
+        m.cyl(-I + .05, -I - .06, .12, .17, .1, None, 'stone2', 10); m.cyl(-I + .05, -I - .06, .17, .5, .068, .066, 'travL', 12); m.cyl(-.48, -I - .06, .12, .17, .1, None, 'stone2', 10)
         for x in (-O, 0): m.rod((x, -O - .14, 0), (x, -O - .14, .22), .018, .014, 'woodN', 6)
         m.rod((-O, -O - .14, .17), (0, -O - .14, .16), .009, None, 'white', 4); m.rod((0, -O - .14, .16), (O, -O - .14, .17), .009, None, 'white', 4); return
     rough_wall(m, -O, -O, O, -O + .1, .15, 'rubble')

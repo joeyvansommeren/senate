@@ -5,7 +5,7 @@ import table from '../art/out/sprites.json';
 import { BUILDINGS } from '../src/data/buildings';
 import { GOOD_DEFS, isBlock, LOAD, ROOM } from '../src/data/goods';
 import { VALLEY } from '../src/data/maps';
-import { CARRIERS } from '../src/data/porters';
+import { CARRIERS, porterOf } from '../src/data/porters';
 import { Town } from '../src/sim/town';
 import type { Bld, Good, Kind } from '../src/sim/types';
 import { heapsOf } from '../src/view/pictures';
@@ -73,8 +73,12 @@ test('each good has its cart, and its porter if one man can carry it', () => {
     // Half of the load is gone, and one piece goes from hand to hand in three poses.
     all.push(...walks(`cartless_${good}`));
     for (const pose of [0, 1, 2]) for (const side of SIDES) all.push(`Ppiece_${good}_${pose}_${side}`);
-    const letter = CARRIERS[good];
-    if (letter) all.push(...walks(`carrier_${good}`), ...walks(`carrier${letter}`));
+    if (CARRIERS[good])
+      for (let house = 1; house < 20; house++) {
+        const { letter, loaded, empty } = porterOf(good, house);
+        all.push(...walks(loaded), ...walks(empty));
+        for (const pose of [0, 1, 2]) for (const side of SIDES) all.push(`Pgive${letter}_${pose}_${side}`);
+      }
   }
   expect(lostOf(all)).toEqual([]);
 });

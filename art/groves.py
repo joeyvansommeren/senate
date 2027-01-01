@@ -8,6 +8,7 @@ import fire
 import handsome
 import oil_mill
 import olives
+import packed
 import town
 import vines
 from kit import S
@@ -285,15 +286,6 @@ def oil_jar(m, x, y, z=0, k=1): # round and pale, so that nobody takes it for wi
     m.cyl(x, y, z+.168*k, z+.188*k, .022*k, None, 'sack', 8)
 
 
-def heap(jar, size):
-    """Jars beside a house: one, three or five. They stand on the ground, for nobody lays one jar on another."""
-    at = {1: ((0, 0),), 2: ((-.1, .02), (.1, .03), (0, -.09)), 3: ((-.17, .05), (0, .08), (.17, .05), (-.085, -.07), (.085, -.075))}
-    def draw(m, f, v):
-        for x, y in at[f]: # the heap is widest across the picture
-            jar(m, x*.7071-y*.7071, x*.7071+y*.7071, 0, size)
-    return draw
-
-
 # name: (function, size in tiles, floors or pictures, variants)
 MODELS = {
     'winerow': (winerow, 1, range(1, 8), 2),
@@ -311,8 +303,8 @@ MODELS = {
     'oilpress_burns': (fire.burns(oil_mill.press, 1), 3, [1], fire.FLAMES),
     'food_jars': (food_jars, 1, [1], 1),
     'home4_lamp': (home4_lamp, 2, [1], 3),
-    'pile_wine': (heap(wine_jar, 1.25), 1, [1, 2, 3], 1),
-    'pile_oil': (heap(oil_jar, 1.2), 1, [1, 2, 3], 1),
+    'pile_wine': (packed.heap('wine'), 1, [1, 2, 3], 1),
+    'pile_oil': (packed.heap('oil'), 1, [1, 2, 3], 1),
 }
 ONE_SIDE = {'pile_wine', 'pile_oil'}
 NO_SHADE = {'winehill', 'oilsoil', 'winelids', 'winepress_burns', 'oilpress_burns', 'home4_lamp'}

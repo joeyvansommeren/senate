@@ -20,7 +20,7 @@ import { headingTo, turned } from './camera';
 import { stand } from './crews';
 import { cutsOf, troughsOf } from './ditchLook';
 import { chance, isNear, place } from './life';
-import { drawPen } from './pens';
+import { drawPen, isPen, staysIn } from './pens';
 import { AT_THE_GATE } from './posts';
 import { type Gait, onGround, openAround, type Place, roam, type Tour, tourOver } from './roam';
 import { PARTS, shiftAt } from './shift';
@@ -225,18 +225,19 @@ function drawFlock(
   grazing: Grazing[],
   people: Standing[],
 ) {
-  if (!isHerd(b)) return;
+  if (!isHerd(b) || !isPen(b.kind)) return;
   const isSheep = b.kind === 'sheep';
   const { clock } = v.life;
   const atHome = new Set<number>();
   const count = herdOf(t, b)!.animals;
   const gait = isSheep ? GAITS.sheep : GAITS.pig;
+  const inside = staysIn(b.kind, b.id, count);
   const bowl = isSheep ? fullTrough(t, b) : undefined;
   for (let i = 0; i < count; i++) {
     const beast = isSheep ? coat(t, i / count) : 'pig';
     const key = `herd ${b.id} ${i}`;
     const seed = b.id * 64 + i;
-    if (isAtHome(v, t, b, i, i / count)) {
+    if (inside.has(i) || isAtHome(v, t, b, i, i / count)) {
       atHome.add(i);
       continue;
     }

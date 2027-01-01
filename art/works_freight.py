@@ -20,6 +20,9 @@ BASKETS = {
 }
 DYES = {'blue': 'stripBlue', 'wine': 'stripRed', 'green': 'lagoon',
         'yellow': 'stripGold', 'bark': 'haulLog'}
+# The loads of packed.py.
+BUNDLES |= {'barley': 'pad earB earBD', 'wool': 'baleA baleB baleC'}
+BASKETS |= {'pottery': 'samian dishL tray', 'oil': 'jarO', 'wine': 'jarW'}
 
 
 def block(points, y, z):
@@ -44,7 +47,7 @@ def materials(key, tags, points):
         xyz -= np.array((0, y, z*TALL))*FIGURE
         allowed = set(tags) - {'hold'}
     elif name.startswith('carrier_'):
-        what = name[8:]
+        what = name.split('_')[1] # carrier_grain, and carrier_grain_G: the same load on somebody else
         if what in BASKETS:
             xyz[:, 1] -= np.sign(xyz[:, 0])*FIGURE*.008*sin(phase*tau/8)
             allowed = BASKETS[what].split()
@@ -57,7 +60,7 @@ def materials(key, tags, points):
             # tip past 45 degrees. Keep the weave on the yard's x/z axes.
             cloth = (xyz[:, 2] >= .51*FIGURE) & (xyz[:, 1] < -.099*FIGURE)
             points[cloth, 3:] = (0, -1, 0)
-        allowed = 'tar hull hullL sailR sail clay samian sack wool woolD'.split()
+        allowed = 'tar hull hullL sailR sail samian dishL jarW sack baleA baleB baleC'.split()
     elif name == 'oxload_great':
         block(points, .534*FIGURE, .302*FIGURE)
         allowed = ('chalkCut','chalkBed','chalkDust')

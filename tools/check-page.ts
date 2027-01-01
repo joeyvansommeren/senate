@@ -16,15 +16,18 @@ import sprites from '../art/out/sprites.json';
 import type { CrossingKind } from '../src/data/crossings';
 import { LOAD } from '../src/data/goods';
 import { COLOURS } from '../src/data/look';
+import { VALLEY } from '../src/data/maps';
 import { FREE_PLAY_START } from '../src/data/modes';
 import { SCENARIOS } from '../src/data/scenarios';
 import { dateName, MONTH_NAMES } from '../src/data/text';
 import { CROSSING_CARDS, PIECE_CARDS } from '../src/data/text/cards';
 import { CROSSING_CARD, CROSSING_NAMES } from '../src/data/text/crossings';
+import { SNOW } from '../src/data/weather';
 import { WORKS } from '../src/data/works';
 import { MONTH, TICK_MS } from '../src/data/year';
-import type { Town } from '../src/sim/town';
+import { Town } from '../src/sim/town';
 import type { Bld, Walker } from '../src/sim/types';
+import { snowNow } from '../src/sim/weather';
 import type { View } from '../src/view/view';
 import { STANDINS } from '../test/card-standins';
 import { GAME_PAGE, openBrowser } from './browser';
@@ -10912,8 +10915,10 @@ Object.assign(checks, {
           tick: town.state.tick > 0,
         };
       });
+      // Which of the two goes depends on the number of the house. He is the same man there and back.
+      const isFirst = seen.parts[0] === 'carrier_pottery';
       deepEqual(seen, {
-        parts: ['carrier_pottery', 'carrierA'],
+        parts: isFirst ? ['carrier_pottery', 'carrierA'] : ['carrier_pottery_F', 'carrierF'],
         hands: 2,
         rows: 0,
         holes: 0,
@@ -10923,6 +10928,88 @@ Object.assign(checks, {
       for (const part of seen.parts)
         for (const picture of [0, 7])
           for (const side of [0, 1, 2, 3]) ok(`P${part}_${picture}_${side}` in sprites, part);
+    },
+  'snow 1: it lies still on a roof and on open ground when the map moves, at each step of the zoom':
+    async () => {
+      const page = await newTown();
+      // Some days before the last of it is gone: it lies in patches, and none falls.
+      const winter = new Town(VALLEY, 'freePlay');
+      winter.state.freePlay!.snow = true;
+      winter.state.tick = Math.round((SNOW.usual.from + SNOW.usual.lasts - SNOW.goes * 0.65) * MONTH);
+      const start = Array.from({ length: 200 }, (_, i) => i * 7919).find((day) => {
+        winter.state.freePlay!.start = day;
+        return snowNow(winter) > 0;
+      })!;
+      const found = await page.evaluate(
+        async ({ start, tick }) => {
+          const { town, view } = freeTown();
+          const free = town.state.freePlay!;
+          Object.assign(free, { start, snow: true });
+          town.state.tick = tick;
+          const ground = town.place('store', 12, 25)!;
+          ground.site = 200;
+          const bakery = town.place('bakery', 17, 25)!;
+          bakery.site = 0;
+          town.rebuild(true);
+          // A new building comes down softly, and the picture of the roofs is read when the first snow falls.
+          step();
+          step(3000);
+          view.app.render();
+          await new Promise((done) => setTimeout(done, 500));
+          const { canvas } = view.app;
+          const copy = document.createElement('canvas');
+          const pen = copy.getContext('2d', { willReadFrequently: true })!;
+          /** The ground round this building, wherever it is on the screen now. */
+          const look = (b: typeof ground, right = 0, down = 0) => {
+            view.centre(town, b.x + 2, b.y + 2);
+            view.world.position.set(view.world.x + right, view.world.y + down);
+            step(1);
+            view.app.render();
+            // Each step of the zoom has a sharpness of its own.
+            const sharp = canvas.width / canvas.clientWidth;
+            copy.width = canvas.width;
+            copy.height = canvas.height;
+            pen.drawImage(canvas, 0, 0);
+            const [wide, high] = [240, 130].map((side) => Math.round(side * sharp));
+            const at = view.buildings.get(b.id)!.box.getGlobalPosition();
+            return pen.getImageData(
+              Math.round(at.x * sharp - wide / 2),
+              Math.round(at.y * sharp - high / 2),
+              wide,
+              high,
+            ).data;
+          };
+          const differ = (one: Uint8ClampedArray, other: Uint8ClampedArray) => {
+            let count = 0;
+            for (let i = 0; i < one.length; i += 4)
+              // A cloud makes the light a little less. Snow on brown earth is far more.
+              if (Math.abs(one[i + 2] - other[i + 2]) > 30) count++;
+            return count;
+          };
+          const sizes: { scale: number; moved: number[]; snowy: number }[] = [];
+          for (let i = 0; i < 4; i++) view.zoom(0.5);
+          for (let scale = 0; scale !== view.world.scale.x; view.zoom(1.5)) {
+            scale = view.world.scale.x;
+            const moved = [ground, bakery].map((b) => {
+              const before = look(b);
+              return Math.max(differ(before, look(b, 47, -20)), differ(before, look(b, -60, 31)));
+            });
+            const white = look(ground);
+            delete free.snow;
+            const snowy = differ(white, look(ground));
+            free.snow = true;
+            sizes.push({ scale, moved, snowy });
+          }
+          return sizes;
+        },
+        { start, tick: winter.state.tick },
+      );
+      ok(found.length > 1, 'there is more than one step of the zoom');
+      for (const { scale, moved, snowy } of found) {
+        ok(snowy > 500, `snow lies there at ${scale}: ${snowy}`);
+        // A bird may pass. When the snow followed the screen, some thousand pixels were others.
+        ok(Math.max(...moved) < 400, `nothing moves at ${scale}: ${moved}`);
+      }
     },
   'porter 3: the plan of the carts has wheel tracks where carts go, and only colour where men go':
     async () => {

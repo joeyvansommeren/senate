@@ -311,7 +311,7 @@ export function spriteName(v: View, t: Town, b: Drawable, state: State = 'works'
         ? greatVariant(t, b, v.turn)
         : variantOf(name, b);
   const side = isGreat(b.kind) && !turnsWithMap(b.kind) ? 0 : sideOf(v, t, b);
-  return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE || name === 'pans' ? side % 2 : godSide(`${name}_`, side)}`;
+  return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE ? side % 2 : godSide(`${name}_`, side)}`;
 }
 /** The way it looks in the picture, from 0 to 3. */
 export const sideOf = (v: View, t: Town, b: Drawable) => (frontOf(v, t, b) + v.turn) % 4;

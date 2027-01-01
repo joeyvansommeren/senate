@@ -14,6 +14,7 @@ import { chance } from './life';
 import { reducedMotion } from './motion';
 import { setPlume } from './plume';
 import { placesOfHouse } from './richDoor';
+import { POT_SMOKE, siteWorkOf } from './siteWork';
 import type { View } from './view';
 
 /** How thick the smoke is: you see from afar which kiln works, and it still lies softly over the roofs. */
@@ -99,9 +100,13 @@ export function drawSmoke(
   alpha: number,
   clock: number,
   high = 0,
+  /** The name of the picture of the building. */
+  name = '',
 ) {
-  const chimney =
-    b.kind === 'plot'
+  const pot = siteWorkOf(t, b, name)?.fire;
+  const chimney = pot
+    ? { ...pot, ...POT_SMOKE }
+    : b.kind === 'plot'
       ? hearthOf(high)
       : b.kind === 'elite'
         ? kitchenOf(b)
@@ -110,9 +115,8 @@ export function drawSmoke(
           : isGreat(b.kind)
             ? greatSmoke(t, b)
             : CHIMNEYS[b.kind];
-  if (!chimney) return;
   let plume = v.smoke.get(b.id);
-  if (!foot) {
+  if (!foot || !chimney) {
     if (plume) plume.visible = false;
     return;
   }

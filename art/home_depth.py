@@ -39,7 +39,7 @@ def prepare(m, family, variant):
 
 def ridge(m, a, b):
     key = 'tile'+m.firing
-    joint = families.FAMILIES.get(m.firing, {}).get('joint', key+'Roll')
+    joint = 'rope' if m.firing in families.FAMILIES and families.made_of(m.firing) == 'rush' else families.FAMILIES.get(m.firing, {}).get('joint', key+'Roll')
     roof.ridge(m, a, b, families.crest(m.firing) if m.firing in families.FAMILIES else key+'Cap', joint)
 
 
@@ -76,6 +76,13 @@ def slope(m, a, b, c, d):
         hi = x/left if x < left else (length-x)/(length-right) if x > right else 1
         if hi-lo < .025:
             continue
+        if known and families.made_of(m.firing) == 'rush':
+            # Long sheaves of uneven length lie half over each other. Split hazel holds them down.
+            for j in range(5):
+                start = lo+(hi-lo)*max(0, j*.2-.02*((i*7+j*3) % 4))
+                m.rod(a+e*(x+.012*((i*5+j) % 3-1))+rise*start-normal*.006*(j == 0), a+e*x+rise*min(hi, start+.36), .064, .04,
+                      key+('Roll' if (i*3+j*2) % 4 else 'Worn'), 8)
+            continue
         rows = families.rows(m.firing, rise.length) if known else max(1, round(rise.length/.192))
         for j in range(rows):
             start, end = max(lo,j/rows), min(hi,(j+1)/rows)
@@ -90,6 +97,10 @@ def slope(m, a, b, c, d):
             # on the bottom course is warmer than the deep groove.
             clay = families.cover(m.firing, i, j) if known else key+'Roll'
             roof.roll(m, foot-up*.012, head, arch, clay, key+('Pan' if j else 'Cap'))
+    if known and not repair and families.made_of(m.firing) == 'rush' and length > .6:
+        for t in (.34, .72):
+            p, q = a.lerp(d, t), b.lerp(c, t); m.rod(p+normal*.066, q+normal*.066, .012, m='cane', n=5)
+            for k in range(round(length/.16)): u = p.lerp(q, (k+.5)/round(length/.16)); m.rod(u-up*.05+normal*.07, u+up*.05+normal*.07, .009, m='woodL', n=4)
     if known and not repair:
         families.finish(m, a, b, c, d, m.firing)
 
@@ -203,6 +214,13 @@ def plain(m, rect, floors, v, settled):
             m.rod((x,b,.209),(x,b-lean+.032,.333),.016,m='houseBeam',n=6)
         slope(m, (centre-.207,b-lean,.324),(centre+.207,b-lean,.324),
               (centre+.207,b,.395),(centre-.207,b,.395))
+    # On the ridge: a slit for the smoke under a roof of its own, a beam with stones, or crossed poles that hold the straw.
+    if v == 0:
+        families.smoke_ridge(m, (a+.66, (b+d)/2, h+.27), (a+.98, (b+d)/2, h+.27), .075, .07)
+    elif v == 2:
+        for k in range(5):
+            y = b+.1+k*(d-b-.2)/4
+            for s in (-1, 1): m.rod(((a+c)/2+s*.15, y, h+.2), ((a+c)/2-s*.07, y+.02, h+.4), .014, .011, 'houseBeam', 5)
     # A recessed wooden tie beam and king post show on both gables.
     for side in ('fb' if v==2 else 'lr'):
         length = c-a if v==2 else d-b
@@ -216,8 +234,45 @@ def plain(m, rect, floors, v, settled):
         m.box(x-.23,-.637,.376,x+.23,-.605,.412,'woodL')
 
 
+def dormer(m, x, y, z, rise, run, wide=.2):
+    """A little gable with a shutter in the slope to the street: somebody sleeps under the tiles."""
+    high, deep = .17, .3
+    foot = z+rise*.3; y += run*.3
+    m.box(x-wide, y, foot, x+wide, y+deep*.75, foot+high, 'cream')
+    m.add([(x-wide, y, foot+high), (x+wide, y, foot+high), (x, y, foot+high+.12)], [(0, 1, 2)], 'cream')
+    m.box(x-.075, y-.012, foot+.02, x+.075, y+.01, foot+high-.01, 'dark')
+    m.box(x-.15, y-.022, foot+.015, x-.078, y-.004, foot+high-.005, 'blue'); m.box(x+.078, y-.022, foot+.015, x+.15, y-.004, foot+high-.005, 'blue')
+    m.box(x-.1, y-.05, foot+.0, x+.1, y-.005, foot+.045, 'linen') # bedding airs on the sill
+    top, o = foot+high+.13, .045
+    for s in (-1, 1):
+        a, b = (x+s*(wide+o), y-.05, foot+high-.03), (x+s*(wide+o), y+deep, foot+high-.03)
+        c, d = (x, y+deep, top), (x, y-.05, top)
+        slope(m, *((b, a, d, c) if s < 0 else (a, b, c, d)))
+    ridge(m, (x, y-.06, top+.012), (x, y+deep, top+.012))
+
+
+def loggia(m, x, y, z, wide=.27, deep=.2):
+    """A wooden deck over the ridge, with washing. One climbs to it through the roof."""
+    top = z+.17
+    for a in (-wide, wide):
+        for b in (-deep, deep): m.rod((x+a, y+b, z-.2), (x+a, y+b, top+(.3 if b > 0 else .13)), .016, m='houseBeam', n=6)
+    for k in range(6): q = y-deep-.03+k*(2*deep+.06)/6; m.box(x-wide-.04, q, top-.022, x+wide+.04, q+(2*deep+.06)/6-.008, top, 'woodL' if k % 2 else 'cut')
+    for a in (-wide, wide): m.rod((x+a, y-deep, top+.12), (x+a, y+deep, top+.12), .011, m='woodL', n=5)
+    m.rod((x-wide, y-deep, top+.12), (x+wide, y-deep, top+.12), .011, m='woodL', n=5)
+    m.rod((x-wide, y+deep, top+.28), (x+wide, y+deep, top+.28), .006, m='rope', n=4)
+    for a, b, h, c in ((.02, .17, .19, 'linen'), (.19, .25, .11, 'ochre'), (.3, .41, .15, 'clothG'), (.43, .51, .2, 'linen')): # a tunic, a stocking, a cloak: no stripes of one width
+        m.box(x-wide+a, y+deep-.007, top+.28-h, x-wide+b, y+deep+.007, top+.285, c)
+    m.cyl(x+wide*.5, y-deep*.45, top, top+.07, .05, .055, 'clay', 9); m.ball(x+wide*.5, y-deep*.45, top+.1, .06, 'leafC', .9, 8)
+
+
 def decent(m, floors, v, settled):
     rect = (-.8,-.76,.8,.22)
+    top = floors*kit.F
+    # Each outline has one thing on its roof that the others have not. It stands at the end where no mark of the game comes.
+    if v == 0:
+        dormer(m, .44, -.86, top, .31, .59)
+    if v == 2:
+        loggia(m, .42, -.27, top+.31)
     if floors > 1:
         a = -.38 if v==1 else -.7
         bracket(m,a,a+1.08,-.76,kit.F,.187)
