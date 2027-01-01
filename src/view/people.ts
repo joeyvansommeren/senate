@@ -461,6 +461,15 @@ export function drawPeople(v: View, t: Town, part: number) {
   for (const id of v.guests.keys()) if (!seen.has(id)) v.guests.delete(id);
 }
 
+/** While a fight is on nobody walks in the streets. They come back where they were. */
+export function hidePeople(v: View) {
+  for (const figure of v.figures.values()) {
+    hideStrips(figure);
+    for (const { box } of figure.transfer?.people ?? []) box.visible = false;
+    figure.box.removeFromParent();
+  }
+}
+
 export function lookOfWalker(t: Town, w: Walker, role: string) {
   // Who fetches water works in the house, on the way there and with the full jar.
   const isErrand = role === 'resident' && !fetchesWater(t, w);

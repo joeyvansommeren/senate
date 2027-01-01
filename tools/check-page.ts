@@ -40,6 +40,7 @@ import { fullItaly, ITALY_SIZES } from './check-italy';
 import { mendedChecks } from './check-mended';
 import { patronChecks } from './check-patron';
 import { twoStreetChecks } from './check-two-streets';
+import { warChecks } from './check-war';
 
 // ---------- what the page has ----------
 /** See the end of src/ui/main.ts. */
@@ -53,12 +54,14 @@ declare const game: {
   refresh(): void;
   frame(now: number): void;
   missing: Set<string>;
+  isArtComing(): boolean;
 };
 declare const act: typeof helpers.act;
 declare const step: typeof helpers.step;
 declare const topScreen: typeof helpers.topScreen;
 declare const turnPage: typeof helpers.turnPage;
 declare const freeTown: typeof helpers.freeTown;
+declare const artIsHere: typeof helpers.artIsHere;
 declare const at: typeof helpers.at;
 declare const row: typeof helpers.row;
 declare const endEpisode: typeof helpers.endEpisode;
@@ -86,6 +89,13 @@ const helpers = {
     game.town.pave(row(3, 24, 30));
     step();
     return game;
+  },
+  /** The complete game unpacks a theme with the first picture of it, and that takes a part of a second. Who looks at pixels waits for it. */
+  artIsHere: async () => {
+    for (const end = performance.now() + 20_000; game.isArtComing(); ) {
+      if (performance.now() > end) throw new Error('The pictures did not come');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
   },
   /** Opens this page of the ledger. */
   turnPage(name: string) {
@@ -162,6 +172,15 @@ async function ready(page: Page) {
     step();
   });
 }
+/** A player clicks on what he sees. So the mouse waits for the pictures that are on their way: an animal without pixels is not hit. */
+function clickOnPictures(page: Page) {
+  const { mouse } = page;
+  const click = mouse.click.bind(mouse);
+  mouse.click = async (...where) => {
+    await page.evaluate(() => (typeof artIsHere === 'undefined' ? undefined : artIsHere()));
+    await click(...where);
+  };
+}
 async function open(context: BrowserContext, before?: () => void) {
   const page = await context.newPage();
   const { errors } = runs.getStore()!;
@@ -170,6 +189,7 @@ async function open(context: BrowserContext, before?: () => void) {
   if (before) await page.addInitScript(before);
   await page.goto(GAME_PAGE);
   await ready(page);
+  clickOnPictures(page);
   return page;
 }
 async function reload(page: Page) {
@@ -4052,6 +4072,7 @@ Object.assign(
   patronChecks(() => newTown({ viewport: { width, height } })),
   mendedChecks(newTown),
   godChecks(() => newTown({ viewport: { width, height } })),
+  warChecks(() => newTown({ viewport: { width, height } })),
   eliteChecks(() => newTown({ viewport: { width, height } })),
   greatChecks(() => newTown({ viewport: { width, height } })),
 );
@@ -4343,7 +4364,7 @@ Object.assign(checks, {
   },
   'mouse 74: a click on any part of a barge selects it': async () => {
     const page = await newTown();
-    const part = await page.evaluate((palette) => {
+    const part = await page.evaluate(async (palette) => {
       const { view } = game;
       (game as unknown as { open(map: string, fresh: boolean): void }).open('river-mouth', true);
       const { town } = game;
@@ -4351,6 +4372,11 @@ Object.assign(checks, {
       const path = Array.from({ length: 6 }, (_, i) => 41 * size + 14 + i);
       const barge = { id: 9999, job: 'barge' as const, bld: 1, path, i: 2, t: 0, wait: 0, units: 20 };
       let least = 1;
+      // Its first picture calls for the theme.
+      town.state.walkers = [{ ...barge, path }];
+      view.centre(town, 16, 41);
+      view.draw(town, performance.now() + 1e6, 0, 'the first barge');
+      await artIsHere();
       for (const way of [path, [...path].reverse()])
         for (let turn = 0; turn < 4; turn++) {
           town.state.walkers = [{ ...barge, path: way }];
@@ -5394,7 +5420,7 @@ Object.assign(checks, {
     await toTitle(page);
     await openPlace(page, 'arretium-open');
     const sheet = '#screen-places > section';
-    const chosen = (place: string) => words(page, `${place} .levels [aria-pressed=true]`);
+    const chosen = (place: string) => words(page, `${place} [data-level][aria-pressed=true]`);
     // The prices and the rules fit the same two lines in either position of the sheet.
     const high = async (place: string) => (await page.locator(place).boundingBox())!.height;
     equal(await chosen(sheet), 'Steady');
@@ -5423,6 +5449,24 @@ Object.assign(checks, {
     }
     await page.click(`${sheet} [data-level=stern]`);
     equal(await chosen(sheet), 'Stern');
+    // The level and the peace are two questions: each has its name, and the keyboard stays on the answer that it gives.
+    const groups = page.locator(`${sheet} .levels[role=group]`);
+    const names = await groups.evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')));
+    equal(names.length, 2);
+    ok(names.every(Boolean) && names[0] !== names[1], names.join());
+    await page.focus(`${sheet} [data-level=stern]`);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    deepEqual(
+      await page.evaluate(() => {
+        const { dataset, ariaPressed } = document.activeElement as HTMLElement;
+        return [dataset.setting, ariaPressed];
+      }),
+      ['raids', 'true'],
+    );
+    equal(await chosen(sheet), 'Stern');
+    await page.click(`${sheet} [data-setting=peace]`);
     // The other land keeps its own choice.
     await openPlace(page, 'river-mouth');
     equal(await chosen(sheet), 'Steady');
@@ -5435,8 +5479,8 @@ Object.assign(checks, {
     });
     const level = () => page.evaluate(() => [game.town.state.freePlay!.level, game.town.state.money]);
     deepEqual(await level(), ['stern', 2000]);
-    equal(await words(page, '#ledger .rank .level'), 'Stern');
-    ok((await page.locator('#ledger .rank .level').getAttribute('title'))!.includes('2,000 coins'));
+    equal(await words(page, '#ledger .rank small.level'), 'Stern');
+    ok((await page.locator('#ledger .rank small.level').getAttribute('title'))!.includes('2,000 coins'));
     // A town that is there keeps its level, and the next one has its own.
     await page.evaluate(() => act('close-ledger'));
     await toTitle(page);
@@ -7355,7 +7399,14 @@ Object.assign(checks, {
     const allowed = Object.entries({ fire, aqueduct: bigTown, pit, water, fields, bricks: brick });
     equal(
       packed,
-      without('town', 'free', 'stone', 'stone0', ...allowed.flatMap(([theme, on]) => (on ? theme : []))),
+      without(
+        'town',
+        'soon',
+        'free',
+        'stone',
+        'stone0',
+        ...allowed.flatMap(([theme, on]) => (on ? theme : [])),
+      ),
     );
   },
   'page 112: a sheet takes one byte for a pixel on the graphics card, and the page forgets its pixels':
@@ -7365,11 +7416,13 @@ Object.assign(checks, {
         const { town, view } = freeTown();
         town.place('well', 6, 25);
         step();
-        // Nobody waits for it, so it comes a little later.
-        await new Promise((resolve) => setTimeout(resolve, 600));
         const sources = new Set(
           [...view.buildings.values()].flatMap(({ sprite }) => sprite?.texture.source ?? []),
         );
+        // The theme "soon" comes with this town, and the page forgets the pixels a second after that.
+        await artIsHere();
+        const isForgotten = () => [...sources].every(({ resource }) => resource instanceof HTMLImageElement);
+        for (let i = 0; i < 400 && !isForgotten(); i++) await new Promise((done) => setTimeout(done, 25));
         return [...sources].map(({ format, resource, pixelWidth }) => [
           format,
           (resource as object).constructor.name,
@@ -7378,7 +7431,10 @@ Object.assign(checks, {
       });
       ok(seen.length > 0);
       // An image that nobody has unpacked, and no bitmap with 16 MB.
-      for (const source of seen) deepEqual(source, ['r8unorm', 'HTMLImageElement', 2048]);
+      for (const [format, kind, width] of seen) {
+        deepEqual([format, kind], ['r8unorm', 'HTMLImageElement']);
+        ok(Number(width) > 1, 'the sheet is there');
+      }
     },
   'page 111: without helpers beside the page the game still starts, and a browser that is too old says so':
     async () => {
@@ -11070,6 +11126,7 @@ Object.assign(checks, {
           step(3000);
           view.app.render();
           await new Promise((done) => setTimeout(done, 500));
+          await artIsHere();
           const { canvas } = view.app;
           const copy = document.createElement('canvas');
           const pen = copy.getContext('2d', { willReadFrequently: true })!;

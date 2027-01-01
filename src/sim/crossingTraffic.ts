@@ -17,6 +17,7 @@ import { stepCost } from './ground';
 import { Distances, netOf } from './streetNet';
 import type { Town } from './town';
 import type { Crossing, Walker } from './types';
+import { isBarred } from './war/wallLine';
 
 const onWater = (w: Walker) => w.job === 'boat' || w.job === 'barge';
 const cart = (w: Walker) => w.job === 'cart' || w.job === 'merchant';
@@ -32,7 +33,14 @@ export function streetStillOpen(t: Town, w: Walker) {
   if (isOnRaft(t, w)) return true;
   return w.path.every((tile, i) => {
     if (!t.state.roads[tile]) return false;
-    if (i && crossingsOf(t).length && !streetStep(t, w.path[i - 1], tile)) return false;
+    // A shut gate is no broken street: he waits before it.
+    if (
+      i &&
+      crossingsOf(t).length &&
+      !isBarred(t, w.path[i - 1], tile) &&
+      !streetStep(t, w.path[i - 1], tile)
+    )
+      return false;
     if (!cart(w)) return true;
     const part = crossingAt(t, tile);
     return !part?.water || admitsCarts(part.crossing);

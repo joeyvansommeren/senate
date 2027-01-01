@@ -3,11 +3,13 @@
 import { DESIGNS, type DesignTool, FIRST_PIECES, MEMORIALS, MORE_PIECES } from '../data/beauty';
 import { GOD_IDS, isTemple } from '../data/gods';
 import { GROUP_NAMES } from '../data/text/ui';
-import type { Kind, ToolName as TownTool } from '../sim/types';
+import { WAR_KINDS } from '../data/war/pieces';
+import type { Kind, ToolName as TownTool, WallTool } from '../sim/types';
 
 /** The brush for the fields is no building and no street, but it has a row as they have. */
 export type ToolName = TownTool | 'field';
 
+const WALL_TOOL_LIST: WallTool[] = ['townFence', 'townWall', 'townGate', 'townTower'];
 export type GroupName = keyof typeof GROUP_NAMES;
 
 /** The order on the screen never changes, so that the hand learns the place. */
@@ -89,6 +91,8 @@ export const GROUPS: Group[] = [
     ],
     more: [...GOD_IDS],
   },
+  // Only in a town that knows raids.
+  { name: 'defence', tools: [...WAR_KINDS, ...WALL_TOOL_LIST] },
   {
     name: 'gardens',
     tools: [...(Object.keys(DESIGNS) as DesignTool[]), ...MEMORIALS, ...FIRST_PIECES],

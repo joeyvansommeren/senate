@@ -57,6 +57,7 @@ export const GROUP_NAMES = {
   work: 'Work',
   trade: 'Stores and trade',
   town: 'Town',
+  defence: 'Defence',
   gardens: 'Gardens',
 };
 /** Below the groups. */
@@ -467,6 +468,7 @@ export const PAGE_NAMES = {
   food: 'Food',
   goods: 'Goods and trade',
   money: 'Money',
+  defence: 'Defence',
   annals: 'Annals',
 };
 export type PageName = keyof typeof PAGE_NAMES;
@@ -565,6 +567,7 @@ export const COIN_NAMES: Record<CoinKind, string> = {
   building: 'Streets and buildings',
   works: 'Great works',
   bought: 'Goods bought',
+  raids: 'Raids',
   debt: 'The old master',
   interest: 'Interest',
   forgiven: 'Debts forgiven',

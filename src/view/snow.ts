@@ -51,6 +51,8 @@ export function setSnow(depth: number) {
 const WITHOUT =
   /^(P|puff|glint|ash|bathers|bathfire|falling|hew|troupe|loose|pile|ironadit_out|winetread|winelids|port(wet|corner|foam)|slipfo|pier_|breakwater|wharf(stage|low|steps))|^(store|granary|food|fold|pighut|elite)_[a-z]|_(s|cloth|fire|work|sign|weeds)(_|$)/;
 export const takesSnow = (name: string) => !WITHOUT.test(name);
+/** Pieces that stand against each other. The end of a picture is no ridge there, so only what the models call a roof turns white. */
+export const onlyRoofs = (name: string) => /^wall/.test(name);
 const chanceOf = `
 float snowDice(int x, int y) {
   uint h = uint(x) * 374761393u + uint(y) * 668265263u;
@@ -105,7 +107,8 @@ export const sheetSnow = (textures: number) => {
     /** "number" is the number of the colour that is there now. */
     main: `if (vSnowy > 0 && uSnow > 0.0 && PALETTE[number].a > 254.0) {
       ivec2 at = ivec2(vUV * vec2(sizeOfSheet()));
-      int kind = KIND[number], tone = -1, sheet = vSnowy / 2;
+      int kind = KIND[number], tone = -1, sheet = vSnowy / 4;
+      bool isPiece = (vSnowy / 2) % 2 == 1;
       // Shutters are green too, and no leaves.
       if (kind == ${LEAF} && sheet > 0 && (sheet - 1) % ${ON_PAGE} < ${PAINTED} && isBitAt(at, sheet, ${PAINT_FROM})) kind = ${OTHER};
       // Moss and old bronze are green too, so the roofs come before the leaves.
@@ -128,7 +131,7 @@ export const sheetSnow = (textures: number) => {
         if (snowDice(clump.x, clump.y) < uSnow * (isOnTop ? 0.8 : 0.42)) tone = isOnTop ? 4 : 3;
         // The rest is pale and grey, and no summer green stands in the snow.
         else outColor.rgb = mix(outColor.rgb, vec3(0.60, 0.635, 0.60), 0.5 * uSnow);
-      } else if (isNearSky && snowPlace(at) < uSnow * (isUnderSky ? 1.0 : 0.6)) tone = isUnderSky ? 4 : 3; // on every ridge, fence and bough
+      } else if (isNearSky && !isPiece && snowPlace(at) < uSnow * (isUnderSky ? 1.0 : 0.6)) tone = isUnderSky ? 4 : 3; // on every ridge, fence and bough
       if (tone >= 0) {
         // The tint of a house colours its roof, and not the snow on it. How light it is stays.
         vec3 tint = max(vColor.rgb / max(vColor.a, 0.01), vec3(0.2));

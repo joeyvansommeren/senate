@@ -4,6 +4,7 @@ import { hasGold } from '../../sim/gold';
 import { levelRules } from '../../sim/levelRules';
 import { upkeepRate } from '../../sim/money';
 import type { Town } from '../../sim/town';
+import { isArmed } from '../../sim/war/book';
 
 /** Episodes one and two share the general handbook. Other towns keep the rules of their save. */
 export function bookRules(town: Town): Rules | undefined {
@@ -38,5 +39,6 @@ export function bookRules(town: Town): Rules | undefined {
     calm: level.isSafe,
     upkeep: upkeepRate(town),
     gold: hasGold(town),
+    raids: isArmed(town),
   });
 }

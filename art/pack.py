@@ -10,6 +10,14 @@ from sizes import figure_box
 # Pictures that only some towns need have sheets of their own, and the page reads those when such a town opens: see
 # src/view/art.ts. All others are "town". The first theme that fits counts. The names are those of aqueduct.py, fire.py, bridges.py, handsome.py and beauty.py.
 THEMES = {
+    # Walls, gate, tower, fence and what is raised against them, see war_things.py. Only a town that arms itself needs any of these four.
+    'walls': r'wall(_|corner_|step_|end_|mark_|site_|hole_)|town(gate|tower)_|gate(wing|site)_|tower(guard|site)_|palisade(_|site_|sod_|sitesod_)|fence(gate(_|site_|sod_|sitesod_)|wing_)|siegeladder_|ladderfall_|P(ballista|onager|ram)(_[a-z]+)?_',
+    # Warships, their slip and their shed, see warships.py. Before 'port', which takes every other hull on the slip.
+    'warships': r'ship(shed|site)_|shed(ship|site)_|slip_(trireme|liburna)_|P((wake|mast)_)?(trireme|liburna)_',
+    # Horses, riders and their yard, see horses.py.
+    'horses': r'horse(yard|site)|P(horse[BC]?|riderhorse|farmhorseB?|roadriderB?|(shield_)?rider|breeder|mare)_',
+    # Men in arms, their shops and yards, see soldiers.py and war_things.py.
+    'war': r'(surgeon|warsmithy|smithysite|shieldshop|shieldsite|armoury|drillfield|signaltower|engineyard)|(armoury|drill|signal|engine)site_|yardwork_|P(shield_|old_|roll_|pack_|helm_)?(levy[BC]?|roadman[BC]?|valleyman|(road)?slingerB?|peltast|archer|spearman|soldier[BC]?|veteran|officer|signman|scout|carry)_|Pcamp',
     # The brewer of Comum, his house and his beer, see beer.py. No other map needs them.
     'beer': r'brewhouse|food_tap|(store|pile)_beer_|P(brewer|beermule|boatman[ABC]|petronius|(cart|cartless|carrier|piece)_beer)_',
     # Who washes gold from the stream at Comum, see gold.py.
@@ -56,10 +64,20 @@ THEMES = {
     # The teams race in the small circus and in the great one, which needs the sheet of the small one too.
     'circus': r'gw[a-z]?_circus[_-]|Pracer(B)?(dye)?_',
     'free': r'home4|Pmatron|P(viper|fieldmouse|grainkeeper|drawback|startled|sill|castskin|milk|masonseal|silverwolf|smith|stranger|mooring|towline|votive|wetfeet)_|(deck|rail|pier)(low|high|worn)|pier(head|foam)|plank|ferrystage|ramp_|bank|bar_|Praft|herbs|roses|bed(cone|edge|corner)|hedge|clippedbird|topiary|fruitpot|flowerring|arbour|orchard|trough|poolrim|poolcorner|lilies|urn_|[gp]wall_|wallpost|gatepier|gatearch|gbench|benchsit|planetree|kerbtree|treebase|pergola|crossroads|offering|godfigure|trophy|(well|fountain|shrine|watch)fine',
+    # What was "town" until 1 January 2027, and is not on the title. See themesOf() in src/view/art.ts for when each of them comes.
+    # They stay at the end, so that every other theme takes its names first.
+    'lateHomes': r'home3|homesite_[34]_',
+    'temple': r'temple_[1-4]_|temple_5_\d_[123]|templew_[1245]_|templebay_',
+    'oldFarms': r'farm_[134]_|farm_dry_|beans_|wheat_[13]_',
+    'river': r'quay_|landing_|P(barge|ship)_',
+    'later': r'baths_|weaver_|watch_|P(watchmanB?|oxcart)_|(store|granary)_(wool|cloth)_|P(cart|cartless|carrier)_(wool|cloth|vegetables)_',
+    'soon': r'site[123]_|homesite_|home2_[134]_|family_[23]_|conduit_[24]_|kiln_2_|bakery_2_|pighut|fold|granary_(beans|fish|pork)_|Pcarrier_|P(cart|cartless)_(beans|bread|clay|fish|pork|wood)_|P(pigboy|shepherd|netB?|boat|ploughB?|farmer[BC]|sack[BC]|potwoman|potmanB?|foodmanB?|foodwoman|fisher|bind|cut|weed|chop|nurse|sow|prune|ferryman|pour)_',
 }
 # The page never shows these. What stands before a door is hidden from behind, a line for the washing always hangs along the wall,
 # reeds take only the shade of their first picture, and lilies and the bushes of a mountain have none.
 UNSEEN = r'(door|beside|tools|trestle)_1_\d+_[12](_s)?$|washing_1_\d_[03](_s)?$|(reeds_2_\d_0|lilies_\d_\d_0|(deco|plant)_1_3_0)_s$'
+# A town can have any of these without the others. So a picture that one of them shares with another theme lies in "town", which is always there.
+ALONE = {'lateHomes', 'temple', 'oldFarms', 'river', 'later', 'soon'}
 def theme(n): return next((t for t, names in THEMES.items() if re.match(names, n)), 'town')
 # A separate proof may keep the colours themselves. Its sheets have no
 # palette.json, so unpack.py can tell them apart from indexed sheets.
@@ -94,8 +112,8 @@ for f in ground_files:
     a = np.asarray(Image.open(f))
     ax, ay = (a.shape[1] // 2, a.shape[0] // 2) if n.startswith('blob') else (0, 0)
     items.append((n, a, ax, ay))
-# Many buildings throw nearly the same shade. In "town" a shade takes the picture of another one when, beside its own building, at most
-# one pixel of twenty differs. It is always compared with one that is kept, so that small steps never add up.
+# Many buildings throw nearly the same shade. In "town", and in each theme that came out of it, a shade takes the picture of another
+# one when, beside its own building, at most one pixel of twenty differs. It is always compared with one that is kept, so that small steps never add up.
 ALIKE = .05; kept = {}; at = {n: i for i, (n, *_) in enumerate(items)}
 if len(at) != len(items):
     from collections import Counter
@@ -106,11 +124,12 @@ def differs(i, k): # what somebody sees of shade i, and of shade k in its place:
     for m, (a, x, y) in enumerate(all_): three[m, top - y:top - y + a.shape[0], left - x:left - x + a.shape[1]] = a
     seen = three[2, ..., 3] == 0; return ((three[0] != three[1]).any(-1) & seen).sum() / max(1, ((three[:2, ..., 3] > 0).any(0) & seen).sum())
 for i, (n, a, ax, ay) in enumerate(items):
-    if not n.endswith('_s') or theme(n) != 'town' or a.size < 400 or n[:-2] not in at: continue
-    near = [k for dy in range(-3, 4) for dx in range(-3, 4) for k in kept.get((a.shape[0] + dy, a.shape[1] + dx), [])]
+    own = theme(n)
+    if not n.endswith('_s') or own not in ALONE | {'town'} or a.size < 400 or n[:-2] not in at: continue
+    near = [k for dy in range(-3, 4) for dx in range(-3, 4) for k in kept.get((own, a.shape[0] + dy, a.shape[1] + dx), [])]
     same = min(((differs(i, k), k) for k in near), default=(1, 0))
     if same[0] <= ALIKE: items[i] = (n, *items[same[1]][1:])
-    else: kept.setdefault(a.shape[:2], []).append(i)
+    else: kept.setdefault((own, *a.shape[:2]), []).append(i)
 # Snow samples one texel for every 2x2 square. An odd move on the sheet
 # otherwise changes the outline of snow even on a completely unchanged shop.
 # Pin the anchor to its old grid and keep the usual empty pixel between crops.
@@ -142,10 +161,13 @@ def beside(n): # the same view of one model with all its stages and layers
 def kind(a): # 0 = every pixel is clear or full, 1 = a picture with its shade inside, 2 = only shade
     soft = ((a[..., 3] > 0) & (a[..., 3] < 255)).any(); return 0 if not soft else 1 if (a[..., 3] == 255).any() else 2
 HIGH = 48 # heights that share a shelf
-last = ['town', *THEMES]; needed = {} # a picture that two themes share belongs to the first
-for n, *_, k in items: needed[k] = min(needed.get(k, len(last)), last.index(theme(n)))
+last = ['town', *THEMES]; users = {} # a picture that two themes share belongs to the first
+for n, *_, k in items: users.setdefault(k, set()).add(theme(n))
+needed = {k: 0 if len(own) > 1 and own & ALONE else min(map(last.index, own)) for k, own in users.items()}
 group = lambda i: (needed[i], kind(uniq[i]))
-order = sorted((i for i, a in enumerate(uniq) if a is not None), key=lambda i: (group(i), -(-(-uniq[i].shape[0] // HIGH)), beside(items[i][0]))); pos = {}; sheets = []; shelves = []; themes = []
+def stage(n): # the shades of a great work lie together by stage: one stage shows from four sides, and the card holds only the sheets of that one
+    m = re.match(r'gws_\D+_(\d+)', n); return int(m[1]) if m else 0
+order = sorted((i for i, a in enumerate(uniq) if a is not None), key=lambda i: (group(i), stage(items[i][0]), -(-(-uniq[i].shape[0] // HIGH)), beside(items[i][0]))); pos = {}; sheets = []; shelves = []; themes = []
 
 
 def align(start, parity):
@@ -170,13 +192,9 @@ for i in order:
     pos[i] = (sh['s'], x, y); sh['x'] = x + w + 1
 look = {tuple(c): i for i, c in enumerate(COLOURS)}
 # The gutter follows a shelf. The final shelf needs no gutter at the bottom of the PNG.
-if direct:
-    # A proof can have just one picture in a theme. Do not send 2048 empty
-    # columns to the graphics card for a single figure.
-    widths = [min(SIZE, max(sh['x'] for sh in shelves if sh['s'] == s)) for s in range(len(sheets))]
-    big = [np.zeros((h - 1, w, 4), np.uint8) for h, w in zip(sheets, widths)]
-else:
-    big = [np.zeros((h - 1, SIZE), np.uint8) for h in sheets]
+# Nothing lies to the right of the widest shelf. Empty columns there cost no bytes in the file, and a byte each on the graphics card.
+widths = [min(SIZE, max(sh['x'] for sh in shelves if sh['s'] == s) - 1) for s in range(len(sheets))]
+big = [np.zeros((h - 1, w, *((4,) if direct else ())), np.uint8) for h, w in zip(sheets, widths)]
 pack = lambda c: (int(c[0]) << 24) | (int(c[1]) << 16) | (int(c[2]) << 8) | int(c[3]); ks = np.array(sorted(pack(c) for c in look)); vs = np.array([look[c] for c in sorted(look, key=pack)])
 for i, (s, x, y) in pos.items():
     if direct:

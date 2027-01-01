@@ -26,6 +26,7 @@ import { peoplePage } from './pagePeople';
 import { townPage } from './pageTown';
 import { keepRows, letGo, watchPointer } from './steady';
 import { closeDrawer, hasTool } from './tools';
+import { defencePage, hasDefence } from './war/defence';
 import { forgetRefusal } from './workplace';
 
 interface Page {
@@ -72,6 +73,7 @@ const PAGES: Page[] = [
     html: goodsPage,
   },
   { name: 'money', key: 'm', exists: () => !game.town.isTest, html: moneyPage },
+  { name: 'defence', key: 'x', exists: hasDefence, html: defencePage },
   { name: 'annals', key: 'a', exists: hasAnnals, html: annalsPage },
 ];
 const pagesNow = () => PAGES.filter((page) => page.exists());

@@ -65,7 +65,8 @@ const LONGEST_FRAME = 100;
 /** Call this at the start of each picture. */
 export function stepLife(v: View, t: Town, now: number, part: number) {
   const { life } = v;
-  const time = t.state.tick + part;
+  // In a fight the calendar stands still, and its own steps count.
+  const time = t.state.tick + (t.state.freePlay?.war?.steps ?? 0) + part;
   life.passed = Math.min(LONGEST_FRAME, Math.max(0, now - v.lastDraw));
   if (life.townTime < 0) life.clock = time * TICK_MS;
   else if (time !== life.townTime) life.clock += life.passed;

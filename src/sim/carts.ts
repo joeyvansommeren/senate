@@ -56,6 +56,7 @@ import { followOrders } from './storeCarts';
 import { availableAt, has, hasOrders, isOpenStore, roomFor, roomToReturn, spaceIn } from './stores';
 import type { Town } from './town';
 import type { Bld, Good, Stock, Walker } from './types';
+import { isResting } from './war/book';
 import { knowsWare } from './wares';
 import { growsAtWork, lackedByWorks, lackingGoods } from './works';
 
@@ -70,7 +71,7 @@ export function stepCarts(t: Town, b: Bld) {
   if (b.kind === 'elite') return supplyElite(t, b);
   if (b.work) {
     // The carts come before the hands do.
-    if (!b.paused) for (const [good, units] of lackingGoods(b)) fetch(t, b, good, units);
+    if (!b.paused && !isResting(t, b)) for (const [good, units] of lackingGoods(b)) fetch(t, b, good, units);
     // What the hunters of Diana brought goes to a granary, while her builders are at work too.
     if (b.kind === 'diana' && !b.paused && has(b, 'pork')) bring(t, b, 'pork', 1);
     if (!growsAtWork(b) || !b.work.done) return;

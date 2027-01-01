@@ -116,12 +116,15 @@ for t, name, f, v, fn, size in jobs:
             detail_light.record_views(M, name, f, v, sides, out)
         if M.over: # only what came after M.cover() shows; the building before it cuts its shape out of the picture and of the shade
             hold = {ob for ob in O if ob.name.startswith('hold')}
+            catch = {ob for ob in O if ob.name.startswith('catch')} # a wall that is not in the picture, but the shade falls on it as on the floor
+            for ob in catch: ob.is_shadow_catcher = not ob.name.startswith('catchback')
             for r in sides:
                 for ob in O: ob.rotation_euler = (0, 0, -math.pi / 2 * r); ob.visible_camera = ob.visible_diffuse = True; ob.visible_shadow = ob not in hold or M.over != 'lit'
+                for ob in catch: ob.visible_camera = ob.visible_diffuse = ob.visible_shadow = False
                 n = f'{out}/{name}_{f}_{v}_{r}'; floor.hide_render = True; shot(n + '.png', W, H, foot, BIG, 20)
                 if M.over == 'shade':
                     floor.hide_render = False
-                    for ob in O: ob.visible_camera = ob in hold; ob.visible_shadow = ob.visible_diffuse = ob not in hold
+                    for ob in O: ob.visible_camera = ob in hold or ob in catch; ob.visible_shadow = ob.visible_diffuse = ob not in hold and ob not in catch
                     shot(n + '_o.png', W, H, foot, 1, 96)
             continue
         for r in sides:

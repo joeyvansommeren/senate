@@ -187,6 +187,8 @@ S.update({
 })
 _mat = mat
 def mat(k):
+    if k == 'catch': return _mat('trim') # only the shade of the others falls on it: see render.py
+    if k == 'catchback': return mat('hold') # and no shade shows through its back
     if k == 'ghost': return _mat('trim') # it only throws a shade: see render.py
     if k != 'hold' or k in _m: return _mat(k)
     # "hold" cuts a hole in the picture: the ground in front of a pit hides the pit wall below it

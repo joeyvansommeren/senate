@@ -65,6 +65,8 @@ async function bundle(file: string, more: Partial<Bun.BuildConfig> = {}) {
 // A worker is a file of its own, and this game is one file. So its code lies in the game as text.
 const packer = await bundle('src/blackbox/packWorker.ts');
 const painter = await bundle('src/view/italyWorker.ts');
+/** Pictures in art/out that the code imports by themselves. */
+const pictures = new Map<string, Uint8Array>();
 const artConfig: Partial<Bun.BuildConfig> = {
   // The names stay in the page that measures, so that a profile can be read.
   plugins: [
@@ -77,13 +79,21 @@ const artConfig: Partial<Bun.BuildConfig> = {
           loader: 'text',
         }));
         // The snow mask in roofs.webp uses the sheet positions from the same draw.
-        build.onResolve({ filter: /\/art\/out\/\w+\.(json|webp)$/ }, ({ path }) => ({
-          path: resolve(dir, path.split('/').at(-1)!),
+        build.onResolve({ filter: /\/art\/out\/[\w/-]+\.(json|webp)$/ }, ({ path }) => ({
+          path: resolve(dir, path.split('/art/out/').at(-1)!),
         }));
         build.onLoad({ filter: /\/sprites\.json$/ }, () => ({
           contents: JSON.stringify(table),
           loader: 'json',
         }));
+        // Those of the artist that are no sheets are parts of their own, and on the website files of their own, which a town fetches
+        // when snow comes: see src/view/pictureFiles.ts. A new one needs no line here.
+        build.onLoad({ filter: /\.webp$/ }, async ({ path }) => {
+          if (!path.startsWith(`${dir}/`)) return undefined;
+          const name = path.slice(dir.length + 1, -'.webp'.length).replace(/\W/g, '_');
+          pictures.set(name, await Bun.file(path).bytes());
+          return { contents: `export default "part:${name}"`, loader: 'js' };
+        });
         // The page is one file, so a small picture of a panel stands in the code.
         build.onLoad({ filter: /\.webp$/ }, async ({ path }) => ({
           contents: `export default "data:image/webp;base64,${(await Bun.file(path).bytes()).toBase64()}"`,
@@ -123,6 +133,7 @@ const parts: [name: string, bytes: Uint8Array][] = [
         ],
       ),
   )),
+  ...[...pictures].sort(([a], [b]) => a.localeCompare(b)),
 ];
 /** What the first program must know of a sheet: see src/boot/boot.ts. */
 function marksOf(name: string) {
@@ -134,7 +145,8 @@ const text = parts.map(([name, bytes]) => partOf(name, bytes));
 /** The same part as a file. Its name holds a hash of what is in it, so a browser may keep it for ever: other bytes have another name. */
 function fileOf(name: string, bytes: Uint8Array) {
   const hash = new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 16);
-  return `files/${name === 'code' ? 'code' : 'sheet'}-${hash}.${name === 'code' ? 'bin' : 'webp'}`;
+  const kind = /^(?:code|sheet)/.exec(name)?.[0] ?? 'picture';
+  return `files/${kind}-${hash}.${name === 'code' ? 'bin' : 'webp'}`;
 }
 const linkOf = (name: string, bytes: Uint8Array) =>
   `<script type="text/plain" data-part="${name}" data-file="${fileOf(name, bytes)}" data-size="${bytes.length}" data-sum="${Bun.hash.crc32(bytes)}"${marksOf(name)}></script>\n`;

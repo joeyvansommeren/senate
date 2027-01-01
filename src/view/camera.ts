@@ -189,13 +189,15 @@ const screenMiddle = (v: View) => ({ x: v.app.screen.width / 2, y: v.app.screen.
 
 /** The middle of the screen stays at least so many pixels inside the edge of the map. */
 const STAYS_INSIDE = 200;
+/** In a fight at the edge of the map it may stay so many tiles outside: panels cover the lower part of the screen. */
+const GOES_OUT = 9;
 /** The nearest position of the camera that still shows enough of the map. */
 function onMap(v: View, t: Town, [x, y]: Point): Point {
   const middle = screenMiddle(v);
   const scale = v.world.scale.x;
   const px = (middle.x - x) / scale / TILE_X;
   const py = (middle.y - y) / scale / TILE_Y;
-  const inset = STAYS_INSIDE / scale / TILE_X;
+  const inset = t.state.freePlay?.war?.fight ? -GOES_OUT : STAYS_INSIDE / scale / TILE_X;
   const keep = (n: number) => Math.min(t.map.size - inset, Math.max(inset, n));
   const [a, b] = [(px + py) / 2, (py - px) / 2];
   if (keep(a) === a && keep(b) === b) return [x, y];
@@ -285,14 +287,40 @@ export function zoom(v: View, factor: number, screenX = screenMiddle(v).x, scree
   if (v.pull < 1.16 && v.pull > 1 / 1.16) return;
   const step = v.pull > 1 ? 1 : -1;
   v.pull = 1;
-  const p = toPicture(v, screenX, screenY);
   const steps = zoomSteps();
   const far = steps.map(({ scale }) => Math.abs(scale - v.world.scale.x));
   const next = steps[far.indexOf(Math.min(...far)) + step];
-  if (!next) return;
-  takeStep(v, next);
-  const { scale } = next;
-  v.world.position.set(screenX - p.x * scale, screenY - p.y * scale);
+  if (next) scaleTo(v, next, [screenX, screenY]);
+}
+/** Another size, and what lies at this place of the screen stays there. */
+function scaleTo(v: View, step: ZoomStep, [screenX, screenY]: Point) {
+  const p = toPicture(v, screenX, screenY);
+  takeStep(v, step);
+  v.world.position.set(screenX - p.x * step.scale, screenY - p.y * step.scale);
+}
+/** Goes back to a size of before. */
+export function resize(v: View, scale: number) {
+  const step = zoomSteps().find((one) => one.scale === scale);
+  const { x, y } = screenMiddle(v);
+  if (step && scale !== v.world.scale.x) scaleTo(v, step, [x, y]);
+}
+/** Goes to these points of the picture, and so far away that all of them are in this part of the screen. It never comes nearer. */
+export function showAll(v: View, t: Town, points: Point[], part: Rect, atOnce = false) {
+  const sides = [0, 1].map((i) => points.map((p) => p[i])).map((all) => [Math.min(...all), Math.max(...all)]);
+  const [[left, right], [top, bottom]] = sides;
+  const steps = zoomSteps().filter(({ scale }) => scale <= v.world.scale.x);
+  const fits = steps.filter(
+    ({ scale }) =>
+      (right - left) * scale <= part.right - part.left && (bottom - top) * scale <= part.bottom - part.top,
+  );
+  const at: Point = [(part.left + part.right) / 2, (part.top + part.bottom) / 2];
+  const step = fits.at(-1) ?? steps[0];
+  const middle: Point = [(left + right) / 2, (top + bottom) / 2];
+  if (!step || (step.scale === v.world.scale.x && !atOnce)) return glideTo(v, t, middle, at);
+  // Another size, or a turned map, is another picture anyway, so it is there at once.
+  takeStep(v, step);
+  v.glide = undefined;
+  v.world.position.set(...onMap(v, t, [at[0] - middle[0] * step.scale, at[1] - middle[1] * step.scale]));
 }
 
 // ---------- a slow way to a place ----------

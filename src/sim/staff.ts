@@ -43,13 +43,17 @@ import { mintStrikes } from './silver';
 import { handsAtSlip } from './slip';
 import type { Town } from './town';
 import type { Bld, Kind, StaffGroup, StaffRow } from './types';
+import { bandHands, drillPlaces, handsAway, isResting, wantsDrillMaster, wantsSurgeon } from './war/book';
+import { wallsOf } from './war/wallLine';
+import { wallHands, wallJobs } from './war/walls';
 import { buildersOf, GROWS_AT_WORK, growsAtWork } from './works';
 
-export const countWorkers = (t: Town) => countFloors(t) * WORKERS_PER_FLOOR;
+/** Without those who stand in a band now: see war/book.ts. */
+export const countWorkers = (t: Town) => countFloors(t) * WORKERS_PER_FLOOR - handsAway(t);
 
 /** Workers that this building wants now. A stopped building and a building site want nobody. */
 export function jobsOf(t: Town, b: Bld): number {
-  if (b.site || b.paused) return 0;
+  if (b.site || b.paused || isResting(t, b)) return 0;
   if (b.kind === 'quarry') return quarryJobs(t, b);
   if (b.kind === 'mint') return wantsMint(t) || mintStrikes(t, b) ? BUILDINGS.mint.jobs : 0;
   if (b.kind === 'farm' && !farmNeedsWorkers(today(t).month)) return 0;
@@ -65,6 +69,8 @@ export function jobsOf(t: Town, b: Bld): number {
   if (b.kind === 'brickyard' && !isBrickSeason(t) && !b.fire) return 0;
   if (isPress(b)) return pressHands(t, b);
   if (b.kind === 'pump' && !PUMP.months.includes(today(t).month)) return 0;
+  if (b.kind === 'drillfield') return wantsDrillMaster(t, b) ? BUILDINGS.drillfield.jobs : 0;
+  if (b.kind === 'surgeon') return wantsSurgeon(t) ? BUILDINGS.surgeon.jobs : 0;
   if (b.kind === 'slip') return handsAtSlip(b);
   // The hands come to a great work when its goods are there.
   if (isPostKind(b.kind)) return handsAtPost(t, b);
@@ -79,13 +85,14 @@ const hallBuilders = (t: Town, filled = false) =>
     .reduce((sum, b) => sum + (b.paused || (filled && !b.work!.crew) ? 0 : buildersOf(b)), 0);
 /** Without the extra hands at the harvest. */
 export const countJobs = (t: Town) =>
-  gardenJobs(t) + t.state.blds.reduce((sum, b) => sum + jobsOf(t, b), crossingHands(t) + hallBuilders(t));
+  gardenJobs(t) +
+  t.state.blds.reduce((sum, b) => sum + jobsOf(t, b), crossingHands(t) + wallHands(t) + hallBuilders(t));
 export const filledJobs = (t: Town) => workingGardeners(t) + otherJobs(t);
 /** All but the gardeners, who take only what is left. */
 const otherJobs = (t: Town) =>
   t.state.blds.reduce(
     (sum, b) => sum + (b.staffed ? jobsOf(t, b) : 0) + (b.crop?.hands ?? 0) + (b.helpers ?? 0),
-    crossingHands(t, true) + hallBuilders(t, true),
+    crossingHands(t, true) + wallHands(t, true) + hallBuilders(t, true),
   );
 /** Free play: this workshop waits for goods or for room, and pays nobody. But it keeps its people: only a pause sends them
  * to other work. */
@@ -95,7 +102,8 @@ export const isUnpaid = (t: Town, b: Bld) =>
 export const paidHands = (t: Town) =>
   t.state.blds.reduce(
     (sum, b) => (isUnpaid(t, b) ? sum - jobsOf(t, b) - (b.helpers ?? 0) : sum),
-    filledJobs(t),
+    // Who stands in a band is paid as at work.
+    filledJobs(t) + bandHands(t),
   );
 /** Workers who serve the homes, so not those in stores and kilns. */
 export const serviceWorkers = (t: Town) =>
@@ -133,7 +141,7 @@ export const staffRows = (t: Town): StaffRow[] =>
 const GARDEN_WAITS = 2;
 /** Hands that belong to no building: bridges and ferries, and the gardeners. */
 function extraJobs(t: Town, group: StaffGroup, filled: boolean) {
-  if (group === 'works') return crossingHands(t, filled) + hallBuilders(t, filled);
+  if (group === 'works') return crossingHands(t, filled) + wallHands(t, filled) + hallBuilders(t, filled);
   if (group === 'services') return filled ? workingGardeners(t) : gardenJobs(t);
   return 0;
 }
@@ -202,10 +210,17 @@ function* turnsOf(t: Town): Generator<{ kind: Kind; crew: Bld[] }> {
 
 function assignWorkers(t: Town, waiting: ReadonlySet<number>): StaffPlan {
   const plan: StaffPlan = { staffed: new Set(), crews: new Set(), lent: [], hands: new Map(), freeHands: 0 };
-  let free = countWorkers(t);
+  let free = countFloors(t) * WORKERS_PER_FLOOR - handsAway(t, []);
+  // First who leads a drill, and then the men who leave their work for it. Without him they stay at work.
+  for (const { field, hands } of drillPlaces(t)) {
+    const all = jobsOf(t, field) + hands;
+    if (!jobsOf(t, field) || free < all) continue;
+    plan.staffed.add(field.id);
+    free -= all;
+  }
   for (const { kind, crew } of turnsOf(t)) {
     for (const b of crew) {
-      if (b.site || b.paused || waiting.has(b.id)) continue;
+      if (b.site || b.paused || waiting.has(b.id) || b.kind === 'drillfield') continue;
       const jobs = jobsWithFerries(t, b);
       const isIdle =
         b.crop || b.work || ['quarry', 'farmhouse', 'mint', 'camp'].includes(b.kind) || isPress(b);
@@ -225,6 +240,12 @@ function assignWorkers(t: Town, waiting: ReadonlySet<number>): StaffPlan {
         const jobs = crossingJobs(c, t);
         if (!jobs || free < jobs) continue;
         plan.staffed.add(c.id);
+        free -= jobs;
+      }
+      for (const w of wallsOf(t)) {
+        const jobs = wallJobs(t, w);
+        if (!jobs || free < jobs) continue;
+        plan.staffed.add(w.id);
         free -= jobs;
       }
     }
@@ -273,11 +294,16 @@ function planHelpers(t: Town, plan: StaffPlan, freeWorkers: number): number {
 /** The helpers that one quarry more or less may count on in winter, if the town stays as it is. */
 export function winterHelpers(t: Town, quarries = t.listOf('quarry', ['quarry']).length) {
   // The old farms and the boats rest then. A farmhouse with beans keeps its people for the light work: in its fullest month.
-  const jobs = t.state.blds.reduce((sum, b) => {
-    if (b.kind === 'farm' || b.kind === 'landing') return sum;
-    if (b.kind !== 'farmhouse') return sum + jobsOf(t, b);
-    return sum + (b.site || b.paused ? 0 : Math.max(...QUARRY.winter.map((month) => farmHands(t, b, month))));
-  }, gardenJobs(t) + crossingHands(t));
+  const jobs = t.state.blds.reduce(
+    (sum, b) => {
+      if (b.kind === 'farm' || b.kind === 'landing') return sum;
+      if (b.kind !== 'farmhouse') return sum + jobsOf(t, b);
+      return (
+        sum + (b.site || b.paused ? 0 : Math.max(...QUARRY.winter.map((month) => farmHands(t, b, month))))
+      );
+    },
+    gardenJobs(t) + crossingHands(t) + wallHands(t),
+  );
   // Who washes gold cuts no stone.
   const gold = goldOf(t);
   const hut = gold && !gold.stoneFirst && washerOf(t);
@@ -364,6 +390,7 @@ export function shareWorkers(t: Town) {
     if (c.kind === 'ferry' && c.staffed !== staffed) ferryChanged = true;
     c.staffed = staffed;
   }
+  for (const w of wallsOf(t)) w.staffed = plan.staffed.has(w.id);
   if (freePlay.gardeners) freePlay.gardeners = 0;
   freePlay.pay.hands = paidHands(t);
   staffGardens(t);
@@ -401,6 +428,8 @@ export function trouble(t: Town, b: Bld): string {
   const { rounds, fetch } = BUILDINGS[b.kind];
   if (b.kind === 'plot') return b.live || isJoined(t, [t.map.gate], doorsOf(t, b)) ? '' : TROUBLE.gate;
   if (b.site) return TROUBLE.site;
+  // Nothing is wrong there as long as nobody needs it.
+  if (isResting(t, b)) return '';
   if (isGreat(b.kind)) return '';
   if (t.rules.bigTown && BUILDINGS[b.kind].water && dryPlaces(t).has(b.id)) return TROUBLE.dry;
   if (b.kind === 'oysterbed') return '';

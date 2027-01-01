@@ -103,76 +103,144 @@
   120,
   72
  ],
- "bricks": [
+ "defence": [
   0,
   96
+ ],
+ "townWall": [
+  24,
+  96
+ ],
+ "townGate": [
+  48,
+  96
+ ],
+ "townTower": [
+  72,
+  96
+ ],
+ "shieldshop": [
+  96,
+  96
+ ],
+ "warsmithy": [
+  120,
+  96
+ ],
+ "armoury": [
+  144,
+  96
+ ],
+ "drillfield": [
+  168,
+  96
+ ],
+ "horseyard": [
+  0,
+  120
+ ],
+ "engineyard": [
+  24,
+  120
+ ],
+ "surgeon": [
+  48,
+  120
+ ],
+ "signaltower": [
+  72,
+  120
+ ],
+ "shipshed": [
+  96,
+  120
+ ],
+ "shields": [
+  120,
+  120
+ ],
+ "spears": [
+  144,
+  120
+ ],
+ "blades": [
+  168,
+  120
+ ],
+ "townFence": [
+  0,
+  144
+ ],
+ "bricks": [
+  0,
+  168
  ],
  "bronzeBars": [
   24,
-  96
+  168
  ],
  "marble": [
   48,
-  96
+  168
  ],
  "clerks": [
   0,
-  120
+  192
  ],
  "silver": [
   24,
-  120
+  192
  ],
  "iron": [
   0,
-  144
+  216
  ],
  "salt": [
   24,
-  144
+  216
  ],
  "sauce": [
   48,
-  144
+  216
  ],
  "shellfish": [
   72,
-  144
+  216
  ],
  "slip": [
   0,
-  168
+  240
  ],
  "port": [
   24,
-  168
+  240
  ],
  "gateInn": [
   48,
-  168
+  240
  ],
  "weir": [
   72,
-  168
+  240
  ],
  "shorehut": [
   96,
-  168
+  240
  ],
  "oysterbed": [
   0,
-  192
+  264
  ],
  "pans": [
   24,
-  192
+  264
  ],
  "sauceyard": [
   48,
-  192
+  264
  ],
  "ironworks": [
   72,
-  192
+  264
  ]
 }

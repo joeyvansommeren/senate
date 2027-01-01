@@ -15,6 +15,7 @@ import { GROUND_REASON, PLACE_PROBLEMS } from '../data/text';
 import { WHARF_WORDS } from '../data/text/posts';
 import { theatreStages } from '../data/theatre';
 import { PRESSES } from '../data/vines';
+import { isWarKind } from '../data/war/pieces';
 import {
   aqueductLine,
   goesUnderOne,
@@ -59,6 +60,8 @@ import { theatreBack } from './theatreLand';
 import { areHomesNear, isGraveNear } from './tomb';
 import type { Town } from './town';
 import type { Bld, Kind } from './types';
+import { isArmed } from './war/book';
+import { atTheBar, isShut } from './war/wallLine';
 import { quaysCutOff, wayToEdge } from './water';
 import { hasWideWater } from './waters';
 import { conduitRuns, waterSupply } from './works';
@@ -194,8 +197,31 @@ export function tilesBetween(t: Town, from: number[], to: number[], cart = false
   const best = nearestDoors(t, from, to, cart);
   return best ? best.distances.tilesTo(best.end) : Number.POSITIVE_INFINITY;
 }
-/** Does a street join these two? */
+/** Streets behind shut gates to which a road leads from the gate of the map. */
+function beyondTheBars(t: Town, cart: boolean): number[] {
+  const reached = [t.map.gate];
+  const comesTo = (tile: number) => reached.some((from) => distancesFrom(t, from, cart).stepsTo(tile) >= 0);
+  const bars = atTheBar(t);
+  // Behind one gate there may be another one.
+  for (let isNew = true; isNew; ) {
+    isNew = false;
+    for (const [one, other] of bars)
+      if (comesTo(one) !== comesTo(other)) {
+        reached.push(comesTo(one) ? other : one);
+        isNew = true;
+      }
+  }
+  return reached.slice(1);
+}
+/** Does a street join these two? While the gates are shut, a street that ends at the bar still counts as a road to the world: nobody has to
+ * build another one. Who walks it asks pathBetween(), and finds the bar. */
 export function isJoined(t: Town, from: number[], to: number[], cart = false) {
+  const { gate } = t.map;
+  if (isShut(t) && (from.includes(gate) || to.includes(gate))) {
+    const beyond = beyondTheBars(t, cart);
+    if (from.includes(gate)) from = [...from, ...beyond];
+    if (to.includes(gate)) to = [...to, ...beyond];
+  }
   for (const start of from) {
     const distances = distancesFrom(t, start, cart);
     for (const end of to) if (distances.stepsTo(end) >= 0) return true;
@@ -459,6 +485,7 @@ export function placeProblem(
     if (kind !== 'weir' && !hasSea(t)) return 'closed';
   }
   if (!t.rules.bigTown && LARGE_BUILDINGS.includes(kind)) return 'closed';
+  if (isWarKind(kind) && !isArmed(t)) return 'closed';
   if (isGod(kind) && !(t.rules.gods && t.state.freePlay)) return 'closed';
   const size = sizeOf({ kind, front });
   const [wide, deep] = spanOf(size);

@@ -48,6 +48,7 @@ import { grassTint, placeInYear, seasonTint } from './season';
 import { drawTile, drawTracksOnRelief, landTile, pictureSide, type Soft } from './tiles';
 import { lyingTrees } from './timber';
 import type { View } from './view';
+import { coverOf } from './war/cover';
 
 const BLOCK = 8;
 /** Room above a block for trees on high ground, and below it for walls. */
@@ -99,6 +100,8 @@ export interface GroundPicture {
   roads: Uint8Array;
   /** The floors of squares and basins as they are drawn, see floors.ts. */
   floors: Uint8Array;
+  /** The ground of the fight that is on. */
+  battle?: ReturnType<typeof coverOf>;
   /** The shape of the ground as it is drawn. */
   shape?: Shape;
   /** A new town: the ground comes in small parts, so that nobody waits for the first picture. */
@@ -499,6 +502,24 @@ function wakeChangedBlocks(v: View, t: Town) {
       if (x >= block.x - 1 && x <= block.x + BLOCK && y >= block.y - 1 && y <= block.y + BLOCK) renew(block);
   }
   wakeWalls(v, t);
+  wakeBattleground(v, t);
+}
+/** The ground of a fight looks different while it is on: see soilOf() in tiles.ts. */
+function wakeBattleground(v: View, t: Town) {
+  const now = coverOf(t);
+  const old = v.ground.battle;
+  if (now?.x === old?.x && now?.y === old?.y && !now === !old) return;
+  v.ground.battle = now;
+  for (const part of [old, now])
+    for (const block of v.ground.blocks)
+      if (
+        part &&
+        block.x - 1 < part.x + part.wide &&
+        block.x + BLOCK >= part.x &&
+        block.y - 1 < part.y + part.deep &&
+        block.y + BLOCK >= part.y
+      )
+        renew(block);
 }
 
 /** Does this tile stand so high in front of a point of the map that it hides it? */

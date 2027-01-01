@@ -23,6 +23,7 @@ import { availableAt, isOpenStore } from './stores';
 import { addNotice } from './story/wall';
 import { newBuilding, type Town } from './town';
 import type { Bld, Homeless, Ruin, Stock } from './types';
+import { familyMovedIn } from './war/bands';
 import { waterSupply } from './works';
 
 export const ruinsOf = (t: Town) => t.state.freePlay?.ruins ?? [];
@@ -248,7 +249,10 @@ export function stepHomeless(t: Town) {
     let { floors } = group;
     for (let home = findDoor(t); floors && home; home = floors ? findDoor(t) : undefined) {
       if (home.live) home.floors++;
-      else Object.assign(home, { live: true, floors: 1, hungry: -FOOD_IN_BAGS });
+      else {
+        Object.assign(home, { live: true, floors: 1, hungry: -FOOD_IN_BAGS });
+        familyMovedIn(t, home);
+      }
       // A family can split over several doors. Put its name over the first one without a name.
       if (group.family !== undefined && home.family === undefined) {
         home.family = group.family;

@@ -45,6 +45,9 @@ import {
 } from './trade';
 import type { Bld, BoughtUnits, Good, Partner, Stock, TradeStop, TradeTrip, Walker } from './types';
 import { helpOwnShip, ownShipArrives, sailOut } from './voyages';
+import { shopWaitsFor } from './war/armoury';
+import { stopsAtBridge } from './war/quarrel';
+import { isShut } from './war/wallLine';
 import { wayToEdge, wayUnderSail } from './water';
 import { canSail } from './ways';
 
@@ -112,7 +115,7 @@ function endOf(t: Town, { stops }: TradeTrip) {
 function countStop(t: Town, trip: TradeTrip, { good, way, forOrder }: TradeStop, units: number) {
   if (!forOrder) countTrade(t, trip, way === 'in' ? 'buy' : 'sell', good, units);
 }
-function addStop(t: Town, trip: TradeTrip, stop: TradeStop) {
+export function addStop(t: Town, trip: TradeTrip, stop: TradeStop) {
   trip.stops.push(stop);
   countStop(t, trip, stop, stop.units);
   forgetPromises(t);
@@ -185,7 +188,10 @@ export function planBuying(t: Town, trip: TradeTrip, room: number, quay?: Bld) {
   // A town that buys all its grain would never see a bar of bronze. So one load has room for the work that waits for it.
   const waited = goodAtRest(t);
   if (waited && !waitsForPrice(t, trip.partner, waited, 'buy')) buy(waited, undefined, LOAD);
-  for (const good of goodsToTrade(t, trip.partner, 'buy').reverse())
+  const goods = goodsToTrade(t, trip.partner, 'buy').reverse();
+  // Food comes first, but a smith who waits for his iron waits for the whole town. The price that the player named counts for him too.
+  const isAwaited = (good: Good) => shopWaitsFor(t, good);
+  for (const good of [...goods.filter(isAwaited), ...goods.filter((one) => !isAwaited(one))])
     if (!waitsForPrice(t, trip.partner, good, 'buy')) buy(good);
 }
 
@@ -297,21 +303,31 @@ function goOn(t: Town, w: Walker): boolean {
   return true;
 }
 
+/** He has all that he came for, and stands in the town because the gates were shut. His way does not end at the end of the map. */
+const isShutIn = (t: Town, w: Walker) =>
+  w.job === 'merchant' && w.place === undefined && w.path.at(-1) !== t.map.gate;
 /** He is at a store, at the quay or at the end of the map. True if he leaves. */
 export function traderArrives(t: Town, w: Walker): boolean {
   const trip = w.trip!;
   if (trip.own !== undefined) return ownShipArrives(t, w);
-  if (w.place === undefined) {
+  if (w.place === undefined && !isShutIn(t, w)) {
     payForLoad(t, w);
     return true;
   }
   const place = t.bld(w.place);
   // Only as far as the next place: first he unloads everywhere, so that his cart never carries more than it can.
-  for (let [stop] = trip.stops; stop?.place === w.place; [stop] = trip.stops)
+  for (let [stop] = trip.stops; stop && stop.place === w.place; [stop] = trip.stops)
     if (place) trade(t, trip, stop, place);
     else dropStop(t, trip, stop);
   if (w.job === 'barge' && place) bargeDocks(t, place);
   if (goOn(t, w)) return false;
+  // The gates are shut, so he stays with his cart where he is, and asks again.
+  if (isShut(t)) {
+    w.place = undefined;
+    w.wait = SCHEDULE.loading;
+    showLoad(w);
+    return false;
+  }
   loseLoad(t, w);
   return true;
 }
@@ -405,6 +421,7 @@ export function payForLoad(t: Town, w: Walker) {
   if (!coins) return;
   t.state.money += coins;
   note(t, 'sold', coins);
+  stopsAtBridge(t, coins);
   t.news.push({ what: 'coin', id: w.bld });
   if (ordered) countSent(t, w.trip!, ordered, less);
 }
@@ -462,6 +479,7 @@ export function helpTrader(t: Town, w: Walker): boolean {
   const end = w.path.at(-1)!;
   const reaches = w.place === undefined ? end === t.map.gate : place && doorsOf(t, place).includes(end);
   if (reaches && streetStillOpen(t, w)) return true;
+  if (isShut(t) && isShutIn(t, w) && t.state.roads[w.path[w.i]]) return true;
   if (t.state.roads[w.path[w.i]] && goOn(t, w)) return true;
   loseLoad(t, w);
   return false;

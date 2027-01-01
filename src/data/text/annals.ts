@@ -6,6 +6,8 @@ import type { AnnalYear } from '../../sim/types';
 import type { AnnalLine } from '../annals';
 import { number, plural } from './format';
 import { GOD_YEARS } from './godVoices';
+import { QUARREL_YEARS } from './quarrels';
+import { RAID_YEARS } from './warVoices';
 
 /** The words of a line. Those about Rome belong to a year: see ROME_LINES. */
 export const ANNAL_WORDS: Record<Exclude<AnnalLine, 'rome'>, string> = {
@@ -88,6 +90,8 @@ export const ANNAL_WORDS: Record<Exclude<AnnalLine, 'rome'>, string> = {
   circus: 'Everybody has a seat at the circus now. In November the whole town sits down at once.',
   temple: 'The temple is open. People go in, look up, and come out a little quieter.',
   ...GOD_YEARS,
+  ...RAID_YEARS,
+  ...QUARREL_YEARS,
   fiveHundred: 'Five hundred people. I can still name the first ten. Give me a moment.',
   grew: 'So many new neighbours this year that I ran out of red paint, and then of white.',
   baths: 'We have baths now. Half of the business of this town is done without clothes.',

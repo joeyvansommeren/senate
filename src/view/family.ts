@@ -3,6 +3,7 @@
 import { SETTLE_MONTHS } from '../data/homes';
 import type { Town } from '../sim/town';
 import type { Bld } from '../sim/types';
+import { mournedAt } from '../sim/war/book';
 import { chance } from './life';
 import type { View } from './view';
 
@@ -36,7 +37,9 @@ export interface Families {
   events: Map<number, FamilyEvent>;
 }
 export const newFamilies = (): Families => ({ month: -1, events: new Map() });
+/** Who lost somebody in a fight has the branch of cypress at the door for a whole year, and no other event comes over it. */
 export function familyEvent(v: View, t: Town, home: Bld): FamilyEvent | undefined {
+  if (mournedAt(t, home.id)) return 'mourning';
   const month = t.month();
   if (v.townLife.families.month !== month) {
     const homes = t.state.blds.filter((b) => b.kind === 'plot' && b.live);

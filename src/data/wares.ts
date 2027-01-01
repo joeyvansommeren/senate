@@ -30,6 +30,8 @@ export const OPENS: Partial<Record<Kind, Ware[]>> = {
   pans: ['salt'],
   sauceyard: ['salt', 'sauce'],
   ironworks: ['iron'],
+  warsmithy: ['iron'],
+  engineyard: ['iron'],
   // Who brings fish home asks for salt before the summer: it keeps the catch in the granary. Only where fish spoils, see sim/wares.ts.
   landing: ['salt'],
   weir: ['salt'],

@@ -18,6 +18,7 @@ import { rankOf } from '../sim/rank';
 import { ruinAt, ruinsOf } from '../sim/ruins';
 import type { Town } from '../sim/town';
 import type { CouncilMember, MapDef } from '../sim/types';
+import { wallsOf } from '../sim/war/wallLine';
 import { aqueductUnder } from './aqueducts';
 import { heightOf, isSolidAt } from './art';
 import { covers, footOf, groundNow, tallness } from './buildings';
@@ -43,7 +44,7 @@ import type { View } from './view';
 
 export type Met =
   /** "tile" is the arch of an aqueduct that was asked: its tower may stand far away. */
-  | { is: 'person' | 'building' | 'piece' | 'crossing' | 'ruin'; id: number; tile?: number }
+  | { is: 'person' | 'building' | 'piece' | 'crossing' | 'wall' | 'ruin'; id: number; tile?: number }
   /** "key" is its own name in the picture, "tile" the place of what cannot walk, "member" whose name a stone carries. */
   | { is: 'thing'; what: CardThing; key: string; tile?: number; member?: CouncilMember };
 
@@ -322,6 +323,8 @@ function metOn(v: View, t: Town, screenX: number, screenY: number): Met | undefi
   if (ruin) return { is: 'ruin', id: ruin.id };
   const piece = v.pieceUnder(t, screenX, screenY);
   if (piece) return { is: 'piece', id: piece.id };
+  const wall = v.wallUnder(t, screenX, screenY);
+  if (wall) return { is: 'wall', id: wall.id };
   const crossing = v.crossingUnder(t, screenX, screenY);
   if (crossing) return { is: 'crossing', id: crossing.id };
   return tile < 0 ? undefined : landAt(t, tile);
@@ -381,6 +384,16 @@ export function placeOf(v: View, t: Town, met: Met): Place | undefined {
       if (!piece) return undefined;
       const tiles = pieceTiles(t, piece).map((tile) => middleOf(v, t, tile));
       return roundPoints(tiles, 34);
+    }
+    case 'wall': {
+      const w = wallsOf(t).find(({ id }) => id === met.id);
+      return (
+        w &&
+        roundPoints(
+          w.tiles.map((tile) => middleOf(v, t, tile)),
+          60,
+        )
+      );
     }
     case 'crossing': {
       const c = crossingsOf(t).find(({ id }) => id === met.id);

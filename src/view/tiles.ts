@@ -19,6 +19,7 @@ import type { LandTile, Surface } from './land';
 import { isWet, moodsOf } from './moods';
 import type { Scenery } from './scenery';
 import type { View } from './view';
+import { isCovered } from './war/cover';
 
 const FORD_STONES = 12;
 
@@ -41,6 +42,7 @@ const LAND: Partial<Record<number, Surface>> = {
   [TERRAIN.clay]: 'clay',
   [TERRAIN.farmland]: 'farmland',
 };
+const COVERED: number[] = [TERRAIN.farmland, TERRAIN.clay];
 /** Streets with stones along their edge, and in their inside corners. */
 const KERBS: Partial<Record<Surface, [edge: string, corner: string]>> = {
   pave: ['kerb', 'corner'],
@@ -61,6 +63,8 @@ export function pictureSide(v: View, k: number): Point {
 
 /** A marsh that is dry is a field. In a field, grass grows along a ditch and around a trough. */
 function soilOf(t: Town, tile: number) {
+  // Dark open earth under two rows of men looks like something else. While they stand there, and for a season after, grass lies on it.
+  if (isCovered(t, tile) && COVERED.includes(t.map.terrain[tile])) return TERRAIN.grass;
   const terrain = dryStep(t, tile) === DRY_STEPS ? TERRAIN.farmland : t.map.terrain[tile];
   return terrain === TERRAIN.farmland && dug(t, tile) ? TERRAIN.grass : terrain;
 }

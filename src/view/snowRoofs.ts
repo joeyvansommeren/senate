@@ -3,14 +3,14 @@
 import { ImageSource, type TextureSource } from 'pixi.js';
 import { sheets } from '../../art/out/roofs.json';
 import address from '../../art/out/roofs.webp';
+import { PictureFile } from './pictureFiles';
 
 /** The number of the roofs of a sheet, from 1 on. 0 = nothing on it has a roof. */
 export const roofsOf = (sheet: number) => sheets.indexOf(sheet) + 1;
 
 let picture: ImageSource | undefined;
-export function roofPicture(): TextureSource {
-  if (picture) return picture;
-  // Until it is unpacked there are no roofs.
+/** Until it is unpacked there are no roofs, and no town with snow goes on: see extrasOf() in art.ts. */
+function emptyPicture() {
   const empty = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
   const source = new ImageSource({
     resource: empty,
@@ -18,13 +18,20 @@ export function roofPicture(): TextureSource {
     alphaMode: 'no-premultiply-alpha',
   });
   source.autoGarbageCollect = false;
-  picture = source;
-  const image = new Image();
-  image.onload = () => {
-    source.resource = image;
-    source.resize(image.width, image.height);
-    source.update();
-  };
-  image.src = address;
   return source;
+}
+export const roofs = new PictureFile(address, async (url) => {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  picture ??= emptyPicture();
+  picture.resource = image;
+  picture.resize(image.width, image.height);
+  picture.update();
+});
+/** For each picture with snow in it. */
+export function roofPicture(): TextureSource {
+  if (!roofs.isInPlace) roofs.bring().catch(() => {});
+  picture ??= emptyPicture();
+  return picture;
 }

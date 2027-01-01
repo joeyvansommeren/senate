@@ -92,6 +92,7 @@ import {
 import { coinsForLoad, plainNamed, priceNamed } from './traders';
 import { shiftAhead, shiftPay } from './trust';
 import type { Bld, BoughtLoads, Good, Partner, Stock, TownOrder } from './types';
+import { keepsAtBridge } from './war/quarrel';
 import { templeStage, templeStageCalled } from './works';
 
 const YEAR = 12;
@@ -380,7 +381,7 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean,
       }
       continue;
     }
-    coins += coinsForLoad(t, trip);
+    coins += coinsForLoad(t, trip) * keepsAtBridge(t);
     /** What a load saves that our own ship carries. */
     const saved = trip.own === undefined ? 0 : CARRIAGE;
     for (const [good, units] of Object.entries(trip.load) as [Good, number][]) {
@@ -395,8 +396,9 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean,
       if (way === 'out') {
         const resold = takeBought(bought, good, units, t.month());
         coins += ((units - unitsOf(resold)) * (toll + saved)) / LOAD;
-        coins -= keptBack(resold, forOrder ? 0 : priceNamed(t, trip, good) - plainNamed(t, trip, good));
-        coins += (units * (forOrder ? priceOf(t, good, 'sell') : priceNamed(t, trip, good))) / LOAD;
+        const less = keptBack(resold, forOrder ? 0 : priceNamed(t, trip, good) - plainNamed(t, trip, good));
+        const pays = (units * (forOrder ? priceOf(t, good, 'sell') : priceNamed(t, trip, good))) / LOAD;
+        coins += (pays - less) * keepsAtBridge(t);
         if (!countCargo) continue;
         // withinReach already leaves out promised goods. onQuays and unitsOfFood do not.
         if (quay) stock[good] -= units;
@@ -599,7 +601,8 @@ function forecast(
         const units = Math.min(free, ordered, stock[good] - needed(good));
         if (units >= Math.min(SMALLEST_TRIP, ordered)) {
           const resold = takeBought(bought, good, units, now);
-          const coins = (units * priceOf(t, good, way)) / LOAD - keptBack(resold, 0);
+          const coins =
+            ((units * priceOf(t, good, way)) / LOAD - keptBack(resold, 0)) * keepsAtBridge(t, now);
           free -= units;
           ordered -= units;
           stock[good] -= units;
@@ -686,8 +689,9 @@ function forecast(
         if (way === 'sell' && !JARS.includes(good)) limits.exports -= units;
         const sign = way === 'buy' ? 1 : -1;
         stock[good] += sign * units;
-        outlook.coins -= sign * units * price + less;
-        purse -= sign * units * price + less;
+        const moved = way === 'buy' ? units * price : (less - units * price) * keepsAtBridge(t, now);
+        outlook.coins -= moved;
+        purse -= moved;
         countDues(units - unitsOf(resold));
         if (way === 'buy') countBought(bought, good, { month: now, units, coins: (units * dues) / LOAD });
         outlook.trips.push({ partner, good, units, after });
@@ -742,7 +746,7 @@ function forecast(
       }
     }
     purse += income * part;
-    // The days of the great works, in the month in which they are.
+    // What is paid on a day of its own, in the month in which that day is.
     for (const { at, coins } of days) if (Math.floor(at / MONTH) === t.month() + i) purse += coins;
     // The bill of the river is known since September.
     if (i < count && t.month() + i === riverDue) purse -= floodBill(t);

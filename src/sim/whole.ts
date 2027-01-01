@@ -27,6 +27,7 @@ import { annualHands, BANKS, PAVING, QUARRY } from '../data/stone';
 import { PAVABLE, TERRAIN } from '../data/terrain';
 import { ORDERS, REASONS } from '../data/townOrder';
 import { PARTNER_DEFS, partnersOf, STONE_TRADE } from '../data/trade';
+import { isWarKind } from '../data/war/pieces';
 import { SHARES_WORK, type StageDef } from '../data/works';
 import { MONTH } from '../data/year';
 import { areAnnals, familyInBoth } from './annals';
@@ -68,6 +69,7 @@ import type {
   TradeTrip,
   Walker,
 } from './types';
+import { wholeShop } from './war/wholeWar';
 import { wholeBarley } from './wholeBarley';
 import { wholeBricks } from './wholeBricks';
 import { wholeCoin } from './wholeCoin';
@@ -417,7 +419,8 @@ function isBuilding(b: Bld, map: MapDef, rules: ModeRules, tick: number) {
     return false;
   if (!wholeTemple(b, tick) || !wholeRaces(b, tick) || !wholeRaceMemory(b, tick)) return false;
   if (!wholeGames(b, tick, partnersOf(map))) return false;
-  if (!wholeSlip(b)) return false;
+  if (!wholeShop(b) || !wholeSlip(b)) return false;
+  if (isWarKind(kind)) return rules.war && !crop;
   if (kind === 'slip') return rules.ships && isLike(work, WORK) && isStock(work!.got);
   if (kind === 'farm') return isLike(crop, CROP);
   if (work && !areHandsWhole(b, stagesOf({ rules }, b), rules, tick)) return false;
@@ -653,8 +656,11 @@ const isTownOrder = (order: TownOrder, map: MapDef, rules: ModeRules) =>
 /** Buildings, rounds and people take their ids from one counter, so each id is there once. Only the pedlar has a number of his own,
  * below zero: see pedlar.ts. */
 function isConnected({ blds, beats, walkers, next, freePlay, tick }: State, map: MapDef) {
-  const { crossings = [], pieces = [], ruins = [] } = freePlay ?? {};
-  const ids = [...blds, ...beats, ...walkers, ...crossings, ...pieces, ...ruins].map(({ id }) => id);
+  const { crossings = [], pieces = [], ruins = [], war } = freePlay ?? {};
+  const walls = war?.walls ?? [];
+  const ids = [...blds, ...beats, ...walkers, ...crossings, ...walls, ...pieces, ...ruins].map(
+    ({ id }) => id,
+  );
   const pedlars = walkers.filter(({ job, id }) => job === 'pedlar' && id < 0).map(({ id }) => id);
   const isId = (id: number) =>
     isWholeNumber(id, 1, next - 1) ||

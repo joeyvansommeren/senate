@@ -1,4 +1,5 @@
 // The cards of a right click: which line comes, that everything has a name, and that nothing speaks out of turn.
+
 import { expect, test } from 'bun:test';
 import { BUILDINGS } from '../src/data/buildings';
 import { VALLEY } from '../src/data/maps';
@@ -13,6 +14,7 @@ import {
   THING_CARDS,
   WEATHER_CARDS,
 } from '../src/data/text/cards';
+import { WALL_CARDS } from '../src/data/text/wallCards';
 import { tileAt } from '../src/sim/ground';
 import { Town } from '../src/sim/town';
 import type { Bld, Kind } from '../src/sim/types';
@@ -38,6 +40,7 @@ const ALL = {
   ...BUILDING_CARDS,
   ...PIECE_CARDS,
   ...CROSSING_CARDS,
+  ...WALL_CARDS,
   ...THING_CARDS,
   ...Object.fromEntries(Object.entries(WEATHER_CARDS).map(([id, card]) => [`weather:${id}`, card])),
 };

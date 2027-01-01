@@ -1,6 +1,7 @@
 import { FREE_PLAY_TOOLS } from '../../sim/story/tools';
 import { GOD_IDS } from '../gods';
 import { MODES } from '../modes';
+import { WAR_KINDS } from '../war/pieces';
 import { buildings } from './buildings';
 import { events, scenarios } from './events';
 import { gods } from './gods';
@@ -11,6 +12,7 @@ import { people } from './people';
 import { quarry } from './quarry';
 import { start } from './start';
 import { town } from './town';
+import { war } from './war';
 import { water } from './water';
 
 const scopes: [string, string[]][] = [
@@ -90,6 +92,11 @@ const scopes: [string, string[]][] = [
       'Town ranks',
       'gods',
       'p-stranger',
+      'raids',
+      'walls',
+      'siege',
+      'quarrels',
+      ...WAR_KINDS.map((kind) => `b-${kind}`),
       'ships',
       'posts',
       'p-pedlar',
@@ -171,6 +178,7 @@ export function handbook(r: Rules = MODES.freePlay): Page[] {
     ...guides(r),
     ...quarry(r),
     ...gods(r),
+    ...war(r),
     ...water(r),
     ...buildings(r),
     ...people(r),

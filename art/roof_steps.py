@@ -114,6 +114,9 @@ ROOFS = {
     'port': 'Smoked', 'port shed': 'Plank', 'port office': 'Oxblood', 'slip': 'Bark', 'wharf': 'Plank', 'wharf store': 'Bark',
     'gateinn': 'Amber', 'gateinn stable': 'Shingle', 'gateinn weigh': 'Umber',
     'shorehut': 'Straw', 'sauceyard': 'Umber', 'brickyard': 'Straw',
+    # Walls, shops and yards of war, and the shed of the warships, see war_things.py and warships.py.
+    'towngate': 'Madder', 'towntower': 'Oxblood', 'warsmithy': 'Sooty', 'shieldshop': 'Sunpale', 'armoury': 'Terracotta', 'surgeon': 'Buff',
+    'drillfield': 'Bark', 'horseyard': 'Farm', 'engineyard': 'Plank', 'shipshed': 'Smoked',
     # The wooden porch of the farmhouse, and the potter's shed.
     'porch': 'Shingle',
 }

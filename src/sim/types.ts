@@ -15,7 +15,12 @@ import type { Dues, PostKind } from '../data/posts';
 import type { RockField } from '../data/rockFields';
 import type { ShoreKind } from '../data/shore';
 import type { Back, Programme, Seats, Show } from '../data/theatre';
+import type { Enemy, Engine } from '../data/war/enemies';
+import type { Piece } from '../data/war/pieces';
+import type { OurUnit } from '../data/war/units';
+import type { WallPart } from '../data/war/walls';
 import type { Ware } from '../data/wares';
+import type { Fight } from './war/fight';
 
 /** story: the episodes. freePlay: the full economy, no goals and no end. test: goods never run out, buildings are ready
  * at once. What each mode does is in src/data/modes.ts. */
@@ -52,6 +57,14 @@ export type Kind =
   | 'landing' // the boats of the fishers
   | 'quay' // the barge from Pisae
   | 'weaver'
+  | 'shieldshop' // these four only in a town that knows raids: data/war
+  | 'warsmithy'
+  | 'armoury'
+  | 'drillfield'
+  | 'surgeon'
+  | 'horseyard'
+  | 'signaltower'
+  | 'engineyard'
   | 'slip' // the shipyard
   | PostKind // the port and the inn at the gate: data/posts.ts
   | ShoreKind // life from the water: data/shore.ts
@@ -192,6 +205,8 @@ export interface Bld {
   /** The temple of one of the eight: does its god like this ground? Asked once a month. The month since the start in which it
    * opened, and the year of its last feast. */
   god?: { whole: boolean; opened?: number; feast?: number };
+  /** A shop that makes arms: what is on its bench. The work itself is in "work", as one stage. */
+  lot?: Piece;
   /** The circus. "off": the player wants no races this year. The last day: who won, and how many homes keep it in mind. */
   /** The amphitheatre. "next": whom the player invites, or nobody. The last day: who came, and if that town thanks us for a year. */
   games?: {
@@ -858,6 +873,8 @@ export interface FreePlay {
   gods?: GodBook;
   /** Goods that this town knows beside those of its first day: see data/wares.ts. */
   wares?: Ware[];
+  /** Raids, bands and arms. Absent in a town that never knew anything but peace: see sim/war/book.ts. */
+  war?: WarBook;
   /** The water lives by its own rules here: the units of fish and shells in each ground, by its first tile. A ground that is not in
    * the list is full. "old": the town is from before these rules. It counts only the shells, from its first building at the shore on. */
   shore?: { stock: Record<number, number>; old?: true };
@@ -1130,6 +1147,136 @@ export interface FavourBook {
   past: { id: FavourId; month: number; outcome: FavourOutcome }[];
 }
 
+export type WarSetting = 'peace' | 'raids' | 'wars';
+/** What the town says to those who are on their way. */
+export type RaidAnswer = 'talk' | 'pay' | 'go' | 'shut' | 'give';
+/** A part of the wall: a stretch of at most eight tiles, a gate over three of them, or a tower on four. */
+export interface Wall {
+  id: number;
+  kind: WallPart;
+  /** A gate has its street on the second one. */
+  tiles: number[];
+  /** Ticks of work, with all hands. 0 = ready. */
+  ticksLeft: number;
+  staffed: boolean;
+  /** The loads for this work have come. */
+  got?: true;
+  /** Tiles where a piece was broken out. With ticks left somebody mends them. */
+  broken?: number[];
+  /** The gate of a fence. */
+  low?: true;
+}
+/** One man of a band. He sleeps in this home, and leaves this work. */
+export interface Man {
+  home: number;
+  /** Numbers of his two names: see data/text/war.ts. */
+  first: number;
+  family: number;
+  trade: Kind;
+}
+export interface Band {
+  id: number;
+  unit: OurUnit;
+  /** Which sign is on its shields. */
+  sign: number;
+  men: Man[];
+  /** Pieces that these men hold. */
+  arms: Partial<Record<Piece, number>>;
+  /** Half months on the drill field. */
+  drill: number;
+  /** Steps that it learned, one in each fight. */
+  skill: number;
+  /** The men are out of their workshops. */
+  called?: true;
+}
+export interface Raid {
+  who: Enemy;
+  seed: number;
+  /** Months since the start: the first word of it, and the day itself. */
+  told: number;
+  due: number;
+  men: number;
+  /** The id of the building that they come for. */
+  aim: number;
+  answer?: RaidAnswer;
+  /** What they bring against a wall. Known with their number. */
+  brings?: Engine[];
+  /** Somebody saw them from the signal tower, so the number is known since the smoke. */
+  seen?: true;
+  /** The middle of the ground on which the player wants to meet them. Only with a signal tower. */
+  field?: number;
+  /** The gates are shut, and they sit before them until this tick. */
+  waits?: number;
+}
+/** How a raid ended. "ours" and "theirs" are there only after a fight. */
+export interface PastRaid {
+  who: Enemy;
+  month: number;
+  men: number;
+  /** "passed": they saw the wall and never came. */
+  how: RaidAnswer | 'won' | 'lost' | 'left' | 'home' | 'passed';
+  ours?: { called: number; hurt: number; died: number };
+  /** "came": with those at the engines. Older saves do not have it. */
+  theirs?: { came?: number; fell: number; died: number };
+  loads?: number;
+  /** What those loads would have brought at the gate. */
+  worth?: number;
+  coins?: number;
+  /** Spears of ours held the field. */
+  spears?: true;
+  /** The player has not read it yet. */
+  isNew?: true;
+}
+/** How a quarrel ended. */
+export type QuarrelEnd = 'peace' | 'won' | 'lost' | 'tired';
+/** A people that comes back until something is settled. Only in the setting Wars. */
+export interface Quarrel {
+  who: Enemy;
+  since: number;
+  /** How often they came, how often we held the field, and how often they took what they wanted. */
+  visits: number;
+  won: number;
+  lost: number;
+  /** How many they were the last time. */
+  men?: number;
+}
+/** One name on the stone. "pension": what the town answered about his home. Without it nobody answered yet. */
+/** One name on the stone. "moved": another family lives on that plot now, so the town owes that door nothing. */
+export type Fallen = Man & { month: number; pension?: boolean; moved?: true };
+export interface WarBook {
+  setting: WarSetting;
+  /** From the next first of January on. */
+  next?: WarSetting;
+  /** The month since which this setting holds. */
+  since: number;
+  coming?: Raid;
+  bands: Band[];
+  /** Pieces in the armoury that no man holds. */
+  pieces: Record<Piece, number>;
+  /** Who lies at home, until this month. */
+  hurt: { home: number; until: number }[];
+  /** Who died, with the month of it. His name stays on the stone when his home is gone. */
+  stone: Fallen[];
+  past: PastRaid[];
+  /** How often the town paid. */
+  paid: number;
+  quarrel?: Quarrel;
+  settled?: { who: Enemy; month: number; how: QuarrelEnd }[];
+  /** Nobody comes before this month. */
+  rests?: number;
+  /** They sit at the bridge until this month, and take a part of the trade. */
+  toll?: { who: Enemy; until: number };
+  /** Until this month the herds of the valleys come over our grass each autumn, and pay for it. */
+  herds?: number;
+  /** Bands of old soldiers who live here now. */
+  veterans?: number;
+  walls?: Wall[];
+  /** Nobody goes through a gate now. */
+  shut?: true;
+  fight?: Fight;
+  /** Ticks that all fights took. The calendar stood still in them, and the black box counts them. */
+  steps: number;
+}
 /** A hull that floats. The first two boats of a landing are not among them: they came with it. */
 export interface Ship {
   id: number;
@@ -1165,6 +1312,7 @@ export type CoinKind =
   | 'building'
   | 'works'
   | 'bought'
+  | 'raids'
   | 'silver'
   | 'debt'
   | 'interest'
@@ -1339,7 +1487,8 @@ export interface EpisodeStart extends TownStart {
 }
 
 // ---------- what the picture and the panels ask ----------
-export type ToolName = Kind | 'street' | 'round' | 'remove' | 'ditch' | 'fieldTrough' | BeautyTool;
+export type WallTool = 'townFence' | 'townWall' | 'townGate' | 'townTower';
+export type ToolName = Kind | WallTool | 'street' | 'round' | 'remove' | 'ditch' | 'fieldTrough' | BeautyTool;
 export interface Goal {
   id: string;
   main: boolean;

@@ -8,7 +8,13 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SIZE = 2048
 # Tiles, straw, reed and shingles. A garden wall has a tiled top too.
 ROOFS = {'under', 'tileA', 'tileB', 'tileC', 'tileD', 'thatch', 'thatchD', 'reed', 'reedD', 'shingle', 'shingleD', 'stampGlaze', 'stampClay'}
 # Green that is paint and no leaf: shutters and doors.
-PAINT = {'shutG', 'green', 'clothG', 'friezeG', 'teal', 'bronzeG', 'verdigris', 'lagoon', 'dyedWool', 'pigeonNeck', 'brineG', 'brineS', 'brineT', 'wtGreenP'}
+PAINT = {'shutG', 'green', 'clothG', 'friezeG', 'teal', 'bronzeG', 'verdigris', 'lagoon', 'dyedWool', 'pigeonNeck', 'brineG', 'brineS', 'brineT', 'wtGreenP', 'warMoss'}
+# The walk of a wall and its stone caps lie open to the sky.
+WALK = {'warWalkway', 'warAshC'}
+# The yards of war lie open too. Where people walk most the earth stays bare: paths, and the rings around the posts.
+YARD = {'warTrod'}
+# The bank of a fence, and the grey turf that lies on it.
+BANK = {'warTurf', 'warTurfL', 'warSoilW', 'sodG', 'sodF'}
 # How far a face must look up.
 UP = .3
 # Open ground that is a part of a picture: building sites, the ore and the stones in the land. There snow lies on all that looks
@@ -67,6 +73,12 @@ if 'bpy' in sys.modules or '--python' in sys.argv or '-P' in sys.argv:
                 return 3 if normal.z > UP else 2
             if key in ('marbF', 'pearl', 'domeL') and point.z > .45:
                 return normal.z > UP
+        if key in WALK:
+            return normal.z > .8
+        if key in BANK and name.startswith(('palisade', 'fence')):
+            return normal.z > .5
+        if key in YARD or name == 'wallhole':
+            return normal.z > .7
         if name == 'largeBaths' and (key.startswith('vault') or key == 'rib'):
             return normal.z > UP
         # The round huts, the boat that is a roof, and the flat stones on a wall: see workplaces.py.
@@ -104,7 +116,7 @@ if 'bpy' in sys.modules or '--python' in sys.argv or '-P' in sys.argv:
                 stage, dry = f, getattr(M, 'dry', ())
                 # Mortar follows the roof beneath it. On a separate chimney layer it is only a collar.
                 if name not in OPEN and name not in ('pighut', 'landing', 'pans') and not (ROOFS | PAINT) & M.p.keys() and not (
-                        detailed and any(k.startswith(('tile', 'vault')) or k == 'rib' for k in M.p)):
+                        detailed and (name.startswith(('palisade', 'fence')) or any(k.startswith(('tile', 'vault')) or k == 'rib' or k in WALK | YARD for k in M.p))):
                     continue
                 for r, n in names:
                     if n not in table: continue

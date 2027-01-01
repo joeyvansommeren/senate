@@ -30,15 +30,25 @@ ironyard ironyard_work ironslag ironore ironstack
 # The port, the slip, the gate inn and the works of the shore, see water.py. They have the sun of the workshops: street_light.py.
 SHORE = ('slip slip_boat slip_barge slip_coaster port portcrane pier breakwater gateinn pans oysterbed weir shorehut sauceyard '
          'portwet portcorner portfoam slipfoot slipfoam wharf wharfstage wharflow wharfsteps wharfcrane').split()
+# Walls, shops and yards of war, and the shed of the warships, see war_things.py and warships.py. They keep the plain sun of the figures who stand on them.
+WAR = """
+wall wallcorner wallstep wallend wallmark wallhole towngate gatewing towntower towerguard palisade palisade_burns palisadesod palisadesite palisadesitesod fencegate fencegatesod fencewing fencegatesite fencegatesitesod siegeladder ladderfall signaltower_burns
+surgeon surgeon_work warsmithy warsmithy_work shieldshop shieldshop_work armoury armoury_stock armoury_work
+drillfield drillfield_work horseyard horseyard_work signaltower signaltower_work engineyard yardwork
+wallsite gatesite towersite surgeonsite smithysite shieldsite armourysite drillsite horsesite signalsite enginesite
+shipshed shedship shedsite slip_trireme slip_liburna
+shieldshop_burns warsmithy_burns armoury_burns surgeon_burns drillfield_burns horseyard_burns engineyard_burns towntower_burns towngate_burns shipshed_burns
+""".split()
+WAR_LAYERS = 'wallmark palisadesod palisadesitesod fencegatesod fencegatesitesod fencewing gatewing towerguard armoury_stock yardwork shedship slip_trireme slip_liburna'.split() + [name for name in WAR if name.endswith('_work')]
 BUILDERS = 'brickyard brickyard_fire brickyard_work brickyard_cover brickyard_burns camp camp_fire camp_work camp_sleep'.split() # see bricks.py. They have the sun of the workshops too
 SHORE += BUILDERS
 GOD = 'jupiter minerva venus mercury vulcan diana hercules portunus'.split()
 TEMPLES = ([f'god_{name}' for name in GOD] + [f'godaltar_{name}' for name in GOD] +
            [f'godfeast_{name}' for name in GOD] + ['godsite2', 'godsite3', 'godsite4', 'godsite5'])
 ELITE_LAYERS = 'elite_open elite_shut elite_water elite_bloom elite_lamps elite_birds elite_litter'.split()
-NAMES = tuple(STREET + WORKS + TEMPLES + IRON + WATER + SHORE + ['elite'] + ELITE_LAYERS)
+NAMES = tuple(STREET + WORKS + TEMPLES + IRON + WATER + SHORE + WAR + ['elite'] + ELITE_LAYERS)
 LAYERS = set('portfoam slipfoam clerks_work bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn slip_boat slip_barge slip_coaster portcrane wharfcrane '
-             'brickyard_fire brickyard_work brickyard_cover camp_fire camp_work camp_sleep ironearth ironseep ironbeach oldslagsod ironcutsod ironadit_out irondrain ironyard_work'.split()) | {f'godfeast_{name}' for name in GOD} | set(ELITE_LAYERS)
+             'brickyard_fire brickyard_work brickyard_cover camp_fire camp_work camp_sleep ironearth ironseep ironbeach oldslagsod ironcutsod ironadit_out irondrain ironyard_work'.split()) | {f'godfeast_{name}' for name in GOD} | set(ELITE_LAYERS) | set(WAR_LAYERS)
 SHADE_ONLY = {'thshade'}
 FIGURES = ('raft',)
 
@@ -49,7 +59,7 @@ hall hallsite hallcourt hallyard hallwing hallupper hallround hallsign hallraw h
 watch watch_top watchfine watchfine_top watch_burns troupecart
 """.split())
 GARDEN = frozenset(GARDENS) | {'garden', 'bench'}
-DEPTH = (frozenset(NAMES) - {'domus', 'domus_open', 'elite', *ELITE_LAYERS} - set(SHORE)) | FROM_WORKS | GARDEN | {'fieldplanks'}
+DEPTH = (frozenset(NAMES) - {'domus', 'domus_open', 'elite', *ELITE_LAYERS} - set(SHORE) - set(WAR)) | FROM_WORKS | GARDEN | {'fieldplanks'}
 
 
 def body(name):

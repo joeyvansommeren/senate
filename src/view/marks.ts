@@ -54,6 +54,7 @@ import { moreSteps } from '../sim/sundial';
 import { theatreOf } from '../sim/theatre';
 import type { Town } from '../sim/town';
 import type { Bld, Crossing, District, Kind } from '../sim/types';
+import { isResting } from '../sim/war/book';
 import { lackingGoods } from '../sim/works';
 import { ghostOfAqueduct } from './aqueducts';
 import { sprite } from './art';
@@ -275,6 +276,7 @@ function drawHintsAbove(v: View, t: Town) {
   if (hints.rock) drawRock(v, t, hints.rock);
   if (hints.better) drawGround(v, t, hints.better);
   if (hints.paving) drawGround(v, t, hints.paving);
+  if (v.wayIn) drawRoute(v, t, v.wayIn, { colour: COLOURS.bad, width: 6, lane: 0, dashed: true, open: true });
   if (hints.round) {
     const colour = hints.roundBad ? COLOURS.ink : COLOURS.good;
     drawRoute(v, t, hints.round, { colour, width: 7, lane: 0, dashed: hints.roundBad });
@@ -304,6 +306,8 @@ function drawHintsAbove(v: View, t: Town) {
   for (const walk of hints.walks ?? [])
     drawRoute(v, t, walk, { colour: COLOURS.good, width: 5, lane: 0, dashed: true });
   for (const tile of hints.closes ?? []) markTile(v, top, t, tile, COLOURS.bad, 0.55);
+  for (const tile of hints.wallPlan?.tiles ?? []) markTile(v, top, t, tile, COLOURS.light, 0.62, 0.94);
+  for (const tile of hints.wallPlan?.bad ?? []) markTile(v, top, t, tile, COLOURS.bad, 0.6, 0.94);
   if (hints.crossing) drawCrossingGhost(v, t, hints.crossing);
   if (hints.design) drawDesign(v, t, hints.design);
   for (const site of hints.lacks ?? []) drawLack(v, t, site);
@@ -1013,7 +1017,7 @@ function lackOfWater(t: Town, b: Bld) {
 /** What a great work waits for, as the name of a drawing: the first of its goods, or hands. Hands come only when
  * all goods are there. */
 export function lackOfWork(t: Town, b: Bld) {
-  if (!b.work?.running || b.paused || b.site || !doorsOf(t, b).length) return;
+  if (!b.work?.running || b.paused || isResting(t, b) || b.site || !doorsOf(t, b).length) return;
   if (isGreat(b.kind)) {
     // Its loads come one by one, and only the next one can stop it. What else is wrong has signs of its own.
     const rest = restOf(t, b);

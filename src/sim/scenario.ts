@@ -147,6 +147,7 @@ export function rulesOfScenario(id: string): ModeRules {
     silver: false,
     minting: false,
     gods: false,
+    war: false,
     ships: false,
     posts: false,
     shore: false,

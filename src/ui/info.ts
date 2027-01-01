@@ -2,6 +2,7 @@
 import { isGreat } from '../data/greatWorks';
 
 import { CLOSE, WALK_ALONG } from '../data/text';
+import { isWarKind } from '../data/war/pieces';
 import { crossingsOf } from '../sim/crossingLine';
 import { ruinAt } from '../sim/ruins';
 import type { Bld } from '../sim/types';
@@ -27,6 +28,8 @@ import { chosenPiece, pieceHtml } from './surroundings';
 import { forgetTheatre, theatreHtml } from './theatre';
 import { closeDrawer, nameOf } from './tools';
 import { beginTour, tourHtml } from './troubles';
+import { warBuildingHtml } from './war/shop';
+import { chosenWall, wallHtml } from './war/wallPanel';
 import { forgetWork, workHtml } from './work';
 import { forgetRefusal, workplaceHtml } from './workplace';
 
@@ -77,11 +80,13 @@ export function chooseAt(screenX: number, screenY: number) {
   // What stands before a bridge hides it. On a street the round comes first, because its paving is a piece too.
   const piece = b ? undefined : view.pieceUnder(town, screenX, screenY);
   const crossing = b || piece ? undefined : onCrossing;
+  const wall = b ? undefined : view.wallUnder(town, screenX, screenY);
   const ruin = b || tile < 0 ? undefined : ruinAt(town, tile);
   const beat = !b && !onCrossing && tile >= 0 && town.state.roads[tile] ? beatOn(tile) : undefined;
   view.chosen = {};
   if (b) view.chosen.bld = b.id;
   else if (ruin) view.chosen.ruin = ruin.id;
+  else if (wall) view.chosen.wall = wall.id;
   else if (crossing) view.chosen.crossing = crossing.id;
   else if (beat) view.chosen.beat = beat.id;
   else if (piece) view.chosen.piece = piece.id;
@@ -144,12 +149,13 @@ export function refreshInfo() {
   const b = town.bld(view.chosen.bld);
   const beat = town.state.beats.find((o) => o.id === view.chosen.beat);
   const crossing = crossingsOf(town).find((o) => o.id === view.chosen.crossing);
+  const wall = chosenWall();
   const piece = chosenPiece();
   const id = (b ?? crossing ?? piece)?.id;
   const ruin = chosenRuin();
   const ditch = ditchHtml();
   const box = $('info');
-  setHidden(box, !b && !beat && !crossing && !piece && !ruin && !ditch && !quote);
+  setHidden(box, !b && !beat && !crossing && !wall && !piece && !ruin && !ditch && !quote);
   if (box.hidden) return;
   const person = quote && town.state.walkers.find((w) => w.id === (view.chosen.walker ?? speaker));
   const topic = person
@@ -160,22 +166,25 @@ export function refreshInfo() {
         ? 'rounds'
         : crossing
           ? `x-${crossing.kind}`
-          : piece
-            ? `o-${piece.kind}`
-            : ruin
-              ? 'fire'
-              : ditch
-                ? 'ditches'
-                : 'contents';
+          : wall
+            ? 'walls'
+            : piece
+              ? `o-${piece.kind}`
+              : ruin
+                ? 'fire'
+                : ditch
+                  ? 'ditches'
+                  : 'contents';
   paint(
     box,
     html(
-      `<div data-key="${[b, beat, crossing, piece, ruin].map((one) => one?.id ?? '').join('-')}${ditch && view.chosen.ditch}">`,
+      `<div data-key="${[b, beat, crossing, wall, piece, ruin].map((one) => one?.id ?? '').join('-')}${ditch && view.chosen.ditch}">`,
       quote && `<blockquote>${quote}</blockquote>`,
       quote && isThere() && walkButton(),
       b && buildingHtml(b),
       beat && b?.kind !== 'plot' && roundHtml(beat),
       crossing && crossingHtml(crossing),
+      wall && wallHtml(wall),
       piece && pieceHtml(piece),
       id !== undefined && councilStone(id),
       ruin && ruinHtml(ruin),
@@ -197,6 +206,7 @@ function buildingHtml(b: Bld) {
   if (b.kind === 'elite') return houseHtml(b);
   if (b.kind === 'pump') return pumpHtml(b);
   if (b.kind === 'theatre') return theatreHtml(b);
+  if (isWarKind(b.kind)) return warBuildingHtml(b);
   if (b.kind === 'slip') return slipHtml(b);
   return b.work ? workHtml(b) : workplaceHtml(b);
 }

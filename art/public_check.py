@@ -144,7 +144,7 @@ def check():
                     else:
                         assert m.p, 'empty model'
                     for keymat, (vertices, faces) in m.p.items():
-                        assert keymat in kit.S or keymat in ('hold', 'unseen', 'ghost'), keymat
+                        assert keymat in kit.S or keymat in ('hold', 'unseen', 'ghost', 'catch', 'catchback'), keymat
                         assert all(math.isfinite(sum(p)) for p in vertices), 'non-finite coordinate'
                         assert all(0 <= min(face) and max(face) < len(vertices) for face in faces), keymat
                     if name in surface_map.PLINTHS:

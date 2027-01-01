@@ -2,6 +2,7 @@
 // building placed last month. No mouse coordinates, keyboard input or dependence on the panel layout.
 
 import { mapOf } from '../data/maps';
+import { BEAT, FIGHT } from '../data/war/rules';
 import { MONTH } from '../data/year';
 import { newBathGrant } from '../sim/bathStone';
 import { SAVE_VERSION, saveTown } from '../sim/save';
@@ -25,6 +26,11 @@ export interface Recording {
   /** Last completed tick. A failed step began here, even if it already changed the clock. */
   tick: number;
 }
+
+/** Ticks that this town lived. In a fight the calendar stands still, and the steps of the fight count on. */
+export const clockOf = ({ tick, freePlay }: State) => tick + (freePlay?.war?.steps ?? 0);
+/** The longest fight, in ticks. It can come on top of a whole month. */
+const FIGHT_TICKS = BEAT * (FIGHT.mostBeats + FIGHT.after + 1);
 
 type Fields = Record<string, unknown>;
 function changes(before: Fields, after: Fields, path: string[], out: Change[]) {
@@ -50,7 +56,9 @@ export class Journal {
   readonly map: string;
   private acts: Act[] = [];
   private busy = false;
+  /** See clockOf(). */
   tick: number;
+  private month: number;
 
   constructor(
     public town: Town,
@@ -60,18 +68,21 @@ export class Journal {
     this.map = town.map.key;
     this.held = heldBy(town);
     this.save = saveTown(town);
-    this.tick = town.state.tick;
+    this.tick = clockOf(town.state);
+    this.month = this.monthNow();
   }
+  private monthNow = () => Math.floor(this.town.state.tick / MONTH);
 
   // Nothing is copied in an ordinary tick.
   stepped() {
-    const tick = this.town.state.tick;
-    if (tick !== this.tick && tick % MONTH === 0) {
+    const month = this.monthNow();
+    if (month !== this.month) {
+      this.month = month;
       this.save = saveTown(this.town);
       this.held = heldBy(this.town);
       this.acts = [];
     }
-    this.tick = tick;
+    this.tick = clockOf(this.town.state);
   }
 
   record<T>(run: () => T): T {
@@ -116,6 +127,8 @@ export class Journal {
           }
         }
         this.acts.push({ tick: this.tick, changes: edits, held });
+        // "To the end" plays the rest of a fight, and its steps count.
+        this.tick = clockOf(this.town.state);
       }
       return result;
     } finally {
@@ -170,7 +183,11 @@ export function replay({ save, acts, tick, held }: Recording, reopen = false): T
   const map = mapOf(state?.map);
   if (version !== SAVE_VERSION || map.key !== state.map || !Number.isSafeInteger(state.tick))
     throw Error('Unknown town in report');
-  if (!Number.isSafeInteger(tick) || tick < state.tick || tick - state.tick > MONTH)
+  if (
+    !Number.isSafeInteger(tick) ||
+    tick < clockOf(state) ||
+    tick - clockOf(state) > MONTH + (state.freePlay?.war ? FIGHT_TICKS : 0)
+  )
     throw Error('Bad tick in report');
   const open = (from: State, holds?: number[]) => {
     const town = new ReplayTown(map, from);
@@ -181,18 +198,19 @@ export function replay({ save, acts, tick, held }: Recording, reopen = false): T
   };
   let town = open(state, held);
   const advance = (to: number) => {
-    if (!Number.isSafeInteger(to) || to < town.state.tick || to > tick) throw Error('Bad action time');
-    while (town.state.tick < to) {
-      const before = town.state.tick;
+    if (!Number.isSafeInteger(to) || to < clockOf(town.state) || to > tick) throw Error('Bad action time');
+    while (clockOf(town.state) < to) {
+      const before = clockOf(town.state);
       town.step();
-      if (town.state.tick !== before + 1) throw Error('Clock stopped before the reported tick');
+      if (clockOf(town.state) !== before + 1) throw Error('Clock stopped before the reported tick');
       town.news.length = 0;
     }
   };
   for (const act of acts) {
     advance(act.tick);
+    const calendar = town.state.tick;
     for (const change of act.changes) apply(town.state, change);
-    if (town.state.tick !== act.tick) throw Error('An action changed the clock');
+    if (town.state.tick !== calendar) throw Error('An action changed the clock');
     town = open(town.state, act.held);
   }
   advance(tick);

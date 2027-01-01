@@ -82,7 +82,7 @@ function goods(r: Rules): Page[] {
       const users = keys(FETCHES).filter((k) => enabled(r, k) && FETCHES[k]?.includes(g));
       if (d.family) users.push('food');
       if (g === 'beer') users.push('food');
-      if (g === 'iron') users.push('slip');
+      if (g === 'iron') users.push('slip', ...(r.raids ? (['warsmithy', 'engineyard'] as const) : []));
       if (g === 'pottery' || g === 'cloth') users.push('goods');
       if (r.bigTown) {
         if (d.family || g === 'pottery' || g === 'cloth') users.push('marketHall');

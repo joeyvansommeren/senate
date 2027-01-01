@@ -4,6 +4,7 @@ import { SCHEDULE } from '../src/data/year';
 import { secondHands } from '../src/sim/manyHands';
 import { countWorkers, filledJobs, planStaff } from '../src/sim/staff';
 import type { Town } from '../src/sim/town';
+import { bandHands } from '../src/sim/war/book';
 import { hasBuilders, lackingGoods } from '../src/sim/works';
 import type { Law } from './law';
 
@@ -36,7 +37,9 @@ export const HANDS: Law<{ tick: number; workers: number }> = {
     if (filled + second > workers) yield `${filled} and ${second} hands work, and the town has ${workers}`;
     const { hands } = t.state.freePlay!.pay;
     // A workshop that waits is not paid, and it can begin to wait in this very tick.
-    if (hands > filled + second) yield `${hands} hands are paid, and only ${filled + second} work`;
+    // Who stands in a band is paid as at work, and is no worker of the town then.
+    const busy = filled + second + bandHands(t);
+    if (hands > busy) yield `${hands} hands are paid, and only ${busy} work`;
     if (hands < second) yield 'the second crew is not paid';
     if (!second) return;
     const plan = planStaff(t);

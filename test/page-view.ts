@@ -12,6 +12,7 @@ const KEYS = [
   'CanvasRenderingContext2D',
   'ImageData',
   'Image',
+  'HTMLImageElement',
   'devicePixelRatio',
   'matchMedia',
   'window',
@@ -79,6 +80,7 @@ export function standInPage(sheets: (number: number) => Promise<void> = async ()
     pageParts: {
       isWhole: true,
       isHere: () => true,
+      takePicture: async () => new Blob(),
       unpack: async () => ({ width: 2048, height: 2048, close() {} }),
       takeSheet: async (number: number) => {
         await sheets(number);
@@ -91,13 +93,19 @@ export function standInPage(sheets: (number: number) => Promise<void> = async ()
       closePath() {}
     },
     HTMLCanvasElement: Paper,
+    HTMLImageElement: class {},
     CanvasRenderingContext2D: class {},
     ImageData: class {
-      constructor(
-        public data: Uint8ClampedArray,
-        public width: number,
-        public height: number,
-      ) {}
+      data: Uint8ClampedArray;
+      width: number;
+      height: number;
+      /** With its pixels, or only with its size. */
+      constructor(...all: [Uint8ClampedArray, number, number] | [number, number]) {
+        const [width, height] = all.slice(-2) as [number, number];
+        this.data = all.length === 3 ? all[0] : new Uint8ClampedArray(width * height * 4);
+        this.width = width;
+        this.height = height;
+      }
     },
     devicePixelRatio: 2,
   });

@@ -1,3 +1,5 @@
+import { WAR_KINDS } from '../../data/war/pieces';
+import { isArmed } from '../war/book';
 // The tools appear one after the other, so that a new icon is news.
 
 import { DESIGNS, type DesignTool, FIRST_PIECES, MEMORIALS, MORE_PIECES } from '../../data/beauty';
@@ -40,6 +42,7 @@ const BEAUTY_TOOLS: ToolName[] = [...(Object.keys(DESIGNS) as DesignTool[]), ...
 export function freePlayTools(t: Town): ToolName[] {
   const extra: ToolName[] = LARGE_KINDS.filter((kind) => canOffer(t, kind));
   if (t.rules.gods) extra.push(...GOD_IDS);
+  if (isArmed(t)) extra.push(...WAR_KINDS, 'townFence', 'townWall', 'townGate', 'townTower');
   extra.push(...greatTools(t));
   if (t.rules.ships) extra.push('slip');
   if (t.rules.posts) extra.push(...POST_KINDS);

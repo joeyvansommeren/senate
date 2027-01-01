@@ -410,6 +410,309 @@ def townHouse(i):
         i.put(i.rect(x - 0.7, y, x + 0.7, y + 4.6), WALL, 1)
 
 
+# ---- the war: what guards the town, and who makes what it needs
+def bricksOn(i, m, x0, y0, light, slope=0.5):  # thin courses on a wall that goes back into the picture
+    for k in range(9):
+        i.put(m & (abs(i.Y - (y0 + 2.6 * k + slope * (i.X - x0))) < 0.45), RED, light - 0.32)
+
+
+@icon
+def townWall(i):
+    # A stretch that runs to the back, with its teeth and its foot of stone.
+    a = i.poly((1, 9), (17, 5), (17, 20), (1, 22.6))
+    b = i.poly((17, 5), (22.6, 7), (22.6, 21), (17, 20))
+    i.put(a, RED, 0.72)
+    bricksOn(i, a, 1, 11, 0.72, -0.2)
+    i.put(b, RED, 0.3)
+    i.put(i.poly((1, 17.6), (17, 15.6), (17, 20), (1, 22.6)), STONE, 0.78)
+    i.put(i.poly((17, 15.6), (22.6, 16.6), (22.6, 21), (17, 20)), STONE, 0.3)
+    i.put(i.line(1, 20, 17, 17.8, 0.7), STONE, 0.35)
+    for x in (6, 11.4):
+        i.put(i.rect(x, 0, x + 0.7, 24) & i.poly((1, 17.6), (17, 15.6), (17, 20), (1, 22.6)), STONE, 0.35)
+    i.put(i.poly((1, 9), (17, 5), (22.6, 7), (6.6, 11)), STONE, 0.9)
+    for x in (1, 6.6, 12.2):  # the teeth
+        y = 8.8 - (x - 1) * 0.25
+        i.put(i.poly((x, y - 4), (x + 2.9, y - 4.9), (x + 2.9, y - 0.6), (x, y + 0.3)), RED, 0.74)
+        i.put(i.poly((x + 2.9, y - 4.9), (x + 3.9, y - 4.4), (x + 3.9, y - 0.2), (x + 2.9, y - 0.6)), RED, 0.3)
+        i.put(i.poly((x - 0.4, y - 4), (x + 2.9, y - 5), (x + 4.3, y - 4.4), (x + 1.4, y - 3.2)), STONE, 0.95)
+
+
+@icon
+def townGate(i):
+    # A round arch with the two wings half open, and the room above it.
+    i.put(i.rect(2, 8, 22, 22.6), RED, 0.74 - 0.018 * (i.X - 2))
+    for y in (10.4, 13, 15.6):
+        i.put(i.rect(2, y, 22, y + 0.7), RED, 0.36)
+    i.put(i.rect(2, 17.6, 22, 22.6), STONE, 0.8 - 0.022 * (i.X - 2))
+    i.put(i.rect(1.2, 7, 22.8, 8.6), STONE, 0.92 - 0.02 * (i.X - 2))
+    i.put(i.rect(4, 3.6, 20, 7.4), WALL, 0.92 - 0.022 * (i.X - 4))
+    for x in (6.6, 11.2, 15.8):
+        i.put(i.rect(x, 4.6, x + 1.7, 7.4), WOOD[0])
+    i.put(i.poly((5, 1), (19, 1), (22.4, 4), (1.6, 4)), CLAY, 0.6 - 0.012 * (i.X - 4))
+    i.put(i.ell(12, 14.6, 6.6, 6) & (i.Y < 14.8) | i.rect(5.4, 14.6, 18.6, 22.6), STONE, 0.96 - 0.02 * (i.X - 5))
+    i.put(i.ell(12, 14.8, 4.8, 4.4) & (i.Y < 15) | i.rect(7.2, 14.8, 16.8, 22.6), LINE)
+    i.put(i.poly((7.2, 13.4), (10.4, 14.8), (10.4, 21.4), (7.2, 22.6)), WOOD, 0.75)
+    i.put(i.poly((16.8, 13.4), (13.6, 14.8), (13.6, 21.4), (16.8, 22.6)), WOOD, 0.5)
+    for y in (16.2, 19.6):
+        i.put(i.rect(7.2, y, 10.4, y + 0.9) | i.rect(13.6, y, 16.8, y + 0.9), STEEL, 0.35)
+
+
+@icon
+def townFence(i):
+    # Six stakes with fresh points on a bank of turf.
+    i.put(i.poly((1, 23), (3.4, 17.4), (20.6, 17.4), (23, 23)), GREEN, 0.72 - 0.02 * (i.X - 2))
+    i.put(i.poly((0.6, 21.8), (23.4, 21.8), (23.4, 23.4), (0.6, 23.4)), EARTH, 0.25)
+    for k, (x, y) in enumerate(((3, 4.6), (6.1, 3.2), (9.2, 4.8), (12.3, 2.8), (15.4, 4.4), (18.5, 3.4))):
+        i.put(i.rect(x, y + 2.6, x + 2.7, 18.8), WOOD, 0.98 - 0.23 * (i.X - x) - 0.06 * (k % 2))
+        i.put(i.poly((x, y + 2.8), (x + 1.35, y - 1.2), (x + 2.7, y + 2.8)), STRAW, 0.95 - 0.2 * (i.X - x))
+    for y in (8.4, 13.8):
+        i.put(i.rect(1.8, y, 22.4, y + 1.7), WOOD, 0.34)
+        i.put(i.rect(1.8, y, 22.4, y + 0.7), WOOD, 0.9)
+    for x in (4.6, 8.6, 13.2, 17):
+        i.put(i.line(x, 21.4, x + 0.6, 18.6, 0.8), GREEN, 0.95)
+
+
+@icon
+def townTower(i):
+    i.put(i.poly((5, 11), (12.6, 13), (12.6, 23), (5, 21)), RED, 0.78)
+    i.put(i.poly((12.6, 13), (19.6, 11), (19.6, 21), (12.6, 23)), RED, 0.32)
+    i.put(i.poly((5, 17.6), (12.6, 19.6), (12.6, 23), (5, 21)), STONE, 0.84)
+    i.put(i.poly((12.6, 19.6), (19.6, 17.6), (19.6, 21), (12.6, 23)), STONE, 0.36)
+    i.put(i.poly((4.2, 9.6), (12.6, 11.8), (12.6, 14), (4.2, 11.8)), STONE, 0.95)
+    i.put(i.poly((12.6, 11.8), (20.4, 9.6), (20.4, 11.8), (12.6, 14)), STONE, 0.5)
+    i.put(i.poly((4.6, 5), (20, 5), (20, 10), (12.6, 12), (4.6, 10)), WOOD[0])  # the open floor below the roof
+    for x, y, l in ((4.6, 10, 0.8), (11.8, 12, 0.7), (18.6, 10, 0.45)):
+        i.put(i.rect(x, 4.6, x + 1.5, y), WOOD, l)
+    i.put(i.ell(8.8, 8.3, 1.2), GOLD, 0.8)
+    i.put(i.rect(7.8, 9.2, 9.9, 11), WALL, 0.8)
+    i.put(i.poly((12.4, 0.6), (3, 5), (12.6, 7.6)), CLAY, 0.55)
+    i.put(i.poly((12.4, 0.6), (21.6, 5), (12.6, 7.6)), CLAY, 0.22)
+    i.put(i.rect(8.4, 14.2, 9.3, 17.2), LINE)
+    i.put(i.rect(15.8, 14.4, 16.7, 17.4), LINE)
+
+
+def longShield(i, x, y, rx, ry, ramp, sign=True):
+    m = i.ell(x, y, rx, ry)
+    i.put(m, WOOD, 0.4)
+    inner = i.ell(x, y, rx - 1.1, ry - 1.1)
+    i.put(inner, ramp, i.ball(x, y, rx, ry) * 0.7 + 0.25)
+    i.put(inner & i.rect(x - 0.6, y - ry, x + 0.6, y + ry), WOOD, 0.55)
+    i.put(i.ell(x, y, rx * 0.36, rx * 0.36), STEEL, i.ball(x, y, rx * 0.38))
+    if sign:
+        for s in (-1, 1):
+            i.put(inner & i.line(x + s * 1.4, y - ry * 0.52, x + s * 2.6, y - ry * 0.3, 0.9), WALL, 0.95)
+            i.put(inner & i.line(x + s * 1.4, y + ry * 0.52, x + s * 2.6, y + ry * 0.3, 0.9), WALL, 0.95)
+    i.around(m)
+
+
+@icon
+def shields(i):
+    longShield(i, 16, 11.4, 5.8, 9.8, BLUE)
+    longShield(i, 8.4, 12.6, 6.2, 10.4, RED)
+
+
+@icon
+def shieldshop(i):
+    # A bare shield on its trestle: strips of wood, half of it painted already, and the pot with the brush.
+    i.put(i.line(3, 22.6, 7, 14, 1.7), WOOD, 0.7)
+    i.put(i.line(17, 22.6, 13, 14, 1.7), WOOD, 0.4)
+    m = i.ell(10, 11, 7, 10)
+    i.put(m, WOOD, 0.4)
+    inner = i.ell(10, 11, 5.9, 8.9)
+    i.put(inner, STRAW, 0.98 - 0.045 * (i.X - 4))
+    for x in (6.2, 8.4, 10.8, 13.2):
+        i.put(inner & i.rect(x, 0, x + 0.6, 24), WOOD, 0.75)
+    i.put(inner & (i.Y < 10.4 + 0.25 * (i.X - 10)), RED, i.ball(10, 11, 6, 9) * 0.7 + 0.2)
+    i.put(i.ell(10, 11, 2), STEEL, i.ball(10, 11, 2.1))
+    i.around(m)
+    i.put(i.line(21.4, 5, 19.4, 16, 1.4), WOOD, 0.9)
+    i.put(i.poly((18, 14.4), (20.6, 14.8), (19.8, 18), (17.8, 17.6)), RED, 0.5)
+    i.put(i.poly((16.4, 17.2), (22.6, 17.2), (21.8, 22.6), (17.2, 22.6)), CLAY, 0.86 - 0.09 * (i.X - 16))
+    i.put(i.ell(19.5, 17.2, 3.1, 1.1), RED, 0.3)
+
+
+@icon
+def spears(i):
+    # Three in a rack, their points up.
+    for x, lean, l in ((5, -1.4, 0.9), (11.4, 0, 0.75), (17.8, 1.4, 0.5)):
+        i.put(i.line(x + lean * 0.2, 22.4, x + lean, 6, 1.4), WOOD, l)
+        i.put(i.poly((x + lean - 1.7, 6.6), (x + lean, 0.6), (x + lean + 1.7, 6.6), (x + lean, 8.4)), STEEL, 0.95 - 0.25 * (i.X - x - lean + 1.7))
+    i.put(i.rect(1.6, 11.4, 21.4, 13.4), WOOD, 0.62 - 0.012 * (i.X - 2))
+    i.put(i.rect(1.6, 11.4, 21.4, 12.2), WOOD, 0.95)
+    i.put(i.rect(1.6, 18.6, 21.4, 20.6), WOOD, 0.5 - 0.012 * (i.X - 2))
+    for x in (1.6, 19.8):
+        i.put(i.rect(x, 9.6, x + 1.8, 22.6), WOOD, 0.8 if x < 9 else 0.4)
+
+
+@icon
+def blades(i):
+    # A short sword of iron across its sheath.
+    i.put(i.line(4, 4.4, 17.4, 19.4, 4.2), WOOD, 0.42)
+    i.put(i.line(4, 3.6, 17.4, 18.6, 1.2), WOOD, 0.85)
+    i.put(i.line(16.6, 18.6, 18.4, 20.6, 4), GOLD, 0.7)
+    for t in (0.2, 0.55):
+        x, y = 4 + 13.4 * t, 4.4 + 15 * t
+        i.put(i.line(x - 1.8, y + 1.6, x + 1.8, y - 1.6, 1.2), GOLD, 0.8)
+    m = i.poly((20.6, 1.4), (21.4, 4), (10.2, 16.4), (7.6, 14.2))
+    i.around(m)
+    i.put(m, STEEL, 0.8)
+    i.put(i.poly((20.6, 1.4), (21, 2.8), (8.8, 15.4), (7.6, 14.2)), STEEL, 0.99)
+    i.put(i.line(6.2, 12.8, 11.6, 17.8, 1.9), GOLD, 0.75)
+    i.put(i.line(8, 16, 4.2, 20, 2.2), WALL, 0.75)
+    i.put(i.ell(3.4, 20.8, 1.9), WALL, i.ball(3.4, 20.8, 2))
+
+
+@icon
+def warsmithy(i):
+    # An anvil, and on it a blade that still glows.
+    i.put(i.poly((7.6, 17.4), (16.4, 17.4), (18, 22.8), (6, 22.8)), WOOD, 0.75 - 0.05 * (i.X - 6))
+    i.put(i.poly((9, 13), (15, 13), (16, 17.6), (8, 17.6)), STEEL, 0.55 - 0.06 * (i.X - 8))
+    i.put(i.poly((1, 10.2), (6.4, 9.4), (20.6, 9.4), (20.6, 13.4), (8, 13.4)), STEEL, 0.62 - 0.018 * (i.X - 2))
+    i.put(i.poly((1, 10.2), (6.4, 9), (20.6, 9), (20.6, 10.4), (6.4, 10.8)), STEEL, 0.92)
+    i.put(i.line(7.4, 8.2, 18.6, 8.2, 1.9), FIRE, 0.62)
+    i.put(i.line(7.4, 7.7, 16, 7.7, 0.8), FIRE, 0.98)
+    i.put(i.line(18.6, 8.2, 22.8, 6.4, 1.2), STEEL, 0.4)
+    i.put(i.line(10.4, 5.4, 3, 1.6, 1.5), WOOD, 0.85)
+    i.put(i.poly((9.4, 2.4), (13.2, 4.2), (11.6, 7.6), (7.8, 5.8)), STEEL, 0.75 - 0.08 * (i.X - 8))
+    for x, y in ((15, 4.6), (17.6, 2.8), (18.4, 5.6)):
+        i.put(i.ell(x, y, 0.6), FIRE, 0.9)
+
+
+@icon
+def armoury(i):
+    # A helmet on its shelf, above two shields that lean against the wall.
+    i.put(i.rect(1.2, 1.2, 22.8, 22.8), WALL, 0.72 - 0.014 * (i.X - 1))
+    longShield(i, 6.6, 17.6, 4.2, 6, RED, False)
+    longShield(i, 17.2, 17.6, 4.2, 6, BLUE, False)
+    i.put(i.rect(1.2, 11, 22.8, 13), WOOD, 0.6)
+    i.put(i.rect(1.2, 11, 22.8, 11.8), WOOD, 0.95)
+    m = i.ell(12, 8.4, 6, 5.6) & (i.Y < 8.6) | i.rect(6, 8, 18, 9.6)
+    i.around(m)
+    i.put(m, GOLD, i.ball(12, 8, 6.6, 6.4) * 0.85 + 0.12)
+    i.put(i.rect(5.2, 8.6, 18.8, 10.2), GOLD, 0.35)
+    i.put(i.ell(12, 2.6, 1.3, 1.4), GOLD, 0.7)
+    i.put(i.poly((7.2, 10), (10, 10), (9.4, 11), (7.6, 11)) | i.poly((14, 10), (16.8, 10), (16.4, 11), (14.6, 11)), GOLD, 0.6)
+
+
+@icon
+def drillfield(i):
+    # The post that a man strikes a thousand times, and the sword of wood.
+    soil(i)
+    i.put(i.rect(8.4, 2, 12.6, 20.6), WOOD, 0.92 - 0.17 * (i.X - 8.4))
+    i.put(i.ell(10.5, 2.2, 2.1, 0.9), STRAW, 0.95)
+    m = i.rect(7.2, 5.6, 13.8, 15)
+    i.put(m, STRAW, 0.98 - 0.09 * (i.X - 7))
+    for y in (7.2, 10, 12.8):
+        i.put(m & (abs(i.Y - y - 0.18 * (i.X - 10)) < 0.5), WOOD, 0.42)
+    i.around(m, EARTH[0])
+    for x, y in ((8.4, 5), (11, 4.6), (13.4, 5.2)):
+        i.put(i.line(x, y + 1, x + 0.8, y - 0.8, 0.7), STRAW, 0.9)
+    i.put(i.line(22, 6.4, 15.6, 14, 2.2), WOOD, 0.95)
+    i.put(i.line(14.8, 12, 18.4, 15, 1.5), WOOD, 0.55)
+    i.put(i.line(15.8, 14, 13.8, 16.4, 1.5), WOOD, 0.75)
+
+
+@icon
+def horseyard(i):
+    # The head of a bay horse over the half door of its box.
+    i.put(i.rect(2.4, 1.4, 21.6, 22.6), WOOD[0])
+    bay = CLAY[:4]
+    i.put(i.poly((13, 23), (12.4, 11), (15.4, 4), (19.4, 4), (21.4, 12), (21.4, 23)), bay, 0.62 - 0.05 * (i.X - 13))
+    i.put(i.poly((17, 2.4), (20, 3), (21.6, 9), (21.6, 18), (19.2, 14)), LINE)
+    i.put(i.poly((13.4, 3.6), (18, 4.4), (18.4, 8.4), (13, 12), (8.4, 15.8), (4.4, 15.4), (3.8, 12.6), (9, 7.6)), bay, 0.98 - 0.045 * (i.X - 4))
+    i.put(i.poly((14, 4.4), (14.4, 0.8), (16.6, 4.2)), bay, 0.85)
+    i.put(i.poly((4, 12.4), (6.6, 11.6), (8.4, 15.6), (4.6, 15.6)), EARTH, 0.2)
+    i.put(i.ell(12, 7.8, 0.9), LINE)
+    i.put(i.line(9, 7.6, 11.4, 13.6, 0.9), STRAW, 0.85)
+    i.put(i.line(11, 13, 17.6, 6, 0.9), STRAW, 0.85)
+    i.put(i.rect(1, 16, 23, 23), WOOD, 0.8 - 0.016 * (i.X - 1))
+    for x in (5.4, 9.8, 14.2, 18.6):
+        i.put(i.rect(x, 17.4, x + 0.7, 23), WOOD, 0.25)
+    i.put(i.rect(1, 16, 23, 17.4), WOOD, 0.98)
+
+
+@icon
+def engineyard(i):
+    # The stone thrower from the front: two arms, each in its box with a bundle of sinew, and a stone on the slide.
+    i.put(i.poly((9.6, 13), (14.4, 13), (19.6, 22.6), (16.8, 22.6), (12, 15.6), (7.2, 22.6), (4.4, 22.6)), WOOD, 0.62 - 0.02 * (i.X - 5))
+    i.put(i.rect(3.4, 20.8, 20.6, 22.8), WOOD, 0.7 - 0.025 * (i.X - 3))
+    i.put(i.line(6.2, 8.6, 1, 5.2, 2), WOOD, 0.95)
+    i.put(i.line(17.8, 8.6, 23, 5.2, 2), WOOD, 0.6)
+    i.put(i.line(1, 5.2, 12, 13.2, 0.9), STRAW, 0.95)
+    i.put(i.line(23, 5.2, 12, 13.2, 0.9), STRAW, 0.8)
+    i.put(i.rect(3, 2.4, 21, 4.8), WOOD, 0.95 - 0.02 * (i.X - 3))
+    i.put(i.rect(3, 12.4, 21, 15), WOOD, 0.7 - 0.02 * (i.X - 3))
+    for x, l in ((4, 0.1), (15, 0)):
+        i.put(i.rect(x, 4.8, x + 1.4, 12.4) | i.rect(x + 3.6, 4.8, x + 5, 12.4), WOOD, 0.5 - l)
+        i.put(i.rect(x + 1.4, 3.8, x + 3.6, 13.4), STRAW, 0.98 - 0.16 * (i.X - x - 1.4))
+        for y in (6.4, 8.6, 10.8):
+            i.put(i.rect(x + 1.4, y, x + 3.6, y + 0.7), WOOD, 0.45)
+        i.put(i.rect(x + 0.9, 1.4, x + 4.1, 2.8), GOLD, 0.8)
+    i.put(i.ell(12, 11.6, 3), STONE, i.ball(12, 11.6, 3.1))
+    i.around(i.ell(12, 11.6, 3))
+
+
+@icon
+def surgeon(i):
+    # A roll of linen, a small knife, and the herb that stops the blood.
+    for k, (x, y, l) in enumerate(((13, 17.8, 0.45), (18, 6.6, 0.7), (20.6, 11.4, 0.5), (15.4, 9.8, 0.6))):
+        leaf(i, 14.6, 21, x, y, 2.6, GREEN, l)
+    i.put(i.line(14.6, 21.4, 18.4, 6.6, 0.9), GREEN, 0.3)
+    i.put(i.poly((2, 9.4), (11.6, 9.4), (11.6, 20.6), (2, 20.6)), WALL, 0.99 - 0.055 * (i.X - 2))
+    i.put(i.ell(6.8, 20.4, 4.8, 1.9), WALL, 0.55)
+    i.put(i.ell(6.8, 9.4, 4.8, 2), WALL, 1)
+    i.put(i.arc(6.8, 9.4, 3, 1.2, 0.8, 0, 360), WALL, 0.25)
+    i.put(i.ell(6.8, 9.4, 1, 0.5), WALL, 0.1)
+    i.put(i.poly((11.6, 17), (15.4, 19), (14.4, 22), (11, 20.6)), WALL, 0.7)
+    i.put(i.rect(2, 13.6, 11.6, 15), RED, 0.75 - 0.05 * (i.X - 2))
+    i.put(i.line(3, 5.6, 11, 2.8, 1.8), GOLD, 0.8)
+    i.put(i.poly((11, 1.6), (18.4, 0.8), (17.6, 2.6), (11.4, 4.2)), STEEL, 0.95)
+
+
+@icon
+def signaltower(i):
+    for x0, x1, l in ((4, 7.4, 0.85), (20, 16.6, 0.45), (9, 10.2, 0.5), (15, 13.8, 0.35)):
+        i.put(i.line(x0, 23, x1, 10.4, 1.6), WOOD, l)
+    for y0, y1 in ((21.6, 16.6), (16.4, 11.6)):
+        w = (y1 - 10) * 0.24
+        i.put(i.line(6.6 - w, y0, 17 + w, y1, 1), WOOD, 0.62)
+        i.put(i.line(17.4 + w, y0, 7 - w, y1, 1), WOOD, 0.4)
+    i.put(i.rect(4, 9, 20, 11), WOOD, 0.75 - 0.025 * (i.X - 4))
+    i.put(i.rect(4, 9, 20, 9.8), WOOD, 0.98)
+    i.put(i.poly((8.4, 6.4), (15.6, 6.4), (14, 9), (10, 9)), STEEL, 0.35)
+    i.put(i.ell(12, 4.6, 2.9, 2.6) | i.poly((9.2, 4.4), (12.6, 0.2), (14.8, 4.4)), FIRE, 0.35)
+    i.put(i.ell(12, 5, 1.8, 1.8) | i.poly((10.8, 4.8), (12.4, 2), (13.4, 4.8)), FIRE, 0.9)
+
+
+@icon
+def shipshed(i):
+    # The bow of a warship under its roof, with the ram and the eye.
+    i.put(i.rect(2.6, 8, 21.4, 22), WOOD[0])
+    i.put(i.poly((12, 1), (23.4, 8.6), (0.6, 8.6)), CLAY, 0.55 - 0.012 * (i.X - 2))
+    i.put(i.poly((12, 3.8), (18.6, 8.6), (5.4, 8.6)), WOOD, 0.55)
+    i.put(i.poly((6, 11.4), (18, 11.4), (16, 17.4), (12, 20), (8, 17.4)), EARTH, 0.3)
+    i.put(i.poly((6, 11.4), (12, 11.4), (12, 20), (8, 17.4)), EARTH, 0.65)
+    i.put(i.line(6, 11.6, 18, 11.6, 1.2), WOOD, 0.95)
+    i.put(i.line(7, 13.8, 17, 13.8, 0.8), RED, 0.7)
+    i.put(i.line(12, 7.4, 12, 19.6, 1.5), WOOD, 0.8)
+    for x in (9.4, 14.6):
+        i.put(i.ell(x, 15.6, 1.2, 0.95), WALL, 1)
+        i.put(i.ell(x, 15.6, 0.45), LINE)
+    i.put(i.poly((9.4, 18.4), (14.6, 18.4), (13.4, 21), (10.6, 21)), GOLD, 0.75)
+    for x, l in ((2, 0.95), (19.8, 0.6)):
+        i.put(i.rect(x, 8.6, x + 2.2, 22.6), WALL, l)
+        i.put(i.rect(x, 17.6, x + 2.2, 22.6), RED, l - 0.2)
+    i.put(i.rect(0.8, 21.4, 23.2, 23), EARTH, 0.8)
+
+
+@icon
+def defence(i):
+    # The group: a shield before two spears.
+    for x0, x1, l in ((3, 19.6, 0.85), (21, 4.4, 0.5)):
+        i.put(i.line(x0, 22.6, x1, 4.6, 1.4), WOOD, l)
+        s = 1 if x1 > x0 else -1
+        i.put(i.poly((x1 - s * 2.4, 4.6), (x1 + s * 1.8, 0.4), (x1 + s * 0.6, 6), (x1 - s * 1, 7)), STEEL, 0.8)
+    longShield(i, 12, 12.6, 6, 9.4, RED)
 # ---- bricks, and bronze in bars
 def brick(i, x, y, light):  # one brick, its long side to the left
     i.put(i.poly((x, y + 2.6), (x + 7, y + 6), (x + 7, y + 9.4), (x, y + 6)), RED, light)
@@ -669,6 +972,9 @@ ROWS = [
     ["vine", "oliveTree", "winePress", "olivePress", "coinBlank", "die", "mint"],
     ["snakeSkin", "lamp", "wolf", "beerBarrel", "kettle", "goldPan"],
     ["letterClosed", "letterOpen", "letterWon", "stake", "gateBoard", "townHouse"],
+    ["defence", "townWall", "townGate", "townTower", "shieldshop", "warsmithy", "armoury", "drillfield"],
+    ["horseyard", "engineyard", "surgeon", "signaltower", "shipshed", "shields", "spears", "blades"],
+    ["townFence"],
     ["bricks", "bronzeBars", "marble"],
     ["clerks", "silver"],
     ["iron", "salt", "sauce", "shellfish"],

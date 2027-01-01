@@ -34,6 +34,7 @@ import {
 } from '../data/rules';
 import { FIRST_PROGRAMME, theatreStages } from '../data/theatre';
 import { partnersOf } from '../data/trade';
+import { ARMS_SHOPS } from '../data/war/pieces';
 import { WEATHER_AT } from '../data/weather';
 import { MONTH, SCHEDULE } from '../data/year';
 import { aqueductLine, outsideArches } from './aqueduct';
@@ -128,6 +129,10 @@ import type {
   Trade,
   TradeOrder,
 } from './types';
+import { stepFight } from './war/battle';
+import { stepWar } from './war/raids';
+import { passageOf, WALL_IN_LAND, wallAt, wallsOf } from './war/wallLine';
+import { refundOfWall, removeWall, stepWalls } from './war/walls';
 import { openWaresOf, rulesWithWares } from './wares';
 import { startStage, stepWorks } from './works';
 
@@ -151,6 +156,8 @@ interface Layout {
   family?: number;
   /** The bridges that it built or changed, and what removing them gave before it. */
   bridges: { id: number; gave: number }[];
+  /** Parts of the wall that this step built, by their number. */
+  walls: number[];
   /** Buildings that this action placed. */
   added: Bld[];
   removed?: Bld;
@@ -348,6 +355,8 @@ export class Town {
   remove(tile: number): boolean {
     const part = crossingAt(this, tile);
     if (part) return removeCrossing(this, part.crossing);
+    const wall = wallAt(this, tile);
+    if (wall) return removeWall(this, wall);
     if (this.rules.water && !this.state.roads[tile] && removeDitch(this, tile)) return true;
     if (this.state.freePlay && removePieceAt(this, tile)) return true;
     if (clearField(this, tile) || clearGrove(this, [tile])) return true;
@@ -647,12 +656,15 @@ export class Town {
       isFinal,
       removed,
       bridges: [] as Layout['bridges'],
+      walls: [] as number[],
       added: [] as Bld[],
     };
     this.remember(undo);
+    const parts = new Set(wallsOf(this).map(({ id }) => id));
     const result = change();
     undo.spent = money - this.state.money;
     undo.added = this.state.blds.filter((b) => !old.has(b));
+    undo.walls = wallsOf(this).flatMap(({ id }) => (parts.has(id) ? [] : [id]));
     undo.bridges = crossingsOf(this)
       .filter((c) => bridges.get(c.id)?.[0] !== JSON.stringify(c))
       .map(({ id }) => ({ id, gave: bridges.get(id)?.[1] ?? 0 }));
@@ -674,7 +686,7 @@ export class Town {
     return { coins: Math.min(spent, removed()), isLess: true, since };
   }
   /** The coins of one step. Undo pays them, and its button says them. */
-  private backOf({ tick, spent, added, bridges }: Layout): Back {
+  private backOf({ tick, spent, added, bridges, walls }: Layout): Back {
     const coinsOf = (list: Bld[]) => list.reduce((sum, b) => sum + this.refundOf(b), 0);
     const isOfWood = crossingsOf(this).some(
       (c) => c.kind !== 'ferry' && bridges.some(({ id }) => id === c.id),
@@ -689,7 +701,12 @@ export class Town {
           const now = crossingsOf(this).find((c) => c.id === id);
           return now ? refundOfCrossing(this, now) - gave : 0;
         });
-        return coinsOf(there) + more.reduce((sum, coins) => sum + Math.max(0, coins), 0);
+        const parts = wallsOf(this).filter(({ id }) => walls.includes(id));
+        return (
+          coinsOf(there) +
+          more.reduce((sum, coins) => sum + Math.max(0, coins), 0) +
+          parts.reduce((sum, w) => sum + refundOfWall(w), 0)
+        );
       },
       // What he pulled down before the men cut there gave him some coins already.
       () => coinsOf(added.filter((b) => !this.byId.has(b.id) && hasLostGround(this, b))),
@@ -726,14 +743,18 @@ export class Town {
     return [];
   }
   get canUndo() {
-    return this.undoList.length > 0 || !!this.stroke?.length;
+    return !this.fights && (this.undoList.length > 0 || !!this.stroke?.length);
+  }
+  /** The calendar stands still, and nothing on the map may change. */
+  private get fights() {
+    return !!this.state.freePlay?.war?.fight;
   }
   /** Takes back the last thing that the player did. True if that changed what stands on the map. Time does not go back:
    * buildings that still exist keep their present state. */
   undo(): boolean {
     this.endStroke();
     this.lastUndo = { skipped: 0, took: false };
-    return this.undoLast();
+    return !this.fights && this.undoLast();
   }
   /** What the last Undo did: it skipped so many steps that time has made final, and then took one back, if there was one. Only
    * the town knows what is final, so whoever keeps a list beside it asks here and does not guess. */
@@ -935,6 +956,8 @@ export class Town {
     this.buildingAt.fill(0);
     for (const tile of Object.keys(this.state.freePlay?.pit?.floors ?? {}))
       this.buildingAt[Number(tile)] = PIT_IN_LAND;
+    for (const w of wallsOf(this))
+      for (const tile of w.tiles) if (tile !== passageOf(w)) this.buildingAt[tile] = WALL_IN_LAND;
     for (const tile of rockTiles(this).keys()) this.buildingAt[tile] = PIT_IN_LAND;
     for (const r of ruinsOf(this)) for (const tile of tilesOf(this, r)) this.buildingAt[tile] = r.id;
     this.homesAt.clear();
@@ -966,6 +989,11 @@ export class Town {
     if ((state.story ?? state.freePlay ?? NO_CARDS).card >= 0) return;
     // Somebody waits for an answer.
     if (state.freePlay?.scenario?.letter) return;
+    // While two sides stand in a field the calendar stands still.
+    if (state.freePlay?.war?.fight) {
+      stepFight(this);
+      return;
+    }
     const tick = ++state.tick % MONTH;
     countWork(this);
     if (tick === 0 && this.rules.fire) stepFire(this);
@@ -995,6 +1023,8 @@ export class Town {
     stepGroves(this, tick);
     stepTrade(this, tick);
     stepWorks(this, tick);
+    stepWalls(this);
+    stepWar(this, tick);
     stepShips(this, tick);
     stepPedlar(this, tick);
     stepWalkers(this);
@@ -1068,6 +1098,7 @@ export function newBuilding(id: number, kind: Kind, x: number, y: number): Bld {
     kind === 'aqueduct' ||
     kind === 'marketHall' ||
     kind === 'theatre' ||
+    ARMS_SHOPS.includes(kind) ||
     kind === 'slip' ||
     isPostKind(kind) ||
     isGod(kind) ||

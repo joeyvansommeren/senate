@@ -43,6 +43,7 @@ import { wordsOfRank } from './rankCard';
 import { afterRankHtml, isStepOpen, whyHtml } from './rankWhy';
 import { hasTool } from './tools';
 import { troublesNow } from './troubles';
+import { warChangeHtml, warWord } from './war/choice';
 import { workState } from './work';
 
 /** One line. It leads to a place on the map, or to the page that knows more. */
@@ -104,7 +105,8 @@ function rankTable() {
     return `<tr class="leads" data-key="${what}" data-do="rank-step" data-step="${what}"><th scope="row"><button class="go" aria-expanded="${isOpen}">${name}</button>${door ? `<small>${door}</small>` : ''}</th>${cells}${isOpen ? whyHtml(what) : ''}`;
   });
   return html(
-    `<section class="rank">${namesHtml(town)}<h2>${roman} <small>${plain}</small><small class="level" title="${levelDescription(level, !!levelRules)}">${LEVEL_NAMES[level]}</small></h2>`,
+    `<section class="rank">${namesHtml(town)}<h2>${roman} <small>${plain}</small><small class="level" title="${levelDescription(level, !!levelRules)}">${LEVEL_NAMES[level]}</small>${warWord()}</h2>`,
+    warChangeHtml(),
     next && rows
       ? `<table><thead><tr><th colspan="3">${RANK_PAGE.next(RANK_CARDS[next.def.id])}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
       : afterRankHtml(),

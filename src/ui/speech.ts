@@ -6,6 +6,7 @@ import { godOf } from '../data/gods';
 import { BEST_QUALITY, HANDSOME, MAX_FLOORS } from '../data/homes';
 import { TERRAIN } from '../data/terrain';
 import { BUILDING_NAMES, GOOD_NAMES, MONTH_NAMES, PARTNER_NAMES, VOICES, type Voice } from '../data/text';
+import { firstName } from '../data/text/war';
 import { JARS, partnersOf } from '../data/trade';
 import { beautyOf } from '../sim/beauty';
 import { today } from '../sim/calendar';
@@ -30,6 +31,8 @@ import { isHeavyNow, savesOnRooms } from '../sim/taxes';
 import type { Town } from '../sim/town';
 import type { Bld, Ruin, Walker } from '../sim/types';
 import { stopsFor } from '../sim/visits';
+import { isArmed, mournedAt, warOf } from '../sim/war/book';
+import { raidOf } from '../sim/war/raids';
 import { snowNow } from '../sim/weather';
 import { templeStage, templeStageCalled } from '../sim/works';
 import { isAtWater, templeOfGuest, errandOf as turnedAt } from '../view/guests';
@@ -91,6 +94,7 @@ const NEW_ROOF = 6;
 /** The first thing on the mind of a family: hunger, smoke, what it lost, what keeps it small, what it wants next. */
 function atHome(t: Town, home: Bld): Voice {
   if (home.hungry > 0) return 'hungry';
+  if (mournedAt(t, home.id)) return 'mourns';
   if (isSmokeNear(t, home)) return 'smellsSmoke';
   if (home.risen !== undefined && home.site) return 'lostRoof';
   if (home.risen !== undefined && t.month() - home.risen < NEW_ROOF) return 'builtAgain';
@@ -125,6 +129,11 @@ const districtOf = (t: Town, home?: Bld) => home && districtAt(t, tileAt(t, home
 /** One topic for each god whose doors are open. */
 const openTemples = (t: Town) =>
   godTemples(t).map((b): [topic: Voice, isTrue: boolean] => [godOf(b)!, isOpenTemple(b)]);
+/** So many months after a fight people still speak of it. */
+const AFTER_FIGHT = 4;
+const bandIsOut = (t: Town) => !!warOf(t)?.bands.some(({ called }) => called);
+const hadFight = (t: Town) =>
+  isArmed(t) && !!warOf(t)?.past.some(({ ours, month }) => ours && t.month() - month < AFTER_FIGHT);
 /** What the whole street speaks about now, the news first. */
 function inTown(t: Town, home: Bld): Voice[] {
   const { month, season } = today(t);
@@ -133,6 +142,9 @@ function inTown(t: Town, home: Bld): Voice[] {
   const river = riverNow(t);
   const topics: [topic: Voice, isTrue: boolean][] = [
     ['harvest', isHarvest(month) && blds.some((b) => (b.crop?.grown ?? 0) > 0 && b.crop!.cut < 1)],
+    ['raidTold', !!raidOf(t) && !bandIsOut(t)],
+    ['bandOut', bandIsOut(t)],
+    ['afterRaid', hadFight(t)],
     ['coinShort', isCoinShort(t)],
     ['thinSilver', askMore(t) > 0],
     ['heavyTax', savesOnRooms(t, home) && isHeavyNow(t)],
@@ -224,6 +236,7 @@ function fill(topic: Voice, line: string, t: Town, w: Walker): string {
     month: MONTH_NAMES[today(t).month - 1],
     // Only letters, numbers and a few signs get into a name: see isDistrictName().
     district: districtOf(t, t.bld(w.bld)) ?? '',
+    name: firstName(mournedAt(t, w.bld) ?? { first: 0 }),
   };
   const said = line.replace(/\{(\w+)\}/g, (_, name: string) => words[name]);
   return said[0].toUpperCase() + said.slice(1);

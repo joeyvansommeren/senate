@@ -12,6 +12,7 @@ import type { MapDef } from '../sim/types';
 import { cutsOf, DRY_STEPS, dryStepsOf, greenBeside } from './ditchLook';
 import { pitLandOf } from './pitShape';
 import { isTrodden, theatreGrounds } from './theatreGround';
+import { coverOf } from './war/cover';
 
 /** The order of the grass patches in groundPatches.ts. */
 export const MOODS = ['plain', 'lush', 'meadow', 'dry', 'trodden', 'marsh', 'sand', 'wood'] as const;
@@ -306,8 +307,25 @@ export function moodsOf(t: Town): Moods {
     for (const mood of [PLAIN, MEADOW, DRY]) moods.grass[from + mood] *= 1 - 0.9 * much;
     moods.grass[from + LUSH] += 1.1 * much;
   }
+  coverBattleground(t, moods);
   towns.set(t, { revision: t.revision, cuts, dry, moods });
   return moods;
+}
+
+/** While a fight lasts no bare earth shows between the men: the stony and the worn grass give way to the calm one. */
+function coverBattleground(t: Town, moods: Moods) {
+  const part = coverOf(t);
+  if (!part) return;
+  const wide = t.map.size + 1;
+  moods.hill = moods.hill.slice();
+  for (let y = Math.max(0, part.y + 1); y < Math.min(wide, part.y + part.deep); y++)
+    for (let x = Math.max(0, part.x + 1); x < Math.min(wide, part.x + part.wide); x++) {
+      const at = y * wide + x;
+      const from = at * MOOD_COUNT;
+      moods.hill[at] = 0;
+      moods.grass[from + PLAIN] += moods.grass[from + DRY] + moods.grass[from + TRODDEN];
+      moods.grass[from + DRY] = moods.grass[from + TRODDEN] = 0;
+    }
 }
 
 /** The sides of a tile on the map. A path knows them by their number. */

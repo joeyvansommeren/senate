@@ -28,6 +28,7 @@ export interface Drag {
     | 'block'
     | 'district'
     | 'ditch'
+    | 'wall'
     | 'field';
   erase?: boolean;
   /** The mouse or finger that it belongs to. */

@@ -47,6 +47,7 @@ type Switches = Partial<
     | 'trust'
     | 'twoStreets'
     | 'vines'
+    | 'war'
   >
 >;
 

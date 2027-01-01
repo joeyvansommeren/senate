@@ -62,7 +62,9 @@ async function read(address: string, patience: number): Promise<Uint8Array<Array
 const isDay = (day: unknown): day is string =>
   typeof day === 'string' && /^\d{4}-\d\d-\d\d$/.test(day) && Number.isFinite(Date.parse(day));
 const hashIn = (file: unknown) =>
-  typeof file === 'string' ? /^(?:code|sheet)-([0-9a-f]{16})\.(?:bin|webp)$/.exec(file)?.[1] : undefined;
+  typeof file === 'string'
+    ? /^(?:code|sheet|picture)-([0-9a-f]{16})\.(?:bin|webp)$/.exec(file)?.[1]
+    : undefined;
 function readList(bytes: Uint8Array, today: string): FileList {
   const wrong = (what: string) => new Error(`files.json of the website is damaged: ${what}`);
   let list: FileList;

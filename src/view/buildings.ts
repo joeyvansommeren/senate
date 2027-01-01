@@ -76,6 +76,7 @@ import { isOpenHall, type Places, placesOf, withoutPlace } from './stock';
 import { type Cut, forgetStrips, hideStrips, showStrips } from './strips';
 import { keyOfTheatre, lowestOf, shadeOfTheatre, theatreLook } from './theatre';
 import type { View } from './view';
+import { warLayers } from './war/pictures';
 import { layersOnYard } from './waterFoot';
 import { lookOfYard } from './yard';
 
@@ -312,7 +313,9 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
   const great = flat ? undefined : greatLook(t, b);
   const altar = flat
     ? []
-    : [...godLayers(t, b), ...layersOnYard(t, b)].map((one) => `${one}_${sideOf(v, t, b)}`);
+    : [...godLayers(t, b), ...warLayers(t, b), ...layersOnYard(t, b)].map(
+        (one) => `${one}_${sideOf(v, t, b)}`,
+      );
   const more = b.site || burns ? [] : jarsAndLamps(t, b, name);
   // Who comes to a show and goes home again needs no new picture.
   const shown = picture?.hall?.look;

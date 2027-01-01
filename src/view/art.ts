@@ -13,17 +13,21 @@ import themes from '../../art/out/sheets.json';
 import table from '../../art/out/sprites.json';
 import type { SheetPicture } from '../boot/pageParts';
 import { isGod } from '../data/gods';
+import { isBlock } from '../data/goods';
 import { GREAT_WORKS, type Great, isGreat } from '../data/greatWorks';
 import { SHORE_KINDS } from '../data/shore';
+import { PARTNER_DEFS } from '../data/trade';
 import { eventOf } from '../sim/events';
+import { hasFields } from '../sim/fieldLand';
 import { isFinished } from '../sim/greatWorks';
 import { hasOre } from '../sim/ironworks';
 import { usesMarble } from '../sim/marble';
 import { hasPits } from '../sim/pitLand';
 import { canHaveClerks } from '../sim/taxes';
 import type { Town } from '../sim/town';
-import type { Kind } from '../sim/types';
+import type { Bld, Kind, Walker } from '../sim/types';
 import { knowsWare } from '../sim/wares';
+import { isSnowNear } from '../sim/weather';
 import { cutArchFront } from './archFront';
 import { artName, isPictureOf } from './artName';
 import { LEVEL } from './camera';
@@ -46,11 +50,14 @@ import {
 import { loadGroundNoise } from './groundNoise';
 import { loadGroundPatches } from './groundPatches';
 import { type PartsTable, picturesIn } from './partsTable';
+import type { PictureFile } from './pictureFiles';
 import { rockNumber, rocksOf } from './rockKinds';
 import { loadFaces } from './rocks';
 import { inColours, letSnowOn, SheetSource } from './sheetBatcher';
-import { takesSnow } from './snow';
+import { onlyRoofs, takesSnow } from './snow';
+import { roofs } from './snowRoofs';
 import { drawStandIn } from './standin';
+import { warThemes } from './war/pictures';
 
 type Row = [
   sheet: number,
@@ -70,6 +77,13 @@ const textures = new Map<string, Texture>();
  * page as text, and cost no time and no memory before a town needs them. */
 type Theme =
   | 'town'
+  // These six were a part of "town" until January 2027. A pack from before has no sheets of their own for them.
+  | 'soon'
+  | 'lateHomes'
+  | 'temple'
+  | 'oldFarms'
+  | 'river'
+  | 'later'
   | 'large'
   | 'fire'
   | 'free'
@@ -87,6 +101,10 @@ type Theme =
   | 'elite'
   | 'gods'
   | 'water'
+  | 'war'
+  | 'walls'
+  | 'horses'
+  | 'warships'
   | 'port'
   | 'shore'
   | 'inn'
@@ -122,7 +140,8 @@ type Asker = () => boolean;
 const ASKS_FOR = 1000;
 const sheets: Sheet[] = [];
 function sheetAt(number: number): Sheet {
-  sheets[number] ??= {
+  if (sheets[number]) return sheets[number];
+  const sheet: Sheet = {
     source: emptySource(),
     isReady: false,
     waiting: [],
@@ -131,7 +150,9 @@ function sheetAt(number: number): Sheet {
     askers: new Set(),
     early: [],
   };
-  return sheets[number];
+  sheets[number] = sheet;
+  numbers.set(sheet.source, number);
+  return sheet;
 }
 /** Stands there until the picture is unpacked. */
 const emptyPaper = () => Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
@@ -158,7 +179,7 @@ function sourcesIn(box: Container, found = new Set<TextureSource>()) {
   return found;
 }
 /** From now on each sheet goes to the graphics card as soon as it is there. */
-export function giveArtTo(renderer: WebGLRenderer, stage: Container) {
+export function giveArtTo(renderer?: WebGLRenderer, stage?: Container) {
   card = renderer;
   scene = stage;
   for (const sheet of sheets) if (sheet?.isReady) giveToCard(sheet);
@@ -167,7 +188,8 @@ export function giveArtTo(renderer: WebGLRenderer, stage: Container) {
 const FORGETS_AFTER = 1000;
 function giveToCard(sheet: Sheet) {
   if (!card) return;
-  card.texture.initSource(sheet.source);
+  // Those of a great work wait until a sprite needs them: see stepCard().
+  if (!isOfWorks(sheets.indexOf(sheet))) card.texture.initSource(sheet.source);
   setTimeout(() => forgetPixels(sheet), FORGETS_AFTER);
 }
 /** The page forgets the pixels and keeps the packed file. When the card loses its pictures, or a panel wants one, the
@@ -205,6 +227,108 @@ function rest(number: number) {
       textures.delete(name);
       texture.destroy();
     }
+}
+
+// ---------- the sheets of the great works on the card ----------
+// The page lays most pictures of a great work together by itself, and the card never draws from those sheets. It draws the shades and
+// the day of the circus, and of them only the state and the side of this moment. So their sheets go to the card when something in the
+// town shows one of their pictures, or would after a turn of the map, and they come back when nothing has done that for a while.
+/** Not the garden walls, "gwall". */
+const IS_WORK = /^gw[a-z]?_/;
+/** The sheets that hold pictures of the great works and little else. */
+let workSheets: Set<number> | undefined;
+function isOfWorks(number: number) {
+  if (!workSheets) {
+    const own = new Set<string>(['great_kit', ...GREAT_WORKS.map(workTheme)]);
+    workSheets = new Set(themes.flatMap((theme, i) => (own.has(theme) ? i : [])));
+    for (const [name, [i]] of Object.entries(rows))
+      if (IS_WORK.test(name) && themes[i].includes('_')) workSheets.add(i);
+  }
+  return workSheets.has(number);
+}
+const isOnCard = ({ source }: Sheet) =>
+  !!card && !!(source as unknown as { _gpuData: Record<number, unknown> })._gpuData[card.uid];
+/** Milliseconds between two looks at the whole town, and how long a sheet stays that nobody needs any more. */
+const LOOKS_EACH = 5000;
+const STAYS = 60_000;
+/** A picture may take so long before another sheet goes along with it: that takes about 5 ms. */
+const QUIET_FRAME = 8;
+let lookedAt = 0;
+const neededAt = new Map<number, number>();
+/** Unpacked beside the page, and ready for the next quiet picture. */
+let next: { number: number; pixels: SheetPicture } | undefined;
+let isUnpacking = false;
+/** The same picture from all four sides. */
+const sidesOf = (name: string) => [0, 1, 2, 3].map((side) => name.replace(/_\d(_s)?$/, `_${side}$1`));
+/** Call it at the end of each picture, which began at "begun". */
+export function stepCard(begun: number) {
+  const now = performance.now();
+  if (!card || !scene) return;
+  if (next && now - begun < QUIET_FRAME) {
+    const { number, pixels } = next;
+    next = undefined;
+    const sheet = sheets[number];
+    if (sheet.isReady && !isOnCard(sheet)) {
+      // From the unpacked pixels it takes a fifth of the time. The packed file stays for a lost card and for the page.
+      const packed = sheet.source.resource;
+      sheet.source.keep(pixels);
+      card.texture.initSource(sheet.source);
+      sheet.source.keep(packed);
+    }
+    if ('close' in pixels) pixels.close();
+  }
+  if (now - lookedAt > LOOKS_EACH) {
+    lookedAt = now;
+    for (const number of workSheets ?? []) {
+      const sheet = sheets[number];
+      // The card took it by itself, for a picture that is drawn in strips or stood in sight before this look.
+      if (sheet && isOnCard(sheet) && !neededAt.has(number)) neededAt.set(number, now);
+    }
+    for (const { source, name } of worksIn(scene)) {
+      const number = numbers.get(source);
+      if (number !== undefined && isOfWorks(number)) neededAt.set(number, now);
+      if (name) for (const side of sidesOf(name)) if (rows[side]) neededAt.set(rows[side][0], now);
+    }
+    for (const [number, at] of neededAt) {
+      if (now - at < STAYS) continue;
+      neededAt.delete(number);
+      if (isOnCard(sheets[number])) sheets[number].source.unload();
+    }
+  }
+  if (next || isUnpacking) return;
+  for (const [number] of neededAt) {
+    const sheet = sheetAt(number);
+    if (!sheet.isReady || !sheet.file || isOnCard(sheet)) continue;
+    isUnpacking = true;
+    globalThis
+      .pageParts!.unpack(sheet.file)
+      .then((pixels) => {
+        next = { number, pixels };
+      })
+      // Then the card unpacks it itself, with the picture that needs it.
+      .catch(() => neededAt.delete(number))
+      .finally(() => {
+        isUnpacking = false;
+      });
+    return;
+  }
+}
+/** The names of the pictures of great works that a sprite shows by itself. */
+const workNames = new WeakMap<Texture, string>();
+/** The number of each sheet by its source: a strip of a picture knows only that. */
+const numbers = new WeakMap<TextureSource, number>();
+/** What is in sight in this box now. A work beside the window is hidden, and needs nothing. */
+function worksIn(box: Container, found = new Map<Texture, { source: TextureSource; name?: string }>()) {
+  if (!box.visible) return found.values();
+  if (box instanceof Sprite && box.texture.source instanceof SheetSource)
+    found.set(box.texture, { source: box.texture.source, name: workNames.get(box.texture) });
+  for (const child of box.children) worksIn(child, found);
+  return found.values();
+}
+/** A piece of the picture of "body" stands in its place: see strips.ts. While its sheet is on its way the town waits for the piece. */
+export function showsPieceOf(body: Sprite, piece: Sprite) {
+  const number = numbers.get(body.texture.source);
+  if (number !== undefined && !sheets[number].isReady) sheets[number].shownBy.set(piece, piece.texture);
 }
 
 // ---------- who needs a sheet ----------
@@ -259,12 +383,17 @@ function isWanted(number: number) {
 }
 /** For automatic checks: is any sheet still being fetched or unpacked? */
 export const isArtComing = () => sheets.some((sheet) => sheet?.loading && !sheet.isReady);
+/** Pictures that are no sheets and that this town needs now, or within a month: those of the snow. */
+const extrasOf = (t?: Town): PictureFile[] => (t && isSnowNear(t) ? [roofs] : []);
+const areExtrasHere = (t?: Town) => extrasOf(t).every(({ isInPlace }) => isInPlace);
 /** Time stands still as long as this is true. The complete game never waits. What is damaged there stays so, and the page says it. */
-export const waitsForArt = () => !globalThis.pageParts!.isWhole && missingFor('town').length > 0;
+export const waitsForArt = () =>
+  !globalThis.pageParts!.isWhole && (missingFor('town').length > 0 || !areExtrasHere(townNow));
 /** Something in sight did not come, and the player can try again. */
 export const isArtLate = () =>
   !globalThis.pageParts!.isWhole &&
-  [...missingFor('town'), ...missingFor('hand')].some((number) => sheets[number].lateAt !== undefined);
+  (extrasOf(townNow).some(({ isLate }) => isLate) ||
+    [...missingFor('town'), ...missingFor('hand')].some((number) => sheets[number].lateAt !== undefined));
 /** Milliseconds until a sheet that did not come is asked for once more without a word of the player. */
 const TRIES_AFTER = 10_000;
 const mayAsk = ({ loading, lateAt }: Sheet) =>
@@ -276,6 +405,8 @@ export function bringArt(isAgain = false) {
     (number) => mayAsk(sheets[number]) || (isAgain && !sheets[number].loading),
   );
   if (missing.length) load(missing).catch(() => {});
+  if (!globalThis.pageParts!.isWhole)
+    for (const file of extrasOf(townNow)) file.bring(isAgain).catch(() => {});
 }
 
 async function loadSheet(sheet: Sheet, number: number) {
@@ -328,6 +459,12 @@ async function load(numbers: number[], isWaiting: Asker = () => false) {
     for (const number of numbers) sheetAt(number).askers.delete(isWaiting);
   }
 }
+/** On a website: brings the files of these themes, one theme after the other, before anybody needs them. Nothing waits for them, and
+ * what does not come is asked for again by the town that needs it. */
+export async function fetchAhead(...ahead: Theme[]) {
+  if (globalThis.pageParts!.isWhole) return;
+  for (const theme of ahead) await load(sheetsOf(theme)).catch(() => {});
+}
 /** Before a town needs it. */
 export const loadTheme = (theme: Theme) => load(sheetsOf(theme), () => true);
 const workTheme = (kind: Great) => artName(kind) as `${string}_${string}`;
@@ -346,10 +483,43 @@ function sheetsOf(theme: Theme) {
   }
   return numbers;
 }
+/** The village behind the title. All that it shows lies in "town", so that the title waits for nothing else. */
+const backdrops = new WeakSet<Town>();
+export function asBackdrop(t: Town) {
+  backdrops.add(t);
+  return t;
+}
+/** From this quality on a home may get the best one next, or its third floor. */
+const LATE_HOME = { quality: 2, floors: 2 };
+const CLOTH = ['wool', 'cloth'] as const;
+/** Anywhere in the town, and greens on a cart: these loads have their pictures in the same theme. */
+const hasCloth = ({ state: { blds, walkers } }: Town) =>
+  blds.some(({ stock }) => CLOTH.some((good) => stock?.[good])) ||
+  walkers.some(({ carry }) => carry === 'wool' || carry === 'cloth' || carry === 'vegetables');
+/** They draw blocks along the streets, and the sheaves of a farm of the old kind. */
+const hasOxen = ({ state: { blds, walkers } }: Town) =>
+  walkers.some(({ job, carry }) => job === 'ox' || (job === 'cart' && isBlock(carry))) ||
+  blds.some(({ kind }) => kind === 'farm');
+/** Too large for a river, and sent by a partner. Our own ships are in the book of ships. */
+const isSeaShip = ({ trip }: Walker) => !!trip && !!PARTNER_DEFS[trip.partner].vessel;
 /** The themes of all pictures that this town may show, and no more than those. */
 export function themesOf(t: Town): Theme[] {
   const { state, rules } = t;
-  const wanted: Theme[] = ['town'];
+  if (backdrops.has(t)) return ['town'];
+  // Sites, second porters, herds: every town meets them in its first months.
+  const wanted: Theme[] = ['town', 'soon'];
+  const has = (...kinds: Kind[]) => state.blds.some(({ kind }) => kinds.includes(kind));
+  // One step before the first home needs them.
+  const isLate = ({ q = 0, floors = 0 }: Bld) => q >= LATE_HOME.quality || floors >= LATE_HOME.floors;
+  if (state.blds.some((b) => b.kind === 'plot' && isLate(b))) wanted.push('lateHomes');
+  if (has('temple')) wanted.push('temple');
+  // A town has farms of the old kind or farmhouses, never both.
+  if (!hasFields(t)) wanted.push('oldFarms');
+  // A ship that is on her way home sails on when her quay is gone.
+  const sailing = state.walkers.filter(({ job }) => job === 'barge');
+  if (has('landing', 'quay', 'slip', 'port') || sailing.length) wanted.push('river');
+  // Wool and cloth stay on the shelves and on the way when the weaver is gone.
+  if (has('baths', 'weaver', 'watch', 'sheep') || hasCloth(t) || hasOxen(t)) wanted.push('later');
   if (state.freePlay) wanted.push('free');
   if (rules.fire) wanted.push('fire');
   if (rules.bigTown) wanted.push('aqueduct');
@@ -385,7 +555,7 @@ export function themesOf(t: Town): Theme[] {
   if (state.blds.some(({ kind }) => kind === 'elite')) wanted.push('elite');
   // The yards and the port at the water, the inn, the shore, the ore in the land, and the goods that they bring.
   const stands = (kinds: readonly Kind[]) => state.blds.some(({ kind }) => kinds.includes(kind));
-  if (stands(['slip', 'port']) || state.freePlay?.ships) wanted.push('port');
+  if (stands(['slip', 'port']) || state.freePlay?.ships || sailing.some(isSeaShip)) wanted.push('port');
   if (stands(SHORE_KINDS)) wanted.push('shore');
   if (stands(['gateInn'])) wanted.push('inn');
   if (hasOre(t)) wanted.push('iron');
@@ -393,6 +563,8 @@ export function themesOf(t: Town): Theme[] {
   if ((['salt', 'sauce', 'shellfish'] as const).some((good) => knowsWare(t, good))) wanted.push('catch');
   // Its first temple for one of the eight calls for these: most towns have none for years.
   if (state.blds.some(({ kind }) => isGod(kind))) wanted.push('gods');
+  // Only a town that knows raids has bands, and shops that make arms.
+  wanted.push(...warThemes(t));
   // Each great work has sheets of its own, and all of them share the kit while they are built.
   for (const b of state.blds)
     if (isGreat(b.kind)) wanted.push(workTheme(b.kind), ...(isFinished(b) ? [] : ['great_kit' as const]));
@@ -412,7 +584,7 @@ export function holdArt(...towns: Town[]): ArtHold {
   const isHeld = () => holds.has(hold);
   const hold: ArtHold = {
     ready: Promise.resolve(),
-    isReady: () => numbers.every((number) => sheetAt(number).isReady),
+    isReady: () => numbers.every((number) => sheetAt(number).isReady) && towns.every(areExtrasHere),
     letGo() {
       if (!holds.delete(hold)) return;
       const shown = scene ? sourcesIn(scene) : new Set();
@@ -425,13 +597,16 @@ export function holdArt(...towns: Town[]): ArtHold {
   };
   holds.add(hold);
   holdsOf.set(hold, numbers);
-  hold.ready = load(numbers, isHeld);
+  hold.ready = Promise.all([
+    load(numbers, isHeld),
+    ...towns.flatMap(extrasOf).map((file) => file.bring(true)),
+  ]).then(() => {});
   return hold;
 }
 const holds = new Set<ArtHold>();
 const holdsOf = new WeakMap<ArtHold, number[]>();
 export const isArtHere = (t: Town) =>
-  globalThis.pageParts!.isWhole || sheetsOfTown(t).every(globalThis.pageParts!.isHere);
+  globalThis.pageParts!.isWhole || (sheetsOfTown(t).every(globalThis.pageParts!.isHere) && areExtrasHere(t));
 /** From 0 to 1. */
 export const shareOfArt = (t: Town) => globalThis.pageParts!.shareOf(sheetsOfTown(t));
 /** This town is on the screen now. Call it after the old one has left. */
@@ -447,6 +622,8 @@ export function showArtOf(t: Town) {
   for (const sheet of sheets) {
     if (!sheet || sheet.isReady) continue;
     sheet.shownBy.clear();
+    // A panel of the last town may have asked a moment ago. What the new one wants, it asks for itself.
+    sheet.askedAt = -ASKS_FOR;
     const early = new Set(sheet.early.splice(0));
     for (const [name, texture] of textures)
       if (early.has(texture)) {
@@ -521,7 +698,7 @@ function textureOf(name: string) {
       frame: new Rectangle(x, y, width, height),
     });
     if (!sheet.isReady) sheet.early.push(texture);
-    if (takesSnow(name)) letSnowOn(texture, row[0]);
+    if (takesSnow(name)) letSnowOn(texture, row[0], onlyRoofs(name));
     textures.set(name, texture);
   }
   return texture;
@@ -806,6 +983,20 @@ export function pixelsOf(name: string) {
   return { ...drawAlone(name), x: row[5], y: row[6] };
 }
 
+/** The palette numbers of a picture, pixel for pixel. Undefined as long as its sheet is not unpacked. */
+export function numbersOf(name: string) {
+  if (!(name in rows) || !isThere(name)) return undefined;
+  const row = rowOf(name);
+  const { frame, source } = textureOf(name);
+  const { x, y, width, height } = frame;
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const pen = canvas.getContext('2d', { willReadFrequently: true })!;
+  pen.drawImage(source.resource, x, y, width, height, 0, 0, width, height);
+  const { data } = pen.getImageData(0, 0, width, height);
+  const numbers = Uint8Array.from({ length: width * height }, (_, i) => data[4 * i]);
+  return { numbers, width, height, anchorX: row[5], anchorY: row[6] };
+}
+
 export interface PagePicture {
   url: string;
   width: number;
@@ -939,6 +1130,11 @@ export function show(s: Sprite, name: string) {
   s.texture =
     name.startsWith('smoke_') || name.startsWith('yard_smoke_work_') ? softEdge(name) : textureOf(name);
   s.pivot.set(row[5], row[6]);
+  if (IS_WORK.test(name) && !greats.has(name) && !workNames.has(s.texture)) {
+    workNames.set(s.texture, name);
+    // Something new: the other sides follow in the next quiet pictures.
+    lookedAt = 0;
+  }
   if (greats.has(name)) {
     holdGreat(name, s);
     for (const one of unlaid.get(name) ?? []) waitFor(one, s);

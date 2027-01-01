@@ -1,0 +1,610 @@
+{
+  "palisadesite": {
+    "size": 1,
+    "crews": {
+      "1": [
+        [
+          { "who": "mason", "x": -0.1, "y": -0.44, "look": 2, "seen": [0, 1] },
+          { "who": "builder", "x": 0.25, "y": 0.44, "look": 0, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.2, "y": 0.44, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": 0.3, "y": -0.44, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "hammer", "x": 0.15, "y": -0.44, "look": 2, "seen": [0, 1] },
+          { "who": "mason", "x": -0.2, "y": 0.44, "look": 0, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "mason", "x": -0.1, "y": -0.44, "look": 2, "seen": [0] },
+          { "who": "builder", "x": 0.25, "y": 0.44, "look": 0, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.2, "y": 0.44, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": 0.3, "y": -0.44, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "hammer", "x": 0.15, "y": -0.44, "look": 2, "seen": [0] },
+          { "who": "mason", "x": -0.2, "y": 0.44, "look": 0, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "fencegatesite": {
+    "size": 3,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -0.2, "y": -0.5, "look": 3, "seen": [0] },
+          { "who": "mason", "x": 0.9, "y": 0.75, "look": 0, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.1, "y": 0.5, "look": 0, "seen": [1] },
+          { "who": "builder", "x": -1.0, "y": -0.8, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.0, "y": -0.75, "look": 0, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.1, "y": 0.7, "look": 0, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -0.2, "y": -0.5, "look": 3, "seen": [0] },
+          { "who": "mason", "x": 0.9, "y": 0.75, "look": 0, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.1, "y": 0.5, "look": 0, "seen": [1] },
+          { "who": "builder", "x": -1.0, "y": -0.8, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.0, "y": -0.75, "look": 0, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.1, "y": 0.7, "look": 0, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "wallsite": {
+    "size": 1,
+    "crews": {
+      "1": [
+        [
+          { "who": "mason", "x": -0.1, "y": -0.44, "look": 2, "seen": [0, 1] },
+          { "who": "builder", "x": 0.25, "y": 0.44, "look": 0, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.2, "y": 0.44, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": 0.3, "y": -0.44, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "hammer", "x": 0.15, "y": -0.44, "look": 2, "seen": [0, 1] },
+          { "who": "mason", "x": -0.2, "y": 0.44, "look": 0, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "mason", "x": -0.1, "y": -0.44, "look": 2, "seen": [0] },
+          { "who": "builder", "x": 0.25, "y": 0.44, "look": 0, "seen": [1] }
+        ],
+        [
+          { "who": "dig", "x": 0.2, "y": 0.44, "look": 0, "seen": [1] },
+          { "who": "mason", "x": 0.3, "y": -0.44, "look": 2, "seen": [0] }
+        ],
+        [
+          { "who": "hammer", "x": 0.15, "y": -0.44, "look": 2, "seen": [0] },
+          { "who": "mason", "x": -0.2, "y": 0.44, "look": 0, "seen": [1] }
+        ]
+      ]
+    }
+  },
+  "gatesite": {
+    "size": 3,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -1.0, "y": -0.72, "look": 2, "seen": [0] },
+          { "who": "mason", "x": 0.55, "y": -1.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0, "y": -1.0, "look": 2, "seen": [0] },
+          { "who": "builder", "x": 1.25, "y": -0.75, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "mason", "x": 1.3, "y": -1.15, "look": 1, "seen": [0, 1] },
+          { "who": "hammer", "x": -0.9, "y": -0.72, "look": 2, "seen": [0] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -1.0, "y": -0.72, "look": 2, "seen": [0] },
+          { "who": "mason", "x": 0.55, "y": -1.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0, "y": -1.0, "look": 2, "seen": [0] },
+          { "who": "builder", "x": 1.25, "y": -0.75, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "mason", "x": 1.3, "y": -1.15, "look": 1, "seen": [0, 1] },
+          { "who": "hammer", "x": -0.9, "y": -0.72, "look": 2, "seen": [0] }
+        ]
+      ]
+    }
+  },
+  "towersite": {
+    "size": 2,
+    "crews": {
+      "1": [
+        [
+          { "who": "mason", "x": -0.3, "y": -0.96, "look": 2, "seen": [0] },
+          { "who": "hammer", "x": 0.97, "y": 0.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "hammer", "x": 0.35, "y": -0.96, "look": 2, "seen": [0] },
+          { "who": "builder", "x": 0.97, "y": -0.35, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "mason", "x": 0.97, "y": 0.4, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": 0.1, "y": -0.96, "look": 2, "seen": [0] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "mason", "x": -0.3, "y": -0.96, "look": 2, "seen": [0] },
+          { "who": "hammer", "x": 0.97, "y": 0.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "hammer", "x": 0.35, "y": -0.96, "look": 2, "seen": [0] },
+          { "who": "builder", "x": 0.97, "y": -0.35, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "mason", "x": 0.97, "y": 0.4, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": 0.1, "y": -0.96, "look": 2, "seen": [0] }
+        ]
+      ]
+    }
+  },
+  "surgeonsite": {
+    "size": 2,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -0.3, "y": -0.34, "look": 3, "seen": [0] },
+          { "who": "mason", "x": 0.42, "y": -0.72, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.66, "y": -0.66, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -0.66, "y": -0.3, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": -0.1, "y": -0.62, "look": 0, "seen": [0] },
+          { "who": "mason", "x": 0.74, "y": -0.62, "look": 2, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -0.3, "y": -0.34, "look": 3, "seen": [0] },
+          { "who": "mason", "x": 0.42, "y": -0.72, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.66, "y": -0.66, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -0.66, "y": -0.3, "look": 2, "seen": [0] }
+        ],
+        [
+          { "who": "adze", "x": -0.1, "y": -0.62, "look": 0, "seen": [0] },
+          { "who": "mason", "x": 0.74, "y": -0.62, "look": 2, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "smithysite": {
+    "size": 2,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -0.3, "y": -0.34, "look": 3, "seen": [0] },
+          { "who": "mason", "x": 0.42, "y": -0.72, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.66, "y": -0.66, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -0.66, "y": -0.3, "look": 2, "seen": [0] }
+        ],
+        [
+          { "who": "adze", "x": -0.1, "y": -0.62, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": 0.74, "y": -0.62, "look": 2, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -0.3, "y": -0.34, "look": 3, "seen": [0] },
+          { "who": "mason", "x": 0.42, "y": -0.72, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.66, "y": -0.66, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -0.66, "y": -0.3, "look": 2, "seen": [0] }
+        ],
+        [
+          { "who": "adze", "x": -0.1, "y": -0.62, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": 0.74, "y": -0.62, "look": 2, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "shieldsite": {
+    "size": 2,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -0.3, "y": -0.34, "look": 3, "seen": [0] },
+          { "who": "mason", "x": 0.42, "y": -0.72, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.66, "y": -0.66, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -0.66, "y": -0.3, "look": 2, "seen": [0] }
+        ],
+        [
+          { "who": "adze", "x": -0.1, "y": -0.62, "look": 0, "seen": [0] },
+          { "who": "mason", "x": 0.74, "y": -0.62, "look": 2, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -0.3, "y": -0.34, "look": 3, "seen": [0] },
+          { "who": "mason", "x": 0.42, "y": -0.72, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.66, "y": -0.66, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -0.66, "y": -0.3, "look": 2, "seen": [0] }
+        ],
+        [
+          { "who": "adze", "x": -0.1, "y": -0.62, "look": 0, "seen": [0] },
+          { "who": "mason", "x": 0.74, "y": -0.62, "look": 2, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "armourysite": {
+    "size": 3,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -0.78, "y": -0.88, "look": 3, "seen": [0, 1] },
+          { "who": "mason", "x": 0.63, "y": -1.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.675, "y": -1.14, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -1.2, "y": -0.72, "look": 2, "seen": [0] }
+        ],
+        [
+          { "who": "adze", "x": 0.15, "y": -0.88, "look": 0, "seen": [0] },
+          { "who": "mason", "x": -0.5, "y": -1.28, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.14, "y": -0.8, "look": 1, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -0.78, "y": -0.88, "look": 3, "seen": [0] },
+          { "who": "mason", "x": 0.63, "y": -1.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.675, "y": -1.14, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -1.2, "y": -0.72, "look": 2, "seen": [0] }
+        ],
+        [
+          { "who": "adze", "x": 0.15, "y": -0.88, "look": 0, "seen": [0] },
+          { "who": "mason", "x": -0.5, "y": -1.28, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.14, "y": -0.8, "look": 1, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "drillsite": {
+    "size": 4,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -1.28, "y": -1.38, "look": 3, "seen": [0, 1] },
+          { "who": "mason", "x": 0.84, "y": -1.7, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.9, "y": -1.64, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -1.7, "y": -1.22, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.2, "y": -1.38, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": -1.0, "y": -1.78, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.64, "y": -1.3, "look": 1, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -1.28, "y": -1.38, "look": 3, "seen": [0, 1] },
+          { "who": "mason", "x": 0.84, "y": -1.7, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.9, "y": -1.64, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -1.7, "y": -1.22, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.2, "y": -1.38, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": -1.0, "y": -1.78, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.64, "y": -1.3, "look": 1, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "horsesite": {
+    "size": 3,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -0.78, "y": -0.88, "look": 3, "seen": [0, 1] },
+          { "who": "mason", "x": 0.63, "y": -1.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.675, "y": -1.14, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -1.2, "y": -0.72, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.15, "y": -0.88, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": -0.5, "y": -1.28, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.14, "y": -0.8, "look": 1, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -0.78, "y": -0.88, "look": 3, "seen": [0, 1] },
+          { "who": "mason", "x": 0.63, "y": -1.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.675, "y": -1.14, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -1.2, "y": -0.72, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.15, "y": -0.88, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": -0.5, "y": -1.28, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.14, "y": -0.8, "look": 1, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "signalsite": {
+    "size": 1,
+    "crews": {
+      "1": [
+        [{ "who": "hammer", "x": 0.46, "y": 0.1, "look": 1, "seen": [0, 1] }],
+        [{ "who": "mason", "x": 0.46, "y": -0.2, "look": 1, "seen": [0, 1] }],
+        [
+          { "who": "builder", "x": 0.1, "y": -0.46, "look": 2, "seen": [0] },
+          { "who": "hammer", "x": 0.46, "y": 0.25, "look": 1, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [{ "who": "hammer", "x": 0.46, "y": 0.1, "look": 1, "seen": [0, 1] }],
+        [{ "who": "mason", "x": 0.46, "y": -0.2, "look": 1, "seen": [0, 1] }],
+        [
+          { "who": "builder", "x": 0.1, "y": -0.46, "look": 2, "seen": [0] },
+          { "who": "hammer", "x": 0.46, "y": 0.25, "look": 1, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "enginesite": {
+    "size": 3,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -0.78, "y": -0.88, "look": 3, "seen": [0, 1] },
+          { "who": "mason", "x": 0.63, "y": -1.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.675, "y": -1.14, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -1.2, "y": -0.72, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.15, "y": -0.88, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": -0.5, "y": -1.28, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.14, "y": -0.8, "look": 1, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -0.78, "y": -0.88, "look": 3, "seen": [0, 1] },
+          { "who": "mason", "x": 0.63, "y": -1.2, "look": 1, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 0.675, "y": -1.14, "look": 1, "seen": [0, 1] },
+          { "who": "builder", "x": -1.2, "y": -0.72, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.15, "y": -0.88, "look": 0, "seen": [0, 1] },
+          { "who": "mason", "x": -0.5, "y": -1.28, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 1.14, "y": -0.8, "look": 1, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "shedsite": {
+    "size": 4,
+    "crews": {
+      "1": [
+        [
+          { "who": "hammer", "x": -1.2, "y": -0.9, "look": 3, "seen": [0, 1] },
+          { "who": "mason", "x": 0.3, "y": -1.3, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.2, "y": -1.15, "look": 0, "seen": [0, 1] },
+          { "who": "builder", "x": 1.3, "y": -0.4, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 1.25, "y": -1.5, "look": 1, "seen": [0, 1] },
+          { "who": "mason", "x": -0.6, "y": -0.6, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 0.1, "y": -1.2, "look": 2, "seen": [0, 1] }
+        ]
+      ],
+      "2": [
+        [
+          { "who": "hammer", "x": -1.2, "y": -0.9, "look": 3, "seen": [] },
+          { "who": "mason", "x": 0.3, "y": -1.3, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "adze", "x": 0.2, "y": -1.15, "look": 0, "seen": [0, 1] },
+          { "who": "builder", "x": 1.3, "y": -0.4, "look": 2, "seen": [0, 1] }
+        ],
+        [
+          { "who": "dig", "x": 1.25, "y": -1.5, "look": 1, "seen": [0] },
+          { "who": "mason", "x": -0.6, "y": -0.6, "look": 2, "seen": [0, 1] },
+          { "who": "hammer", "x": 0.1, "y": -1.2, "look": 2, "seen": [0, 1] }
+        ]
+      ]
+    }
+  },
+  "warsmithy": {
+    "size": 2,
+    "smoke": [{ "x": 0.66, "y": 0.51, "up": 1.47 }],
+    "glow": [{ "x": 0.66, "y": 0.42, "up": 0.39 }, { "x": 0.2, "y": -0.46, "up": 0.31 }],
+    "sparks": [{ "x": 0.2, "y": -0.46, "up": 0.32 }]
+  },
+  "surgeon": {
+    "size": 2,
+    "smoke": [{ "x": -0.7, "y": -0.2, "up": 0.28 }],
+    "glow": [{ "x": -0.7, "y": -0.2, "up": 0.14 }]
+  },
+  "signaltower": {
+    "size": 1,
+    "smoke": [{ "x": 0.2, "y": 0.2, "up": 2.28 }],
+    "fire": [{ "x": 0.2, "y": 0.2, "up": 2.34 }]
+  },
+  "towngate": {
+    "size": 3,
+    "lamps": [{ "x": -0.615, "y": -0.37, "up": 0.535 }],
+    "men": [
+      { "who": "soldier_stand", "x": -0.9, "y": -0.62, "look": 0, "seen": [0, 3] },
+      { "who": "soldier_stand", "x": 0.3, "y": -0.75, "look": 0, "seen": [0, 3] }
+    ]
+  },
+  "wall": {
+    "size": 1,
+    "walk": 1.2247,
+    "men": [
+      { "x": -0.25, "y": 0.05, "up": 1.225, "look": 0 },
+      { "x": 0.25, "y": 0.05, "up": 1.225, "look": 0 }
+    ],
+    "crestlast": [0, 3]
+  },
+  "wallhole": {
+    "size": 1,
+    "climb": [
+      [-0.8, 0],
+      [-0.7, 0.038],
+      [-0.6, 0.11],
+      [-0.5, 0.177],
+      [-0.4, 0.238],
+      [-0.3, 0.292],
+      [-0.2, 0.339],
+      [-0.1, 0.376],
+      [0.0, 0.4],
+      [0.1, 0.391],
+      [0.2, 0.354],
+      [0.3, 0.305],
+      [0.4, 0.246],
+      [0.5, 0.177],
+      [0.6, 0.101],
+      [0.7, 0.018],
+      [0.8, 0]
+    ]
+  },
+  "camppot": { "size": 1, "smoke": [{ "x": 0, "y": 0, "up": 0.5 }], "glow": [{ "x": 0, "y": 0, "up": 0.1 }] },
+  "wallstep": { "size": 1, "rise": 0.7348, "steps": 6 },
+  "towntower": {
+    "size": 2,
+    "floor": 1.92,
+    "doors": [{ "x": 0.72, "y": 0, "up": 1.225, "look": 3 }, { "x": -0.72, "y": 0, "up": 1.225, "look": 1 }],
+    "men": [
+      { "x": -0.36, "y": -0.5, "up": 1.92, "look": 0 },
+      { "x": 0.4, "y": -0.46, "up": 1.92, "look": 0 },
+      { "x": 0.46, "y": 0.36, "up": 1.92, "look": 3 },
+      { "x": -0.42, "y": 0.42, "up": 1.92, "look": 2 }
+    ]
+  },
+  "siegeladder": { "size": 1, "foot": { "x": 0, "y": -0.02 }, "head": { "x": 0, "y": 0.66, "up": 1.565 } },
+  "armoury": {
+    "size": 3,
+    "men": [
+      { "who": "levy_stand", "x": 0.1, "y": -0.95, "look": 2, "seen": [0, 3] },
+      { "who": "levyB_stand", "x": 0.45, "y": -1.1, "look": 2, "seen": [0, 3] },
+      { "who": "levyC_stand", "x": 0.8, "y": -1.2, "look": 2, "seen": [0, 1, 2, 3] },
+      { "who": "spearman_stand", "x": -0.6, "y": -1.05, "look": 2, "seen": [0, 3] }
+    ]
+  },
+  "drillfield": {
+    "size": 4,
+    "men": [
+      { "who": "levy_strike", "x": -1.38, "y": 0.53, "look": 2, "seen": [0, 1, 2, 3] },
+      { "who": "soldier_strike", "x": -0.68, "y": 0.53, "look": 2, "seen": [0, 1, 2, 3] },
+      { "who": "levy_strike", "x": 0.02, "y": 0.53, "look": 2, "seen": [0, 1, 2, 3] },
+      { "who": "soldier_strike", "x": -1.38, "y": -0.32, "look": 2, "seen": [0, 1, 2, 3] },
+      { "who": "levy_strike", "x": -0.68, "y": -0.32, "look": 2, "seen": [0, 1, 2, 3] },
+      { "who": "soldier_strike", "x": 0.02, "y": -0.32, "look": 2, "seen": [0, 1, 2, 3] },
+      { "who": "archer_throw", "x": 1.35, "y": -1.1, "look": 2, "seen": [0, 1, 2, 3] },
+      { "who": "officer_ready", "x": 0.75, "y": -0.35, "look": 3, "seen": [0, 2, 3] }
+    ]
+  },
+  "horseyard": { "size": 3, "door": { "x": 0, "y": -1.45, "look": 0 } },
+  "engineyard": {
+    "size": 3,
+    "crews": [
+      [
+        { "who": "hammer", "x": -0.02, "y": 0.42, "look": 0 },
+        { "who": "adze", "x": -0.62, "y": -0.62, "look": 2 }
+      ],
+      [
+        { "who": "mason", "x": 0.62, "y": -0.3, "look": 1 },
+        { "who": "hammer", "x": -0.85, "y": -0.1, "look": 3 },
+        { "who": "haul", "x": 1.32, "y": -0.86, "look": 0 }
+      ],
+      [
+        { "who": "adze", "x": -0.05, "y": -0.92, "look": 2 },
+        { "who": "builder", "x": 0.55, "y": 0.3, "look": 1 }
+      ]
+    ]
+  },
+  "shipshed": {
+    "size": 4,
+    "smoke": [{ "x": -0.33, "y": -1.68, "up": 0.2 }],
+    "bays": [{ "x": -1.26, "y": -1.9 }, { "x": 0.0, "y": -1.9 }, { "x": 1.26, "y": -1.9 }],
+    "men": [{ "who": "tarbrush", "x": -0.61, "y": -1.25, "look": 1, "seen": [0, 3] }]
+  },
+  "ramatgate": { "size": 5, "men": [{ "x": 0, "y": -1.255, "look": 2 }] },
+  "climb": {
+    "size": 2,
+    "from": { "x": 0, "y": -0.02, "look": 2 },
+    "to": { "x": 0, "y": 0.528, "up": 1.252, "look": 2 },
+    "up": 0.26
+  },
+  "rider_fall": { "size": 3, "man": { "x": -0.39, "y": 0.176 }, "canter": 4 },
+  "ballista_set": { "shot": { "frame": 1, "x": 0.001, "y": -0.176, "up": 0.488 } },
+  "onager_set": {
+    "shot": { "frame": 1, "x": 0.0, "y": -0.857, "up": 1.292 },
+    "dust": [
+      { "frame": 1, "x": -0.26, "y": -0.442 },
+      { "frame": 1, "x": -0.26, "y": 0.78 },
+      { "frame": 1, "x": 0.26, "y": -0.442 },
+      { "frame": 1, "x": 0.26, "y": 0.78 }
+    ]
+  },
+  "ram_set": { "blow": { "frame": 3, "x": 0.033, "y": -1.095, "up": 0.352 } },
+  "ballista": { "dust": [{ "x": -0.247, "y": 0.468 }, { "x": 0.247, "y": 0.468 }] },
+  "onager": { "dust": [{ "x": -0.39, "y": 1.014 }, { "x": 0.39, "y": 1.014 }] },
+  "ram": { "dust": [{ "x": -0.345, "y": 0.494 }, { "x": 0.345, "y": 0.494 }] },
+  "trireme": {
+    "ram": { "x": 0.055, "y": -1.872, "up": -0.047 },
+    "stern": { "x": 0, "y": 1.703 },
+    "surge": [0.026, 0.18]
+  },
+  "liburna": {
+    "ram": { "x": 0.044, "y": -1.403, "up": -0.036 },
+    "stern": { "x": 0, "y": 1.268 },
+    "surge": [0.026, 0.18]
+  }
+}

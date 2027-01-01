@@ -36,7 +36,16 @@ import { rankOf } from './rank';
 import type { Town } from './town';
 import { isSentInTime } from './townOrder';
 import { paidUnits } from './trade';
-import type { AnnalYear, CouncilWork, FavourId, FreePlay, MapDef, Notice } from './types';
+import type {
+  AnnalYear,
+  CouncilWork,
+  FavourId,
+  FreePlay,
+  MapDef,
+  Notice,
+  PastRaid,
+  QuarrelEnd,
+} from './types';
 
 /** The first opening can lose the year's line to greater news. It never moves to a later year. */
 export function recordOpening(t: Town, work: keyof NonNullable<FreePlay['opened']>) {
@@ -163,6 +172,14 @@ const HAPPENED: Record<AnnalLine, (f: YearFacts) => boolean> = {
   greatArch: ({ painted }) => painted('great-archReliefs'),
   temple: ({ book, year }) => book.opened?.temple === year.year,
   ...godYears(),
+  quarrelPeace: isQuarrelOver('peace'),
+  quarrelWon: isQuarrelOver('won'),
+  quarrelLost: isQuarrelOver('lost'),
+  quarrelTired: isQuarrelOver('tired'),
+  raidLost: isRaid('lost', 'home', 'give'),
+  raidWon: isRaid('won'),
+  raidTalk: isRaid('talk'),
+  raidPaid: isRaid('pay'),
   fiveHundred: ({ year, before }) => passes(500, year, before),
   grew: ({ year, before }) =>
     !!before && year.people >= before.people * (1 + GREW.part) && year.people >= before.people + GREW.people,
@@ -186,6 +203,15 @@ const HAPPENED: Record<AnnalLine, (f: YearFacts) => boolean> = {
   quietStreet: () => true,
   quietBread: () => true,
 };
+/** The last raid of this year ended like this. */
+function isRaid(...hows: PastRaid['how'][]) {
+  return ({ t }: YearFacts) =>
+    !!t.state.freePlay?.war?.past.some(({ how, month }) => month >= t.month() - 12 && hows.includes(how));
+}
+function isQuarrelOver(end: QuarrelEnd) {
+  return ({ t }: YearFacts) =>
+    !!t.state.freePlay?.war?.settled?.some(({ how, month }) => month >= t.month() - 12 && how === end);
+}
 /** The year is over, so the last twelve months are all of it. */
 function godYears() {
   const opened = (god: God) => (f: YearFacts) =>

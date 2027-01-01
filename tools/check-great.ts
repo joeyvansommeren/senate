@@ -13,6 +13,7 @@ import type { View } from '../src/view/view';
 declare const game: { town: Town; view: View; tool: string; setTool(tool: string): void; refresh(): void };
 declare function freeTown(): { town: Town; view: View };
 declare function step(ms?: number): void;
+declare function artIsHere(): Promise<void>;
 
 const picture = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
@@ -182,7 +183,7 @@ export const greatChecks = (newTown: () => Promise<Page>): Record<string, () => 
           };
           show(0);
           // Its sheets come now.
-          await new Promise((ready) => setTimeout(ready, 1500));
+          await artIsHere();
           for (let i = 1; i <= steps; i++) show((part * i) / steps);
           const picture = view.buildings.get(b.id)!;
           const canvas = picture.sprite!.texture.source.resource as HTMLCanvasElement;
@@ -239,7 +240,7 @@ export const greatChecks = (newTown: () => Promise<Page>): Record<string, () => 
     notEqual(freed.join(), before.join(), 'the map moved');
     const side = (await page.locator('#info').boundingBox())!;
     // The sheets of the temple come when it is first in sight.
-    await page.waitForTimeout(1500);
+    await page.evaluate(() => artIsHere());
     await where();
     await picture(page, 'temple-free');
     // Its middle went as far to the side as half of its picture needs.

@@ -31,6 +31,8 @@ import { STONE } from '../src/data/text/stone';
 import { FIRST_PROGRAMME, type Programme, SHOW_MONTHS } from '../src/data/theatre';
 import { partnersOf } from '../src/data/trade';
 import { WOLF } from '../src/data/visits';
+import { WAR_KINDS } from '../src/data/war/pieces';
+import { OUR_UNITS, UNITS } from '../src/data/war/units';
 import { MONTH } from '../src/data/year';
 import { pinFamily } from '../src/sim/annals';
 import { freeSprings, pierOffers } from '../src/sim/aqueduct';
@@ -121,12 +123,20 @@ import { tradeRows } from '../src/sim/trade';
 import { hirePotters, winterWork } from '../src/sim/trust';
 import type { BeautyBuilding, Bld, Good, Kind, MapDef, State, TownEvent } from '../src/sim/types';
 import { setOctober } from '../src/sim/voyages';
+import { dealPieces, dropBand, formBand } from '../src/sim/war/bands';
+import { finishFight, tellBands } from '../src/sim/war/battle';
+import { isArmed, newWarBook } from '../src/sim/war/book';
+import { answerPensions, pensionAsks } from '../src/sim/war/pension';
+import { buyRoad, offerPeace } from '../src/sim/war/quarrel';
+import { answerRaid, chooseField, fieldsFor, sendRaid } from '../src/sim/war/raids';
+import { chooseWar } from '../src/sim/war/setting';
 import { snowNow } from '../src/sim/weather';
 import { areBucketsOffered, callNeighbours, wolfOf } from '../src/sim/wolf';
 import { runningStage, stagesOf } from '../src/sim/works';
 import { compareFuture, TownLaw } from '../test/law';
 import { LAWS } from '../test/laws';
 import { streetTown } from '../test/two-streets-town';
+import { anyOrder, anyWall } from '../test/war/war-town';
 import {
   banks,
   brewerStart,
@@ -481,6 +491,10 @@ export function randomPlayer(
     if (map && !stone) beginFreePlay(t);
     const { state: s } = t;
     const free = s.freePlay!;
+    // After the first round every third open town knows raids. So the towns that the tests know by their number play on as they did.
+    // test/war/random.test.ts plays raids and fights much closer.
+    if (round && !free.scenario && MODES.freePlay.war && game % 3 === 1)
+      free.war = newWarBook(game % 2 ? 'raids' : 'wars', t.month());
     const pairs = banks(t.map);
     const waters = [...t.map.terrain.keys()].filter((i) => t.map.terrain[i] === TERRAIN.water);
     // A trip is a man or a cart from its first step to its last one, empty or full.
@@ -628,6 +642,63 @@ export function randomPlayer(
       const from = roll(3) || !ditches.length ? pick(waters) : pick(ditches).tiles.at(-1)!;
       const drag = Array.from({ length: 2 + roll(9) }, (_, i) => from + i * by);
       return digDitch(t, drag, true) ? `dig ${drag[0]} ${by} ${drag.length}` : undefined;
+    }
+    /** Bands, shops, somebody on his way, an answer, and what one can do while they fight. */
+    function warStep(): string | undefined {
+      const { bands, coming, fight } = free.war!;
+      if (fight) {
+        // A look at the field for some beats, and then the way home, or the end.
+        const does = roll(4);
+        for (let i = roll(400); i > 0 && free.war!.fight; i--) {
+          if (!roll(40)) anyOrder(t, roll);
+          t.step();
+        }
+        if (!does) tellBands(t, 'back');
+        else if (does < 3) finishFight(t);
+        return `war fight ${['leave', 'end', 'end', 'look'][does]}`;
+      }
+      const what = roll(9);
+      if (what < 3) {
+        const kind = t.listOf('armouries', ['armoury']).length ? pick(WAR_KINDS) : 'armoury';
+        for (let i = 0; i < 60; i++) {
+          const [x, y] = xyOf(t, street());
+          const [a, b] = [x - roll(5), y - roll(5)];
+          if (t.place(kind, a, b)) return `${kind} ${a},${b}`;
+        }
+        return;
+      }
+      if (what < 5) {
+        const unit = pick(OUR_UNITS);
+        const band = formBand(t, unit);
+        // The shops of a random town seldom have what they want.
+        if (band && !roll(2)) {
+          for (const piece of UNITS[unit].pieces) free.war!.pieces[piece] += 16;
+          band.drill = 2 * UNITS[unit].drill;
+          dealPieces(t);
+        }
+        return band && `war band ${unit}`;
+      }
+      if (what === 5 && bands.length && !roll(3)) {
+        const { id } = pick(bands);
+        dropBand(t, id);
+        return `war band ${id} goes home`;
+      }
+      if (pensionAsks(t).length) {
+        answerPensions(t, roll(2) === 1);
+        return 'war pension';
+      }
+      if (!roll(8) && (offerPeace(t) || buyRoad(t))) return 'war peace';
+      const fields = coming && !free.war!.fight ? fieldsFor(t, coming) : [];
+      if (fields.length && !roll(4)) return chooseField(t, pick(fields).middle) ? 'war field' : undefined;
+      if (what === 6 && !coming) return sendRaid(t, 1 + roll(5)) && 'war raid';
+      if (what === 7 && !roll(6)) {
+        const setting = pick(['peace', 'raids', 'wars'] as const);
+        chooseWar(t, setting);
+        return `war from January ${setting}`;
+      }
+      if (!roll(3)) return anyWall(t, roll) ? 'wall' : undefined;
+      const answer = pick(['talk', 'pay', 'go', 'go', 'shut', 'shut', 'give'] as const);
+      return coming && answerRaid(t, answer) ? `war answer ${answer}` : undefined;
     }
     function hallStep() {
       const hall = theatreOf(t);
@@ -835,6 +906,7 @@ export function randomPlayer(
         t.setStoneFirst(isStone);
         return `winter hands ${isStone ? 'stone' : 'gold'}`;
       }
+      if (isArmed(t) && !roll(3)) return warStep();
       const open = godTemples(t).filter(isOpenTemple);
       if (open.length && !roll(10)) {
         const temple = pick(open);
@@ -1339,6 +1411,7 @@ export function randomPlayer(
           'favour',
           'patron',
           'rich',
+          'war',
         ].includes(key);
         if (
           !permanent &&

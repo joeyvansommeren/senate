@@ -46,11 +46,13 @@ const colours = palette
  * on which snow can lie. Above them stands the number of its roofs, see snowRoofs.ts. */
 const IS_SHEET = 2;
 const IS_SNOWY = 4;
-const ROOFS_FROM = 8;
+/** Only its roofs do. */
+const IS_PIECE = 8;
+const ROOFS_FROM = 16;
 /** Pictures that turn white: art.ts says which. */
 const snowy = new WeakMap<object, number>();
-export const letSnowOn = (texture: object, sheet: number) =>
-  snowy.set(texture, IS_SNOWY + ROOFS_FROM * roofsOf(sheet));
+export const letSnowOn = (texture: object, sheet: number, isPiece = false) =>
+  snowy.set(texture, IS_SNOWY + (isPiece ? IS_PIECE : 0) + ROOFS_FROM * roofsOf(sheet));
 const sheetBit = (maxTextures: number) => {
   const snow = sheetSnow(maxTextures);
   return {

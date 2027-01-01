@@ -34,11 +34,21 @@ export type Rules = ModeRules & {
   twoWinters?: boolean;
   stern?: boolean;
   calm?: boolean;
+  /** Raids may come to this town. */
+  raids?: boolean;
   upkeep?: number;
 } & Partial<Record<Switch, boolean>>;
 const required: Record<string, keyof Rules> = {
   ...Object.fromEntries(GOD_IDS.map((god) => [god, 'gods' as const])),
   stranger: 'gods',
+  shieldshop: 'raids',
+  warsmithy: 'raids',
+  armoury: 'raids',
+  drillfield: 'raids',
+  surgeon: 'raids',
+  horseyard: 'raids',
+  signaltower: 'raids',
+  engineyard: 'raids',
   slip: 'ships',
   port: 'posts',
   gateInn: 'posts',

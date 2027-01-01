@@ -22,6 +22,8 @@ export interface Patterns {
 export interface PageParts extends Partial<Patterns> {
   /** Takes a sheet of the art out of the page, or fetches its file. Each one only once. After a failure one may ask again. */
   takeSheet(number: number): Promise<PackedSheet>;
+  /** The same for a picture that is no sheet, by its name in build.ts. */
+  takePicture(name: string): Promise<Blob>;
   /** Unpacks it again. */
   unpack(file: Blob): Promise<SheetPicture>;
   /** The complete game: nothing has to be fetched. */

@@ -47,6 +47,7 @@ import { ALTAR, CONDUIT_WATER, SECOND_CHANNEL, SECOND_WATER, type StageDef, WORK
 import { MONTH } from '../year';
 import { godFacts, godNotes, godPictures } from './gods';
 import { building, burnsWood, enabled, keys, months, type Page, type Rules, span } from './page';
+import { warNotes } from './war';
 import { waterNotes } from './water';
 
 // One question for a first visit, one check for a return visit. The cost and crew come from the tables below.
@@ -332,6 +333,7 @@ function notes(r: Rules): Record<string, Notes> {
       'taxes',
     ],
     ...godNotes,
+    ...warNotes,
     ...waterNotes,
     mint: [
       `The mint strikes the small bronze of the town, once. A full crew needs ${COIN.striking / MONTH} months. ${r.silver ? 'After that it can strike [silver|silver].' : 'After that its fire stays out.'}`,

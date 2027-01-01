@@ -45,6 +45,7 @@ import { isOpenHall } from './stock';
 import { THEATRE_NAME, theatreNameOf } from './theatre';
 import { theatreSide } from './theatreGround';
 import type { View } from './view';
+import { isWarSite, warSite } from './war/pictures';
 import { burnsPitch, waterLook } from './waterPictures';
 import { YARD_NAME } from './yard';
 
@@ -222,6 +223,8 @@ function look(t: Town, b: Drawable, state: State): [name: string, floors: number
     return ['conduit', Math.min(5, 1 + 2 * (work?.done ?? 0) + (work?.running ? 1 : 0))];
   if (b.kind === 'patron') return b.site ? [TOWN_HOUSE_SITE, siteStage(b as Bld) + 1] : [NAMES.patron!, 1];
   if (b.kind === 'elite') return b.site ? [ELITE_SITE, siteStage(b as Bld) + 1] : eliteLook(b);
+  const ownSite = b.site ? warSite(b.kind, siteStage(b as Bld)) : undefined;
+  if (ownSite) return ownSite;
   if (isGreat(b.kind)) return greatLook(b);
   if (b.site) return [`site${size}`, siteStage(b as Bld) + 1];
   if (b.kind === 'family') return ['family', familyStage(t)];
@@ -311,7 +314,7 @@ export function spriteName(v: View, t: Town, b: Drawable, state: State = 'works'
         ? greatVariant(t, b, v.turn)
         : variantOf(name, b);
   const side = isGreat(b.kind) && !turnsWithMap(b.kind) ? 0 : sideOf(v, t, b);
-  return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE ? side % 2 : godSide(`${name}_`, side)}`;
+  return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE || isWarSite(name) ? side % 2 : godSide(`${name}_`, side)}`;
 }
 /** The way it looks in the picture, from 0 to 3. */
 export const sideOf = (v: View, t: Town, b: Drawable) => (frontOf(v, t, b) + v.turn) % 4;
@@ -327,7 +330,9 @@ export const landingKind = ({ x, y }: Drawable) => Math.floor((x + y) / ONE_LAND
 
 /** Pictures with scaffolding or pegs: when one of these goes, some dust stays for a moment. */
 export const isBuildingSite = (name: string) =>
-  /^(site\d|hallsite|homesite|domussite|templew|godsite\d)_|^conduit_[24]_/.test(name);
+  /^(site\d|hallsite|homesite|domussite|shieldsite|smithysite|armourysite|drillsite|surgeonsite|horsesite|signalsite|enginesite|templew|godsite\d)_|^conduit_[24]_/.test(
+    name,
+  );
 
 // ---------- work ----------
 /** It stands ready and cannot work, or no street joins it to the gate, so it gets a sign. Not before somebody lives here: then

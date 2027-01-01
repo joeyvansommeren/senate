@@ -33,6 +33,7 @@ import {
   toggleTool,
 } from './tools';
 import { nextTrouble } from './troubles';
+import { fightKey } from './war/command';
 
 const ZOOM_STEP = 1.2;
 /** Pixels that an arrow key moves the map. */
@@ -76,6 +77,10 @@ function keyDown(e: KeyboardEvent) {
     // The key that opened a screen also closes it.
     if (key === ',' && isOnTop('settings')) closeScreen('settings');
     if (key === 'd' && isOnTop('wall')) closeScreen('wall');
+    return;
+  }
+  if (fightKey(key, e.code)) {
+    e.preventDefault();
     return;
   }
   if (key === ',') return toggleSettings();

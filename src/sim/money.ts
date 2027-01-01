@@ -38,6 +38,7 @@ import { stepTaxes, taxPart } from './taxes';
 import type { Town } from './town';
 import { closeWork } from './trust';
 import type { Bld } from './types';
+import { isResting } from './war/book';
 
 /** A family in the tents pays again when the roof is on. */
 const taxOf = (t: Town, b: Bld) =>
@@ -52,7 +53,8 @@ const monthlyWages = (t: Town) =>
   (t.state.freePlay ? t.state.freePlay.pay.hands : filledJobs(t)) * wageNow(t);
 export const monthlyUpkeep = (t: Town) => {
   const pieces = piecesOf(t).reduce((sum, p) => sum + PIECES[p.kind].coins, 0);
-  let value = pieces + t.state.blds.reduce((sum, b) => sum + BUILDINGS[b.kind].cost, 0);
+  let value =
+    pieces + t.state.blds.reduce((sum, b) => sum + (isResting(t, b) ? 0 : BUILDINGS[b.kind].cost), 0);
   for (const c of crossingsOf(t))
     if (c.kind !== 'stone') value += crossingCost(c.kind, (c.to - c.from) / stride(t.map, c.from, c.to) - 1);
   return (value * upkeepRate(t)) / 12;

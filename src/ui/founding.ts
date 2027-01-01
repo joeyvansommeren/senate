@@ -5,6 +5,7 @@ import { FOUNDING, LEVEL_CHOICE, LEVEL_NAMES, LEVEL_START_LINES, levelPrice, PLA
 import { cleanName, FAMILY, LONGEST_NAME, namesFrom } from '../sim/names';
 import { asText, html, onAction } from './dom';
 import { commands } from './game';
+import { forgetWarChoice, warChoiceHtml } from './war/choice';
 
 /** For the next town on each map. */
 const levels = new Map<string, Level>();
@@ -16,7 +17,10 @@ export const namesFor = () => namesFrom(typed.family, typed.town);
 /** The family that he would lead if he began now. */
 export const familyNow = () => cleanName(typed.family) || FAMILY;
 /** Another place, or a new question: nothing is written there yet. */
-export const forgetFounding = () => Object.assign(typed, { family: '', town: '' });
+export const forgetFounding = () => {
+  Object.assign(typed, { family: '', town: '' });
+  forgetWarChoice();
+};
 
 const choices = Object.keys(LEVELS) as Level[];
 function levelsHtml(map: string) {
@@ -47,6 +51,7 @@ export const foundingHtml = (map: string) =>
     '</div>',
     field('town', PLACES.at[map]?.short ?? ''),
     levelsHtml(map),
+    warChoiceHtml(),
     '</div>',
   );
 

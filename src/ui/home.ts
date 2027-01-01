@@ -39,6 +39,7 @@ import { roomLine } from '../data/text/poet';
 import { WALK } from '../data/text/shortWalk';
 import { WORK_WORDS } from '../data/text/trust';
 import { LAMP_WINDOW } from '../data/text/vines';
+import { manName, WAR_WORDS } from '../data/text/war';
 import { MONTH } from '../data/year';
 import { pinFamily } from '../sim/annals';
 import { placeAtSupper } from '../sim/beerTables';
@@ -61,13 +62,15 @@ import { supper } from '../sim/supper';
 import { savesOnAll, savesOnRooms } from '../sim/taxes';
 import { monthsToWait } from '../sim/trust';
 import type { Bld, Kind, Need, ToolName } from '../sim/types';
+import { mournedAt } from '../sim/war/book';
+import { pensionAt } from '../sim/war/pension';
 import { lampWindow } from '../sim/wedding';
 import { familyEvent } from '../view/family';
 import { bestQuality } from '../view/plans';
 import type { Lens } from '../view/view';
 import { ask } from './ask';
 import { lower, upper } from './conclusions';
-import { html, onAction } from './dom';
+import { asText, html, onAction } from './dom';
 import { fireHtml, roofRow } from './fire';
 import { commands, game } from './game';
 import { mark, svg } from './icons';
@@ -237,6 +240,7 @@ export function homeHtml(home: Bld) {
     ? home.q
     : Math.min(bestQuality(game.town), home.q + 1);
   const title = `<h1>${homeTitle(home)}</h1>`;
+  const lost = mournedAt(game.town, home.id);
   const book = game.town.state.freePlay?.scenario;
   const wish = html(
     book?.state === 'open' &&
@@ -250,7 +254,8 @@ export function homeHtml(home: Bld) {
       remembersShow(game.town, home) &&
       `<p>${isEveningJoy(home) ? GREAT_PANEL.eveningsAt : isSupperJoy(game.town, home) ? ELITE_WORDS.remembers : REMEMBERS}</p>`,
     remembersRace(game.town, home) && `<p>${CIRCUS_WORDS.remembers}</p>`,
-    event && `<p>${HOME.events[event]}</p>`,
+    // His name says more.
+    event && !(lost && event === 'mourning') && `<p>${HOME.events[event]}</p>`,
     lenderOf(home) && `<p>${lenderOf(home)}</p>`,
     `<p class="cause">${!event && family !== undefined && text === HOME.content ? familyLine(family) : text}</p>`,
     tool &&
@@ -266,6 +271,8 @@ export function homeHtml(home: Bld) {
       : title,
     isPoetRoom(game.town, home) && `<p>${roomLine(poetRoad(game.town))}</p>`,
     home.live && `<p class="dim">${about.filter(Boolean).join('. ')}</p>`,
+    lost && `<p>${WAR_WORDS.mourns(asText(manName(lost)))}</p>`,
+    pensionAt(game.town, home.id) && `<p>${WAR_WORDS.pension.home}</p>`,
     // Without a roof, or with a hot one, the rest can wait.
     isRising ? `<p class="cause">${RUIN.rises}</p>` : fire || wish,
     isAtHome && details(home, goal, lens),

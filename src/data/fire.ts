@@ -78,6 +78,7 @@ const NEVER_BURN: Kind[] = [
     'beans',
     'landing',
     'quay',
+    'drillfield',
     'slip',
     'port',
     'gateInn',

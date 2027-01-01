@@ -20,6 +20,7 @@ import {
   WEATHER_CARDS,
 } from '../src/data/text/cards';
 import { HOUSE_VOICES } from '../src/data/text/elite';
+import { WALL_CARDS } from '../src/data/text/wallCards';
 import { noticeWords } from '../src/sim/story/wall';
 import type { Kind } from '../src/sim/types';
 import { JOB_TOPICS, readSubject } from '../tools/voice';
@@ -101,6 +102,7 @@ const cards: Record<string, Record<string, CardText>> = {
   building: BUILDING_CARDS,
   piece: PIECE_CARDS,
   crossing: CROSSING_CARDS,
+  wall: WALL_CARDS,
   scenarioGate: SCENARIO_GATES,
   thing: THING_CARDS,
   gate: GATE_CARDS,
@@ -152,6 +154,7 @@ test('every subject has its seasons and each state that fits', () => {
         if (family === 'garden' || family === 'sacred') required.push('works', 'nobody');
         if (family === 'water') required.push('works', 'waits');
       }
+      if (group === 'wall') required.push('site', 'nobody', 'paused', 'cutOff');
       if (group === 'crossing') {
         required.push('works', 'waits', 'cutOff', 'paused');
         if (CROSSINGS[id as CrossingKind].hands) required.push('nobody');

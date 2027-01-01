@@ -21,9 +21,12 @@ import { whyLeft } from '../sim/leaving';
 import { loadTown, saveTown } from '../sim/save';
 import { Town } from '../sim/town';
 import type { Bld, Names, News } from '../sim/types';
+import { chooseWar } from '../sim/war/setting';
 import {
   type ArtHold,
+  asBackdrop,
   bringArt,
+  fetchAhead,
   holdArt,
   isArtComing,
   isArtHere,
@@ -34,6 +37,7 @@ import {
 } from '../view/art';
 import { rectOfTown } from '../view/buildings';
 import { glideTo, middleOf, type Point, project } from '../view/camera';
+import { roofs } from '../view/snowRoofs';
 import { forgetAnnals, picturedYears, stepAnnals, watchAnnals } from './annals';
 import { markSprings, placeAqueductCard, refreshAqueductCard } from './aqueductCard';
 import { ask, episodeWords } from './ask';
@@ -143,6 +147,9 @@ import {
 import { closeFind, knowTools, refreshTools, setTool, wireTools } from './tools';
 import { troublesNow } from './troubles';
 import { makeVillage, VILLAGE_MIDDLE } from './village';
+import { fightWaits, watchFight } from './war/battle';
+import { warChosen } from './war/choice';
+import { forgetDefence } from './war/defence';
 import { welcomeSays } from './welcome';
 import { askWhich } from './which';
 import { dressWorkshop } from './workshop';
@@ -157,6 +164,10 @@ const SAME_NEWS = 6;
 const FAST_TIME = 6;
 /** After a pause of the browser the town goes on from here, and does not catch up. */
 const LONGEST_FRAME = 100;
+/** The title is drawn and answers before more pictures come. */
+const QUIET_TITLE = 300;
+/** In a new town these come next, and nobody should wait for them with a plan in his hand. */
+const QUIET_TOWN = 10_000;
 /** At the end of an episode you look at your town for so long, before the report. */
 const CALM_TIME = 3500;
 /** And at most so much longer, if a picture of the town of before is still on a website. */
@@ -253,6 +264,7 @@ function firstView() {
   lookAgain();
 }
 
+let nextPictures: ReturnType<typeof setTimeout> | undefined;
 /** Puts this town on the screen. */
 function enter(town: Town, playing = true) {
   closeCard();
@@ -272,12 +284,19 @@ function enter(town: Town, playing = true) {
   view.reset();
   showArtOf(town);
   letGoOfTown();
+  clearTimeout(nextPictures);
+  if (playing)
+    nextPictures = setTimeout(async () => {
+      await fetchAhead('river', 'lateHomes');
+      if (town.state.freePlay?.snow) await roofs.bring().catch(() => {});
+    }, QUIET_TOWN);
   view.chosen = {};
   view.asked = undefined;
   view.proposed = undefined;
   view.lens = 'none';
   game.lastBuilt = undefined;
   forgetPages();
+  forgetDefence();
   forgetAnnals();
   forgetSmallMap();
   beginGoals();
@@ -323,6 +342,7 @@ function newGame() {
 function newFreePlay(mapKey: string, level: Level = 'roman', names?: Names, name = freeSave(mapKey)) {
   const town = new Town(mapOf(mapKey), 'freePlay', level);
   if (names) town.state.freePlay!.names = names;
+  chooseWar(town, warChosen());
   claimSave(town, name);
   hold();
   beginFreePlay(town, gameIdOf(town));
@@ -352,7 +372,11 @@ const askScenario = (id: string, from?: Departure) =>
   );
 /** Founds a town beside those that stand on this land already. */
 function foundTown(mapKey: string) {
-  const land = () => new Town(mapOf(mapKey), 'freePlay', levelFor(mapKey));
+  const land = () => {
+    const town = new Town(mapOf(mapKey), 'freePlay', levelFor(mapKey));
+    chooseWar(town, warChosen());
+    return town;
+  };
   // Another window may begin a town on the same land until then. This one takes a place beside it.
   if (!isPainted(land, () => onlyHere(() => foundTown(mapKey)))) return;
   newFreePlay(mapKey, levelFor(mapKey), namesFor(), newPlace(mapKey));
@@ -500,7 +524,7 @@ function toTitle(saved = ownTown()) {
   // A town whose pictures are still on a website waits for them out of sight.
   const own = saved && isArtHere(saved) ? saved : undefined;
   letGo();
-  enter(own ?? makeVillage(), false);
+  enter(own ?? asBackdrop(makeVillage()), false);
   showTitle();
   const [x, y] = own ? middleOfTown(own) : project(view, game.town, VILLAGE_MIDDLE.x, VILLAGE_MIDDLE.y);
   const { right } = $('screen-title').getBoundingClientRect();
@@ -581,7 +605,7 @@ let rest = 0;
 
 /** How fast the town lives now. A screen may stop it, and behind the title it goes on. */
 const speedNow = () => {
-  if (clockStops() || ask.ruin(game.town)) return 0;
+  if (clockStops() || ask.ruin(game.town) || fightWaits()) return 0;
   // Who talks with somebody lets the months go by slowly, but the town goes on.
   return isTitle() ? 1 : hasCard() ? Math.min(1, game.speed) : game.speed;
 };
@@ -744,6 +768,7 @@ function refreshPanels(now: number) {
   }
   refreshCards();
   refreshLetter();
+  if (watchFight()) return;
   prepareForecast();
   const isCovered = isOpen() || calmFrom > 0;
   ageGoals(now, isCovered);
@@ -1020,6 +1045,9 @@ toTitle(first);
 // The player reads the title, and meanwhile the pictures of free play get ready. So nothing comes late there. On a website nobody
 // knows yet if he wants them.
 if (globalThis.pageParts?.isWhole) setTimeout(() => loadTheme('free'), 1000);
+// What every town needs in its first months comes behind the title. The main button of a new player opens the first episode, and that
+// has farms of the old kind.
+else setTimeout(() => fetchAhead('soon', ...(first ? [] : (['oldFarms'] as const))), QUIET_TITLE);
 setTimeout(prepareLand, 1500);
 addEventListener('pagehide', save);
 // A browser may let a page sleep that nobody sees. No time passes there, so nothing is lost if it is saved now.

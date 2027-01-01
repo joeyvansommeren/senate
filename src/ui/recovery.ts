@@ -4,6 +4,7 @@ import { box } from '../blackbox/box';
 import { isId, REPORT_KEY } from '../blackbox/report';
 import { listenForProblems, scriptError } from '../boot/problems';
 import { RECOVERY } from '../data/text/recovery';
+import { stepCard } from '../view/art';
 import { refreshBar, setSpeed } from './bar';
 import { download, onAction } from './dom';
 import { dropDrag, game } from './game';
@@ -69,7 +70,11 @@ export function protectCanvas() {
   });
   // Pixi submits the finished picture in a separate, lower priority ticker callback.
   app.ticker.remove(app.render, app);
-  app.ticker.add(() => box.guard('draw', () => app.render()), app, UPDATE_PRIORITY.LOW);
+  const finish = () => {
+    app.render();
+    stepCard(game.view.begun);
+  };
+  app.ticker.add(() => box.guard('draw', finish), app, UPDATE_PRIORITY.LOW);
 }
 
 /** Only registered action names and known answer identifiers. Never a label or a text field. */

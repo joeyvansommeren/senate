@@ -40,6 +40,8 @@ import { STRANGER_CARD } from '../data/text/gods';
 import { GREAT_FOR } from '../data/text/greatWorks';
 import { PLATE } from '../data/text/plate';
 import { GROVE_TOOL } from '../data/text/vines';
+import { WALL_CARDS } from '../data/text/wallCards';
+import { WALL_NAMES } from '../data/text/war';
 import { WHARF_CARD } from '../data/text/waterCards';
 import { piecesOf } from '../sim/beautyLayout';
 import { crossingsOf } from '../sim/crossingLine';
@@ -48,6 +50,7 @@ import { isPorter } from '../sim/porters';
 import { ruinsOf } from '../sim/ruins';
 import { isWharf } from '../sim/shoreSide';
 import type { Bld, Walker } from '../sim/types';
+import { wallsOf } from '../sim/war/wallLine';
 import { glideTo, type Point, type Rect } from '../view/camera';
 import { hiders, isBuildable, isSame, type Met, metAt, onScreen, placeOf } from '../view/meet';
 import { drawPortrait, renewPortrait } from '../view/portrait';
@@ -58,6 +61,7 @@ import {
   momentOfCrossing,
   momentOfPiece,
   momentOfVehicle,
+  momentOfWall,
   momentsNow,
   momentsOfCard,
   momentsOfPlot,
@@ -179,6 +183,15 @@ function wordsOf(met: Met, turn: number): Words | undefined {
       if (words && gift?.placed?.id === piece.id) words.about = PLATE.gift(gift.family);
       return words;
     }
+    case 'wall': {
+      const wall = wallsOf(town).find(({ id }) => id === met.id);
+      if (!wall) return undefined;
+      const { kind } = wall;
+      return told(WALL_CARDS[kind], `wall-${kind}`, momentsNow(town, momentOfWall(town, wall)), {
+        name: WALL_NAMES[kind],
+        buttons: ['panel'],
+      });
+    }
     case 'crossing': {
       const crossing = crossingsOf(town).find(({ id }) => id === met.id);
       if (!crossing) return undefined;
@@ -287,6 +300,7 @@ function hasWords(met: Met): boolean {
     const b = town.bld(met.id);
     return !!b && (b.live || b.kind in BUILDING_CARDS);
   }
+  if (met.is === 'wall') return wallsOf(town).some(({ id }) => id === met.id);
   const [list, cards] =
     met.is === 'piece' ? [piecesOf(town), PIECE_CARDS] : [crossingsOf(town), CROSSING_CARDS];
   return list.some(({ id, kind }) => id === met.id && kind in cards);
@@ -322,7 +336,7 @@ export function meetAt(screenX: number, screenY: number) {
 }
 /** The key: the chosen thing, or else what lies under the pointer. */
 export function meetChosen(mouse?: { x: number; y: number }) {
-  const { walker, bld, crossing, piece, ruin } = game.view.chosen;
+  const { walker, bld, crossing, wall, piece, ruin } = game.view.chosen;
   const ways: [Exclude<Met['is'], 'thing'>, number | undefined][] = [
     // He may be home by now, and then his house answers.
     ['person', walkerOf(walker ?? -1)?.id],
@@ -330,6 +344,7 @@ export function meetChosen(mouse?: { x: number; y: number }) {
     ['building', bld],
     ['piece', piece],
     ['crossing', crossing],
+    ['wall', wall],
   ];
   const [is, id] = ways.find(([, one]) => one !== undefined) ?? [];
   if (is && id !== undefined) meet({ is, id });

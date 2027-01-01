@@ -112,10 +112,12 @@ function pictureOf(v: View, t: Town, r: Ruin, flat: boolean): RuinPicture {
     const side = sideOf(v, t, r);
     const box = new Container();
     const ash = box.addChild(sprite(`ash${size}_1_0_0`));
-    box.addChild(sprite(`${name}_1_0_${side}`));
+    // Four black legs are left of a signal tower, and no walls.
+    const left = r.kind === 'signaltower' ? 'signaltower_2' : `${name}_1`;
+    box.addChild(sprite(`${left}_0_${side}`));
     const weeds = box.addChild(sprite(`${name}_weeds_1_0_${side}`));
     if (blocks) box.addChild(sprite(`pile_stone${stoneOf(t)}_${blocks}`, 0, size * TILE_Y - 12));
-    const shade = v.layers.shades.addChild(sprite(`${name}_1_0_${side}_s`, ...foot));
+    const shade = v.layers.shades.addChild(sprite(`${left}_0_${side}_s`, ...foot));
     picture = { key, box, shade, ash, weeds, foot, depth };
   }
   picture.box.position.set(...foot);

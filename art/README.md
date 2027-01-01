@@ -2,14 +2,15 @@
 
 `art/make.sh` draws everything and packs it on the sheets in `art/out`. With names it draws only those: `art/make.sh kiln sheep_walk`.
 
+- `check_pack.py` compares two packs: every picture must have the same pixels and the same anchor. `python3 art/check_pack.py art/out NEW` also shows what each theme weighs before and after. `check_pack_rules.py` packs a few made-up pictures and looks where they went.
 - `unpack.py` fills the work folder from the present sheets, in seconds. Then a named draw is enough and all other pictures stay the same: `python3 art/unpack.py && art/make.sh kiln`. Use it after a merge.
-- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, water, gods, elite, elite_life, iron` hold the models. `models.py` is their table.
-- `people, work, animals, boats, water` hold the figures. `figures.py` is their table. `sizes.py` says how large they are. `building.py` holds what makes a building site live: trenches, ways, piles, a roof of canvas, a fire. `workplaces.py` holds the places of work that got an outline of their own (fold, pigsty, forester, yard, landing, clay pit, sauce yard, salt pans), and it says where a fire looks out there. `packed.py` and `wares.py` hold the loads that have a shape of their own. After a new shape of a heap or a piece, measure its brightness again in `works_stock.json`: that file holds the brightness of the old shape.
+- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, water, gods, elite, elite_life, iron, war_things, warships` hold the models. `models.py` is their table.
+- `people, work, animals, boats, water, soldiers, horses, camp, war_things, warships` hold the figures. `figures.py` is their table. `sizes.py` says how large they are. `building.py` holds what makes a building site live: trenches, ways, piles, a roof of canvas, a fire. `workplaces.py` holds the places of work that got an outline of their own (fold, pigsty, forester, yard, landing, clay pit, sauce yard, salt pans), and it says where a fire looks out there. `packed.py` and `wares.py` hold the loads that have a shape of their own. After a new shape of a heap or a piece, measure its brightness again in `works_stock.json`: that file holds the brightness of the old shape.
 - `ground.py` draws kerbs, smoke and fish. The ground itself, cliffs, walls and mountains have no pictures: the page works them out (`src/view/groundPatches.ts`, `groundNoise.ts`, `height.ts`, `rocks.ts`, `relief.ts`). `reduce.py` makes pixels, `pack.py` the sheets, `sheet.py` a page to judge.
 
 ## A new picture, step by step
 
-1. Write the model where its kind lives and add its line in `models.py` or `figures.py`. For pictures that only some towns use, add a theme in `THEMES` in `pack.py` and load it in `loadArtOf` in `src/view/art.ts`.
+1. Write the model where its kind lives and add its line in `models.py` or `figures.py`. For pictures that only some towns use, add a theme in `THEMES` in `pack.py` and say in `themesOf` in `src/view/art.ts` which towns need it. What has no theme lies in `town`, and every visitor waits for it before the title.
 2. Set `export TMPDIR="$(mktemp -d)"` for this worktree before using `unpack.py`. It replaces the `senate-art` folder in that cache. Run `python3 art/unpack.py && art/make.sh NAME ...` to redraw the named pictures and repack the sheets. Sheet numbers, positions and file sizes can change.
 3. For a building, run `python3 art/sheet.py art/out "$TMPDIR/look.png" NAME`. The preview uses Bun to draw its ground. For a figure, check it in the built game with the hidden browser. Run `bun test test/sheets.test.ts` and `bun run build` to check the sheet bounds and page size. Use the shared command queue when working in a round that has one.
 
@@ -69,7 +70,7 @@ Run `python3 art/detail_views.py` to list the workshop, nature and public jobs o
 | --- | ---: | --- |
 | [Works](works_views.py) | 124 | Market sections and shadows, landing, quay, watchtowers, yard, fires, wood, clay and stone piles |
 | [Nature](nature_finish.py) | 67 | Olive bench, garden trough and its water |
-| [Public](public_views.py) | 168 | Iron from the land, the port, the slip, the gate inn and the works of the shore, see [water.py](water.py), the temples of [gods.py](gods.py) with their shared sites, altars and feast layers, gate piers and arch, pool edges and corners, plus the raft figure |
+| [Public](public_views.py) | 223 | Walls, shops and yards of war, see [war_things.py](war_things.py) and [warships.py](warships.py), iron from the land, the port, the slip, the gate inn and the works of the shore, see [water.py](water.py), the temples of [gods.py](gods.py) with their shared sites, altars and feast layers, gate piers and arch, pool edges and corners, plus the raft figure |
 
 [detail_views.py](detail_views.py) builds the same shape for the picture, the [sunlight check](detail_light.py) and [snow](roofs.py). Use [detail_street.py](detail_street.py) for tiles, gutters and weathered plaster, [detail_fittings.py](detail_fittings.py) for chipped stone, joints and fittings, and [detail_finish.py](detail_finish.py) for palette and exposure. Keep each material rule with its owner.
 
@@ -711,3 +712,78 @@ Figures: `ironpick` and `ironrake` have 6 pictures on the spot, `ironcarry` (ore
 ## Snow on roofs
 
 `art/roofs.py` asks the models where their roofs are and writes `out/roofs.webp`. Nothing is rendered for it. Run it after each new pack of the sheets: its first lines say how. A test fails when it is forgotten.
+
+## War
+
+[soldiers.py](soldiers.py), [horses.py](horses.py), [war_things.py](war_things.py), [warships.py](warships.py). Themes `war`, `horses`, `walls` and `warships`.
+
+**A shade on a wall that is not in the picture.** After `m.cover('shade')`, a face of the material `catch` takes the shade as the floor does, and a box of `catchback` keeps what lies behind it out. See `wall_behind` in war_things.py.
+
+**A man and his shield are two pictures.** `shield_NAME` has the frames and sides of `NAME`, the same anchor, and the shade of both. Lay the man, then his shield, then what he wears: `roll_soldier`, `pack_soldier`, `helm_spearman`, or `old_soldier`, which makes an old man of a soldier in a fight. All of these are cut out by the man and by his shield, so nothing else comes between them.
+
+**The colour of a band.** `src/view/warShields.json` has `FIELD`, the palette numbers that are the painted field of a shield: only in pictures `shield_*`, never on the man. `signman` has a bare pole, because the game draws his cloth, see `src/view/war/standards.ts`. Keep the light of each pixel. `signs` says where the middle of the sign lies in each picture, in pixels from the anchor, and how much its rows climb per hundred pixels. 0 means that no sign shows. `CHESTNUT` makes the bay horse of a rider chestnut.
+
+| Figure | Frames | Speed |
+|---|---|---|
+| `NAME` alone | walk 8 | one tile in 8 pictures |
+| `_stand` `_ready` | 4, 2 | 900, 500 ms |
+| `_throw` `_strike` | 6 | 160, 130 ms. The weapon leaves the hand after picture 2 |
+| `_cover` | 4 with a shield, 2 without | 90 ms, then the last one stays |
+| `_yield` `_hurt` | 4, 1 | half a tile in 4 pictures, backwards; he sits |
+| `_guard` | 8 | .4 tile in 8 pictures, about .8 second. Behind a high shield: levies, spearman, soldier, signman |
+| `_run` | 8 | 1.5 tiles in 8 pictures. The last steps before the lines meet: levies, spearman, soldier, valleyman, peltast, men of the road |
+| `_chop` | 6 | as `_strike`, from above (club and axe: from the side). Mix both |
+| `_parry` | 4 | 140 ms. He sees it come, takes it on the shield, gives, pushes back. Begin it when the man opposite is at picture 3 of his blow |
+| `_hold` | 4 | Under the roof of shields, with `_cover_3`: 0 rests, 1 looks out for 700 ms, 2 takes a blow for 200 ms, 3 sets his shoulder to it for 400 ms. Each man at his own time |
+| `_fall` | 4 | 180 ms, once: struck, on a knee, a hand on the ground, down. Then `_hurt_0` |
+| `carry` | 8 | walk |
+| `horse` `horseB` `horseC` `rider` `mare_walk` `breeder` | 8 | .7 tile in 8 pictures |
+| `horse_canter` `rider_canter` `rider_half` | 8 | 1.5 tiles in 8 pictures. `half` looks between side 0 and side 3, and turns with them |
+| `ballista` `onager` `ram` | 8 | walk. `_set` is the engine at work, 6 pictures. Without men, one picture each: `_left`, `_broken`, `_burnt`. `_burns` is the fire on `_left`, 3 pictures, one over into the next. `onager` is only a name: what one sees is the stone thrower of these years, with two arms, a slide and a winch, six men and two oxen |
+| `roadman_climb` `roadmanB_climb` `roadmanC_climb` | 8 | up a ladder, one second. `climb` in `warPoints.json` says from where to where |
+| `slinger` `archer` `peltast` `_strike` `_parry` `_run` | 6, 4, 8 | as above. A knife, the bow as a stick, the last javelin |
+| `roadslinger` `roadslingerB` | as `slinger` | two herdsmen. At close quarters they swing the bag with the stones |
+| `rider_strike` `roadrider_strike` `roadriderB_strike` | 6 | 130 ms, the horse steps on the spot |
+| `rider_fall` `_down` `_hurt` | 4, 3, 1 | 110 ms, with the horse in its canter; then the man alone, 200 ms. Ours with their `shield_`. The same for `roadrider` and `roadriderB` |
+| `riderhorse` `farmhorse` `farmhorseB` | 8 | the horses of `rider`, `roadrider` and `roadriderB` without a man: walk, `_canter`, `_stand` |
+| `trireme` `liburna` | 8 | one tile in 8 pictures. Backwards: the same pictures in the other order, without the wake . The hull lies still in all eight: the game lets her surge, `surge` in `warPoints.json` |
+| `_rest`, `wake_`, `mast_` | 2, 4, 1 | `wake_` lies under the ship, `mast_` on it. Only the trireme has `_half` |
+
+`roadman`, `roadmanB` and `roadmanC` are three men: a club, a goad for oxen, a hedge knife on a pole. They do the same things, so mix them. From `_run` to `_strike` or `_chop` goes without a picture between, and also from `_guard` to `_cover_2`.
+
+In a line under cover the shields of two men close the gap between them. Nobody stands at the right hand of the last man on the right. He turns to that side and takes picture 1, his shield on the ground.
+
+| Name | Size | Stages |
+|---|---|---|
+| `wall_1..3` | 1 | The wall along x, its outside at -y. 2 the breast wall and 3 a broken one lie on 1 |
+| `wallcorner_1..2` `wallend_1..2` | 1 | Outside on the long side, outside in the nook; an end, three walls that meet |
+| `wallstep_1` | 1 | The ground goes up a level, or down with variant 1 |
+| `wallmark_1..3` | 1 | On `wall`: a breach, in repair, years of rain (for one stretch in four) |
+| `towngate_1` with `gatewing_1..4` | 3 | Wings open, half, shut, broken in, shut but split, and the same while the ram strikes |
+| `towntower_1..2` with `towerguard_1` | 2 | Ready, burned; four men on the first |
+| `wallhole_1..4` | 1 | A hole, in the place of the wall: 1 one tile wide, 2 and 3 the left and the right end of a wide one as one looks at the outside, 4 between them. Two variants. The wall beside it stays an ordinary `wall_1` with its `wall_2`: the broken edge belongs to the hole. `climb` in `warPoints.json` is the height of the heap |
+| `palisade_1..5` | 1 | A piece, a corner, stakes gone, new stakes, its end at +x. `palisadesite_1..2` is its site, sides 0 and 1. `palisade_burns_1` is its fire |
+| `fencegate_1` with `fencewing_1..6` | 3 | The gate of a fence, as large as `towngate`, and its wing with the numbers of `gatewing`. `fencegatesite_1..2` is its site, sides 0 and 1 |
+| `palisadesod` `palisadesitesod` `fencegatesod` `fencegatesitesod` | as the picture below | The turf in grey, directly on the picture with the same stage and side. The game tints it (`grassTint`), as `quarrysod` |
+| `siegeladder_1..2` | 1 | On a wall, on a fence, both one tile further to +y. It is placed as a figure, so its picture carries its own shade (`_o`), on the earth and on that wall |
+| `ladderfall_1..6` | 3 | The ladder on a wall is pushed off, 110 ms each, and lies on the ground. Its anchor is the tile of `siegeladder`. Variant 1 has a man on it up to picture 4 |
+| `surgeon` `warsmithy` `shieldshop` `drillfield` `horseyard` with `_work_1` | 2, 2, 2, 4, 3 | At rest, and at work with the layer |
+| `armoury_1` with `armoury_stock_1..2` and `armoury_work_1` | 3 | Empty, half, full, the day on which the men take their arms (on stock 2) |
+| `signaltower_2` | 1 | Burned down. `signaltower_burns_1` is its fire |
+| `signaltower_1` with `signaltower_work_1..3` | 1 | Nobody on it; smoke by day, fire by night, one man watches |
+| `engineyard_1` with `yardwork_1..3` | 3 | Three steps. Variant 0 ballista, 1 stone thrower, 2 ram |
+| `shipshed_1` with `shedship_1..3` | 4 | A ship in bay 1, 2, 3. Variant 0 a trireme, 1 a liburna. The bay furthest away comes first |
+| `slip_trireme_1..5` `slip_liburna_1..4` | 4 | On `slip`, as the other hulls |
+| `wallsite` `gatesite` `towersite` `surgeonsite` `smithysite` `shieldsite` `armourysite` `drillsite` `horsesite` `signalsite` `enginesite` `shedsite` `_1..2` | as the building | Only sides 0 and 1: side 2 shows 0, side 3 shows 1 |
+
+**Flames.** `NAME_burns_1` with three variants, as in [fire.py](fire.py), for `shieldshop`, `warsmithy`, `armoury`, `surgeon`, `drillfield`, `horseyard`, `engineyard`, `shipshed`, `towntower` and `towngate`. Hide the `_work` layer first. After the fire the tower is `towntower_2`.
+
+**Three soldiers.** `soldier` has all that he was given. `soldierB` has no helmet, long hair, a bound leg and a bare shield that somebody has patched. `soldierC` is the oldest: a grey helmet, a grey beard, a worn cloak, and a shield in a leather cover. B and C have every act of `soldier`, and no colour and no sign on the shield, so they are not in `warShields.json`. `roll_` and `pack_` exist for B. C has only `pack_`, for he wears his cloak. Neither needs `old_`.
+
+**Soldiers who wait while the engines work:** `campshield` (B sits on his shield, 6 pictures, 900 ms), `campspear` (C) and `campspearB` (4, 1200 ms), `campbread` (`soldier` eats, 6, 500 ms), `campblade` (C and a whetstone, 8, 300 ms, the last two 1200 ms).
+
+**Who waits before a shut gate.** [camp.py](camp.py): `campsit` `campsitB` `campsitC` (6 pictures, 700 ms), `camplean` `campleanC` (4, 1200 ms), `campbones` (two men, 8, 280 ms, then 4 s on the last one), `campsleep` `campsleepC` (4, 900 ms) and `camppot`, a fire with a pot (4, 260 ms, one over into the next). Give each man his own time.
+
+**Nobody works in the picture of a site.** [war_points.py](war_points.py) writes three crews for each state to `src/view/warPoints.json`, with the sides from which one sees them. It also holds smoke, glow, sparks and lamps, the men on a wall and on a tower, the dust of the engines, the ram of a ship and the bays of the shed. Run it after a change of a model.
+
+The light lines at the hulls are those of `water_lines.py`. The shade of a thin shaft breaks into specks: `WHOLE_SHADE` in `reduce.py` names the figures whose shade loses every piece under 26 pixels.

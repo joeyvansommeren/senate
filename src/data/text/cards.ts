@@ -9,6 +9,7 @@ import { KNOT } from '../scenarios/knot';
 import { FLOOD, STORM } from '../weather';
 import { GOD_CARDS } from './godCards';
 import { KNOT_GATE } from './knot';
+import { WAR_CARDS } from './warCards';
 import { WATER_CARDS } from './waterCards';
 
 /** When a line fits. "any" fits always. The others follow the states of buildings (view/states.ts), the seasons, and how the
@@ -198,6 +199,7 @@ export type CardThing =
 
 export const BUILDING_CARDS: Partial<Record<Kind, CardText>> = {
   ...GOD_CARDS,
+  ...WAR_CARDS,
   ...WATER_CARDS,
   plot: {
     about:

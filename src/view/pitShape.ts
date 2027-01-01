@@ -7,6 +7,7 @@ import { floorOf, hasPits, landAt, rockFieldsOf } from '../sim/pitLand';
 import type { Town } from '../sim/town';
 import type { MapDef } from '../sim/types';
 import { rockNumber } from './rockKinds';
+import { isCovered } from './war/cover';
 
 /** Pixels from one floor to the next: a little higher than a man, so that everybody sees that it is deep. */
 export const FLOOR_DEEP = 30;
@@ -93,7 +94,8 @@ export function pitLandOf(t: Town): PitLand | undefined {
   const stateOf = (tile: number) => {
     const floor = floorOf(t, tile);
     if (floor !== undefined) return 2 + floor;
-    return landAt(t, tile) === 'held' ? 0 : 1;
+    // Grass lies on it where men fight: see war/cover.ts.
+    return landAt(t, tile) === 'held' || isCovered(t, tile) ? 0 : 1;
   };
   const key = fields
     .map(({ tiles }, i) => {

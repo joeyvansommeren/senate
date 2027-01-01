@@ -12,6 +12,7 @@ import { isPostKind, POST_KINDS, POST_STAGES, RIVER_PORT_STAGES, WHARF_STAGES } 
 import { STAGE_PROBLEMS, WORK } from '../data/text';
 import { THEATRE_WORDS } from '../data/text/theatre';
 import { THEATRE, theatreStages } from '../data/theatre';
+import { ARMS_SHOPS, LOTS } from '../data/war/pieces';
 import { CONDUIT_WATER, SECOND_CHANNEL, SECOND_WATER, type StageDef, WORKS } from '../data/works';
 import { MONTH } from '../data/year';
 import { recordOpening } from './annals';
@@ -32,6 +33,8 @@ import { oldChannel } from './streetWater';
 import { lacksPeople, markTheatreStage, theatreChoice } from './theatre';
 import type { Back, Town } from './town';
 import type { Bld, Good, Kind } from './types';
+import { lotDone } from './war/armoury';
+import { isResting } from './war/book';
 
 const CONDUIT = [...WORKS.conduit, SECOND_CHANNEL];
 /** The stages of a great work in this town. */
@@ -54,6 +57,7 @@ function usualStages(b: Bld): StageDef[] {
   if (isPostKind(b.kind)) return POST_STAGES[b.kind];
   if (b.theatre) return theatreStages(b.theatre.back, b.theatre.seats);
   if (isGod(b.kind)) return godStages(b.kind);
+  if (b.lot) return [LOTS[b.lot]];
   if (isGreat(b.kind)) return GREAT[b.kind].stages;
   return b.kind === 'temple' ? WORKS.temple : [];
 }
@@ -100,7 +104,12 @@ export const hasBuilders = (b: Bld) => (growsAtWork(b) ? !!b.work!.crew : b.staf
 
 /** Somebody works on its next part now. It has a street, its goods and its hands, and nobody stopped it. */
 export const isAtWork = (t: Town, b: Bld) =>
-  !!b.work?.running && !b.paused && hasBuilders(b) && !lackingGoods(b).length && doorsOf(t, b).length > 0;
+  !!b.work?.running &&
+  !b.paused &&
+  !isResting(t, b) &&
+  hasBuilders(b) &&
+  !lackingGoods(b).length &&
+  doorsOf(t, b).length > 0;
 /** The same for any building that is not ready. A new site needs nothing more: see sites.ts. Great works have hands of their own,
  * see restOf() in greatWorks.ts. */
 export const isBeingBuilt = (t: Town, b: Bld) => !!b.site || isAtWork(t, b);
@@ -112,6 +121,7 @@ const worksOf = (t: Town) =>
     'aqueduct',
     'marketHall',
     'theatre',
+    ...ARMS_SHOPS,
     ...GOD_IDS,
     ...GREAT_WORKS,
     'slip',
@@ -120,7 +130,9 @@ const worksOf = (t: Town) =>
 /** Units of this good that all running stages still wait for. */
 export const lackedByWorks = (t: Town, good: Good) =>
   worksOf(t).reduce(
-    (sum, b) => sum + (b.paused ? 0 : (lackingGoods(b).find(([lacking]) => lacking === good)?.[1] ?? 0)),
+    (sum, b) =>
+      sum +
+      (b.paused || isResting(t, b) ? 0 : (lackingGoods(b).find(([lacking]) => lacking === good)?.[1] ?? 0)),
     0,
   );
 
@@ -129,7 +141,7 @@ export function runningGoods(t: Town, month = t.month()): Set<Good> {
   const goods = new Set<Good>();
   for (const b of worksOf(t)) {
     const stage = runningStage(b);
-    if (!stage || month > t.month() + Math.floor(b.work!.ticksLeft / MONTH)) continue;
+    if (!stage || isResting(t, b) || month > t.month() + Math.floor(b.work!.ticksLeft / MONTH)) continue;
     for (const good of Object.keys(stage.goods) as Good[]) goods.add(good);
   }
   return goods;
@@ -260,5 +272,6 @@ export function stepWorks(t: Town, tickOfMonth: number) {
       holdFeast(t, b);
     }
     if (isGod(b.kind)) godStageDone(t, b);
+    if (b.lot) lotDone(t, b);
   }
 }

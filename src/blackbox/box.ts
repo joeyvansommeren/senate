@@ -1,7 +1,7 @@
 import { MONTH } from '../data/year';
 import type { Town } from '../sim/town';
 import { pictureFrom } from '../ui/pictureWorker';
-import { Journal, type Recording, replay } from './replay';
+import { clockOf, Journal, type Recording, replay } from './replay';
 import {
   bounded,
   browserOf,
@@ -147,11 +147,11 @@ export class BlackBox {
     } catch (problem) {
       this.problem('load', problem);
       // Even if replay itself fails, use the intact start. Never reuse the throwing town.
-      town = replay({ save: recording.save, acts: [], tick: JSON.parse(recording.save).state.tick });
+      town = replay({ save: recording.save, acts: [], tick: clockOf(JSON.parse(recording.save).state) });
       rollback = rollback ?? town.state.tick;
     }
     if (rollback !== undefined) this.rolledBack.set(town, rollback);
-    if (town.state.tick === recording.tick) this.journal.resume(town);
+    if (clockOf(town.state) === recording.tick) this.journal.resume(town);
     else this.journal = new Journal(town, (kind, tile) => this.note('place', kind, tile));
     this.recovered.add(town);
     this.onStop?.(town, times.length < 2, task);
@@ -166,7 +166,7 @@ export class BlackBox {
       map: this.journal?.map,
       level: this.journal?.level,
       tick: this.tick,
-      month: Math.floor(this.tick / MONTH),
+      month: Math.floor((this.journal?.town.state.tick ?? 0) / MONTH),
       events: [],
     };
     return { report, recording: this.journal?.snapshot() };

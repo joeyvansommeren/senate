@@ -23,6 +23,7 @@ export const ledgerTopics: Record<PageName, string> = {
   goods: 'trade',
   money: 'money',
   annals: 'families',
+  defence: 'raids',
 };
 export const buildingTopic = (b: Bld) => (b.kind === 'plot' && b.live ? `home-${b.q}` : `b-${b.kind}`);
 export function walkerTopic(w: Walker) {
@@ -44,6 +45,8 @@ export function cardTopic(met: Met) {
       return `o-${piecesOf(town).find((p) => p.id === met.id)!.kind}`;
     case 'crossing':
       return `x-${crossingsOf(town).find((p) => p.id === met.id)!.kind}`;
+    case 'wall':
+      return 'walls';
     case 'ruin':
       return 'fire';
     case 'thing':
@@ -62,6 +65,10 @@ const tools: Partial<Record<Tool, string>> = {
   copy: 'districts',
   district: 'districts',
   remove: 'remove',
+  townWall: 'walls',
+  townFence: 'walls',
+  townGate: 'walls',
+  townTower: 'walls',
   hand: 'contents',
 };
 export function toolTopic(tool: Tool) {

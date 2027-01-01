@@ -4,6 +4,7 @@ import { QUARTER } from '../data/text/blocks';
 import { FIELD_TOOL } from '../data/text/fields';
 import { FIELD_NAMES } from '../data/text/fieldWater';
 import { WHARF_WORDS } from '../data/text/posts';
+import { WALL_TOOLS } from '../data/text/war';
 import { hasWideWater } from '../sim/waters';
 import { game, type Tool } from './game';
 
@@ -14,6 +15,7 @@ export function nameOf(tool: Tool) {
     ...DESIGN_NAMES,
     ...BUILDING_NAMES,
     ...TOOL_NAMES,
+    ...WALL_TOOLS,
     ditch: FIELD_NAMES.ditch,
     fieldTrough: FIELD_NAMES.fieldTrough,
     hand: '',

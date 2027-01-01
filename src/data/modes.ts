@@ -112,6 +112,8 @@ export interface ModeRules {
   manyHands: boolean;
   /** Temples for eight more gods, and what they leave in the work of the town: data/gods.ts. Open towns only. */
   gods: boolean;
+  /** The player may choose raids for a town: data/war. A town at peace never hears of it. Open towns only. */
+  war: boolean;
   /** A yard builds ships from our own wood, and they sail for us: data/hulls.ts. Open towns only. */
   ships: boolean;
   /** An inn at the gate, a port, and the partners who come to them: data/posts.ts. Open towns only. */
@@ -223,6 +225,7 @@ export const MODES: Record<Mode, ModeRules> = {
     minting: false,
     manyHands: false,
     gods: false,
+    war: false,
     ships: false,
     posts: false,
     shore: false,
@@ -290,6 +293,7 @@ export const MODES: Record<Mode, ModeRules> = {
     minting: false,
     manyHands: true,
     gods: true,
+    war: true,
     ships: true,
     posts: true,
     shore: true,
@@ -355,6 +359,7 @@ export const MODES: Record<Mode, ModeRules> = {
     minting: false,
     manyHands: false,
     gods: false,
+    war: false,
     ships: false,
     posts: false,
     shore: false,
@@ -393,6 +398,8 @@ export const RUNNING_TOWNS: Record<Switch, 'all' | 'see rulesOf' | Book> = {
   ...{ twoStreets: 'all', contracts: 'all', prices: 'all', taxes: 'all' },
   ...{ lenders: 'all', silver: 'all', manyHands: 'all', gods: 'all' },
   ...{ ships: 'all', posts: 'all', shore: 'all', iron: 'all' },
+  // At peace, until the player chooses something else: see mayChooseWar() in sim/war/book.ts.
+  war: 'all',
   // What an older town built at a brook stays and works: see isFromBefore() in sim/shoreSide.ts.
   ...{ secondChannel: 'all', coast: 'all' },
 };

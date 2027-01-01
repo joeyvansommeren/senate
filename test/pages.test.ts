@@ -3,8 +3,6 @@ import { expect, test } from 'bun:test';
 import { LARGE_BUILDINGS } from '../src/data/bigTown';
 import { BUILDINGS } from '../src/data/buildings';
 import { MODES } from '../src/data/modes';
-import { BUILDING_NAMES } from '../src/data/text';
-import { FIELD_NAMES } from '../src/data/text/fieldWater';
 import type { Kind } from '../src/sim/types';
 import {
   countOf,
@@ -21,6 +19,7 @@ import {
   townSays,
 } from '../src/ui/conclusions';
 import { findTools, GROUPS, groupOf, groupsWith, type ToolName } from '../src/ui/groups';
+import { nameOf } from '../src/ui/toolNames';
 
 test('equal troubles become one sentence', () => {
   expect(joinedTrouble('Kiln', 1, 'Waits for clay')).toBe('Kiln waits for clay');
@@ -165,14 +164,7 @@ test('each tool has one group, and the order never changes', () => {
 
 test('the search puts the best name first', () => {
   const tools: ToolName[] = GROUPS.flatMap((group) => (group.name === 'gardens' ? [] : group.tools));
-  const names: Record<string, string> = {
-    ...BUILDING_NAMES,
-    ...FIELD_NAMES,
-    street: 'Street',
-    round: 'Draw a round',
-    field: 'Fields',
-  };
-  const find = (words: string) => findTools(words, tools, (tool) => names[tool]);
+  const find = (words: string) => findTools(words, tools, nameOf);
   expect(find('gra')).toEqual(['granary']);
   expect(find('ST').slice(0, 2)).toEqual(['street', 'store']);
   expect(find('shop')).toEqual(['food', 'goods']);

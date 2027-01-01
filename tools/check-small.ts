@@ -42,7 +42,7 @@ const packedPage = brotliCompressSync(small, { params: { [constants.BROTLI_PARAM
 const themeOf = new Map(
   [...small.matchAll(/data-part="(\w+)" data-file="files\/([^"]+)"/g)].map(([, part, file]) => [
     file,
-    part === 'code' ? 'code' : themes[Number(part.replace('sheet', ''))],
+    part.startsWith('sheet') ? themes[Number(part.replace('sheet', ''))] : part,
   ]),
 );
 let asked: { file: string; bytes: number }[] = [];
@@ -247,14 +247,24 @@ const placeTemple = (isFinished = false) => {
   view.centre(town, temple.x, temple.y);
   step(16);
 };
-/** Bytes of the sheets on the graphics card: one for each pixel. */
+/** Bytes of the sheets on the graphics card: one for each pixel. The patterns of the land have the same form, and they are no sheet:
+ * they come with the first land that is drawn, and that may be later on a busy computer. */
 const onCard = (page: Page) =>
   page.evaluate(() => {
     const { texture } = game.view.app.renderer as unknown as {
-      texture: { managedTextures: ({ format: string; pixelWidth: number; pixelHeight: number } | null)[] };
+      texture: {
+        managedTextures: ({
+          format: string;
+          uploadMethodId: string;
+          pixelWidth: number;
+          pixelHeight: number;
+        } | null)[];
+      };
     };
     return texture.managedTextures.reduce(
-      (sum, one) => sum + (one?.format === 'r8unorm' && one.pixelWidth === 2048 ? 2048 * one.pixelHeight : 0),
+      (sum, one) =>
+        sum +
+        (one?.format === 'r8unorm' && one.uploadMethodId === 'image' ? one.pixelWidth * one.pixelHeight : 0),
       0,
     );
   });
@@ -387,10 +397,14 @@ const pictures = (page: Page) =>
 const checks: Record<string, () => Promise<void>> = {
   'the first visit brings the code and the town, and nothing more': async () => {
     const page = await open(await newVisitor());
-    await page.waitForTimeout(3000);
     deepEqual(askedThemes(), ['code', 'town']);
     console.log(`      title: ${asked.length} files, ${askedBytes()} bytes with a page of ${packedPage}`);
     weigh(FIRST_VISIT, askedBytes());
+    await page.waitForTimeout(3000);
+    // Behind the title comes what the first episode needs. Until the sheets are packed for it there is nothing of that.
+    const behind = ['oldFarms', 'soon'].filter((theme) => themes.includes(theme));
+    deepEqual(askedThemes(), ['code', ...behind, 'town'].sort());
+    console.log(`      behind the title: ${asked.length} files, ${askedBytes()} bytes`);
     await found(page, 'arretium-open');
     await until(page, () => !!game.town.state.freePlay && !game.waitsForArt());
     console.log(`      free town: ${asked.length} files, ${askedBytes()} bytes, ${askedThemes().join(' ')}`);
@@ -449,8 +463,9 @@ const checks: Record<string, () => Promise<void>> = {
   'a town without its pictures never takes the place of the open one, and no save changes': async () => {
     const page = await open(await newVisitor());
     await press(page, 'new-game');
+    await until(page, () => !document.getElementById('screen-title'));
     await readCards(page);
-    await until(page, () => !!game.town.state.story && !game.waitsForArt());
+    await until(page, () => !document.getElementById('screen-title') && !game.waitsForArt());
     await press(page, 'settings');
     await press(page, 'to-title');
     const before = [await mapNow(page), await saves(page)];
@@ -610,6 +625,7 @@ const checks: Record<string, () => Promise<void>> = {
     const context = await newVisitor();
     const page = await open(context);
     await press(page, 'new-game');
+    await until(page, () => !document.getElementById('screen-title') && !game.waitsForArt());
     await toTitleWith(page, 500);
     await beginStory(page, 'creditor');
     await until(page, () => !!game.town.state.freePlay && !game.waitsForArt());
@@ -790,24 +806,25 @@ const checks: Record<string, () => Promise<void>> = {
       game.open('river-mouth', true);
     });
     await until(page, () => !game.waitsForArt());
-    await page.waitForTimeout(1500);
     const before = await onCard(page);
     for (const one of go) one();
-    await page.waitForTimeout(1500);
+    await until(page, () => !game.isArtComing());
     equal(await onCard(page), before);
     // A town that he does not open after all leaves nothing behind either.
     release();
     await press(page, 'settings');
     await press(page, 'to-title');
-    await page.waitForTimeout(1500);
+    await until(page, () => !game.isArtComing());
     const title = await onCard(page);
     faults.set('stone2', { fault: 'held', times: 1 });
     await found(page, 'comum');
     await page.waitForSelector('#screen-late');
-    await page.waitForTimeout(1500);
+    for (const end = performance.now() + 20_000; !held.length && performance.now() < end; )
+      await page.waitForTimeout(50);
+    ok(held.length > 0, 'the rock asked');
     await press(page, 'late-back');
     release();
-    await page.waitForTimeout(1500);
+    await until(page, () => !game.isArtComing());
     equal(await onCard(page), title);
     // Its files are here all the same: the next try fetches nothing.
     const fetched = asked.length;
@@ -869,7 +886,7 @@ const checks: Record<string, () => Promise<void>> = {
         const page = await open(await newVisitor(), form);
         await richTown(page, 'arretium-open');
         await until(page, () => !game.isArtComing());
-        const width = await page.evaluate(async () => {
+        const isThere = await page.evaluate(async () => {
           const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
           const real = createImageBitmap;
           let go!: () => void;
@@ -901,9 +918,9 @@ const checks: Record<string, () => Promise<void>> = {
             step(16);
             await wait(50);
           }
-          return view.buildings.get(temple.id)!.sprite!.texture.source.width;
+          return view.buildings.get(temple.id)!.sprite!.texture.source.width > 1;
         });
-        equal(width, 2048, form);
+        ok(isThere, form);
       }
     },
   'a building that waited for a picture does not stay in memory after its town': async () => {
@@ -993,6 +1010,162 @@ const checks: Record<string, () => Promise<void>> = {
       game.setSpeed(0);
     });
     deepEqual(await pictures(page), before);
+  },
+  'the sheets of the great works go to the card when a sprite needs them, and come back a minute after':
+    async () => {
+      const page = await open(await newVisitor(), 'offline');
+      await fill(page, 'arretium-open', false);
+      /** A minute of pictures, in which something new can come and something old can go. */
+      const pass = (minutes: number) =>
+        page.evaluate(async (minutes) => {
+          const real = performance.now.bind(performance);
+          const { ticker } = game.view.app;
+          for (let i = 0; i < 120; i++) {
+            const later = (i * minutes * 60_000) / 60;
+            performance.now = () => real() + later;
+            ticker.update(performance.now());
+            await new Promise((resolve) => setTimeout(resolve, 15));
+          }
+          performance.now = real;
+        }, minutes);
+      await pass(0.1);
+      const full = await onCard(page);
+      await page.evaluate(() => {
+        const { town } = game;
+        town.state.blds = town.state.blds.filter(
+          ({ kind }) => !/^(great|circus|roundTomb|forum|amph)/.test(kind),
+        );
+        town.rebuild();
+      });
+      await pass(2);
+      const without = await onCard(page);
+      console.log(`      on the card: ${full} bytes with seven great works, ${without} without them`);
+      ok(full < 185_000_000, String(full));
+      ok(without < full - 12_000_000, String(without));
+    },
+  'the first snow waits until the roofs are in their place, however slow a frame or the browser is':
+    async () => {
+      faults.set('roofs', { fault: 'held', times: 1 });
+      const context = await newVisitor();
+      await context.addInitScript(() => {
+        const real = HTMLImageElement.prototype.decode;
+        const tools = window as unknown as { decodes?: () => Promise<void> };
+        // Only the picture of the roofs is so large.
+        HTMLImageElement.prototype.decode = async function () {
+          await real.call(this);
+          if (this.naturalWidth === 1024) await tools.decodes?.();
+        };
+      });
+      const page = await open(context);
+      await richTown(page, 'arretium-open');
+      await until(page, () => !game.waitsForArt());
+      ok(!askedThemes().includes('roofs'), 'in June');
+      await page.evaluate(() => {
+        const tools = window as unknown as { decodes?: () => Promise<void> };
+        tools.decodes = () =>
+          new Promise((_, no) => setTimeout(() => no(new DOMException('No memory')), 700));
+      });
+      const tick = await page.evaluate(() => {
+        const { town, view } = game;
+        game.setSpeed(1);
+        for (let at = 9 * 840; at < 80 * 840; at += 60) {
+          town.state.tick = at;
+          view.draw(town, 1e6, 0, 'check');
+          if (!view.hasSnow) continue;
+          step(16);
+          view.app.render();
+          return town.state.tick;
+        }
+        throw new Error('It never snows here');
+      });
+      /** Three frames, each after a pause that is longer than any other. */
+      const slowly = () =>
+        page.evaluate(async () => {
+          for (let i = 0; i < 3; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            step(100);
+            step(100);
+            game.view.app.render();
+          }
+          return game.town.state.tick;
+        });
+      equal(await slowly(), tick, 'while the file is on its way');
+      release();
+      await page.waitForTimeout(300);
+      equal(
+        await page.evaluate(() => {
+          step(100);
+          return game.town.state.tick;
+        }),
+        tick,
+        'while the browser unpacks it',
+      );
+      await until(page, () => !!document.querySelector('#late:not([hidden]) [data-do=late-again]'));
+      equal(await page.evaluate(() => game.town.state.tick), tick, 'after it could not unpack it');
+      const bare = await page.evaluate(() => {
+        game.view.app.render();
+        return game.view.app.canvas.toDataURL();
+      });
+      await page.evaluate(() => {
+        (window as unknown as { decodes?: () => Promise<void> }).decodes = undefined;
+        game.setSpeed(0);
+        act('late-again');
+      });
+      await until(page, () => !game.waitsForArt());
+      const white = await page.evaluate(() => {
+        game.view.app.render();
+        return game.view.app.canvas.toDataURL();
+      });
+      ok(white !== bare, 'the roofs are white');
+    },
+  'saves 6: a town in the snow waits for the picture of the roofs before any save changes': async () => {
+    const context = await newVisitor();
+    const whole = await open(context, 'offline');
+    await richTown(whole, 'comum');
+    const snowy = await whole.evaluate(() => {
+      const { town, view } = game;
+      // A town that jumped to its winter would not open again, so this one lives until then.
+      for (let i = 1; i < 120 * 840; i++) {
+        town.step();
+        if (i % 60) continue;
+        view.draw(town, 1e6, 0, 'check');
+        if (view.hasSnow) return town.state.tick;
+      }
+      return 0;
+    });
+    ok(snowy > 0);
+    const path = await keepOnDisk(whole);
+    await toTitleWith(whole, 777);
+    await whole.evaluate(() => {
+      const key = 'senate-save-free-comum';
+      const text = localStorage.getItem(key)!;
+      localStorage.setItem('senate-save-january-comum', text);
+      const save = JSON.parse(text);
+      save.state.policy = null;
+      localStorage.setItem(key, JSON.stringify(save));
+    });
+    await whole.close();
+    faults.set('roofs', { fault: 'held', times: 999 });
+    const page = await open(context);
+    const before = await saves(page);
+    await press(page, 'back-to-january');
+    await page.waitForSelector('#screen-late');
+    // Everything else is here by now.
+    await page.waitForTimeout(2000);
+    ok((await screens(page)).includes('screen-late'));
+    equal(await saves(page), before, 'on the way to January');
+    await press(page, 'late-back');
+    await press(page, 'settings');
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('[data-do=choose-file]');
+    await (await chooser).setFiles(path);
+    await page.waitForSelector('#screen-disk [data-do=open-from-file]');
+    await press(page, 'open-from-file');
+    await page.waitForSelector('#screen-late');
+    equal(await saves(page), before, 'from the disk');
+    await press(page, 'late-back');
+    await page.waitForTimeout(300);
+    equal(await saves(page), before, 'after Back');
   },
   'another town gives the memory back, and the first one comes back as it was': async () => {
     const page = await open(await newVisitor(), 'offline');

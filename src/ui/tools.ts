@@ -414,6 +414,7 @@ export function setTool(tool: Tool) {
   dropBrush();
   dropTheatre();
   setSurface('earth');
+  view.wayIn = undefined;
   boxLog.note('tool', tool);
   game.tool = tool;
   view.siteTool = needsLand(tool) ? tool : undefined;

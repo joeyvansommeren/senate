@@ -105,6 +105,8 @@ import { play } from './sound';
 import { pieceNote, placeSays } from './surroundings';
 import { dropTheatre, holdTheatre, placeTheatre } from './theatreCard';
 import { closeDrawer, hasTool, isBuilding, kindToCopy, setTool, takePiece } from './tools';
+import { dropFightDrag, fightDown, fightMove, fightUp } from './war/command';
+import { buildAt, isWallTool, lookWall } from './war/wallTool';
 import { wheelGesture } from './wheel';
 
 /** Pixels that the pointer may move before a click becomes a drag. */
@@ -254,7 +256,10 @@ function look(tile: number) {
     if (districtTaken(tile)) showTip(PLACE_PROBLEMS.district, true);
   } else if (laysStone()) showStone(tile);
   else if (tool === 'street') lookStreet(tile);
-  else if (tool === 'ditch') showDitch(tile);
+  else if (isWallTool(tool)) {
+    const { words, isBad } = lookWall(tile);
+    showTip(words, isBad);
+  } else if (tool === 'ditch') showDitch(tile);
   else if (tool === 'fieldTrough') showTrough(tile);
   else if (tool === 'quarry') showTip(holdQuarry(tile));
   else if (tool === 'field') lookBrush(tile);
@@ -808,6 +813,15 @@ function pointerDown(e: PointerEvent) {
   }
   if (tool === 'street') game.drag = { ...drag, kind: 'street' };
   if (tool === 'ditch') game.drag = { ...drag, kind: 'ditch' };
+  if (tool === 'townWall' || tool === 'townFence') game.drag = { ...drag, kind: 'wall' };
+  if (tool === 'townGate' || tool === 'townTower') {
+    const why = buildAt(tile);
+    if (!why) setTool('hand');
+    game.hover = LOOK_AGAIN;
+    look(tile);
+    if (why) showTip(why, true);
+    return;
+  }
   if (tool === 'fieldTrough' && buildTrough(town, tile)) play('place');
   if (tool === 'round' && town.state.roads[tile]) game.drag = { ...drag, kind: 'round', walk: [tile] };
   if (tool === 'remove') {
@@ -975,7 +989,10 @@ function pointerUp(e: PointerEvent) {
   const { town, view, drag } = game;
   if (!drag || drag.pointer !== e.pointerId) return;
   // The button may go up at another place than the last move.
-  if (['design', 'block', 'district', 'field', 'street', 'ditch'].includes(drag.kind) && isOnCanvas(e))
+  if (
+    ['design', 'block', 'district', 'field', 'street', 'ditch', 'wall'].includes(drag.kind) &&
+    isOnCanvas(e)
+  )
     look(moveMouse(e));
   game.drag = null;
   town.endStroke();
@@ -1011,6 +1028,16 @@ function pointerUp(e: PointerEvent) {
       return;
     }
     const why = finishBlock(drag.from, tile, e.shiftKey);
+    if (why) showTip(why, true);
+    return;
+  }
+  if (drag.kind === 'wall') {
+    const tile = isOnCanvas(e) ? view.tileUnder(town, e.clientX, e.clientY) : game.hover;
+    game.drag = drag;
+    const why = tile < 0 ? PLACE_PROBLEMS.outside : buildAt(tile);
+    game.drag = null;
+    game.hover = LOOK_AGAIN;
+    look(tile);
     if (why) showTip(why, true);
     return;
   }
@@ -1154,6 +1181,8 @@ function pointerLeave(e: PointerEvent) {
 
 /** The system took the mouse away in the middle of a drag. */
 function pointerLost(e: Event) {
+  // The capture also ends after each press that went well. Then nothing is in the hand any more.
+  dropFightDrag();
   if (game.drag && (!(e instanceof PointerEvent) || e.pointerId === game.drag.pointer)) dropDrag();
 }
 
@@ -1205,11 +1234,15 @@ export function wirePointer(canvas: HTMLCanvasElement) {
   wirePinch(canvas);
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointerdown = (e) => {
+    if (fightDown(e)) return;
     if (game.tool === 'hand') return pointerDown(e);
     boxLog.guard('action', () => boxLog.change(() => pointerDown(e)));
   };
-  canvas.onpointermove = pointerMove;
+  canvas.onpointermove = (e) => {
+    if (!fightMove(e)) pointerMove(e);
+  };
   canvas.onpointerup = (e) => {
+    if (fightUp(e)) return;
     if (!game.drag || game.drag.kind === 'pan') return pointerUp(e);
     boxLog.guard('action', () => boxLog.change(() => pointerUp(e)));
   };

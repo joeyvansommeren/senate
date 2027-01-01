@@ -52,6 +52,8 @@ import { helpTrader, traderArrives } from './traders';
 import { monthsToWait } from './trust';
 import type { Bld, Good, Job, Kind, Service, Stock, Walker } from './types';
 import { whoWaitsForSnake } from './visits';
+import { familyMovedIn } from './war/bands';
+import { waitsAtBar } from './war/wallLine';
 import { templeStage } from './works';
 
 /** Chance, but always the same in the same town. From 0 up to 1. */
@@ -138,6 +140,21 @@ function loseCart(t: Town, w: Walker) {
   Object.assign(w, { units: 0, wanted: 0, place: undefined });
   forgetPromises(t);
   if (units) countUsed(t, carry, giveBack(t, carry, units, undefined, owner ? [owner] : [], w));
+}
+/** Nobody works there any more, so its carts are gone from the street. What they have goes back to a store, also over its order, and only when
+ * all stores are full it lies on the bench for which it was fetched. */
+export function recallCarts(t: Town, b: Bld) {
+  const stores = t.listOf('store', ['store']).filter((one) => !one.site);
+  const carts = t.state.walkers.filter((w) => w.job === 'cart' && w.bld === b.id && w.carry);
+  if (!carts.length) return;
+  t.state.walkers = t.state.walkers.filter((w) => !carts.includes(w));
+  forgetPromises(t);
+  for (const { carry, units = 0 } of carts) {
+    const left = units && giveBack(t, carry!, units, undefined, stores);
+    if (!left) continue;
+    if (b.work) b.work.got[carry!] = (b.work.got[carry!] ?? 0) + left;
+    countUsed(t, carry!, left);
+  }
 }
 /** The player takes back a stage: what was built in and what is still on its way goes to the stores. Of a stage that began on a tick "since"
  * long ago, what was built in is lost, as when he takes the work down. */
@@ -325,6 +342,7 @@ function stepWalker(t: Town, w: Walker, boarding?: Set<number>): boolean {
   if (w.i >= w.path.length - 1) return arrive(t, w);
   const here = w.path[w.i];
   const next = w.path[w.i + 1];
+  if (waitsAtBar(t, next)) return false;
   const ticks = boarding
     ? crossingTicks(t, w, boarding)
     : w.job === 'cart' || w.job === 'merchant'
@@ -385,6 +403,7 @@ function arrive(t: Town, w: Walker): boolean {
     if (home?.kind === 'elite') familyArrives(t, home);
     else if (home && !home.live) {
       home.live = true;
+      familyMovedIn(t, home);
       if (w.invited) home.invited = true;
       home.floors = 1;
       if (!t.isTest) home.hungry = -FOOD_IN_BAGS;

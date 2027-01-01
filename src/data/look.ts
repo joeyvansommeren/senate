@@ -471,3 +471,15 @@ export const BLOCK_COLOURS = {
   other: 0xb8a48a,
   ruin: 0x8b8479,
 };
+
+/** The colours of the bands, each with its edge and the tone of its sign. A sign and a name stand beside each colour: see SIGN_NAMES. */
+export const SIGNS: { colour: string; edge: string; mark: string }[] = [
+  { colour: '#c69a35', edge: '#5e431b', mark: '#3a2a16' },
+  { colour: '#8c3a2f', edge: '#47201c', mark: '#f0e2c4' },
+  { colour: '#3f6d86', edge: '#1f3a4a', mark: '#f0e2c4' },
+  { colour: '#6a4a78', edge: '#36253f', mark: '#f0e2c4' },
+  { colour: '#4f6d38', edge: '#2a3b1e', mark: '#f0e2c4' },
+  { colour: '#2f3f5c', edge: '#182236', mark: '#e6c465' },
+  { colour: '#b5652f', edge: '#5a3017', mark: '#2f1c10' },
+  { colour: '#d9ceb0', edge: '#6a5a3c', mark: '#6a2c24' },
+];

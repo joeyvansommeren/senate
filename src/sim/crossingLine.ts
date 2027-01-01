@@ -5,6 +5,7 @@ import { DEEP, PAVABLE, TERRAIN } from '../data/terrain';
 import { cutAt, plankStride } from './ditchLine';
 import type { Town } from './town';
 import type { Crossing, MapDef } from './types';
+import { isBarred } from './war/wallLine';
 
 export { bays } from '../data/crossings';
 
@@ -105,6 +106,7 @@ export function streetHeight(t: Town, tile: number) {
 /** Zero is a wall. Neighbouring decks have no door in the rail, but one street goes over two ditches side by side. The ferry
  * has no hill. */
 export function streetStep(t: Town, a: number, b: number) {
+  if (isBarred(t, a, b)) return 0;
   if (t.state.freePlay?.irrigation?.ditches.length) {
     const from = cutAt(t, a);
     if (from && Math.abs(a - b) !== plankStride(t.map, from.line, from.i)) return 0;

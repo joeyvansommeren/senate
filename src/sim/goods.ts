@@ -24,6 +24,7 @@ import { BRINE, SALTED } from '../data/shore';
 import { TROUBLE, WAITING } from '../data/text';
 import { GREAT_WORDS } from '../data/text/greatWorks';
 import { PATRON_WORDS } from '../data/text/patron';
+import { WAR_WORDS } from '../data/text/war';
 import { MONTH, SCHEDULE } from '../data/year';
 import { heatBaths, isCold } from './baths';
 import { brewWait, stepBrew } from './brewer';
@@ -59,6 +60,8 @@ import { newFlow, type Town } from './town';
 import { winterKiln, workShift } from './trust';
 import type { Bld, Good, Kind, Walker } from './types';
 import { savedByClay } from './visits';
+import { isShop, shopWait } from './war/armoury';
+import { isResting } from './war/book';
 import { knowsWare } from './wares';
 import { buildersOf, growsAtWork, lackingGoods, runningStage, templeStage, templeStageCalled } from './works';
 
@@ -313,6 +316,7 @@ export function waitOf(t: Town, b: Bld): Wait {
   if (isGreat(b.kind)) return greatWait(t, b) ?? WORKS;
   const problem = trouble(t, b);
   if (problem || t.isTest) return wait('trouble', problem);
+  if (isResting(t, b)) return wait('rest', WAR_WORDS.rests);
   // A street beside it is not enough: "waits for wood" would send the player the wrong way.
   if (!isJoined(t, [t.map.gate], doorsOf(t, b))) return wait('gate', TROUBLE.gate);
   if (runningStage(b)) {
@@ -344,6 +348,7 @@ export function waitOf(t: Town, b: Bld): Wait {
   if (b.kind === 'brickyard') return brickWait(t, b) ?? WORKS;
   if (b.kind === 'camp') return campJobs(t, b) ? WORKS : wait('rest', GREAT_WORDS.idle);
   if (b.kind === 'goldWasher') return goldWait(t, b) ?? WORKS;
+  if (isShop(b)) return shopWait(t, b) ?? WORKS;
   if (b.kind === 'slip') return slipWait(t, b) ?? WORKS;
   if (b.kind === 'ironworks') return ironWait(t, b) ?? WORKS;
   const land = landWaiting(t, b);

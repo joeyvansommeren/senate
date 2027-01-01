@@ -12,6 +12,7 @@ import { rankOldTown } from './rank';
 import { goals, guide, report, tools } from './story';
 import { Town } from './town';
 import { upgrade } from './upgrade';
+import { settleWar } from './war/wholeWar';
 import { isWhole } from './whole';
 import { settleContracts } from './wholeContracts';
 import { dropFalseElite } from './wholeElite';
@@ -65,6 +66,7 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     settleGroves(state, map);
     settleVisits(state, map);
     settleContracts(state, map);
+    settleWar(state, map);
     settleMoney(state, state?.freePlay ? mapOfTown(map, state) : map);
     const surplus = renewBills(state);
     if (!isWhole(state, map)) return damaged;

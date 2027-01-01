@@ -1,7 +1,8 @@
-// What the great works pay and take on fixed days of the year. The town pays from this list, and the look ahead reads it: so a work whose
+// What the great works, the pensions and the herds pay and take on fixed days of the year. The town pays from this list, and the look ahead reads it: so a work whose
 // day is not here pays nothing, and a test asks that no finished work moves a coin in any other way.
 import { RACES } from '../data/circus';
 import { GAMES, type Great, TOMB } from '../data/greatWorks';
+import { PENSION, QUARREL } from '../data/war/rules';
 import { MONTH, SCHEDULE } from '../data/year';
 import { today } from './calendar';
 import { note } from './coins';
@@ -12,6 +13,8 @@ import { priceOfRaces } from './races';
 import { giftOfTomb, heirOfTomb } from './tomb';
 import type { Town } from './town';
 import type { Bld } from './types';
+import { warOf } from './war/book';
+import { pensionsIn } from './war/pension';
 
 interface Day {
   month: number;
@@ -43,6 +46,27 @@ const DAYS: Partial<Record<Great, Day>> = {
   forum: { month: 1, tick: SCHEDULE.taxes, coins: (t, b) => bidsSaved(t, b) },
 };
 const KINDS = Object.keys(DAYS) as Great[];
+/** What belongs to no building. They end by themselves, so each asks for its month. The toll at the bridge has no day: it goes with each sale. */
+const WAR_DAYS = {
+  pensions: {
+    month: 1,
+    tick: SCHEDULE.taxes,
+    coins: (t: Town, month: number) => -PENSION.coins * pensionsIn(t, month),
+  },
+  herds: {
+    month: QUARREL.herds.month,
+    tick: SCHEDULE.taxes,
+    coins: (t: Town, month: number) => ((warOf(t)?.herds ?? 0) > month ? QUARREL.herds.coins : 0),
+  },
+};
+type WarDay = keyof typeof WAR_DAYS;
+/** They are paid in debt too: it was promised. */
+export function payWarDay(t: Town, kind: WarDay) {
+  const coins = WAR_DAYS[kind].coins(t, t.month());
+  if (!coins) return;
+  t.state.money += coins;
+  note(t, 'raids', coins);
+}
 
 /** The coins of this day, in the chest and in the book. Undefined if the town cannot pay them. */
 export function payDay(t: Town, b: Bld): number | undefined {
@@ -53,7 +77,7 @@ export function payDay(t: Town, b: Bld): number | undefined {
   return coins;
 }
 export interface Payment {
-  kind: Great;
+  kind: Great | WarDay;
   /** The tick since the start. */
   at: number;
   coins: number;
@@ -62,14 +86,27 @@ export interface Payment {
 export function paymentsAhead(t: Town, count: number): Payment[] {
   const now = t.state.tick;
   const first = t.month() - (today(t).month - 1);
-  return t.listOf('works with a day', KINDS).flatMap((b): Payment[] => {
+  // The step of this very tick is over.
+  const isAhead = (at: number) => at > now && at <= now + count * MONTH;
+  const war = warOf(t)
+    ? (Object.keys(WAR_DAYS) as WarDay[]).flatMap((kind) =>
+        [0, 1, 2].flatMap((year): Payment[] => {
+          const { month, tick, coins } = WAR_DAYS[kind];
+          const due = first + year * 12 + month - 1;
+          const at = due * MONTH + tick;
+          const some = isAhead(at) ? coins(t, due) : 0;
+          return some ? [{ kind, at, coins: some }] : [];
+        }),
+      )
+    : [];
+  const works = t.listOf('works with a day', KINDS).flatMap((b): Payment[] => {
     const { month, tick, coins } = DAYS[b.kind as Great]!;
     const due = coins(t, b);
     if (!due) return [];
     return [0, 1, 2].flatMap((year) => {
       const at = (first + year * 12 + month - 1) * MONTH + tick;
-      // The step of this very tick is over.
-      return at > now && at <= now + count * MONTH ? [{ kind: b.kind as Great, at, coins: due }] : [];
+      return isAhead(at) ? [{ kind: b.kind as Great, at, coins: due }] : [];
     });
   });
+  return [...works, ...war];
 }

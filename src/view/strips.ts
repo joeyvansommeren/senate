@@ -1,6 +1,7 @@
 // Somebody long who goes through an arch or over a bridge has a part behind a wall and a part before it. No single place in
 // the row from back to front can do that. So his picture is cut into upright strips, and each strip takes its own place.
 import { Rectangle, Sprite, Texture, type TextureSource } from 'pixi.js';
+import { showsPieceOf } from './art';
 import type { Point } from './camera';
 import type { View } from './view';
 
@@ -73,6 +74,7 @@ export function showStrips(
       sprite.zIndex = depth + order * 0.00001;
       sprite.alpha = alpha * body.alpha;
       sprite.visible = true;
+      showsPieceOf(body, sprite);
       used++;
       from = to;
     }
@@ -133,6 +135,7 @@ export function showWaist(
       sprite.zIndex = depth + order * 0.00001;
       sprite.alpha = alpha;
       sprite.visible = true;
+      showsPieceOf(body, sprite);
     }
   });
   for (const { sprite } of own.slice(used)) sprite.visible = false;

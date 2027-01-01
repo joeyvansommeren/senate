@@ -15,6 +15,7 @@ export const COIN_KINDS: CoinKind[] = [
   'building',
   'works',
   'bought',
+  'raids',
   'debt',
   'interest',
   'forgiven',

@@ -39,6 +39,7 @@ beforeAll(() => {
     document: { createElement },
     pageParts: {
       isHere: () => true,
+      unpack: () => new Promise((resolve) => waiting.push(() => resolve(SHEET().picture))),
       takeSheet: () => new Promise((resolve) => waiting.push(() => resolve(SHEET()))),
     },
     Path2D: class {

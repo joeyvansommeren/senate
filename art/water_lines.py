@@ -24,7 +24,9 @@ wade rake_wade feel_wade oyster_wade castnet angler
 coaster coaster_full coaster_pier coaster_rig grainship grainship_anchor
 """.split())
 MODELS = ('pier', 'breakwater', 'oysterbed', 'weir', 'portwet', 'portcorner', 'portfoam', 'slipfoot', 'slipfoam', 'wharfstage', 'wharflow', 'slip_boat', 'slip_barge', 'slip_coaster')
-ASKS = re.compile(rf'^(P({"|".join(NAMES)})|{"|".join(MODELS)})(_\d+){{2,3}}$')
+# The warships of warships.py paint with the same lines.
+WARSHIPS = tuple('trireme trireme_half trireme_rest liburna liburna_rest mast_trireme mast_trireme_half mast_liburna wake_trireme wake_trireme_half wake_liburna'.split())
+ASKS = re.compile(rf'^(P({"|".join(NAMES + WARSHIPS)})|{"|".join(MODELS)})(_\d+){{2,3}}$')
 
 
 def asks(stem):

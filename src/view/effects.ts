@@ -16,6 +16,8 @@ import { setPlume } from './plume';
 import { placesOfHouse } from './richDoor';
 import { POT_SMOKE, siteWorkOf } from './siteWork';
 import type { View } from './view';
+import { smokeOfSmithy } from './war/pictures';
+import warPoints from './warPoints.json';
 
 /** How thick the smoke is: you see from afar which kiln works, and it still lies softly over the roofs. */
 const SMOKE = 0.65;
@@ -53,6 +55,7 @@ const CHIMNEYS: Partial<Record<Kind, Chimney>> = {
   camp: { x: 0.24, y: -0.02, up: 0.5, puffs: 5, scale: 0.54, steam: true },
   // Heather burns quickly, and it is damp.
   goldWasher: { x: -0.74, y: -0.66, up: 0.16, puffs: 5, scale: 0.73, steam: true },
+  warsmithy: { ...smokeOfSmithy, puffs: 6, scale: 0.8 },
   baths: { x: -1.23, y: 1.14, up: 1.4, puffs: 6, scale: 0.73, steam: true },
 };
 
@@ -137,6 +140,19 @@ export function drawSmoke(
   plume.position.set(Math.round(fromX), Math.round(fromY));
   plume.alpha = (chimney.thick ?? SMOKE) * alpha;
   plume.zIndex = depth + 0.2;
+}
+
+/** A thin smoke over a pot on the grass. */
+export function smokeOfPot(v: View, id: number, [x, y]: Point, depth: number) {
+  let plume = v.smoke.get(id);
+  if (!plume) {
+    plume = v.layers.things.addChild(new Sprite());
+    v.smoke.set(id, plume);
+  }
+  setPlume(plume, v.life.clock / 4300 + id * 0.3, 0.45, false);
+  plume.position.set(Math.round(x), Math.round(y - warPoints.camppot.smoke[0].up * HEIGHT_UNIT));
+  plume.alpha = 0.5;
+  plume.zIndex = depth + 0.05;
 }
 
 // ---------- landing ----------

@@ -551,7 +551,9 @@ body:has(#screen-title .phone) #hud{display:none}
 /* Two lines in a narrow sheet, so that nothing moves when he chooses another level. */
 :is(#screen-places,#screen-fresh) .founding .price{margin:0;font-size:13px;line-height:20.8px;min-height:2lh}
 #screen-places>.left .founding .price{font-size:12px}
-#screen-places>.left .founding{gap:7px;margin-top:12px}
+#screen-places>.left .founding{gap:5px;margin-top:8px}
+/* A small sheet has room for the choices or for the greeting. */
+#screen-places>.left:has(.founding)>p.dim{display:none}
 #screen-fresh:has(.levels){width:520px}
 
 .plate.empty{opacity:.55;filter:sepia(.75)}
@@ -758,6 +760,95 @@ td.end svg{margin-left:auto}
 #ledger .rank h2 small{font-weight:400;margin-left:4px}
 #ledger .rank h2{display:flex;align-items:baseline;gap:4px}
 #ledger .rank h2 .level{margin-left:auto;color:var(--dim)}
+#ledger .rank h2 .level+.level{margin-left:12px;font-size:15px;font-weight:400}
+.war-change{margin:0 0 12px}
+.war-change p{margin-top:6px}
+#ledger .answers{display:grid;gap:10px;justify-items:start;margin:0}
+#ledger .answers .show{margin-top:2px}
+#ledger .answer{display:grid;grid-template-columns:190px 1fr;gap:4px 16px;width:100%;align-items:start;border-top:1px solid var(--line);padding-top:10px}
+#ledger .answer>button{min-height:40px;gap:6px;text-align:left;justify-content:flex-start}
+#ledger .answer>div{display:grid;gap:4px;line-height:1.35}
+#ledger .bands{display:grid;gap:10px}
+#ledger .bands h2 small{font-weight:400;color:var(--dim);margin-left:6px}
+#ledger .bands h3{margin:14px 0 8px;font-size:inherit}
+#ledger :is([data-key=quarrel],[data-key=toll])>:is(p,table,button){margin:8px 0}
+#ledger [data-key=quarrel]>.answer{margin-top:14px}
+#ledger .bands td{vertical-align:middle}
+#ledger .bands .heart{text-align:left;white-space:nowrap;padding-left:22px}
+#ledger .bands .heart .mark{display:inline-grid;vertical-align:-4px;margin:0 8px 0 0}
+#ledger .bands .heart .mark svg{color:inherit}
+#ledger .bands .detail td{text-align:left;font-weight:400;padding:4px 0 14px 34px}
+#ledger .bands .detail td>*+*{margin-top:8px}
+#ledger .bands .men{display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;line-height:1.3}
+#ledger .bands .men li{color:var(--dim)}
+#ledger .bands .men b{color:var(--ink);font-weight:400}
+#ledger .forms{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ledger .forms button{display:grid;justify-content:start;justify-items:start;gap:2px;height:auto;padding:8px 10px;text-align:left;line-height:1.25}
+#ledger .forms small{font-weight:400}
+#ledger .names-stone{padding:14px 18px;background:#d3ccba;border-top:2px solid #e6e0cf;border-bottom:2px solid #a39d90;color:#40291e}
+#ledger .names-stone li{display:flex;justify-content:space-between;gap:12px;line-height:1.6}
+.sign{flex:none}
+#fight{position:absolute;inset:auto 0 0;padding:6px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 18px;align-items:center;border-inline:0;border-bottom:0}
+#fight[hidden]{display:none}
+#fight .ours{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
+#fight .ours li{flex:none}
+#fight .band{display:grid;grid-template-columns:20px auto;gap:0 7px;align-items:center;width:96px;min-height:42px;height:auto;padding:3px 7px;line-height:1.15;text-align:left;font-weight:400}
+#fight .band .sign{grid-row:1/3;width:20px;height:23px}
+#fight .band .mood{grid-column:2;font-size:13px}
+#fight .band .strength{grid-column:1/3;height:3px;margin-top:2px}
+#fight .strength{display:block;background:var(--soft)}
+#fight .strength i{display:block;height:100%;background:var(--walnut)}
+#fight button[aria-pressed=true] .strength i{background:var(--bronze)}
+#fight .mood{font-weight:400;white-space:nowrap}
+#fight .mood:is([data-mood="2"],[data-mood="3"]){font-weight:700}
+#fight .gone{color:var(--dim)}
+#fight .tells{display:flex;gap:6px}
+#fight .tells button{min-height:40px;padding:0 12px;white-space:nowrap}
+#fight .goes{justify-content:flex-end}
+#fight [data-do=captain-leads]{order:-1}
+#fight .says{font-size:14px;line-height:1.2}
+#fight .theirs{grid-column:2/4;justify-self:end;display:flex;gap:8px;align-items:center;min-height:24px;height:24px;padding:0 4px;background:none;border:0;box-shadow:none;font-size:14px;white-space:nowrap}
+#fight .theirs b{font-weight:700}
+#fight .list{position:absolute;right:14px;bottom:100%;width:300px;padding:8px 14px 10px;background:var(--papyrus);border:2px solid var(--walnut);border-bottom:0}
+#fight .list li>*{width:100%;min-height:28px;height:auto;padding:0 4px;text-align:left;font-weight:400;background:none;border:0;box-shadow:none;display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto 62px;gap:10px;line-height:1.6}
+#fight .list button:is(:hover,:focus-visible){background:var(--soft)}
+#fight .list .end{text-align:right}
+@media(max-width:1150px){#fight.many{grid-template-columns:auto minmax(0,1fr)}#fight.many .ours{grid-column:1/3}#fight.many .theirs{grid-column:2}}
+/* A phone on its side: the bands in one row, and buttons for a thumb. The map keeps two thirds. */
+@media(max-height:520px){
+  #fight,#fight.many{padding:4px 8px 6px;gap:4px 8px;grid-template-columns:minmax(0,1fr) auto}
+  #fight .says,#fight .theirs small{display:none}
+  #fight .ours,#fight.many .ours{grid-area:1/1}
+  #fight .theirs,#fight.many .theirs{grid-area:1/2;min-height:44px;height:44px}
+  #fight .orders{grid-area:2/1}
+  #fight .goes{grid-area:2/2}
+  #fight .band{min-height:44px}
+  #fight .tells button{min-height:44px;padding:0 10px;font-size:15px}
+  body.fights #bar{display:none}
+  :is(#screen-raid-begins,#screen-raid-report){padding:14px 24px}
+  #screen-raid-begins>p{font-size:18px;margin-top:8px}
+  #screen-raid-begins>p.small{margin:4px 0 12px}
+  #screen-raid-report>:is(table,ul,p){margin-top:6px}
+}
+body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#crossing,#district,#block){visibility:hidden}
+:is(#screen-raid-begins,#screen-raid-report){width:520px;margin-bottom:0;border-bottom:0;padding:26px 32px 24px}
+:is(#screen-raid-begins,#screen-raid-report)::backdrop{background:rgb(42 29 23/.12)}
+:is(#screen-raid-begins,#screen-raid-report) h1{font-size:21px;line-height:1.2}
+#screen-raid-begins>p{font-size:21px;line-height:1.38;margin:14px 0 0}
+#screen-raid-begins>p.small{font-size:16px;margin:8px 0 20px}
+#screen-raid-report>:is(table,ul,p){margin:14px 0 0}
+#screen-raid-report table{width:100%;border-collapse:collapse}
+#screen-raid-report :is(th,td){text-align:right;padding:5px 0;border-bottom:1px solid var(--line);font-weight:400}
+#screen-raid-report th[scope=row]{text-align:left}
+#screen-raid-report .dead li{line-height:1.5}
+#screen-raid-report .pension{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+#ledger .fields{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#ledger .fields button{display:flex;align-items:center;gap:6px}
+#ledger .fields small{color:var(--dim)}
+.pension .buttons{display:flex;gap:8px;margin-top:8px}
+:is(#screen-raid-begins,#screen-raid-report) footer{display:flex;gap:8px;margin-top:20px}
+:is(#screen-places,#screen-fresh) .founding .war-line{margin:0;font-size:13px;line-height:20.8px}
+#screen-places>.left .founding .war-line{font-size:12px}
 #ledger .rank thead th{font-weight:400;color:var(--dim);text-align:left}
 .works td:nth-child(2){font-weight:400;text-align:left}
 .works td:nth-child(3){white-space:normal}
@@ -1108,6 +1199,7 @@ td.end svg{margin-left:auto}
   <div id="notice" aria-live="polite"></div>
   <aside id="info" class="box" hidden></aside>
   <section id="ledger" class="box" hidden></section>
+  <section id="fight" class="box" aria-label="Fight" hidden></section>
   <aside id="district" class="box" hidden></aside>
   <aside id="block" class="box" role="status" hidden></aside>
   <div id="desk">

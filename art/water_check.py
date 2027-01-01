@@ -48,7 +48,7 @@ def check():
         if name not in water.FIGURES:
             m = kit.Model(3)
             figures.draw(m, name, 0)
-            assert not LINES & m.p.keys(), name
+            assert bool(LINES & m.p.keys()) == (name in water_lines.WARSHIPS), name
     for name, (draw, size, stages, variants) in models.ALL.items():
         if name not in water.MODELS.keys() | coast.MODELS.keys():
             m = kit.Model(7+stages[0])

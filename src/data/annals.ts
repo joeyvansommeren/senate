@@ -29,6 +29,16 @@ export const ANNAL_LINES = [
   'trustLeft',
   'trustStayed',
   'left',
+  // A quarrel that ended.
+  'quarrelPeace',
+  'quarrelWon',
+  'quarrelLost',
+  'quarrelTired',
+  // A raid, and how it ended.
+  'raidLost',
+  'raidWon',
+  'raidTalk',
+  'raidPaid',
   // Who came one time, and was gone.
   'boatman',
   'wolf',

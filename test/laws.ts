@@ -36,6 +36,7 @@ import { SHORT_WALKS } from './shortWalkLaw';
 import { WORK } from './trustLaw';
 import { TWO_STREETS } from './twoStreetsLaw';
 import { VISITS } from './visitLaw';
+import { WAR } from './warLaw';
 import { RIVER_LAW, SNOW_LAW, STORM_LAW } from './weatherLaw';
 
 export const LAWS = [
@@ -63,6 +64,7 @@ export const LAWS = [
   COIN_STORY,
   GOLD_SAND,
   GODS_LAW,
+  WAR,
   NEWS_BOOK,
   RECEIPT,
   WINTER_BARGAIN,

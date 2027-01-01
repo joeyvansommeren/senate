@@ -25,7 +25,8 @@ const BOOKS: Record<Book, 'first' | 'later'> = {
   ...{ coin: 'later', corner: 'later', rankSeen: 'later', restore: 'later' },
   ...{ pin: 'later', bench: 'later', elite: 'later', gods: 'later' },
   ...{ wares: 'later', posts: 'later', pedlar: 'later', ships: 'later', bids: 'later' },
-  ...{ annals: 'later', scenario: 'later' },
+  // The player opens it when he chooses raids or wars. On the first day he may do so too.
+  ...{ annals: 'later', scenario: 'later', war: 'later' },
 };
 const FIRST_BOOKS = (Object.keys(BOOKS) as Book[]).filter((book) => BOOKS[book] === 'first');
 

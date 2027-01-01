@@ -45,33 +45,41 @@ async function unpack(file: Blob): Promise<SheetPicture> {
 }
 
 /** Files that are on their way, or here. Each one stays until it is unpacked: nobody can fetch it a second time. */
-const files = new Map<number, Promise<Blob>>();
-function fileOf(number: number) {
-  let file = files.get(number);
+const files = new Map<string, Promise<Blob>>();
+function fileOf(name: string) {
+  let file = files.get(name);
   if (!file) {
-    file = take(`sheet${number}`).then((bytes) => new Blob([bytes], { type: 'image/webp' }));
-    files.set(number, file);
+    file = take(name).then((bytes) => new Blob([bytes], { type: 'image/webp' }));
+    files.set(name, file);
     // The next one who asks tries again.
-    file.catch(() => files.delete(number));
+    file.catch(() => files.delete(name));
   }
   return file;
+}
+/** On a website the game itself says what is missing, because it can ask for it again. */
+function failed(name: string, problem: unknown) {
+  if (isWhole) document.getElementById('packed-picture-problem')!.hidden = false;
+  const error = new Error(`Could not read "${name}"`, { cause: problem });
+  error.name = PACKED_PICTURE_ERROR;
+  reportProblem('picture', error);
+  return error;
 }
 async function readSheet(number: number): Promise<PackedSheet> {
   const name = `sheet${number}`;
   try {
-    const file = await fileOf(number);
+    const file = await fileOf(name);
     const picture = await unpack(file);
-    files.delete(number);
+    files.delete(name);
     return { picture, file };
   } catch (problem) {
-    // On a website the game itself says what is missing, because it can ask for it again.
-    if (isWhole) document.getElementById('packed-picture-problem')!.hidden = false;
-    const error = new Error(`Could not read "${name}"`, { cause: problem });
-    error.name = PACKED_PICTURE_ERROR;
-    reportProblem('picture', error);
-    throw error;
+    throw failed(name, problem);
   }
 }
+/** A picture that is no sheet: see src/view/pictureFiles.ts. The browser unpacks it where it is used. */
+const takePicture = (name: string) =>
+  fileOf(name).catch((problem) => {
+    throw failed(name, problem);
+  });
 /** The sheets that every town needs, until the game takes them. */
 const first = new Map<number, Promise<PackedSheet>>();
 function takeSheet(number: number) {
@@ -114,6 +122,7 @@ async function startGame() {
 renameAll();
 globalThis.pageParts = {
   takeSheet,
+  takePicture,
   unpack,
   isWhole,
   isHere: (number) => !comesFromFile(`sheet${number}`),

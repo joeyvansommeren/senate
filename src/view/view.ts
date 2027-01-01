@@ -3,10 +3,12 @@
 import 'pixi.js/unsafe-eval';
 import { Application, Container, Graphics, type Sprite, Texture, type WebGLRenderer } from 'pixi.js';
 import { COLOURS } from '../data/look';
+import { BEAT } from '../data/war/rules';
 import type { Design } from '../sim/beautyBuildings';
 import type { NearPlace } from '../sim/nearPlaces';
 import type { Town } from '../sim/town';
 import type { District, FieldCrop, Kind, Need, Plant, Walker } from '../sim/types';
+import { fightOf } from '../sim/war/battle';
 import { snowNow } from '../sim/weather';
 import { ICONS, iconCanvas } from '../ui/icons';
 import { loadPaint } from '../ui/paint';
@@ -23,10 +25,13 @@ import {
   middleOf,
   type Point,
   pointUnder,
+  project,
   type Rect,
   resetZoom,
+  resize,
   rotate,
   screenResolution,
+  showAll,
   stepFollow,
   stepGlide,
   tileUnder,
@@ -45,17 +50,25 @@ import { drawFlood, forgetFlood, newFloodPicture } from './floodLand';
 import { drawGlints, drawGround, drawMoving, forgetGround, newGroundPicture } from './ground';
 import { drawGroves, forgetGroves, newGrovesPicture } from './grovePlants';
 import { newGuests } from './guests';
+import { surfaceAt } from './height';
 import { drawLandThings, forgetLandThings, newLandThings } from './landThings';
 import { drawMarker, newMarker } from './marker';
 import { drawMarks, newMarksPicture } from './marks';
 import { reducedMotion } from './motion';
-import { drawPeople, type Figure, forgetAllPeople, placeOnWay, walkerUnder } from './people';
+import { drawPeople, type Figure, forgetAllPeople, hidePeople, placeOnWay, walkerUnder } from './people';
 import { drawPieces, forgetPieces, newPiecesPicture, pieceUnder } from './pieces';
 import { drawRuins, forgetRuins, type RuinPicture } from './ruins';
 import { useSheetBatcher } from './sheetBatcher';
 import { drawSky, newSky } from './sky';
 import { setSnow } from './snow';
 import { drawTownLife, forgetTownLife, newLife, newTownLife, stepLife } from './townLife';
+import { drawShots } from './war/engines';
+import { drawFight, drawWaiting, newWarPicture } from './war/fighters';
+import { drawMissiles } from './war/missiles';
+import { drawOrders, newOrderMarks, type OrderHint } from './war/orderMarks';
+import { forgetShields, shieldSheets } from './war/shields';
+import { drawStandards, newStandards } from './war/standards';
+import { drawArrows, drawWalls, forgetWalls, newWallPicture, wallUnder } from './war/walls';
 import { forgetCranes } from './yard';
 
 /** The plans of the town, and none. */
@@ -92,6 +105,8 @@ export interface Sowing {
 
 /** What the tool in the hand shows on the map. Tiles are numbers, homes are building ids. */
 export interface Hints {
+  /** A wall that is not paid yet, and the tiles on which it cannot stand. */
+  wallPlan?: { tiles: number[]; bad: number[] };
   ghost?: Ghost;
   ghosts?: Ghost[];
   walks?: number[][];
@@ -177,6 +192,8 @@ export class View {
   };
 
   // What the panels set.
+  /** The way of those who still walk in past the wall, until the hand is empty again. */
+  wayIn?: number[];
   lens: Lens = 'none';
   siteTool?: Kind;
   /** A large building of the water is in the hand: its good water glows. */
@@ -191,6 +208,7 @@ export class View {
     bld?: number;
     beat?: number;
     crossing?: number;
+    wall?: number;
     piece?: number;
     ruin?: number;
   } = {};
@@ -266,6 +284,18 @@ export class View {
   life = newLife();
   townLife = newTownLife();
   feast = newFeastPicture();
+  /** The men of a fight. */
+  war = newWarPicture();
+  /** For a check: sheets of painted shields on the card. */
+  shieldSheets = shieldSheets;
+  /** What the player tells them, and the mark for it. */
+  orders: OrderHint = {};
+  orderMarks = newOrderMarks();
+  /** The same for a band on a wall: this lies over the wall. */
+  wallMarks = newOrderMarks();
+  /** The standards of the bands, above all heads. */
+  standards = newStandards();
+  walls = newWallPicture();
   marks = newMarksPicture();
   marker = newMarker();
   markedTile?: number;
@@ -310,7 +340,12 @@ export class View {
       this.flood.box,
       lines,
       this.marker.ring,
+      this.orderMarks,
       things,
+      // What flies is above everybody.
+      this.walls.arrows,
+      this.wallMarks,
+      this.standards,
       this.marker.arrow,
       top,
       ghost,
@@ -327,10 +362,15 @@ export class View {
     forgetAllPeople(this);
     forgetLandThings(this);
     forgetCrossings(this);
+    forgetWalls(this);
     forgetAqueducts(this);
     this.guests = newGuests();
     this.carts = newCarts();
     forgetTownLife(this);
+    this.war = newWarPicture();
+    this.orders = {};
+    // The men are gone by now, so nobody holds one of these any more.
+    if (!this.isPhoto) forgetShields();
     forgetFeast(this);
     forgetGround(this);
     forgetPieces(this);
@@ -364,6 +404,8 @@ export class View {
     drawBuildings(this, t, now);
     drawRuins(this, t);
     drawCrossings(this, t, now);
+    drawWalls(this, t, now);
+    drawArrows(this, t, (fightOf(t)?.tick ?? 0) / BEAT);
     drawFerries(this, t, part);
     drawAqueducts(this, t, now);
     drawPieces(this, t, now);
@@ -373,9 +415,19 @@ export class View {
     const scenery = reducedMotion() ? 0 : now;
     drawGlints(this, scenery);
     drawMoving(this, scenery);
-    drawPeople(this, t, part);
+    // Before a fight everybody goes indoors, and the shutters close.
+    const isFight = drawFight(this, t, part);
+    drawMissiles(this, t);
+    drawShots(this, t);
+    drawOrders(this, t);
+    drawStandards(this, t);
+    if (isFight) hidePeople(this);
+    else drawPeople(this, t, part);
     drawLandThings(this, t, now);
-    drawTownLife(this, t, part);
+    if (!isFight) {
+      drawWaiting(this, t);
+      drawTownLife(this, t, part);
+    }
     drawFeast(this, t, now);
     if (!this.isPhoto) {
       if (drawMarks(this, t, stamp)) findHidingBuildings(this, t);
@@ -405,12 +457,23 @@ export class View {
   centre = (t: Town, x: number, y: number) => centre(this, t, x, y);
   /** Moves the camera slowly to a tile. Only when the player asks for it. "at" is the place on the screen where
    * the tile must come, else the middle. */
+  /** Goes to these places of the map, and far enough away to see all of them in this part of the screen. */
+  showAll = (t: Town, places: Point[], part: Rect, atOnce = false) =>
+    showAll(
+      this,
+      t,
+      places.map(([x, y]) => project(this, t, x, y, surfaceAt(t, x, y))),
+      part,
+      atOnce,
+    );
+  resize = (scale: number) => resize(this, scale);
   goTo = (t: Town, tile: number, at?: Point) => glideTo(this, t, middleOf(this, t, tile), at);
   rotate = (t: Town, quarter: number) => rotate(this, t, quarter);
   resetZoom = () => resetZoom(this);
   zoom = (factor: number, screenX?: number, screenY?: number) => zoom(this, factor, screenX, screenY);
   pointUnder = (t: Town, screenX: number, screenY: number) => pointUnder(this, t, screenX, screenY);
   tileUnder = (t: Town, screenX: number, screenY: number) => tileUnder(this, t, screenX, screenY);
+  wallUnder = (t: Town, screenX: number, screenY: number) => wallUnder(this, t, screenX, screenY);
   crossingUnder = (t: Town, screenX: number, screenY: number) => crossingUnder(this, t, screenX, screenY);
   aqueductUnder = (t: Town, screenX: number, screenY: number) => aqueductUnder(this, t, screenX, screenY);
   buildingUnder = (t: Town, screenX: number, screenY: number) => buildingUnder(this, t, screenX, screenY);
