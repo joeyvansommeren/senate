@@ -2,11 +2,14 @@
 // The rules are in the other files of this folder, as functions that take the town first.
 // No graphics, no clock and no Math.random here: the same map and the same commands always give the same town.
 
+import { isBrickWork } from '../data/bricks';
 import { BUILDINGS } from '../data/buildings';
 import { EPISODES } from '../data/episodes';
 import { FIELDS } from '../data/fields';
+import { isOblong } from '../data/footprint';
 import { isGod } from '../data/gods';
 import { GOODS, LOAD } from '../data/goods';
+import { isGreat } from '../data/greatWorks';
 import { LEVELS, type Level } from '../data/levels';
 import {
   FREE_PLAY_START,
@@ -24,9 +27,11 @@ import { FIRST_PROGRAMME, theatreStages } from '../data/theatre';
 import { WEATHER_AT } from '../data/weather';
 import { MONTH, SCHEDULE } from '../data/year';
 import { aqueductLine, outsideArches } from './aqueduct';
+import { archStreet } from './arch';
 import { newBathGrant } from './bathStone';
 import { removePieceAt } from './beautyBuildings';
 import { hasBrewer } from './brewer';
+import { hasBrickBills } from './bricks';
 import { clearGround, mapOfTown } from './clearing';
 import { note } from './coins';
 import { currentDeal } from './contracts';
@@ -47,7 +52,9 @@ import { ageBasket } from './fresh';
 import { stepGods } from './gods';
 import { setStoneFirst } from './gold';
 import { stepGoods } from './goods';
-import { canPave, doorsOf, placeProblem, priceAt, tilesOf } from './ground';
+import { clearAgain, treesReturn } from './greatTrees';
+import { setWhen } from './greatWorks';
+import { canPave, doorsAt, doorsOf, placeProblem, priceAt, tilesOf, xyOf } from './ground';
 import { isPress, shareGroves } from './groveLand';
 import { clearGrove, passPress, stepGroves } from './groves';
 import { comfortablePeople, stepHome } from './homes';
@@ -70,6 +77,7 @@ import { forgetOldTile, leaveBlock, rollBlocks, takeBlockBack } from './pit';
 import { hasLostGround, landAt, PIT_IN_LAND } from './pitLand';
 import { emptyBuilding, findStock, loseStock, type Trip } from './places';
 import { forgetPromises, type Promises } from './promises';
+import { setRaces } from './races';
 import { stepRank } from './rank';
 import { checkRounds, improveRounds, planRounds, roundSteps, shareRounds, turnsOnFerry } from './rounds';
 import { afterFire, clearRuin, ruinsOf } from './ruins';
@@ -138,6 +146,8 @@ interface Orders {
   paused: number[];
   /** Great works for which the player asked twice the hands. */
   double: number[];
+  /** When each great work is built. */
+  when: Record<number, NonNullable<Bld['work']>['when']>;
   policy: Policy;
   trade?: Trade['orders'];
   staffOrder?: StaffGroup[];
@@ -158,6 +168,8 @@ export class Town {
   homesAt = new Map<number, number[]>();
   /** Street tiles used by carts. */
   busy: Uint8Array;
+  /** Homes for which a street with carts is quiet: see peace.ts. */
+  peace = new Set<number>();
   /** Building id -> the way of its cart. */
   carts = new Map<number, number[]>();
   /** Known distances for each tile, as long as no change of the streets touches them. Use distancesFrom() in ground.ts. */
@@ -257,13 +269,16 @@ export class Town {
     return true;
   }
 
-  /** An aqueduct may name the tile of its spring. Without that it takes the nearest one. */
-  place(kind: Kind, x: number, y: number, spring?: number): Bld | null {
-    if (placeProblem(this, kind, x, y, spring)) return null;
+  /** An aqueduct may name the tile of its spring. Without that it takes the nearest one. "front" matters only where a building is
+   * longer than wide. */
+  place(kind: Kind, x: number, y: number, spring?: number, front = 0): Bld | null {
+    if (placeProblem(this, kind, x, y, spring, undefined, front)) return null;
     const { rounds } = BUILDINGS[kind];
     const cost = priceAt(this, kind, x, y);
     const plan = rounds ? planRounds(this, kind, x, y) : null;
     const b = newBuilding(this.state.next++, kind, x, y);
+    if (front && isOblong(kind)) b.front = front;
+    if (b.work && isBrickWork(kind) && hasBrickBills(this)) b.work.brick = true;
     if (kind === 'theatre') {
       const back = theatreBack(this.map, x, y)!;
       b.theatre = { back, programme: [...FIRST_PROGRAMME] };
@@ -301,7 +316,7 @@ export class Town {
     const b = this.bld(this.buildingAt[tile]);
     if (!b && this.buildingAt[tile]) return clearRuin(this, this.buildingAt[tile]);
     if (b && this.isFixed(b)) return false;
-    if (!b && this.map.start.includes(tile)) return false;
+    if (!b && (this.map.start.includes(tile) || archStreet(this).has(tile))) return false;
     if (!b && !this.state.roads[tile]) return clearGround(this, tile);
     if (b) emptyBuilding(this, b);
     const block = b?.dig && leaveBlock(this, b);
@@ -314,8 +329,14 @@ export class Town {
         this.state.money += this.refundOf(b);
         this.state.blds = this.state.blds.filter((o) => o.id !== b.id);
         loseStock(this, b);
+        // Without its work the wood grows again.
+        treesReturn(this, b, false);
       },
-      block === undefined ? undefined : () => this.takeBlockBack(b!.id, block),
+      b?.work?.trees
+        ? () => clearAgain(this, b)
+        : block === undefined
+          ? undefined
+          : () => this.takeBlockBack(b!.id, block),
       b?.family,
       () => (b ? hasLostGround(this, b) : landAt(this, tile) === 'opened'),
       b,
@@ -335,6 +356,20 @@ export class Town {
   private takeBlockBack(id: number, place: number) {
     const yard = this.state.blds.find((b) => b.id === id);
     if (yard) takeBlockBack(this, yard, place);
+  }
+
+  /** The god of this house has moved to a greater one. The people leave an altar beside the street, and the rest of the ground is
+   * free. It is the same house to everybody who knows its number: so Undo of something else never brings the temple back. */
+  leaveAltar(old: Bld) {
+    this.settle(old);
+    const tiles = tilesOf(this, old);
+    emptyBuilding(this, old);
+    this.state.blds = this.state.blds.filter((b) => b !== old);
+    this.rebuild();
+    const places = tiles.map((tile) => xyOf(this, tile));
+    const at = places.find(([x, y]) => doorsAt(this, x, y, 1).length) ?? places[0];
+    this.state.blds.push(newBuilding(old.id, 'shrine', ...at));
+    this.rebuild();
   }
 
   /** The house of the family and the old conduit stay. */
@@ -402,6 +437,7 @@ export class Town {
       stores: Object.fromEntries(blds.flatMap((b) => (b.orders ? [[b.id, b.orders]] : []))),
       paused: blds.filter((b) => b.paused).map((b) => b.id),
       double: blds.filter((b) => b.work?.double).map((b) => b.id),
+      when: Object.fromEntries(blds.flatMap((b) => (b.work?.when ? [[b.id, b.work.when]] : []))),
       policy,
       trade: freePlay?.trade.orders,
       staffOrder: freePlay?.staffOrder,
@@ -434,6 +470,26 @@ export class Town {
     if (!b?.work) return;
     this.order(() => setDouble(this, b, on));
     this.rebuild();
+  }
+  /** When a great work is built: in winter, first, or when hands are free. */
+  buildWhen(id: number, when?: 'winter' | 'first') {
+    const b = this.bld(id);
+    if (!b?.work) return;
+    this.order(() => setWhen(this, b, when));
+    this.rebuild();
+  }
+  /** Are there races this year? */
+  holdRaces(id: number, on: boolean) {
+    const b = this.bld(id);
+    if (b?.kind !== 'circus' || on === !b.races?.off) return;
+    setRaces(this, b, on);
+    this.remember(() => {
+      const now = this.bld(id);
+      // The day is over, or he chose again.
+      if (!now || on !== !now.races?.off) return false;
+      setRaces(this, now, !on);
+      return true;
+    });
   }
   /** Stops or starts any building with workers, and any great work. */
   pause(id: number, on: boolean) {
@@ -614,6 +670,8 @@ export class Town {
       this.state.roads[Number(tile)] = 0;
     for (const b of this.state.blds) {
       if (saved.some((o) => o.id === b.id)) continue;
+      // The ground of a great work becomes a wood again, as when he removes it.
+      treesReturn(this, b, false);
       emptyBuilding(this, b);
       leaveBlock(this, b);
       loseStock(this, b);
@@ -674,13 +732,14 @@ export class Town {
       }),
     );
   }
-  private orderAgain({ stores, paused, double, policy, trade, staffOrder, stoneFirst }: Orders) {
+  private orderAgain({ stores, paused, double, when, policy, trade, staffOrder, stoneFirst }: Orders) {
     const { blds, freePlay } = this.state;
     setStoneFirst(this, !!stoneFirst);
     this.state.policy = policy;
     for (const b of blds) {
       b.paused = paused.includes(b.id);
       if (b.work) setDouble(this, b, double.includes(b.id));
+      setWhen(this, b, when[b.id]);
       const orders = stores[b.id];
       if (orders) b.orders = orders;
       else delete b.orders;
@@ -751,7 +810,9 @@ export class Town {
     this.homesAt.clear();
     for (const b of this.state.blds) {
       this.byId.set(b.id, b);
-      for (const tile of tilesOf(this, b)) this.buildingAt[tile] = b.id;
+      // Below the arch the street goes on: there is no building on it.
+      for (const tile of tilesOf(this, b))
+        if (b.kind !== 'greatArch' || !this.state.roads[tile]) this.buildingAt[tile] = b.id;
     }
     for (const b of this.state.blds) {
       if (b.kind !== 'plot') continue;
@@ -873,7 +934,8 @@ export function newBuilding(id: number, kind: Kind, x: number, y: number): Bld {
     kind === 'theatre' ||
     kind === 'slip' ||
     isPostKind(kind) ||
-    isGod(kind)
+    isGod(kind) ||
+    isGreat(kind)
   )
     b.work = { done: 0, running: false, ticksLeft: 0, got: {} };
   if (isGod(kind)) b.god = { whole: false };

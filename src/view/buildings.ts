@@ -3,20 +3,23 @@
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { HANDSOME_HOUSE, HOME_CLOTHS } from '../data/cast';
+import { type Fronted, isOblong, type Size, type Span, sidesOf, spanOf } from '../data/footprint';
 import { isGod, OPEN } from '../data/gods';
+import { isGreat } from '../data/greatWorks';
 import { BLOCK_COLOURS, COLOURS, MOTION } from '../data/look';
 import { hasRoof, heatStep } from '../sim/fire';
 import { tilesOf } from '../sim/ground';
 import { hasPits } from '../sim/pitLand';
 import { ruinsOf } from '../sim/ruins';
 import type { Town } from '../sim/town';
-import type { Bld, Kind } from '../sim/types';
+import type { Bld } from '../sim/types';
 import { aqueductUnder, topOfTower } from './aqueducts';
-import { hasArt, show, sprite } from './art';
+import { ARCH_BEHIND } from './archFront';
+import { frontOf, hasArt, show, sprite } from './art';
 import { hillBand } from './bands';
 import {
   depthOf,
-  groundAt,
+  floorOf,
   isOnScreen,
   LEVEL,
   type Point,
@@ -37,6 +40,7 @@ import { alphaStep, wantedAlpha } from './fade';
 import { ovenSmoke, yardScene } from './farmyard';
 import { type Flames, moveFlames, newFlames } from './fire';
 import { godLayers } from './gods';
+import { readGreatName, shadeOfGreat, smokeOfGreat } from './greatParts';
 import { hallLook } from './hallState';
 import { type GreatLook, type HallPicture, lastWing, makeHall, moveHall } from './halls';
 import { shapeOf } from './height';
@@ -45,6 +49,7 @@ import { reducedMotion } from './motion';
 import { isPen, newPen, type PenLayer } from './pens';
 import {
   fieldLayer,
+  firesOf,
   heapsOf,
   isBuildingSite,
   layerOf,
@@ -61,12 +66,13 @@ import { isFlat } from './plans';
 import { workBeat } from './poses';
 import { lidsOf, PRESS_NAMES, PRESSING, pressMoves, pressSmokes, pressStage } from './presses';
 import { quarryLook } from './quarry';
+import { clothOfWinner, forgetRace, raceBodies } from './race';
 import { isLitterOut } from './richPeople';
-import { stoneOf } from './rockKinds';
+import { blocksOf, stoneOf } from './rockKinds';
 import { groundPart, highOf, partsAbove, roofMark, type StackPart } from './stack';
 import { type State, stateOf, turnsGrey } from './states';
 import { isOpenHall, type Places, placesOf, withoutPlace } from './stock';
-import { forgetStrips } from './strips';
+import { type Cut, forgetStrips, hideStrips, showStrips } from './strips';
 import { keyOfTheatre, lowestOf, shadeOfTheatre, theatreLook } from './theatre';
 import type { View } from './view';
 import { waterLayers } from './waterPictures';
@@ -115,6 +121,8 @@ export interface BuildingPicture {
   layers?: { look: EliteLayer; sprite: Sprite }[];
   /** What lies in a store. */
   places?: Places;
+  /** The part of the arch before the people who go through it. */
+  front?: Sprite;
   /** When it came down to the ground. */
   landed: number;
   dusted: number;
@@ -122,19 +130,20 @@ export interface BuildingPicture {
 }
 
 /** The middle of a building on the ground, in the picture. */
-export function footOf(v: View, t: Town, b: { kind: Kind; x: number; y: number }): Point {
-  const half = BUILDINGS[b.kind].size / 2;
+export function footOf(v: View, t: Town, b: Fronted & { x: number; y: number }): Point {
+  const [wide, deep] = sidesOf(b);
   if (b.kind === 'pump') {
     const { x, y, level } = placeOfWheel(v, t, b);
     return project(v, t, x, y, level * LEVEL);
   }
   // A hill carries only the seats of a theatre. Its stage lies on the low ground.
-  const up = b.kind === 'theatre' ? lowestOf(t, b) * LEVEL : groundAt(t, b.x, b.y);
-  return project(v, t, b.x + half, b.y + half, up);
+  const up = b.kind === 'theatre' ? lowestOf(t, b) * LEVEL : floorOf(t, b);
+  return project(v, t, b.x + wide / 2, b.y + deep / 2, up);
 }
 export function depthOfBuilding(v: View, t: Town, b: Bld) {
   const { size } = BUILDINGS[b.kind];
-  const middle = depthOf(v, t, b.x + size / 2, b.y + size / 2);
+  const [wide, deep] = sidesOf(b);
+  const middle = depthOf(v, t, b.x + wide / 2, b.y + deep / 2);
   if (b.kind !== 'plot') return middle;
   if (!b.live) return middle + size - 0.25;
   // A cliff beside the plot can share the row of its nearest tile. Draw the
@@ -148,16 +157,40 @@ const topOf = (t: Town, b: Bld, name: string) => (b.kind === 'aqueduct' ? topOfT
 
 /** Height of a building in pixels, as it is drawn now. */
 export function tallness(v: View, t: Town, b: Bld) {
-  return isFlat(v) ? 5 : Math.max(8, topOf(t, b, spriteName(v, t, b)) - BUILDINGS[b.kind].size * 10);
+  return isFlat(v) ? 5 : Math.max(8, topOf(t, b, spriteName(v, t, b)) - halfHigh(b) * TILE_Y);
 }
 
+/** Half of the tiles from its left to its right corner in the picture, and from its back to its front one. For a square both are its
+ * size, for any other building the mean of its two sides. */
+const halfWide = (b: Fronted) => (sidesOf(b)[0] + sidesOf(b)[1]) / 2;
+const halfHigh = (b: Fronted) => halfWide(b) / 2;
 /** Does this building cover this point of the picture? "tall" is its height in pixels. */
-export function covers([x, y]: Point, size: number, tall: number, px: number, py: number) {
+export function covers([x, y]: Point, ground: Size, tall: number, px: number, py: number) {
+  if (typeof ground !== 'number') {
+    const across = (px - x) / TILE_X;
+    // The two ends of its ground in this column of the picture.
+    const [front, back] = edgesAt(ground, across);
+    const down = (py - y) / TILE_Y;
+    return front > back && down < front && down > back - tall / TILE_Y;
+  }
+  const size = ground;
   const side = Math.abs(px - x) / (size * TILE_X);
   const down = py - y;
   const half = size * TILE_Y * (1 - side);
   return side < 1 && down < half && down > -tall - half;
 }
+/** For a column of the picture, so many tiles to the right of the middle: how far its ground goes to the front and to the back. */
+export function edgesAt([wide, deep]: Span, across: number): [front: number, back: number] {
+  // Points of the ground are a to the right-down and b to the left-down, from the middle. Here a - b = across, and down is a + b.
+  const front = 2 * Math.min(wide / 2, deep / 2 + across) - across;
+  const back = 2 * Math.max(-wide / 2, -deep / 2 + across) - across;
+  return [front, back];
+}
+/** The ground of a building as the picture sees it now. A square stays one number. */
+export const groundNow = (v: Pick<View, 'turn'>, b: Fronted): Size => {
+  const [wide, deep] = sidesOf(b);
+  return wide === deep ? wide : v.turn % 2 ? [deep, wide] : [wide, deep];
+};
 
 /** The part of the picture where the town lives: its homes, the temple and the house of the potter. */
 export function rectOfTown(v: View, t: Town): Rect {
@@ -176,7 +209,7 @@ export function rectOfTown(v: View, t: Town): Rect {
 /** The part of the screen that a building covers. */
 export function screenRectOf(v: View, t: Town, b: Bld): Rect {
   const [x, y] = footOf(v, t, b);
-  const { size } = BUILDINGS[b.kind];
+  const size = halfWide(b);
   const { world } = v;
   const scale = world.scale.x;
   return {
@@ -195,8 +228,8 @@ export function buildingUnder(v: View, t: Town, screenX: number, screenY: number
     .sort((a, b) => depthOfBuilding(v, t, b) - depthOfBuilding(v, t, a))
     .find(
       (b) =>
-        covers(footOf(v, t, b), BUILDINGS[b.kind].size, tallness(v, t, b), p.x, p.y) &&
-        !isCovered(depthOfBuilding(v, t, b), groundAt(t, b.x, b.y)),
+        covers(footOf(v, t, b), groundNow(v, b), tallness(v, t, b), p.x, p.y) &&
+        !isCovered(depthOfBuilding(v, t, b), floorOf(t, b)),
     );
   // The arches of an aqueduct are a part of it.
   const line = aqueductUnder(v, t, screenX, screenY);
@@ -236,7 +269,7 @@ export function drawBuildings(v: View, t: Town, now: number) {
 }
 
 const rectOf = (b: Bld, { foot: [x, y], high }: BuildingPicture) => {
-  const { size } = BUILDINGS[b.kind];
+  const size = halfWide(b);
   return {
     left: x - size * TILE_X - 40,
     right: x + size * TILE_X + 40,
@@ -255,8 +288,10 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
   const worked = rules === 'works' ? v.life.clock : last;
   const state = v.life.clock - worked < WORKS_ON ? 'works' : rules;
   const name = spriteName(v, t, b, state);
-  const layer = b.site ? undefined : (layerOf(b.kind, state) ?? fieldLayer(t, name));
-  const rich = b.kind === 'elite' && !flat ? eliteLayers(t, b, isLitterOut(v, t, b)) : [];
+  // The rows that the cloth covers are there only in the warm months.
+  const layer =
+    b.site || name.startsWith('brickyard_2') ? undefined : (layerOf(b.kind, state) ?? fieldLayer(t, name));
+  const rich = flat ? [] : b.kind === 'elite' ? eliteLayers(t, b, isLitterOut(v, t, b)) : firesOf(b, state);
   const look = b.kind === 'plot' ? lookOfHome(b) : undefined;
   const burns = state === 'burns';
   const props = burns ? [] : look ? propsOfHome(v, t, b, look.shape) : propsOfWork(b, state);
@@ -264,6 +299,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
   const heaps = places ? withoutPlace(b, places) : heapsOf(b);
   const lies = (places ?? []).map((pile) => (pile ? pile.good + pile.size : ''));
   const silver = silverOnQuay(b);
+  const won = look ? clothOfWinner(t, b) : undefined;
   const things = [
     silver,
     ...lies,
@@ -295,6 +331,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
     ...altar,
     great?.what === 'theatre' ? keyOfTheatre(great) : JSON.stringify(great, withoutArm),
     ...things,
+    won,
   ].join();
   if (picture?.key !== key) {
     const old = picture;
@@ -324,7 +361,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
       );
       const mark = look && roofMark(name, look.roof);
       if (mark) addFloors(made.box, [mark]);
-      if (look) addCloth(made.box, name, look);
+      if (look) addCloth(made.box, name, look, won);
       // The lamp of a high house burns on its ground floor.
       addFloors(
         made.box,
@@ -453,6 +490,7 @@ function drawBuilding(
     Math.abs(wanted - picture.alpha) < 0.02 ? wanted : picture.alpha + (wanted - picture.alpha) * step;
   box.alpha = picture.alpha;
   if (walk) drawWalk(v, walk, picture, isVisible);
+  if (isOblong(b.kind) && picture.sprite) drawInColumns(v, t, b, picture, isVisible);
   if (isVisible) {
     box.y = foot[1] - (still ? 0 : heightAboveGround(picture.landed, now));
     // The fountain has four pictures of moving water in the place of the floors.
@@ -486,10 +524,13 @@ function drawBuilding(
       ? !b.site && pressSmokes(t, b)
       : isGod(b.kind)
         ? (b.work?.done ?? 0) >= OPEN
-        : picture.state === 'works';
+        : isGreat(b.kind)
+          ? !!smokeOfGreat(t, b)
+          : picture.state === 'works';
   const smokes = isVisible && !!picture.sprite && isWarm;
   drawSmoke(
     v,
+    t,
     b,
     smokes ? foot : undefined,
     isGod(b.kind) ? sideOf(v, t, b) : Number(name.slice(-1)),
@@ -542,22 +583,24 @@ const YARD_STEP = 0.95;
 function standingBuilding(v: View, name: string, [x, y]: Point, stone: number, places: Places = []) {
   const box = new Container();
   const picture = sprite(groundPart(name));
-  const shade = hasArt(`${name}_s`) ? sprite(`${name}_s`, x, y) : undefined;
+  const great = readGreatName(name);
+  const shadeName = great ? shadeOfGreat(great) : `${name}_s`;
+  const shade = shadeName && hasArt(shadeName) ? sprite(shadeName, x, y) : undefined;
   box.addChild(picture);
   const [kind, , , side] = name.split('_');
   places.forEach((pile, i) => {
     if (!pile) return;
     // Blocks lie only in the yard of a store. From the front its three places look alike, so one picture is enough: it
     // moves along the front.
-    if (pile.good === 'stone' && (side === '0' || side === '3')) {
+    const rock = blocksOf(pile.good, stone);
+    if (rock !== undefined && (side === '0' || side === '3')) {
       const far = (i - YARD_MIDDLE) * YARD_STEP;
       const down = side === '0' ? far * TILE_Y : -far * TILE_Y;
-      const middle = `${kind}_stone${stone}_${pile.size}_1_${side}`;
+      const middle = `${kind}_stone${rock}_${pile.size}_1_${side}`;
       box.addChild(sprite(middle, Math.round(far * TILE_X), Math.round(down)));
       return;
     }
-    const what =
-      pile.good === 'stone' ? `stone${stone}_${pile.size}_${i - 3}` : `${pile.good}_${pile.size}_${i}`;
+    const what = rock !== undefined ? `stone${rock}_${pile.size}_${i - 3}` : `${pile.good}_${pile.size}_${i}`;
     box.addChild(sprite(`${kind}_${what}_${side}`));
   });
   box.position.set(x, y);
@@ -576,11 +619,11 @@ function addWalk(box: Container, side: number, size: number): Walk | undefined {
 }
 
 /** The awnings of a home have a colour of their own, which does not follow from its walls. */
-function addCloth(box: Container, name: string, { cloth }: HomeLook) {
+function addCloth(box: Container, name: string, { cloth }: HomeLook, won?: number) {
   const [, home, rest] = /^(home2s?|home3)_(.+)$/.exec(name) ?? [];
   if (!home) return;
   const stripes = sprite(`${home}_cloth_${rest}`);
-  stripes.tint = HOME_CLOTHS[cloth];
+  stripes.tint = won ?? HOME_CLOTHS[cloth];
   box.addChild(stripes);
 }
 
@@ -617,7 +660,8 @@ function addHeaps(box: Container, heaps: ReturnType<typeof heapsOf>, size: numbe
   heaps.forEach(({ good, size: much }, i) => {
     const x = (i - (heaps.length - 1) / 2) * 30;
     const y = size * TILE_Y - 7 - Math.abs(x) / 2;
-    box.addChild(sprite(`pile_${good === 'stone' ? `stone${stone}` : good}_${much}`, x, y));
+    const rock = blocksOf(good, stone);
+    box.addChild(sprite(`pile_${rock === undefined ? good : `stone${rock}`}_${much}`, x, y));
   });
 }
 
@@ -627,10 +671,20 @@ function shaded(colour: number, factor: number) {
   return (part(16) << 16) | (part(8) << 8) | part(0);
 }
 
+/** The four corners of a ground as large as this, with its middle at 0, 0: back, right, front, left. */
+export function groundCorners(
+  ground: Size,
+  larger = 1,
+): [back: Point, right: Point, front: Point, left: Point] {
+  const [wide, deep] = spanOf(ground).map((side) => (side / 2) * larger);
+  const at = (a: number, b: number): Point => [(a - b) * TILE_X, (a + b) * TILE_Y];
+  return [at(-wide, -deep), at(wide, -deep), at(wide, deep), at(-wide, deep)];
+}
 /** A slab of so many tiles, "up" pixels thick, with its middle at 0, 0. */
-export function flatSlab(size: number, colour: number, up: number) {
+export function flatSlab(ground: Size, colour: number, up: number) {
   const edge = 0.07;
-  const half = (size - 2 * edge) / 2;
+  if (typeof ground !== 'number') return oblongSlab([ground[0] - 2 * edge, ground[1] - 2 * edge], colour, up);
+  const half = (ground - 2 * edge) / 2;
   const w = 2 * half * TILE_X;
   const h = 2 * half * TILE_Y;
   return new Graphics()
@@ -641,16 +695,28 @@ export function flatSlab(size: number, colour: number, up: number) {
     .poly([0, -h - up, w, -up, 0, h - up, -w, -up])
     .fill(colour);
 }
+function oblongSlab(ground: Span, colour: number, up: number) {
+  const [back, right, front, left] = groundCorners(ground);
+  const wall = (from: Point, to: Point) => [...from, ...to, to[0], to[1] - up, from[0], from[1] - up];
+  return new Graphics()
+    .poly(wall(left, front))
+    .fill(shaded(colour, 0.86))
+    .poly(wall(right, front))
+    .fill(shaded(colour, 0.66))
+    .poly([back, right, front, left].flatMap(([x, y]) => [x, y - up]))
+    .fill(colour);
+}
 /** Pixels of its thickness. */
 export const SLAB = 5;
 /** The low block that stands for a building while the town lies flat. */
 function flatBlock(v: View, b: Bld, [x, y]: Point, heat?: number) {
   const { size } = BUILDINGS[b.kind];
+  const ground = groundNow(v, b);
   const isPlot = b.kind === 'plot';
   const own = !isPlot ? BLOCK_COLOURS.other : b.live ? BLOCK_COLOURS.homes[b.q] : BLOCK_COLOURS.plot;
   const colour = heat === undefined ? own : COLOURS.heat[heat];
   const up = isPlot && !b.live ? 1 : SLAB;
-  const block = flatSlab(size, colour, up);
+  const block = flatSlab(ground, colour, up);
   const drawing = v.icons.get(b.kind);
   if (!isPlot && drawing) {
     const small = size === 1;
@@ -670,6 +736,42 @@ function flatBlock(v: View, b: Bld, [x, y]: Point, heat?: number) {
 /** For signs without a drawing. */
 export const iconOf = (v: View, name: string) => v.icons.get(name) ?? v.icons.get('alert') ?? Texture.EMPTY;
 
+// ---------- one that is longer than wide ----------
+/** Who stands beside the far end of a long building stands before its wall and still higher in the picture than its middle. So one
+ * place in the row from back to front is not enough. Its picture is cut into columns of half a tile, and each takes the place of the
+ * ground that it stands on. For a square all columns have the same place, so a square needs no cut. */
+const COLUMN = 0.5;
+export function placeOfColumn(ground: Size, across: number): number {
+  const [front, back] = edgesAt(spanOf(ground), across);
+  return (front + back) / 2;
+}
+function drawInColumns(v: View, t: Town, b: Bld, picture: BuildingPicture, isVisible: boolean) {
+  const { sprite: whole, box, foot, depth, alpha } = picture;
+  whole!.visible = false;
+  if (!isVisible) return hideStrips(picture);
+  const ground = groundNow(v, b);
+  const [wide, deep] = spanOf(ground);
+  const end = (wide + deep) / 2 - COLUMN / 2;
+  const cut: Cut = (x) => {
+    const column = Math.floor((x - foot[0]) / TILE_X / COLUMN);
+    // What hangs over the ground at its two ends goes with the last column.
+    const across = Math.max(-end, Math.min(end, (column + 0.5) * COLUMN));
+    return { depth: depth + placeOfColumn(ground, across), until: foot[0] + (column + 1) * COLUMN * TILE_X };
+  };
+  // The street goes on below the arch: the whole picture lies behind who walks there, and a part of it before him.
+  const front = b.kind === 'greatArch' && frontOf(groundPart(picture.name));
+  if (front) {
+    whole!.visible = true;
+    box.zIndex = depth - ARCH_BEHIND;
+    picture.front ??= new Sprite();
+    picture.front.texture = front;
+    picture.front.pivot.copyFrom(whole!.pivot);
+    return showStrips(v, picture, [picture.front], [foot[0], box.y], cut, alpha);
+  }
+  const more = raceBodies(v, t, b, picture, Number(picture.name.slice(-1)));
+  showStrips(v, picture, [whole!, ...more], [foot[0], box.y], cut, alpha);
+}
+
 // ---------- a home that grows ----------
 /** It lands again, with some dust. While the scaffolding stands, both wait for the end of it. */
 export function pop(v: View, t: Town, id: number, now: number) {
@@ -686,6 +788,11 @@ function improve(v: View, b: Bld, now: number) {
 
 // ---------- forgetting ----------
 function destroyPicture(picture: BuildingPicture | undefined) {
+  if (picture) {
+    forgetStrips(picture);
+    forgetRace(picture);
+    picture.front?.destroy();
+  }
   picture?.box.destroy({ children: true });
   picture?.shade?.destroy();
   if (!picture?.walk) return;

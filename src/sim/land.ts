@@ -230,7 +230,7 @@ export function yieldAt(t: Town, kind: Kind, x: number, y: number): PlaceYield |
     if (!site) return null;
     const store = site.store === undefined ? undefined : { id: site.store, steps: site.steps! };
     return {
-      good: 'stone',
+      good: site.good,
       units: Math.min(site.left, Math.round(site.yearly)) * LOAD,
       // Sheep lose the land under the yard, and in some years the field of rock.
       shares: losersOf(t, [

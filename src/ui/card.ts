@@ -3,7 +3,7 @@
 
 import { RETURN } from '../data/episodes/four';
 import { familyOf } from '../data/families';
-import { isGod } from '../data/gods';
+import { godOf } from '../data/gods';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import {
   BUILDING_NAMES,
@@ -209,8 +209,8 @@ function wordsOfPerson(id: number, turn: number): Words | undefined {
   const w = walkerOf(id);
   if (!w) return undefined;
   const { about: usual, truth: known } = PEOPLE_CARDS[isPorter(town, w) ? 'porter' : w.job] ?? {};
-  const temple = town.bld(w.bld)?.kind;
-  const about = w.job === 'stranger' && isGod(temple) ? STRANGER_CARD[temple] : usual;
+  const temple = godOf(town.bld(w.bld));
+  const about = w.job === 'stranger' && temple ? STRANGER_CARD[temple] : usual;
   // All who go on a round share one card, and its fact is about the night watch.
   const isOther = w.job === 'round' && town.bld(w.bld)?.kind !== 'watch';
   const truth = isOther ? undefined : known;

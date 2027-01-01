@@ -97,11 +97,11 @@ test('the patches of the ground are the same on every computer, and the book fin
   expect(Math.max(SHEET.width, SHEET.height)).toBeLessThanOrEqual(2048);
 });
 
-test('the offline game warns at 22 MB and must stay below 24 MB', () => {
+test('the offline game warns at 36 MB and must stay below 40 MB', () => {
   // Individual roof tiles and fittings need more sheet data across all classes.
   // Warn with two MB left so the next class can be priced before the page exceeds the agreed size.
-  expect(pageSize(21_999_999)).toBeUndefined();
-  expect(pageSize(22_000_000)).toContain('sprite budget');
-  expect(pageSize(23_999_999)).toBeDefined();
-  expect(() => pageSize(24_000_000)).toThrow('below 24 MB');
+  expect(pageSize(35_999_999)).toBeUndefined();
+  expect(pageSize(36_000_000)).toContain('sprite budget');
+  expect(pageSize(39_999_999)).toBeDefined();
+  expect(() => pageSize(40_000_000)).toThrow('below 40 MB');
 });

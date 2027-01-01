@@ -62,19 +62,19 @@ FINISHES = (
     ('plaster', 11, 'works:cream2 works:lime2 works:fired_daub works:lime works:cream works:ochre works:daub'),
     ('masonry', 21, 'works:fired_brickD works:basalt works:brick works:brickD works:stone works:stone2 '
                     'works:cent works:centD works:limT works:tufT works:tufF works:tufM works:limF works:limL '
-                    'works:limM works:sanL works:sanF works:sanM works:sanT works:chalkBed works:chalkCut'),
+                    'works:limM works:sanL works:sanF works:sanM works:sanT works:chalkBed works:chalkCut bkWall bkRim bkStone'),
     ('marble', 11, 'works:marF works:marM works:marL'),
     ('paving', 10, 'works:gravel works:earth works:soil works:pave works:sand works:dust works:yardE '
                    'works:dryfurrow works:worksDust works:ashDust works:chalkDust works:mud works:mudD '
-                   'works:scuff works:wallow works:sodG works:dig works:chips'),
-    ('rock', 22, 'works:bank works:bankL works:bankD works:oldClay'),
+                   'works:scuff works:wallow works:sodG works:dig works:chips bkSand'),
+    ('rock', 22, 'works:bank works:bankL works:bankD works:oldClay bkHeap bkWet bkClayL'),
     ('timber', 19, 'works:shingle works:shingleD works:cask '
-                   'works:cut works:cane works:tar works:hull works:hullL works:oiled works:plankEnd'),
-    ('bark', 21, 'works:reed works:reedD works:thatch works:thatchD works:straw works:hay works:haulLog works:wetReed works:wetReedL'),
-    ('clay', 13, 'works:clay works:samian works:oiljar works:bread works:potD works:potT works:fish works:fishL works:fat works:ham works:sauceP works:sauceC works:barA works:barB works:barF'),
+                   'works:cut works:cane works:tar works:hull works:hullL works:oiled works:plankEnd bkPost bkPlank'),
+    ('bark', 21, 'works:reed works:reedD works:thatch works:thatchD works:straw works:hay works:haulLog bkThatch bkStraw works:wetReed works:wetReedL'),
+    ('clay', 13, 'works:clay works:samian works:oiljar works:bread works:potD works:potT works:fish works:fishL works:fat works:ham bkA bkB bkC bkDry bkBar bkBarD bkBarL works:sauceP works:sauceC works:barA works:barB works:barF'),
     ('wool', 9, 'works:wool works:woolD works:sack works:flour works:oat works:wheat works:linen'),
     ('awning', 10, 'works:clothB works:clothG works:clothR works:canvasD works:sail works:sailR '
-                   'works:linenW works:stripBlue works:stripRed works:stripGold works:lagoon works:selvedge'),
+                   'works:linenW works:stripBlue works:stripRed works:stripGold works:lagoon works:selvedge bkCloth bkClothD bkHide bkHideD'),
     ('foliage', 16, 'works:beans works:beansL works:leek works:leekW works:cabbage works:cabbageL '
                     'works:lettuceL works:gourd works:oliveA works:oliveB works:vineA works:vineB '
                     'works:clipA works:clipB works:clipL works:sprout works:sproutL works:sproutD'),

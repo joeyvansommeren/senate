@@ -89,6 +89,7 @@ export const JOB_TOPICS: Record<Job | 'porter', Voice[]> = {
   ox: ['oxToRock', 'oxWithBlock'],
   boat: ['boatOut', 'boatFull', 'boatEmpty'],
   stranger: ['godStranger'],
+  master: ['mastersCome', 'mastersLeave'],
   pedlar: ['pedlar'],
   resident: [
     'toWater',
@@ -136,6 +137,8 @@ export const JOB_TOPICS: Record<Job | 'porter', Voice[]> = {
     'mixedLoaf',
     'beer',
     'feast',
+    'races',
+    'peace',
     'neighbour',
     'river',
     'smallTown',

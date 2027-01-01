@@ -1,6 +1,10 @@
 // From the map to the screen and back. The map can turn in four steps; that turn exists only in the picture.
+
+import type { Fronted } from '../data/footprint';
+import { isGreat } from '../data/greatWorks';
 import { MOTION } from '../data/look';
 import { TERRAIN } from '../data/terrain';
+import { lowestUnder } from '../sim/greatGround';
 import { inside, tileAt, xyOf } from '../sim/ground';
 import type { Town } from '../sim/town';
 import { deckAt, highestDeck } from './decks';
@@ -46,6 +50,9 @@ export function depthOf(v: View, t: Town, x: number, y: number) {
   return a + b;
 }
 /** Height of the ground in pixels. */
+/** The floor of a building, in pixels. That of a great work on a slope lies on the low side. */
+export const floorOf = (t: Town, b: Fronted & { x: number; y: number }) =>
+  isGreat(b.kind) ? lowestUnder(t.map, b) * LEVEL : groundAt(t, b.x, b.y);
 export function groundAt(t: Town, x: number, y: number) {
   const clamp = (n: number) => Math.min(t.map.size - 1, Math.max(0, Math.floor(n)));
   return t.map.height[tileAt(t, clamp(x), clamp(y))] * LEVEL;

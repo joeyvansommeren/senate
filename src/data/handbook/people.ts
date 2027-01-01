@@ -1,3 +1,4 @@
+import { MASTER_COMES } from '../greatWorks';
 import { FISHING, RHYTHMS, TREES } from '../land';
 import { PORTER_UNITS } from '../porters';
 import { exactLoads, JOB_NAMES, ROUND_NAMES, VOICES, type Voice } from '../text';
@@ -132,6 +133,13 @@ const roles: Record<string, Role> = {
     'Somebody comes through the gate when a temple of the [gods|gods] opens, and after each offering. He stops at some work and goes on to the temple.',
     'He asks for nothing and costs nothing. If no street leads to the temple, he does not come.',
     'gods',
+  ],
+  master: [
+    'masters',
+    'mastersCome',
+    'A small company comes by road for one stage of a [great-works|great work]: surveyors, sculptors, bronze casters, roofers, or eight people with a crane. They sleep in the [b-camp|camp] and eat what the town eats.',
+    `They are at the gate about ${MASTER_COMES} months after the stage begins. Some of the people in these companies are not free. Their pay goes to the owner of the company.`,
+    'great-works',
   ],
   ox: [
     'oxcart',

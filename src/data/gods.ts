@@ -1,7 +1,7 @@
 // The eight gods that a free town can give a house: what each temple costs, what its god wants and likes, what the town gets
 // from it, and what an offering brings. The rules are in sim/gods.ts and sim/offerings.ts, the words in text/gods.ts. See
 // docs/plan/31-the-gods.md. Ceres is not here: she keeps rules of her own.
-import type { Good, Kind, Stock } from '../sim/types';
+import type { Bld, Good, Kind, Stock } from '../sim/types';
 import { LOAD } from './goods';
 import type { StageDef } from './works';
 
@@ -17,8 +17,14 @@ export const GOD_IDS = [
 ] as const;
 export type God = (typeof GOD_IDS)[number];
 export const isGod = (kind: Kind | undefined): kind is God => (GOD_IDS as readonly unknown[]).includes(kind);
-/** The temples of the eight and that of Ceres: people come to their altars as they come to a shrine. */
-export const isTemple = (kind: Kind | undefined) => kind === 'temple' || isGod(kind);
+/** The houses of the eight, and the great temple that one of them may have in their place: data/greatWorks.ts. */
+export const GOD_HOUSES: Kind[] = [...GOD_IDS, 'greatTemple'];
+/** All temples, that of Ceres too: people come to their altars as they come to a shrine. */
+export const isTemple = (kind: Kind | undefined) =>
+  kind === 'temple' || kind === 'greatTemple' || isGod(kind);
+/** Who lives here. Undefined for every other building, and for a great temple of which only the stakes stand. */
+export const godOf = (b: { kind: Kind; work?: Bld['work'] } | undefined): God | undefined =>
+  isGod(b?.kind) ? b.kind : b?.work?.god;
 
 export interface GodDef {
   /** Tiles along one side. */
@@ -138,6 +144,13 @@ export const GOD_AURA = { reach: 6, points: 1 };
 export const WALLS = 2;
 export const ROOF = 3;
 export const OPEN = 4;
+/** From which finished stage on a temple has these. "altar": it serves as a shrine. */
+const MARKS = {
+  usual: { altar: 1, walls: WALLS, roof: ROOF, open: OPEN },
+  great: { altar: 3, walls: 2, roof: 4, open: 6 },
+};
+export const templeHas = (b: { kind: Kind; work?: Bld['work'] }, what: keyof typeof MARKS.usual) =>
+  (b.work?.done ?? 0) >= MARKS[b.kind === 'greatTemple' ? 'great' : 'usual'][what];
 type Bill = [coins: number, goods: Stock, hands: number, months: number];
 const load = (loads: Stock): Stock =>
   Object.fromEntries(Object.entries(loads).map(([good, n]) => [good, n * LOAD]));

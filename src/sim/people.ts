@@ -2,6 +2,7 @@
 
 import { BUILDINGS } from '../data/buildings';
 import { ALL_GOODS } from '../data/goods';
+import { GREAT_ARCH } from '../data/greatWorks';
 import { FOOD_FOR_NEWCOMERS, FOOD_IN_BAGS } from '../data/homes';
 import { isPostKind } from '../data/posts';
 import {
@@ -14,6 +15,7 @@ import {
 } from '../data/rules';
 import { FEAST_MONTH, WORKS } from '../data/works';
 import { MONTH, SCHEDULE, TILE_TICKS } from '../data/year';
+import { passesArch, wayBelowArch } from './arch';
 import { today } from './calendar';
 import { cartArrives } from './carts';
 import { crossingsOf } from './crossingLine';
@@ -28,6 +30,7 @@ import {
 import { familyArrives } from './elite';
 import { watchAt } from './fire';
 import { countUsed, foodMonths } from './goods';
+import { masterArrives } from './greatWorks';
 import { doorsOf, pathBetween, stepCost } from './ground';
 import { sellAtDoor } from './hawkers';
 import { countFloors } from './homes';
@@ -153,8 +156,9 @@ export function inviteFamily(t: Town, home: Bld, tickOfMonth: number) {
 }
 /** A family walks from the gate to this empty plot. */
 export function sendFamily(t: Town, home: Bld) {
-  const way = pathBetween(t, [t.map.gate], doorsOf(t, home));
-  if (!way || isOnTheWay(t, 'mover', home.id)) return;
+  if (isOnTheWay(t, 'mover', home.id)) return;
+  const way = wayBelowArch(t, doorsOf(t, home)) ?? pathBetween(t, [t.map.gate], doorsOf(t, home));
+  if (!way) return;
   const mover = send(t, 'mover', home.id, way);
   const book = t.state.freePlay?.scenario;
   if (book?.coming && book.state === 'open') {
@@ -258,12 +262,16 @@ export function holdFeast(t: Town, temple: Bld, part = { of: 1, at: 0 }) {
   const homes = t.state.blds
     .filter((b) => b.kind === 'plot' && b.live)
     .filter((_, i) => i % part.of === part.at);
-  homes.slice(0, ERRANDS_AT_MOST).forEach((home, i) => {
-    const way = pathBetween(t, doorsOf(t, home), doorsOf(t, temple));
-    // Not all at once: a door opens, and then the next one.
-    if (way) send(t, 'resident', home.id, way, { place: temple.id, wait: (i * 7) % 90, stays: FEAST_STAY });
-  });
+  sendGuests(t, temple, homes);
   t.news.push({ what: 'feast', id: temple.id });
+}
+/** Somebody from each of these homes walks there, stays for a while and goes home. */
+export function sendGuests(t: Town, place: Bld, homes: Bld[]) {
+  homes.slice(0, ERRANDS_AT_MOST).forEach((home, i) => {
+    const way = pathBetween(t, doorsOf(t, home), doorsOf(t, place));
+    // Not all at once: a door opens, and then the next one.
+    if (way) send(t, 'resident', home.id, way, { place: place.id, wait: (i * 7) % 90, stays: FEAST_STAY });
+  });
 }
 
 // ---------- one tick ----------
@@ -335,6 +343,7 @@ function arrive(t: Town, w: Walker): boolean {
     (leavesStreet(w) && !arrivesFromLand(t, w)) ||
     ((w.job === 'cart' || w.job === 'hand') && w.carry && !cartArrives(t, w));
   if (goesOn) return false;
+  if (w.job === 'master') masterArrives(t, w);
   if (w.job === 'resident' && w.place) {
     w.path = [...w.path].reverse();
     w.i = 0;
@@ -351,6 +360,12 @@ function arrive(t: Town, w: Walker): boolean {
       if (w.invited) home.invited = true;
       home.floors = 1;
       if (!t.isTest) home.hungry = -FOOD_IN_BAGS;
+      if (passesArch(t, w.path)) {
+        Object.assign(home, { q: GREAT_ARCH.quality, floors: GREAT_ARCH.floors, hungry: -GREAT_ARCH.bags });
+        // They wait for the shop and the well as long as their bags last.
+        home.bad = -GREAT_ARCH.bags;
+        home.got.goods = GREAT_ARCH.plates;
+      }
       t.news.push({ what: 'move', id: home.id });
     }
   }

@@ -1,4 +1,5 @@
 // Fields are derived from the town. They never enter a save or change a tile in the map.
+
 import {
   BEAUTY,
   type BeautyWord,
@@ -12,12 +13,13 @@ import {
   type Spoil,
   WORDS,
 } from '../data/beauty';
-import { BUILDINGS } from '../data/buildings';
+import { sidesOf } from '../data/footprint';
 import { DEEP, TERRAIN } from '../data/terrain';
 import { care, type Neglect } from './beautyCare';
 import { forgetLayout, indexPieces, piecesOf, pieceTiles, touching } from './beautyLayout';
 import { newSpoils, type Spoils, updateBuildings, updateCarts, updateSource } from './beautySpoils';
 import { godBeauty } from './gods';
+import { greatBeauty } from './greatWorks';
 import { staffGardens } from './staff';
 import { theatreBeauty } from './theatre';
 import type { Town } from './town';
@@ -122,20 +124,24 @@ export function treeChanged(t: Town, tile: number, change: 1 | -1) {
 }
 
 export const beautyAt = (t: Town, tile: number) =>
-  t.state.freePlay ? (fields(t).points[tile] ?? 0) + theatreBeauty(t, tile) + godBeauty(t, tile) : 0;
+  t.state.freePlay
+    ? (fields(t).points[tile] ?? 0) + theatreBeauty(t, tile) + godBeauty(t, tile) + greatBeauty(t, tile)
+    : 0;
 
 /** One real view from this building. Never combine the best parts of different views. */
 export function bestView(t: Town, b: Bld) {
-  const size = BUILDINGS[b.kind].size;
+  const [wide, deep] = sidesOf(b);
   let best = b.y * t.map.size + b.x;
   if (!t.state.freePlay) return best;
   const { points } = fields(t);
   const theatre = t.rules.theatre;
-  let high = points[best] + (theatre ? theatreBeauty(t, best) : 0) + godBeauty(t, best);
-  for (let y = b.y; y < b.y + size; y++)
-    for (let x = b.x; x < b.x + size; x++) {
+  let high =
+    points[best] + (theatre ? theatreBeauty(t, best) : 0) + godBeauty(t, best) + greatBeauty(t, best);
+  for (let y = b.y; y < b.y + deep; y++)
+    for (let x = b.x; x < b.x + wide; x++) {
       const tile = y * t.map.size + x;
-      const value = points[tile] + (theatre ? theatreBeauty(t, tile) : 0) + godBeauty(t, tile);
+      const value =
+        points[tile] + (theatre ? theatreBeauty(t, tile) : 0) + godBeauty(t, tile) + greatBeauty(t, tile);
       if (value > high) {
         high = value;
         best = tile;
@@ -145,14 +151,20 @@ export function bestView(t: Town, b: Bld) {
 }
 export const beautyOf = (t: Town, b: Bld) => beautyAt(t, bestView(t, b));
 /** The best that this ground gets from everything around it. The temple that stands on it does not count. */
-export function beautyBeside(t: Town, { kind, x, y, id }: Pick<Bld, 'kind' | 'x' | 'y'> & { id?: number }) {
-  const { size } = BUILDINGS[kind];
+export function beautyBeside(
+  t: Town,
+  { kind, x, y, front, id }: Pick<Bld, 'kind' | 'x' | 'y' | 'front'> & { id?: number },
+) {
+  const [wide, deep] = sidesOf({ kind, front });
   const { points } = fields(t);
   let best = Number.NEGATIVE_INFINITY;
-  for (let b = y; b < y + size; b++)
-    for (let a = x; a < x + size; a++) {
+  for (let b = y; b < y + deep; b++)
+    for (let a = x; a < x + wide; a++) {
       const tile = b * t.map.size + a;
-      best = Math.max(best, points[tile] + theatreBeauty(t, tile) + godBeauty(t, tile, id));
+      best = Math.max(
+        best,
+        points[tile] + theatreBeauty(t, tile) + godBeauty(t, tile, id) + greatBeauty(t, tile),
+      );
     }
   return best;
 }
@@ -294,7 +306,8 @@ export function beautyDetails(t: Town, tile: number) {
   const f = fields(t);
   const theatre = theatreBeauty(t, tile);
   const gods = godBeauty(t, tile);
-  const points = f.points[tile] + theatre + gods;
+  const bronze = greatBeauty(t, tile);
+  const points = f.points[tile] + theatre + gods + bronze;
   const families = Object.fromEntries(
     FAMILIES.map((name) => [name, f.families[name].filter((layer) => layer[tile]).length]),
   ) as Record<Family, number>;
@@ -303,6 +316,7 @@ export function beautyDetails(t: Town, tile: number) {
     points,
     ...(theatre && { theatre }),
     ...(gods && { gods }),
+    ...(bronze && { bronze }),
     word: beautyWord(points),
     families,
     spoils,

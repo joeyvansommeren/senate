@@ -2,7 +2,8 @@
 
 import { BEAUTY } from '../data/beauty';
 import { BUILDINGS } from '../data/buildings';
-import { GOD_IDS, isTemple } from '../data/gods';
+import { FOUNTAINS, isFountain } from '../data/fountains';
+import { GOD_HOUSES, isTemple, templeHas } from '../data/gods';
 import { BEST_QUALITY, HANDSOME, HANDSOME_WANTS, MAX_FLOORS } from '../data/homes';
 import { walkSteps } from '../data/patron';
 import { DRY_MONTHS, DRY_WELL_FLOORS } from '../data/rules';
@@ -11,8 +12,10 @@ import { ALTAR } from '../data/works';
 import { isCold } from './baths';
 import { beautyOf, cartsChanged } from './beauty';
 import { startOf, today } from './calendar';
+import { drinks } from './fountains';
 import { doorsOf, dryPlaces, pathBetween, stepsAround } from './ground';
 import { isPress } from './groveLand';
+import { markPeace } from './peace';
 import { nearest, usualPartner } from './places';
 import type { Town } from './town';
 import type { Bld, Errand, Kind } from './types';
@@ -23,7 +26,7 @@ const floorsToServe = (home: Bld) => Math.max(1, home.floors);
 
 /** What people come to this kind of place for. */
 export const errandOf = (kind: Kind | undefined): Errand | undefined => {
-  if (kind === 'well' || kind === 'fountain') return 'water';
+  if (kind === 'well' || isFountain(kind)) return 'water';
   if (isTemple(kind)) return 'shrine';
   if (kind === 'largeBaths') return 'baths';
   return kind === 'shrine' || kind === 'baths' ? kind : undefined;
@@ -40,7 +43,8 @@ export function floorsServed(t: Town, b: Bld): number {
 /** Can people go there now? */
 export function isOpen(b: Bld) {
   if (b.site || b.paused) return false;
-  if (isTemple(b.kind)) return !!b.work?.done;
+  if (isTemple(b.kind)) return templeHas(b, 'altar');
+  if (!drinks(b)) return false;
   return !BUILDINGS[b.kind].jobs || b.staffed;
 }
 
@@ -71,7 +75,9 @@ function secondRooms(t: Town, fountain: Bld) {
 }
 export function hasSecondRoom(t: Town, home: Bld) {
   const fountain = t.bld(home.at.water);
-  if (fountain?.kind !== 'fountain') return false;
+  if (!fountain || !isFountain(fountain.kind)) return false;
+  // The wall has water for every room: nobody has to wait for a neighbour.
+  if (fountain.kind === 'fountainWall') return true;
   const { given, left } = secondRooms(t, fountain);
   return home.q >= HANDSOME ? given.has(home.id) : left >= extraFloors(home);
 }
@@ -96,13 +102,13 @@ export function shareErrands(t: Town) {
   // A new neighbour does not take the second room of a house that has one.
   const kept = new Map(
     homes.some((h) => h.q >= HANDSOME)
-      ? t.listOf('fountains', ['fountain']).map((b) => [b.id, extraLoad(t, b)])
+      ? t.listOf('fountains', FOUNTAINS).map((b) => [b.id, extraLoad(t, b)])
       : [],
   );
   for (const h of homes) h.at = {};
   const dry = t.rules.bigTown ? dryPlaces(t) : undefined;
-  share(t, last, 'water', ['fountain', 'well'], dry, kept);
-  const altars = new Set(t.listOf('temples of the gods', [...GOD_IDS]).map(({ kind }) => kind));
+  share(t, last, 'water', ['fountainWall', 'fountain', 'well'], dry, kept);
+  const altars = new Set(t.listOf('temples of the gods', GOD_HOUSES).map(({ kind }) => kind));
   share(t, last, 'shrine', ['shrine', 'temple', ...altars]);
   share(t, last, 'baths', t.rules.bigTown ? ['largeBaths', 'baths'] : ['baths'], dry);
 }
@@ -202,7 +208,7 @@ function share(
       room.set(place.id, left - floorsToServe(home));
     }
     if (!t.isTest) moveToRoom(pairs, room, errand);
-    if (kind === 'fountain' && t.rules.handsome) moveToSecondRoom(t, pairs, room);
+    if (isFountain(kind) && t.rules.handsome) moveToSecondRoom(t, pairs, room);
   }
 }
 
@@ -279,5 +285,6 @@ export function layCartWays(t: Town) {
     use(b.id, partner?.way);
   }
   markHallFood(t);
+  markPeace(t);
   cartsChanged(t);
 }

@@ -5,19 +5,21 @@ import { BEAUTY } from '../data/beauty';
 import { BUILDINGS } from '../data/buildings';
 import {
   GOD_AURA,
-  GOD_IDS,
+  GOD_HOUSES,
   GOD_PLACES,
   GODS,
   type God,
+  godOf,
   HUNT,
   isGod,
+  isTemple,
   LIGHTER,
   LIKES,
   OFFERING,
   OPEN,
   POWER,
   ROOF,
-  WALLS,
+  templeHas,
   WANTS,
 } from '../data/gods';
 import { LOAD } from '../data/goods';
@@ -48,32 +50,54 @@ type Place = Pick<Bld, 'kind' | 'x' | 'y'> & { id?: number };
 // ---------- the places ----------
 const NONE: Bld[] = [];
 /** The temples that count, for each list of buildings. */
-const counted = new WeakMap<Bld[], { places: number; temples: Bld[] }>();
+const counted = new WeakMap<Bld[], { news: string; temples: Bld[] }>();
+const housesOf = (t: Town) => t.listOf('temples of the gods', GOD_HOUSES);
 /** So many places for gods has a town of this rank, beside Ceres. */
 export const godPlaces = (t: Town) => GOD_PLACES[t.state.freePlay?.rank ?? 0];
 /** The temples of the eight, the oldest first, also those that are still built. A save of another version may hold two for one
  * god, or more than there are places: they stay, and only the oldest ones do something. */
 export function godTemples(t: Town): Bld[] {
-  const all = t.listOf('temples of the gods', [...GOD_IDS]);
+  const all = housesOf(t);
   if (!all.length || !t.rules.gods) return NONE;
   const places = godPlaces(t);
+  const great = all.find(({ kind }) => kind === 'greatTemple');
+  const news = `${places} ${great && godOf(great)} ${great && templeHas(great, 'open')}`;
   const known = counted.get(all);
-  if (known?.places === places) return known.temples;
-  const temples = all.filter((b, i) => all.findIndex(({ kind }) => kind === b.kind) === i).slice(0, places);
-  counted.set(all, { places, temples });
+  if (known?.news === news) return known.temples;
+  const temples = all
+    .filter((b) => godOf(b))
+    // The old house of a god serves until the doors of his great temple are open.
+    .filter((b, _, some) => {
+      const own = some.filter((one) => godOf(one) === godOf(b));
+      const usual = own.filter((one) => one.kind !== 'greatTemple');
+      return (
+        b === (own.find((one) => one.kind === 'greatTemple' && templeHas(one, 'open')) ?? usual[0] ?? own[0])
+      );
+    })
+    .slice(0, places);
+  counted.set(all, { news, temples });
   return temples;
 }
-export const templeOfGod = (t: Town, god: God) => godTemples(t).find((b) => b.kind === god);
+export const templeOfGod = (t: Town, god: God) => godTemples(t).find((b) => godOf(b) === god);
 /** Its doors are open: offerings, a feast, a stranger. */
-export const isOpenTemple = (b: Bld | undefined): b is Bld => (b?.work?.done ?? 0) >= OPEN;
+export const isOpenTemple = (b: Bld | undefined): b is Bld => !!b && isTemple(b.kind) && templeHas(b, 'open');
 
 /** Why this god cannot come here now. The ground and the street are asked before this. */
 export function godProblem(t: Town, place: Place): 'sameGod' | 'godPlaces' | 'godWants' | undefined {
   if (!isGod(place.kind)) return undefined;
-  const all = t.listOf('temples of the gods', [...GOD_IDS]);
-  if (all.some(({ kind }) => kind === place.kind)) return 'sameGod';
-  if (all.length >= godPlaces(t)) return 'godPlaces';
+  const here = godsHere(t);
+  if (here.has(place.kind)) return 'sameGod';
+  if (here.size >= godPlaces(t)) return 'godPlaces';
   return isWelcome(t, place.kind, place) ? undefined : 'godWants';
+}
+/** The gods who have a house, or a great temple that has begun. */
+const godsHere = (t: Town) => new Set(housesOf(t).flatMap((b) => godOf(b) ?? []));
+/** Why this god cannot have the great temple. Empty if he can. One who has a house already needs no new place. */
+export function greatGodRefusal(t: Town, place: Place, god: God): string {
+  const here = godsHere(t);
+  if (here.has(god)) return '';
+  if (here.size >= godPlaces(t)) return GOD_PLACE.full(godPlaces(t), nextPlaceAt(t));
+  return isWelcome(t, god, place) ? '' : WANTS_WORDS[god](wantsNow(t, god, place));
 }
 
 /** The same in words. */
@@ -181,8 +205,13 @@ export function likesPlace(t: Town, god: God, place: Place): boolean {
 // ---------- the power ----------
 /** 0 without a roof, a half where the god does not like the ground, else 1. */
 export function godShare(t: Town, god: God): 0 | 0.5 | 1 {
-  const b = templeOfGod(t, god);
-  if (!b || b.work!.done < ROOF) return 0;
+  const temples = godTemples(t);
+  if (!temples.length) return 0;
+  // On its terrace the god likes every ground. So the great temple has the whole power from its roof on, also before the old house goes.
+  const great = housesOf(t).find((b) => b.kind === 'greatTemple' && godOf(b) === god);
+  const b = temples.find((one) => godOf(one) === god);
+  if (great && templeHas(great, 'roof') && b) return 1;
+  if (!b || !templeHas(b, 'roof')) return 0;
   return b.god!.whole ? 1 : 0.5;
 }
 /** So much of its power: percent, points, units or coins, see POWER. */
@@ -240,8 +269,8 @@ export function godBeauty(t: Town, tile: number, except?: number): number {
   let points = 0;
   for (const b of temples) {
     if (b.id === except) continue;
-    if (b.kind === 'venus') points += powerOf(t, 'venus');
-    if (b.work!.done >= WALLS && gapTo(b, x, y) <= GOD_AURA.reach) points += GOD_AURA.points;
+    if (godOf(b) === 'venus') points += powerOf(t, 'venus');
+    if (templeHas(b, 'walls') && gapTo(b, x, y) <= GOD_AURA.reach) points += GOD_AURA.points;
   }
   return points;
 }
@@ -249,7 +278,7 @@ export function godBeauty(t: Town, tile: number, except?: number): number {
 // ---------- the month and the feast ----------
 /** Does each god still like his ground? */
 function look(t: Town, b: Bld) {
-  const whole = b.work!.done >= ROOF && likesPlace(t, b.kind as God, b);
+  const whole = templeHas(b, 'roof') && (b.kind === 'greatTemple' || likesPlace(t, godOf(b)!, b));
   if (whole === b.god!.whole) return;
   b.god!.whole = whole;
   // Every place in the town has another word now, and other hands are free.
@@ -269,14 +298,15 @@ const say = (t: Town, b: Bld, key: string, text: string) =>
 /** Ticks from the first of the month to a day. */
 const tickOfDay = (day: number) => (day - 1) * DAY + SCHEDULE.feast;
 function feast(t: Town, b: Bld, tickOfMonth: number) {
-  const { month, day } = GODS[b.kind as God].feast;
+  const god = godOf(b)!;
+  const { month, day } = GODS[god].feast;
   const now = today(t);
   if (now.month !== month || tickOfMonth < tickOfDay(day) || b.god!.feast === now.year) return;
   b.god!.feast = now.year;
   // In August the days lie close together, and nobody can stand at two temples. So each feast has its own homes.
-  const others = godTemples(t).filter((o) => isOpenTemple(o) && GODS[o.kind as God].feast.month === month);
+  const others = godTemples(t).filter((o) => isOpenTemple(o) && GODS[godOf(o)!].feast.month === month);
   holdFeast(t, b, { of: others.length, at: others.indexOf(b) });
-  say(t, b, `feast-${b.kind}-${now.year}`, GOD_NEWS.feast[b.kind as God]);
+  say(t, b, `feast-${god}-${now.year}`, GOD_NEWS.feast[god]);
 }
 
 /** Each tick, after the goods. */
@@ -290,6 +320,23 @@ export function stepGods(t: Town, tickOfMonth: number) {
     if (isFirst && b.kind === 'diana') hunt(t, b);
     if (isOpenTemple(b)) feast(t, b, tickOfMonth);
   }
+}
+
+/** A stage of the great temple is ready. With its last one the god moves: the people carry his figure through the streets, and his old
+ * house becomes an altar. */
+export function greatTempleStageDone(t: Town, b: Bld) {
+  const god = godOf(b)!;
+  if (templeHas(b, 'roof')) b.god!.whole = true;
+  if (!templeHas(b, 'open')) return;
+  b.god!.opened = t.month();
+  const { month, year } = today(t);
+  if (GODS[god].feast.month === month) b.god!.feast = year;
+  const old = housesOf(t).find((one) => one.kind === god);
+  if (old) t.leaveAltar(old);
+  // A house that the player pulled down before this day stays away too.
+  t.settleRemovals(({ kind }) => kind === god);
+  holdFeast(t, b);
+  sendStranger(t, b);
 }
 
 /** A stage of a temple is ready. */

@@ -1,6 +1,6 @@
 // The temples of the gods in the panels: the page in the tool drawer, the note in the hand, the parts of the panel below the
 // stages, and the line in the ledger.
-import { GOD_IDS, type God, isGod, OFFERING, OPEN, ROOF } from '../data/gods';
+import { GOD_IDS, type God, godOf, isGod, OFFERING, OPEN, templeHas } from '../data/gods';
 import { LOAD } from '../data/goods';
 import { dateName, GOOD_ICONS, GOOD_NAMES, loadsOf, MONTH_NAMES, WORK } from '../data/text';
 import {
@@ -42,7 +42,8 @@ type Temple = God | 'temple';
 /** Does the menu have a page for the gods here? Else the row of Ceres stands alone, as in the episodes. */
 export const hasGodsPage = () => game.town.rules.gods && !!game.town.state.freePlay;
 const isTempleTool = (tool: string): tool is Temple => tool === 'temple' || isGod(tool as God);
-const standing = (kind: Temple) => game.town.state.blds.find((b) => b.kind === kind);
+const standing = (kind: Temple) =>
+  game.town.state.blds.find((b) => b.kind === kind || (kind !== 'temple' && godOf(b) === kind));
 
 // ---------- the page in the drawer ----------
 /** Why this god cannot come now, in a few words. Empty if he can, or if he is here. */
@@ -118,16 +119,22 @@ const monthName = (since: number) => {
 };
 /** Below the stages: the power as soon as there is a roof, and the offering when the doors are open. */
 export function godHtml(b: Bld): string {
-  if (!isGod(b.kind) || (b.work?.done ?? 0) < ROOF) return '';
-  return html(powerHtml(b, b.kind), isOpenTemple(b) && offeringHtml(b, b.kind));
+  const god = godOf(b);
+  if (!god || !templeHas(b, 'roof')) return '';
+  return html(powerHtml(b, god), isOpenTemple(b) && offeringHtml(b, god));
 }
 function powerHtml(b: Bld, god: God) {
   const share = godShare(game.town, god);
   if (!share) return '';
-  const isWhole = b.god!.whole;
+  const isWhole = share === 1;
+  // The great temple makes it whole, also while the old house still serves.
+  const why =
+    isWhole && !(isGod(b.kind) && b.god!.whole)
+      ? GOD_PANEL.terrace
+      : LIKES_WORDS[god][isWhole ? 'whole' : 'half'];
   return html(
     `<div class="stage power"><p><b>${POWER_LINES[god](share)}</b></p>`,
-    `<p>${isWhole ? GOD_PANEL.whole : GOD_PANEL.half}. ${LIKES_WORDS[god][isWhole ? 'whole' : 'half']}.</p>`,
+    `<p>${isWhole ? GOD_PANEL.whole : GOD_PANEL.half}. ${why}.</p>`,
     `<p class="dim">${worthSays(god, share)}.</p></div>`,
   );
 }
@@ -177,7 +184,7 @@ export function godsLine(): string {
   const free = godPlaces(town) - temples.length;
   const names = [
     standing('temple') && GODS_LINE.ceres,
-    ...temples.map(({ kind }) => GOD_NAMES[kind as God]),
+    ...temples.map((b) => GOD_NAMES[godOf(b)!]),
     free > 0 && GODS_LINE.free(free),
   ].filter(Boolean);
   if (!names.length) return '';

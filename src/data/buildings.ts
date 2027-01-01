@@ -2,6 +2,7 @@
 
 import type { Kind, StaffGroup } from '../sim/types';
 import { GOD_IDS, GODS, type God } from './gods';
+import { CAMP, GREAT_WORKS } from './greatWorks';
 import { SHIPWRIGHTS } from './hulls';
 import { POST_HANDS, POST_KINDS } from './posts';
 import { THEATRE } from './theatre';
@@ -9,6 +10,8 @@ import { THEATRE } from './theatre';
 export interface BuildingDef {
   /** Tiles along one side. */
   size: number;
+  /** Tiles from its front to its back, if that is another number. Ask footprint.ts for the ground of any building. */
+  depth?: number;
   /** Coins. */
   cost: number;
   /** Workers it needs before it does anything. */
@@ -75,6 +78,8 @@ export const BUILDINGS: Record<Kind, BuildingDef> = {
   /** The shipyard. While a hull grows its crew is that of the step: see hulls.ts. */
   slip: { size: 4, cost: 200, jobs: SHIPWRIGHTS },
   brewhouse: { size: 2, cost: 60, jobs: 2 },
+  brickyard: { size: 2, cost: 100, jobs: 8, smoke: 3 },
+  camp: { size: 3, cost: 80, jobs: CAMP.builders },
   // They go up in stages and work in between: see posts.ts.
   port: { size: 4, cost: 0, jobs: POST_HANDS.port[1] },
   gateInn: { size: 4, cost: 0, jobs: POST_HANDS.gateInn[1] },
@@ -93,6 +98,14 @@ export const BUILDINGS: Record<Kind, BuildingDef> = {
   ...temples(),
   marketHall: { size: 5, cost: 0, jobs: 8, rounds: 2, visitMonths: 3, fetch: 56 },
   theatre: { size: THEATRE.side, cost: 0, jobs: 0 },
+  greatBronze: { size: 3, cost: 0, jobs: 0 },
+  greatTemple: { size: 8, cost: 0, jobs: 0 },
+  circus: { size: 6, depth: 12, cost: 0, jobs: 0 },
+  // Its two middle tiles stay a street: see sim/arch.ts.
+  greatArch: { size: 4, depth: 2, cost: 0, jobs: 0 },
+  peaceAltar: { size: 4, cost: 0, jobs: 0 },
+  // It takes its water when its last stage is done, and half of what three small fountains take: what runs over goes on to the next pipe.
+  fountainWall: { size: 5, depth: 4, cost: 0, jobs: 0, reach: 16, maxFloors: 300, water: 6 },
   /** Its crew works only while a coin is struck. */
   mint: { size: 3, cost: 240, jobs: 6 },
   /** They keep the books that a heavy tax needs: see data/taxes.ts. */
@@ -122,7 +135,7 @@ export const STAFF_GROUPS: Record<StaffGroup, Kind[]> = {
   ],
   stores: ['store', 'quay', ...POST_KINDS],
   // A stage takes a few months, and only when its goods are there. The workshops wait for that.
-  works: ['aqueduct', 'conduit', 'temple', ...GOD_IDS, 'theatre', 'mint', 'slip'],
+  works: ['aqueduct', 'conduit', 'temple', ...GOD_IDS, 'theatre', 'camp', ...GREAT_WORKS, 'mint', 'slip'],
   workshops: [
     'claypit',
     'forester',
@@ -133,6 +146,7 @@ export const STAFF_GROUPS: Record<StaffGroup, Kind[]> = {
     'kiln',
     'weaver',
     'brewhouse',
+    'brickyard',
     'pans',
     'sauceyard',
     'ironworks',

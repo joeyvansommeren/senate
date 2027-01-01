@@ -6,6 +6,7 @@ import { PAGE_OPEN } from './src/data/text/page-open';
 import { TITLE } from './src/data/text/ui';
 import { PATCH_NAMES } from './src/view/groundPatches';
 import { FACE_KINDS } from './src/view/rockSizes';
+import { workTables } from './src/view/workTables';
 import { licenceText } from './tools/licences';
 import { pageSize } from './tools/pageSize';
 import { reportWords } from './tools/reportWords';
@@ -20,13 +21,16 @@ const dir = resolve(process.env.ART_DIR ?? 'art/out');
 const now = new Date();
 const built = `${now.getDate()} ${now.toLocaleString('en-GB', { month: 'long' })} ${now.getFullYear()}`;
 
+/** How the great works grow, as the artist wrote it: src/view/workTables.ts. */
+const works = JSON.stringify(workTables(resolve(dir, 'works')));
+
 async function bundle(file: string, more: Partial<Bun.BuildConfig> = {}) {
   const made = await Bun.build({
     entrypoints: [file],
     target: 'browser',
     minify: true,
     splitting: false,
-    define: { BUILT: JSON.stringify(built) },
+    define: { BUILT: JSON.stringify(built), WORK_TABLES: works },
     ...more,
   });
   if (!made.success) {
@@ -71,6 +75,7 @@ const code = await bundle(entry, {
     REPORT_WORKER: JSON.stringify(packer),
     REPORT_WORDS: JSON.stringify(reportWords()),
     BUILT: JSON.stringify(built),
+    WORK_TABLES: works,
     ITALY_PAINTER: JSON.stringify(painter),
   },
   minify: { whitespace: true, syntax: true, identifiers: entry === 'src/ui/main.ts' },
@@ -148,9 +153,10 @@ if (entry === 'src/ui/main.ts' && out === 'dist/index.html') {
   const rows: Record<string, number[]> = {};
   for (const pieces of Object.values(parts))
     for (const { name } of pieces) {
-      if (!table[name]) throw Error(`Missing handbook picture: ${name}`);
-      rows[name] = table[name];
-      sheets.add(table[name][0]);
+      const row = table[name];
+      if (!row) throw Error(`Missing handbook picture: ${name}`);
+      rows[name] = row;
+      sheets.add(row[0]);
     }
   const art = { parts, rows, ground: [...groundPalette()], PATCH, TILE_X, TILE_Y };
   // Ship just the finished pages in the separate file. No scenario scripts or letters.

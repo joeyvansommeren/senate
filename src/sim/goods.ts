@@ -18,13 +18,16 @@ import {
   LOAD,
   SPOILS,
 } from '../data/goods';
+import { isGreat } from '../data/greatWorks';
 import { MADE } from '../data/making';
 import { BRINE, SALTED } from '../data/shore';
 import { TROUBLE, WAITING } from '../data/text';
+import { GREAT_WORDS } from '../data/text/greatWorks';
 import { PATRON_WORDS } from '../data/text/patron';
 import { MONTH, SCHEDULE } from '../data/year';
 import { heatBaths, isCold } from './baths';
 import { brewWait, stepBrew } from './brewer';
+import { brickWait, stepBricks } from './bricks';
 import { today } from './calendar';
 import { stepCarts } from './carts';
 import { stepMint } from './coin';
@@ -34,6 +37,7 @@ import { isBusySeason } from './farms';
 import { ageVegetables } from './fresh';
 import { gift, godShare, mostGift } from './gods';
 import { goldWait, stepGold } from './gold';
+import { campJobs, greatWait } from './greatWorks';
 import { doorsOf, isJoined } from './ground';
 import { hasBreadEnough, plateFloors } from './hawkers';
 import { countFloors } from './homes';
@@ -156,6 +160,7 @@ export function stepGoods(t: Town, tickOfMonth: number) {
         stepRun(t, b);
       } else if (isKiln(b)) stepKiln(t, b, b === extra);
       else if (b.kind === 'brewhouse') stepBrew(t, b);
+      else if (b.kind === 'brickyard') stepBricks(t, b);
       else if (b.kind === 'ironworks') stepIronworks(t, b, tick);
       else makeGoods(t, b, tick);
     }
@@ -305,6 +310,7 @@ export const waiting = (t: Town, b: Bld): string => waitOf(t, b).text;
 export function waitOf(t: Town, b: Bld): Wait {
   // Nobody walks to an oyster bed over a street: see shore.ts.
   if (b.kind === 'plot' || b.kind === 'oysterbed' || b.site) return WORKS;
+  if (isGreat(b.kind)) return greatWait(t, b) ?? WORKS;
   const problem = trouble(t, b);
   if (problem || t.isTest) return wait('trouble', problem);
   // A street beside it is not enough: "waits for wood" would send the player the wrong way.
@@ -335,6 +341,8 @@ export function waitOf(t: Town, b: Bld): Wait {
     return lacking ? wait('goods', noGoods(t, lacking[0])) : WORKS;
   }
   if (b.kind === 'brewhouse') return brewWait(t, b) ?? WORKS;
+  if (b.kind === 'brickyard') return brickWait(t, b) ?? WORKS;
+  if (b.kind === 'camp') return campJobs(t, b) ? WORKS : wait('rest', GREAT_WORDS.idle);
   if (b.kind === 'goldWasher') return goldWait(t, b) ?? WORKS;
   if (b.kind === 'slip') return slipWait(t, b) ?? WORKS;
   if (b.kind === 'ironworks') return ironWait(t, b) ?? WORKS;

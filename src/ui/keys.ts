@@ -1,5 +1,7 @@
 // The keyboard, when no screen is open. In a screen the browser and screens.ts do the work.
+
 import { box as boxLog } from '../blackbox/box';
+import { turnBuildingInHand } from './aim';
 import { turnYear } from './annals';
 import { aqueductKey } from './aqueductCard';
 import { togglePause, turnMap, undo } from './bar';
@@ -94,6 +96,7 @@ function keyDown(e: KeyboardEvent) {
     return;
   }
   if (key === 'r' && game.tool === 'copy') return turnBlockInHand();
+  if (key === 'r' && turnBuildingInHand()) return commands.lookNow();
   const tool = toolOfKey(key);
   if (tool && hasTool(tool)) toggleTool(tool);
   if (key === 'escape') return closeTop();

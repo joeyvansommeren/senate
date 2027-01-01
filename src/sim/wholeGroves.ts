@@ -1,5 +1,7 @@
 // Is what a save tells about vines, olive trees, presses, wine and oil possible?
+
 import { BUILDINGS } from '../data/buildings';
+import { sidesOf } from '../data/footprint';
 import { WATER } from '../data/irrigation';
 import { MODES } from '../data/modes';
 import { POST_KINDS } from '../data/posts';
@@ -24,8 +26,8 @@ const KEEPERS: Record<'wine' | 'oil', Kind[]> = {
 function takenLand({ freePlay: book, blds, roads }: State, map: MapDef): Set<number> {
   const taken = new Set<number>();
   for (const b of [...blds, ...(book?.ruins ?? [])]) {
-    const side = BUILDINGS[b.kind].size;
-    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) taken.add((b.y + y) * map.size + b.x + x);
+    const [wide, deep] = sidesOf(b);
+    for (let y = 0; y < deep; y++) for (let x = 0; x < wide; x++) taken.add((b.y + y) * map.size + b.x + x);
   }
   for (const [tile, level] of roads.entries()) if (level) taken.add(tile);
   for (const { tiles } of book?.irrigation?.ditches ?? []) for (const tile of tiles) taken.add(tile);

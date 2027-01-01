@@ -22,6 +22,7 @@ import { piecesOf, pieceTiles } from './beautyLayout';
 import { type Proposal, previewBeauty, proposeGarden, proposeSquare } from './beautyPlans';
 import { honours } from './beautySites';
 import { hallPlan, isTime, wantsBaths } from './bigPlans';
+import { billsHere } from './bricks';
 import { crossingAt, crossingsOf, isBank, stride } from './crossingLine';
 import { buildCrossing, crossingOffers } from './crossings';
 import { flow, foodMonths } from './goods';
@@ -142,7 +143,7 @@ const temple: WorkDef = {
   },
   offer: (t, { place, stage = 0 }) => {
     const b = templeOf(t);
-    const def = (b ? stagesOf(t, b) : WORKS.temple)[stage];
+    const def = (b ? stagesOf(t, b) : billsHere(t, 'temple', WORKS.temple))[stage];
     if (
       !def ||
       (b ? b.work!.done !== stage || b.work!.running : placeProblem(t, 'temple', ...xyOf(t, place)))
@@ -611,7 +612,11 @@ const great = ({ work, kind, stages, answer, places, fresh, more }: GreatWish): 
   return def;
 };
 const firstStage = (t: Town, kind: Great, x: number, y: number) =>
-  kind === 'marketHall' ? MARKET_HALL[0] : aqueductStages(springOffers(t, x, y)[0]?.line?.length ?? 1)[0];
+  billsHere(
+    t,
+    kind,
+    kind === 'marketHall' ? MARKET_HALL : aqueductStages(springOffers(t, x, y)[0]?.line?.length ?? 1),
+  )[0];
 /** Free places for this building near the doors of these homes. */
 function voicesNear(t: Town, homes: Bld[]) {
   const step = Math.max(1, Math.floor(homes.length / VOICES));

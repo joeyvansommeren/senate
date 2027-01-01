@@ -3,6 +3,7 @@
 
 import { Container } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
+import { type Fronted, sidesOf } from '../data/footprint';
 import { WINTER_REED } from '../data/look';
 import { PIT } from '../data/rockFields';
 import { TERRAIN } from '../data/terrain';
@@ -15,7 +16,6 @@ import { groveAt } from '../sim/groves';
 import { wheelStreets } from '../sim/porters';
 import { rankOf } from '../sim/rank';
 import type { Town } from '../sim/town';
-import type { Kind } from '../sim/types';
 import { show } from './art';
 import { type Banded, bandsOf, hides, reachOf } from './bands';
 import { brownOf } from './brownWater';
@@ -684,12 +684,12 @@ function drawBlock(v: View, t: Town, block: Block) {
 }
 
 /** The wall that a building in the hand would stand on, where the ground falls away beside it. */
-export function wallUnder(v: View, t: Town, building: { kind: Kind; x: number; y: number }) {
+export function wallUnder(v: View, t: Town, building: Fronted & { x: number; y: number }) {
   const { x, y } = building;
-  const { size } = BUILDINGS[building.kind];
+  const [wide, deep] = sidesOf(building);
   if (!tilesOf(t, building).some((tile) => shapeOf(t).isUneven[tile])) return undefined;
   const [a0, b0] = turned(x, y, t.map.size, v.turn);
-  const [a1, b1] = turned(x + size, y + size, t.map.size, v.turn);
+  const [a1, b1] = turned(x + wide, y + deep, t.map.size, v.turn);
   const part = { a0: Math.min(a0, a1), a1: Math.max(a0, a1), b0: Math.min(b0, b1), b1: Math.max(b0, b1) };
   const relief = new Relief(v, t, part, findShape(t, t.state.roads, building));
   // It uses the same lists as the block that gets ready now.

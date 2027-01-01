@@ -150,7 +150,7 @@ export function planSays(plan: Proposal, size = ''): { words: string; isBad: boo
   const price = [
     size,
     cost.coins > 0 && TIPS.coins(cost.coins),
-    ...(['pottery', 'wood'] as const).map(
+    ...(['brick', 'pottery', 'wood'] as const).map(
       (good) => cost[good] > 0 && `${exactLoads(cost[good])} of ${GOOD_NAMES[good].toLowerCase()}`,
     ),
   ];

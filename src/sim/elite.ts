@@ -1,6 +1,7 @@
 // The houses of rich families: what each level asks, and how a house rises, falls, stands empty and fills again. They give no hands:
 // their people never stand in "floors", so no rule for homes, workers or meals counts them by accident. All numbers are in
 // data/elite.ts. What the servant fetches and what the house uses up is in eliteTable.ts.
+
 import { BEAUTY } from '../data/beauty';
 import { BUILDINGS } from '../data/buildings';
 import {
@@ -15,7 +16,8 @@ import {
   type LikedWare,
   WARES,
 } from '../data/elite';
-import { GOD_IDS } from '../data/gods';
+import { sidesOf } from '../data/footprint';
+import { GOD_HOUSES } from '../data/gods';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import { ELITE_WORDS } from '../data/text/elite';
 import { reachOfShow } from '../data/theatre';
@@ -31,7 +33,7 @@ import { countFloors, nameFamily } from './homes';
 import { sendFamily } from './people';
 import { quarryBank } from './quarry';
 import { rankOf } from './rank';
-import { remembersShow } from './shows';
+import { remembersRace, remembersShow } from './shows';
 import { addNotice } from './story/wall';
 import { savesOnRooms, tooHeavy } from './taxes';
 import { theatreOf } from './theatre';
@@ -109,8 +111,8 @@ function hasPipe(t: Town, b: Bld) {
 // ---------- what a level asks ----------
 /** Who gives it. The first one is the tool that the panel offers. Each god has an altar and a roof as good as those of Ceres. */
 export const ELITE_GIVERS: Record<'water' | 'shrine' | 'baths', Kind[]> = {
-  water: ['fountain', 'well'],
-  shrine: ['shrine', 'temple', ...GOD_IDS],
+  water: ['fountain', 'fountainWall', 'well'],
+  shrine: ['shrine', 'temple', ...GOD_HOUSES],
   baths: ['baths', 'largeBaths'],
 };
 /** Everything that a house of this level asks, the first thing first. A Fine place is Pleasant too, so only the last word counts. */
@@ -131,8 +133,8 @@ export function asksOf(level: number): EliteNeed[] {
 const SMOKY = (Object.keys(BUILDINGS) as Kind[]).filter((kind) => BUILDINGS[kind].smoke !== undefined);
 /** Counted from wall to wall as for homes, but for buildings of any size. */
 function wallGap(a: Bld, b: Bld) {
-  const [one, other] = [BUILDINGS[a.kind].size, BUILDINGS[b.kind].size];
-  return Math.max(b.x - a.x - one, a.x - b.x - other, b.y - a.y - one, a.y - b.y - other) + 1;
+  const [one, other] = [sidesOf(a), sidesOf(b)];
+  return Math.max(b.x - a.x - one[0], a.x - b.x - other[0], b.y - a.y - one[1], a.y - b.y - other[1]) + 1;
 }
 const isSmoky = (t: Town, b: Bld) =>
   b.kind !== 'quarry' || (!b.site && !b.paused && !!quarryBank(t, b)?.left);
@@ -184,7 +186,7 @@ export function hasHouseNeed(t: Town, b: Bld, need: EliteNeed, level: number): b
     case 'splendid':
       return beautyOf(t, b) >= BEAUTY[need];
     case 'quiet':
-      return !doorsOf(t, b).some((door) => t.busy[door]);
+      return t.peace.has(b.id) || !doorsOf(t, b).some((door) => t.busy[door]);
     case 'air':
       return !smokeNear(t, b);
     case 'shrine':
@@ -225,7 +227,8 @@ export function houseGoal(t: Town, b: Bld): { level: number; missing: EliteNeed[
   return { level: level + 1, missing: missingAt(t, b, level + 1), falls: false };
 }
 /** A supper in the street is a good memory in this house too. */
-const patienceOf = (t: Town, b: Bld) => ELITE.down + Number(remembersShow(t, b));
+const patienceOf = (t: Town, b: Bld) =>
+  ELITE.down + Number(remembersShow(t, b)) + Number(remembersRace(t, b));
 export const monthsToFall = (t: Town, b: Bld) => Math.max(1, patienceOf(t, b) - (b.house?.bad ?? 0));
 
 // ---------- time ----------
@@ -289,6 +292,7 @@ function fall(t: Town, b: Bld, house: EliteHouse) {
     house.left = {};
     house.ate = {};
     delete b.joyUntil;
+    delete b.raceUntil;
     tell(t, b, 'elite-left', ELITE_WORDS.news.left(b.family!));
   }
   t.news.push({ what: 'down', id: b.id });

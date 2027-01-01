@@ -13,7 +13,7 @@ import {
 } from '../data/annals';
 import { isDistrictName } from '../data/districts';
 import { MOST_FAMILIES } from '../data/families';
-import { GOD_IDS, type God } from '../data/gods';
+import { GOD_IDS, type God, godOf } from '../data/gods';
 import { LOAD } from '../data/goods';
 import { HANDSOME } from '../data/homes';
 import { FREE_PLAY_START } from '../data/modes';
@@ -149,6 +149,12 @@ const HAPPENED: Record<AnnalLine, (f: YearFacts) => boolean> = {
   gold: ({ t }) => hasPaidGold(t),
   bridge: ({ painted }) => painted('deed-bridge'),
   first: ({ before }) => !before,
+  greatBronze: ({ painted }) => painted('great-bronzeOpening'),
+  greatTemple: ({ painted }) => painted('great-templeFeast'),
+  circus: ({ painted }) => painted('great-circusStone'),
+  fountainWall: ({ painted }) => painted('great-wallWater'),
+  peaceAltar: ({ painted }) => painted('great-altarColours'),
+  greatArch: ({ painted }) => painted('great-archReliefs'),
   temple: ({ book, year }) => book.opened?.temple === year.year,
   ...godYears(),
   fiveHundred: ({ year, before }) => passes(500, year, before),
@@ -177,7 +183,7 @@ const HAPPENED: Record<AnnalLine, (f: YearFacts) => boolean> = {
 /** The year is over, so the last twelve months are all of it. */
 function godYears() {
   const opened = (god: God) => (f: YearFacts) =>
-    godTemples(f.t).some((b) => b.kind === god && (b.god!.opened ?? -12) >= f.t.month() - 12);
+    godTemples(f.t).some((b) => godOf(b) === god && (b.god!.opened ?? -12) >= f.t.month() - 12);
   return Object.fromEntries(GOD_IDS.map((god) => [god, opened(god)])) as Record<
     God,
     (f: YearFacts) => boolean

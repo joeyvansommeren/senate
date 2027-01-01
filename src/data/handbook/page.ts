@@ -29,6 +29,8 @@ type Switch = 'vines' | 'coin' | 'gold' | 'barley' | 'beer' | 'drought' | 'snow'
 export type Rules = ModeRules & {
   pleasant?: boolean;
   fuel?: boolean;
+  /** The bills of this town ask for bricks. */
+  bricks?: boolean;
   twoWinters?: boolean;
   stern?: boolean;
   calm?: boolean;
@@ -74,6 +76,18 @@ const required: Record<string, keyof Rules> = {
   prices: 'prices',
   silver: 'silver',
   brewhouse: 'beer',
+  brickyard: 'brick',
+  camp: 'greatWorks',
+  greatBronze: 'greatWorks',
+  greatTemple: 'greatWorks',
+  circus: 'greatWorks',
+  greatArch: 'greatWorks',
+  peaceAltar: 'greatWorks',
+  fountainWall: 'greatWorks',
+  master: 'greatWorks',
+  brick: 'brick',
+  bronze: 'brick',
+  marble: 'brick',
   goldWasher: 'gold',
   patron: 'patron',
   elite: 'elite',

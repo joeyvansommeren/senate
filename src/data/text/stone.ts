@@ -28,7 +28,7 @@ export const STONE = {
   // The panel sets the full stop behind all of these.
   cart: 'An ox cart needs a road to the gate',
   block: 'One store must hold a full load of stone',
-  /** It rests, and that is no trouble. */
+  /** It rests, and that is no trouble. For a yard that cuts marble these have another word: see MARBLE below. */
   store: 'The stores have the stone that you ordered',
   full: 'The store has no room',
   none: 'No store takes stone',
@@ -38,6 +38,13 @@ export const STONE = {
   taken: 'No room for the yard',
   paving: 'Fitted stones quiet the wheels and shorten the trip.',
   piers: 'Between stone piers the channel does not leak. It brings a quarter more water.',
+};
+/** The same about a yard that cuts marble. */
+export const MARBLE: Pick<typeof STONE, 'store' | 'none' | 'empty' | 'block'> = {
+  store: 'The stores have the marble that you ordered',
+  none: 'No store takes marble',
+  empty: 'This bank has no marble left',
+  block: 'One store must hold a full load of marble',
 };
 
 const homes = (n: number) => `${number(n)} ${plural(n, 'home', 'homes')}`;

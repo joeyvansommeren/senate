@@ -2,6 +2,7 @@
 // A "beat" in the code is a "round" for the player: the fixed walk of a hawker, a watchman or a builder.
 
 import type { BeautyTool, BeautyWord, PieceKind } from '../data/beauty';
+import type { Colour } from '../data/circus';
 import type { CoinPicture } from '../data/coin';
 import type { CrossingKind } from '../data/crossings';
 import type { EliteLevel } from '../data/elite';
@@ -56,6 +57,14 @@ export type Kind =
   | ShoreKind // life from the water: data/shore.ts
   | 'ironworks' // furnaces beside the ore: data/iron.ts
   | 'brewhouse' // of the man from over the pass, only at Comum
+  | 'brickyard'
+  | 'camp' // of the builders of great works
+  | 'greatBronze'
+  | 'greatTemple'
+  | 'circus'
+  | 'greatArch'
+  | 'peaceAltar'
+  | 'fountainWall'
   | 'conduit' // the old water channel with its tower
   | 'temple'
   | God // one temple for each: data/gods.ts
@@ -84,6 +93,9 @@ export type Good =
   | 'wine'
   | 'oil'
   | 'beer'
+  | 'brick'
+  | 'bronze'
+  | 'marble'
   | 'silver'
   | 'iron'
   | 'shellfish'
@@ -121,6 +133,8 @@ export type Errand = 'water' | 'shrine' | 'baths';
 
 /** A building. A home is a building of the kind 'plot'. */
 export interface Bld {
+  /** To which side of the map it looks. Only a building that is longer than wide has it, and 0 is left out. */
+  front?: number;
   id: number;
   kind: Kind;
   x: number;
@@ -170,11 +184,15 @@ export interface Bld {
   /** The temple of one of the eight: does its god like this ground? Asked once a month. The month since the start in which it
    * opened, and the year of its last feast. */
   god?: { whole: boolean; opened?: number; feast?: number };
+  /** The circus. "off": the player wants no races this year. The last day: who won, and how many homes keep it in mind. */
+  races?: { off?: true; last?: { tick: number; won: Colour; homes: number } };
   /** A shipyard: the hull on its stocks. "home": the landing that waits for this boat. "mends": the id of the ship that lies there, and
    * "sail" that she needs only a sail. */
   hull?: { kind: HullKind; home?: number; mends?: number; sail?: true };
   /** A household remembers a visit until this tick. Never a need. */
   joyUntil?: number;
+  /** The same for the race day of the circus. It counts beside a play. */
+  raceUntil?: number;
   /** An aqueduct: the tiles from its spring to its tower, the tower not included. */
   line?: number[];
   /** Baths: the water is warm until this tick. */
@@ -302,6 +320,8 @@ export interface Performance {
 export interface Work {
   /** The water bridge has stone piers. The first pipe is a separate choice. */
   stone?: true;
+  /** Its town builds with bricks where an older one takes plates or clay: data/bricks.ts. */
+  brick?: true;
   /** Finished stages. */
   done: number;
   /** The next stage has begun and its coins are paid. */
@@ -312,6 +332,11 @@ export interface Work {
   got: Stock;
   /** What the player answered at the stage that asks a question. */
   answer?: string;
+  /** Trees that its builders felled: their tiles, and the units that went into the work or still lie beside it for the stores. "young":
+   * as long as Undo can give them back, the month in which those that were growing again had been cut. */
+  trees?: { tiles: number[]; into: number; over: number; young?: Record<number, number> };
+  /** Whose house a great temple is. It is chosen with the first stage. */
+  god?: God;
   /** The builders of the next stage are there. Only for a hall that goes on selling beside them. */
   crew?: boolean;
   /** The player asked for twice the hands, for all stages. "second": they are there now. */
@@ -319,6 +344,20 @@ export interface Work {
   second?: true;
   /** The month since the start in which the last cart brought this good to the running stage. */
   came?: Partial<Record<Good, number>>;
+  /** A great work: when they build. Without it they build when hands are free. */
+  when?: 'winter' | 'first';
+  /** A great work: pieces of this stage that are paid, and people without other work who help there now. */
+  paid?: number;
+  hands?: number;
+  /** Who comes for this stage: the month in which they set out, or that they are here, or that they went home hungry. "hungry" are
+   * months without food. */
+  master?: { due?: number; here?: true; away?: true; hungry?: number };
+  /** A great work: the stage that runs, and its work, its pieces and their loads when it began. A later version may ask another bill
+   * for it: see greatBills.ts. */
+  bill?: { stage: string; ticks: number; pieces: number; loads: Good[] };
+  /** A great work: the month in which it was finished, and after some years that the town has taken it into use. */
+  ready?: number;
+  inUse?: true;
   /** Whose name stands on the beam of the temple. */
   name?: string;
 }
@@ -344,6 +383,7 @@ export type Job =
   | 'boat' // to the nets and back, on the water
   | 'barge' // the merchant on the water
   | 'stranger' // comes to the temple of a god and is gone
+  | 'master' // comes to a camp for one stage of a great work
   | 'pedlar'; // sits at a shop for some days
 /** The work of a yard and its gang at the rock. All of it in ticks of one hand. */
 export interface Dig {
@@ -620,6 +660,10 @@ export interface FreePlay {
   storm?: { last?: number; paid?: number; trees?: number };
   /** The fields of a town with farmhouses, by their tile. A town from before them has none, and keeps its old farms. */
   fields?: Record<number, Field>;
+  /** The bills of this town ask for bricks. Set on its first day and never later: see bricks.ts. */
+  bricks?: true;
+  /** The pale rock of this town gives marble, and not stone: see marble.ts. Set on its first day. */
+  marble?: true;
   irrigation?: Irrigation;
   /** Months of drainage per original marsh tile. Finished fields stay good. */
   drained?: Record<number, number>;

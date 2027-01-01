@@ -47,6 +47,7 @@ const COUNTED: Partial<Record<Kind, [one: string, more: string]>> = {
   farmhouse: ['a farmhouse', 'farmhouses'],
   beans: ['a bean field', 'bean fields'],
   quarry: ['a quarry', 'quarries'],
+  brickyard: ['a brickyard', 'brickyards'],
 };
 const counted = (kind: Kind, n: number) => {
   const [one, more] = COUNTED[kind] ?? ['a building', 'buildings'];

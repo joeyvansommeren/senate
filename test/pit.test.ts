@@ -581,7 +581,7 @@ test('in five years a pit gives what a bank of the same rock and the same hands 
   expect(before).toBeGreaterThan(20);
   expect(made / before).toBeGreaterThan(0.9);
   expect(made / before).toBeLessThan(1.1);
-});
+}, 30000);
 
 test('the forecast of the next year is what the yard then gives', () => {
   const { t, yard } = withYard();

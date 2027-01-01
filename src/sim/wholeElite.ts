@@ -51,6 +51,7 @@ function mended(state: State, b: Bld, names: Set<number | undefined>): Bld | und
   Object.assign(fresh, { site: b.site, change: b.change, stock });
   if (isNamed) fresh.family = family;
   if (Number.isFinite(b.joyUntil)) fresh.joyUntil = b.joyUntil;
+  if (Number.isFinite(b.raceUntil)) fresh.raceUntil = b.raceUntil;
   fresh.house = { level, good, bad, ...(shut !== undefined && { shut }), left, ate, gave };
   return fresh;
 }

@@ -1,7 +1,8 @@
 // The rock that lies in the land, and what was cut from it. A pit is tiles of the ground and no building: it belongs to the
 // town and stays when the yard goes. Only a new free town has pits, see "pit" in modes.ts.
+
 import { PIECES } from '../data/beauty';
-import { BUILDINGS } from '../data/buildings';
+import { sizeOf } from '../data/footprint';
 import { tileHash } from '../data/hash';
 import { PIT, ROCK_FIELDS } from '../data/rockFields';
 import type { Rock } from '../data/stone';
@@ -70,10 +71,13 @@ export function landAt(t: Town, tile: number, taken?: ReadonlySet<number>): 'ope
   return isHeld ? 'held' : 'free';
 }
 /** Has the land opened below something that stood here? Then it is gone for good, and Undo cannot bring it back. */
-export const hasLostGround = (t: Town, { kind, x, y, line = [] }: Pick<Bld, 'kind' | 'x' | 'y' | 'line'>) =>
+export const hasLostGround = (
+  t: Town,
+  { kind, x, y, front, line = [] }: Pick<Bld, 'kind' | 'x' | 'y' | 'front' | 'line'>,
+) =>
   hasPits(t) &&
   // The arches of an aqueduct are ground of its tower.
-  [...tilesIn(t, x, y, BUILDINGS[kind].size), ...line].some((tile) => landAt(t, tile) === 'opened');
+  [...tilesIn(t, x, y, sizeOf({ kind, front })), ...line].some((tile) => landAt(t, tile) === 'opened');
 /** The same for a piece of a garden. A wall can stand at the edge of a pit, but not in the middle of it. */
 export function hasPieceLostGround(t: Town, { kind, tile, across }: BeautyBuilding) {
   if (!hasPits(t)) return false;

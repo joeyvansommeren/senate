@@ -19,7 +19,12 @@ const SHELVES: Partial<Record<Kind, Shelves>> = {
     holds: 4 * LOAD,
     places: 6,
     // Blocks never lie under the roof: no cart gets them out again.
-    first: { stone: [3, 4, 5], clay: YARD, wood: [...YARD.slice(0, 3).reverse(), 2, 1, 0] },
+    first: {
+      stone: [3, 4, 5],
+      marble: [4, 5, 3],
+      clay: YARD,
+      wood: [...YARD.slice(0, 3).reverse(), 2, 1, 0],
+    },
     else: HALL,
   },
   granary: { holds: 10 * LOAD, places: 3, first: {}, else: [0, 1, 2] },

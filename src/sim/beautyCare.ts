@@ -1,10 +1,11 @@
 import { GARDENERS, PIECES, SACRED_REACH } from '../data/beauty';
 import { FIRST_PIPE_TAKES } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
-import { GOD_IDS } from '../data/gods';
+import { GOD_HOUSES, templeHas } from '../data/gods';
 import { hasFirstPipe, waterFor } from './aqueduct';
 import { layout } from './beautyLayout';
 import { waterOfHouses } from './elite';
+import { drinks } from './fountains';
 import { doorsOf, towerReaches, xyOf } from './ground';
 import type { Town } from './town';
 import type { BeautyBuilding, Kind } from './types';
@@ -57,7 +58,10 @@ export function forgetGardeners(copy: Town) {
 
 const WITH_WATER = (Object.keys(BUILDINGS) as Kind[]).filter((kind) => BUILDINGS[kind].water);
 export const publicWater = (t: Town) =>
-  t.listOf('public water', WITH_WATER).reduce((sum, b) => sum + waterFor(t, b.kind, b.x, b.y), 0);
+  t
+    .listOf('public water', WITH_WATER)
+    .filter(drinks)
+    .reduce((sum, b) => sum + waterFor(t, b.kind, b.x, b.y), 0);
 
 /** Units that something else would take, while the pointer holds it over the map. */
 const claimed = new WeakMap<Town, number>();
@@ -93,10 +97,13 @@ export function care(t: Town) {
 
   if (sacred.size) {
     const keepers = t
-      .listOf('keepers of sacred pieces', ['shrine', 'temple', ...GOD_IDS])
+      .listOf('keepers of sacred pieces', ['shrine', 'temple', ...GOD_HOUSES])
       .filter(
         (b) =>
-          !b.site && !b.paused && (b.kind === 'shrine' ? b.staffed : !!b.work?.done) && doorsOf(t, b).length,
+          !b.site &&
+          !b.paused &&
+          (b.kind === 'shrine' ? b.staffed : templeHas(b, 'altar')) &&
+          doorsOf(t, b).length,
       );
     for (const p of sacred) {
       const [x, y] = xyOf(t, p.tile);

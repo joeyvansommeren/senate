@@ -1,9 +1,12 @@
 // Which picture belongs to the present state of a building. Names are kind_floors_variant_side.
 
+import { BRICKS } from '../data/bricks';
 import { BUILDINGS } from '../data/buildings';
 import { HANDSOME_HOUSE } from '../data/cast';
+import { isOblong, sidesOf } from '../data/footprint';
 import { isGod } from '../data/gods';
 import { LOAD, ROOM } from '../data/goods';
+import { isGreat } from '../data/greatWorks';
 import { tileHash } from '../data/hash';
 import { SETTLE_MONTHS } from '../data/homes';
 import { IN_WATER } from '../data/shore';
@@ -12,6 +15,7 @@ import { BARGE } from '../data/trade';
 import { pictureLevel } from '../sim/beauty';
 import { today } from '../sim/calendar';
 import { waitOf } from '../sim/goods';
+import { isOnSlope, lowSides } from '../sim/greatGround';
 import { inside, tileAt } from '../sim/ground';
 import { hasPeople } from '../sim/homes';
 import { boatsAshore } from '../sim/land';
@@ -25,15 +29,17 @@ import { theatreBack } from '../sim/theatreLand';
 import type { Town } from '../sim/town';
 import type { Bld, Good, Kind } from '../sim/types';
 import { SIDES } from './camera';
+import type { EliteLayer as MovingLayer } from './elitePictures';
 import { ELITE_SITE, eliteLook } from './elitePictures';
 import { EMPTY_YARD, isCold } from './farmyard';
 import { godLook, godSide } from './gods';
+import { greatLook, greatVariant, turnsWithMap } from './greatParts';
 import { hallNameOf } from './hallState';
 import { lookOfHome } from './looks';
 import { PRESS_NAMES, pressStage } from './presses';
 import { QUARRY_NAME, quarryNameOf } from './quarry';
 import { shoreStage, weirSide } from './shore';
-import type { State } from './states';
+import { hasPeople as hasItsPeople, type State } from './states';
 import { isOpenHall } from './stock';
 import { THEATRE_NAME, theatreNameOf } from './theatre';
 import { theatreSide } from './theatreGround';
@@ -79,10 +85,22 @@ const LAYERS: Partial<Record<Kind, Partial<Record<State, string>>>> = {
   // The cloth lies over the wheel.
   kiln: { works: 'kiln_fire', paused: 'kiln_cover' },
   bakery: { works: 'bakery_fire' },
+  brickyard: { paused: 'brickyard_cover' },
   // With wine and oil in the house the shutters open.
   patron: { works: 'domus_open' },
 };
 export const layerOf = (kind: Kind, state: State) => LAYERS[kind]?.[state];
+/** A fire that burns while there is work: so many pictures, and milliseconds of each. */
+const FIRES: Partial<Record<Kind, { pictures: number; time: number }>> = {
+  brickyard: { pictures: 3, time: 180 },
+  camp: { pictures: 3, time: 180 },
+};
+export function firesOf({ kind, site }: Bld, state: State): MovingLayer[] {
+  const fire = FIRES[kind];
+  return fire && !site && state === 'works'
+    ? [{ ...fire, name: `${kind}_fire`, variant: 0, onFloor: true }]
+    : [];
+}
 /** In the heat after the harvest the stubble is dry and cracked. The first rain of autumn closes the ground. */
 const DRY_MONTHS = [8, 9];
 export function fieldLayer(t: Town, name: string) {
@@ -97,6 +115,8 @@ export const WORK_INSIDE: Partial<Record<Kind, number>> = {
   brewhouse: 210,
   mint: 205,
   clerks: 420,
+  brickyard: 260,
+  camp: 420,
   // Only the fire. The people stand beside it: see posts.ts.
   goldWasher: 190,
 };
@@ -121,6 +141,8 @@ function frontOf(v: View, t: Town, b: Drawable) {
   if (b.kind === 'quarry' && !b.site && hasPits(t)) return 0;
   if (needsShore(b.kind)) return shoreSide(t, b) ?? 0;
   if (b.kind === 'theatre') return theatreSide(b.theatre?.back ?? theatreBack(t.map, b.x, b.y) ?? 'arches');
+  // One that is longer than wide was placed with its front to this side.
+  if (isOblong(b.kind)) return b.front ?? 0;
   if (b.kind === 'weir') return weirSide(t, b);
   const fixed = FIXED_FRONT[b.kind];
   if (fixed !== undefined) return fixed;
@@ -128,6 +150,13 @@ function frontOf(v: View, t: Town, b: Drawable) {
   const isStreet = (tile: number) => !!t.state.roads[tile] && Math.abs(t.map.height[tile] - level) <= 1;
   const isDeep = (tile: number) => DEEP.includes(t.map.terrain[tile]);
   const sides = countSides(t, b, ON_THE_BANK.includes(b.kind) ? isDeep : isStreet);
+  // On a slope the stairs go down to the low side, also when the street comes from above.
+  if (isGreat(b.kind) && isOnSlope(t.map, b)) {
+    const low = lowSides(t.map, b);
+    sides.forEach((count, side) => {
+      sides[side] = low.includes(side) ? count + 1 : 0;
+    });
+  }
   const old = b.id === undefined ? undefined : v.fronts.get(b.id);
   if (old !== undefined && sides[old]) return old;
   const best = sides.indexOf(Math.max(...sides));
@@ -152,12 +181,12 @@ export function placeOfWheel(v: View, t: Town, b: Drawable) {
 }
 /** How many tiles of this kind lie along each side. */
 function countSides(t: Town, b: Drawable, fits: (tile: number) => boolean) {
-  const { size } = BUILDINGS[b.kind];
+  const [wide, deep] = sidesOf(b);
   return SIDES.map(([dx, dy]) => {
     let count = 0;
-    for (let k = 0; k < size; k++) {
-      const x = dx ? b.x + (dx > 0 ? size : -1) : b.x + k;
-      const y = dy ? b.y + (dy > 0 ? size : -1) : b.y + k;
+    for (let k = 0; k < (dx ? deep : wide); k++) {
+      const x = dx ? b.x + (dx > 0 ? wide : -1) : b.x + k;
+      const y = dy ? b.y + (dy > 0 ? deep : -1) : b.y + k;
       if (inside(t, x, y) && fits(tileAt(t, x, y))) count++;
     }
     return count;
@@ -188,6 +217,7 @@ function look(t: Town, b: Drawable, state: State): [name: string, floors: number
     return ['conduit', Math.min(5, 1 + 2 * (work?.done ?? 0) + (work?.running ? 1 : 0))];
   if (b.kind === 'patron') return b.site ? [TOWN_HOUSE_SITE, siteStage(b as Bld) + 1] : [NAMES.patron!, 1];
   if (b.kind === 'elite') return b.site ? [ELITE_SITE, siteStage(b as Bld) + 1] : eliteLook(b);
+  if (isGreat(b.kind)) return greatLook(b);
   if (b.site) return [`site${size}`, siteStage(b as Bld) + 1];
   if (b.kind === 'family') return ['family', familyStage(t)];
   if (b.kind === 'farm') return wheatLook(t, b);
@@ -205,6 +235,9 @@ function stageOf(t: Town, b: Drawable, state: State): number {
   if (b.kind === 'mint') return b.id === undefined || state === 'works' ? 1 : 2;
   if (WITH_SHUTTERS.includes(b.kind)) return IS_SHUT.includes(state) ? 2 : 1;
   if (b.id === undefined) return 1;
+  // In winter the rows are gone, and straw lies over the clay.
+  if (b.kind === 'brickyard') return BRICKS.months.includes(today(t).month) ? 1 : 2;
+  if (b.kind === 'camp') return hasItsPeople(state) ? 2 : 1;
   if (b.kind in PRESS_NAMES) return pressStage(t, b as Bld);
   if (b.kind === 'beans') return beanStage(t, b as Bld);
   if (b.kind === 'landing') return 1 + boatsAshore(t, b as Bld);
@@ -269,8 +302,10 @@ export function spriteName(v: View, t: Town, b: Drawable, state: State = 'works'
     ? quarryNameOf(t, b)[1]
     : name === THEATRE_NAME
       ? theatreNameOf(t, b)[1]
-      : variantOf(name, b);
-  const side = sideOf(v, t, b);
+      : name.startsWith('gw-')
+        ? greatVariant(t, b, v.turn)
+        : variantOf(name, b);
+  const side = isGreat(b.kind) && !turnsWithMap(b.kind) ? 0 : sideOf(v, t, b);
   return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE || name === 'pans' ? side % 2 : godSide(`${name}_`, side)}`;
 }
 /** The way it looks in the picture, from 0 to 3. */

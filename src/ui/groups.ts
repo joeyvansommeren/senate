@@ -49,6 +49,7 @@ export const GROUPS: Group[] = [
       'goldWasher',
       'forester',
       'kiln',
+      'brickyard',
       'sheep',
       'weaver',
       'brewhouse',
@@ -64,7 +65,22 @@ export const GROUPS: Group[] = [
   // The eight gods have a page of their own behind the row "Temples": see gods.ts.
   {
     name: 'town',
-    tools: ['shrine', 'temple', 'theatre', 'mint', 'clerks', 'yard', 'watch'],
+    tools: [
+      'shrine',
+      'temple',
+      'theatre',
+      'greatBronze',
+      'greatTemple',
+      'circus',
+      'greatArch',
+      'peaceAltar',
+      'fountainWall',
+      'camp',
+      'mint',
+      'clerks',
+      'yard',
+      'watch',
+    ],
     more: [...GOD_IDS],
   },
   {

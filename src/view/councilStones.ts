@@ -1,5 +1,6 @@
 // The small stones with the name of a member of the council: one at the front corner of each work that they asked for.
-import { BUILDINGS } from '../data/buildings';
+
+import { sidesOf } from '../data/footprint';
 import { pieceAt, piecesOf, pieceTiles } from '../sim/beautyLayout';
 import { stonesOf } from '../sim/council';
 import { crossingsOf } from '../sim/crossingLine';
@@ -18,7 +19,7 @@ export const markOfStones = (t: Town) =>
 /** The first and the last tile of the work. */
 function areaOf(t: Town, { ids }: CouncilStone): [number, number, number, number] | undefined {
   const b = t.bld(ids[0]);
-  if (b) return [b.x, b.y, b.x + BUILDINGS[b.kind].size - 1, b.y + BUILDINGS[b.kind].size - 1];
+  if (b) return [b.x, b.y, b.x + sidesOf(b)[0] - 1, b.y + sidesOf(b)[1] - 1];
   const crossing = crossingsOf(t).find(({ id }) => ids.includes(id));
   const tiles = crossing
     ? [crossing.from]

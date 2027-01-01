@@ -25,7 +25,8 @@ export async function bookPicture(name: string) {
   const picture =
     parts.length === 1 && parts[0].name === name ? pictureOf(name) : pictureOfAll(`book ${name}`, parts);
   const table = sprites as Record<string, number[]>;
-  const left = Math.max(...parts.map((p) => table[p.name][5] - p.at[0]));
-  const top = Math.max(...parts.map((p) => table[p.name][6] - p.at[1]));
+  const rowOf = (name: string) => table[name];
+  const left = Math.max(...parts.map((p) => rowOf(p.name)[5] - p.at[0]));
+  const top = Math.max(...parts.map((p) => rowOf(p.name)[6] - p.at[1]));
   return { ...picture, left, top };
 }

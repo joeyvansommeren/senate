@@ -69,7 +69,7 @@ export function quarryLook(t: Town, b: Bld): QuarryLook {
     green: greenOf(t, bank?.tile),
     isWorking,
     helpers: isWorking ? Math.min(1, (b.helpers ?? 0) / QUARRY.helpers) : 0,
-    blocks: Math.min(2, Math.ceil((b.stock.stone ?? 0) / LOAD)),
+    blocks: Math.min(2, Math.ceil(((b.stock.stone ?? 0) + (b.stock.marble ?? 0)) / LOAD)),
     grass: grassTint(Math.floor(placeInYear(t) * GRASS_STEPS) / GRASS_STEPS, drynessAt(t, b.x + 1, b.y + 1)),
   };
 }

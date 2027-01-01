@@ -1,5 +1,6 @@
 // Building sites: a building works only when it is finished.
 import { BUILDINGS, SITE_TICKS } from '../data/buildings';
+import { isGreat } from '../data/greatWorks';
 import { recordOpening } from './annals';
 import { bringBathStone } from './bathStone';
 import { stepCrossings } from './crossingSites';
@@ -10,7 +11,7 @@ import type { Bld, Kind } from './types';
 
 /** A plot has no site: the family pitches its tent as soon as it arrives. */
 export const siteTicks = (t: Town, kind: Kind) =>
-  t.isTest || kind === 'plot' ? 0 : SITE_TICKS[BUILDINGS[kind].size];
+  t.isTest || kind === 'plot' || isGreat(kind) ? 0 : SITE_TICKS[BUILDINGS[kind].size];
 
 /** What you see: 0 pegs and rope, 1 footings, 2 walls in scaffolding, 3 finished. */
 export function siteStage(b: Bld): 0 | 1 | 2 | 3 {

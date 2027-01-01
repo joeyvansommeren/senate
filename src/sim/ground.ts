@@ -2,8 +2,11 @@
 
 import { LARGE_BUILDINGS } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
+import { type Fronted, type Size, sizeOf, spanOf } from '../data/footprint';
+import { FOUNTAINS } from '../data/fountains';
 import { isGod } from '../data/gods';
 import { FORESTER } from '../data/goods';
+import { GREAT, isGreat } from '../data/greatWorks';
 import { INN_REACH, isPostKind } from '../data/posts';
 import { IN_WATER, isShoreKind } from '../data/shore';
 import { BUILDABLE, DEEP, PAVABLE, TERRAIN } from '../data/terrain';
@@ -18,6 +21,7 @@ import {
   waterFor,
   waterLandOn,
 } from './aqueduct';
+import { isAtGate, streetBelow } from './arch';
 import { care, publicWater } from './beautyCare';
 import { crossesWall, overStreet, pieceAt } from './beautyLayout';
 import { hasBrewWater } from './brewer';
@@ -27,12 +31,17 @@ import { soilAt } from './ditches';
 import { cutAt, dug } from './ditchLine';
 import { eliteLimitWords, eliteProblem, waterOfHouses } from './elite';
 import { hasFields, isField } from './fieldLand';
+import { drinks, openWalls } from './fountains';
 import { godProblem, godRefusal } from './gods';
 import { drinksBelow, hasGold, stretchOf, washerOf } from './gold';
+import { carriesOnSlope } from './greatGround';
+import { treesStayAt } from './greatTrees';
+import { mayStake } from './greatWorks';
 import { hasOre, oreProblem, rockTiles } from './ironworks';
 import { landProblem } from './land';
 import { landingsCutOff } from './landing';
 import { landRequest } from './patronHouse';
+import { isInSmoke } from './peace';
 import { pitBank } from './pit';
 import { hasPits, PIT_IN_LAND } from './pitLand';
 import { hasSea, isWeirPlace, shoreProblem } from './shore';
@@ -68,26 +77,20 @@ export function neighbours(t: Pick<Town, 'map'>, tile: number, tiles: number[] =
   return tiles;
 }
 
-export function tilesIn(t: Pick<Town, 'map'>, x: number, y: number, size: number): number[] {
+export function tilesIn(t: Pick<Town, 'map'>, x: number, y: number, size: Size): number[] {
   const tiles: number[] = [];
-  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) tiles.push(tileAt(t, x + i, y + j));
+  const [wide, deep] = spanOf(size);
+  for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) tiles.push(tileAt(t, x + i, y + j));
   return tiles;
 }
-export const tilesOf = (t: Town, b: { kind: Kind; x: number; y: number }) =>
-  tilesIn(t, b.x, b.y, BUILDINGS[b.kind].size);
+export const tilesOf = (t: Town, b: Fronted & { x: number; y: number }) => tilesIn(t, b.x, b.y, sizeOf(b));
 
 /** Would a street on this tile lead to a door at this level? Nobody steps off a deck, and a ramp lies higher than the land. */
 export const isBesideDoor = (t: Town, tile: number, level: number) =>
   !cutAt(t, tile) && !crossingAt(t, tile)?.water && Math.abs(streetHeight(t, tile) - level) <= 1;
 
 /** Street tiles beside a place, not more than one level higher or lower. */
-export function doorsAt(
-  t: Town,
-  x: number,
-  y: number,
-  size: number,
-  streets?: ReadonlySet<number>,
-): number[] {
+export function doorsAt(t: Town, x: number, y: number, size: Size, streets?: ReadonlySet<number>): number[] {
   const doors: number[] = [];
   const level = t.map.height[tileAt(t, x, y)];
   const add = (a: number, b: number) => {
@@ -95,11 +98,12 @@ export function doorsAt(
     const tile = tileAt(t, a, b);
     if ((t.state.roads[tile] || streets?.has(tile)) && isBesideDoor(t, tile, level)) doors.push(tile);
   };
-  for (let k = 0; k < size; k++) {
-    add(x + k, y - 1);
-    add(x + size, y + k);
-    add(x + k, y + size);
-    add(x - 1, y + k);
+  const [wide, deep] = spanOf(size);
+  for (let k = 0; k < Math.max(wide, deep); k++) {
+    if (k < wide) add(x + k, y - 1);
+    if (k < deep) add(x + wide, y + k);
+    if (k < wide) add(x + k, y + deep);
+    if (k < deep) add(x - 1, y + k);
   }
   return doors;
 }
@@ -108,7 +112,7 @@ export function doorsOf(t: Town, b: Bld): number[] {
   const corner = tileAt(t, b.x, b.y);
   const known = t.doors.get(b.id);
   if (known?.corner === corner) return known.tiles;
-  const tiles = doorsAt(t, b.x, b.y, BUILDINGS[b.kind].size);
+  const tiles = doorsAt(t, b.x, b.y, sizeOf(b));
   t.doors.set(b.id, { corner, tiles });
   return tiles;
 }
@@ -244,15 +248,18 @@ export function towerReaches(t: Town, x: number, y: number) {
   return newTowerReaches(t, x, y);
 }
 /** Many homes and roofs ask this. It changes only with the buildings and with the water. */
-const DRY = new WeakMap<Bld[], { supply: number; dry: Set<number> }>();
+const DRY = new WeakMap<Bld[], { supply: number; open: number; dry: Set<number> }>();
 /** A lost channel can leave too little water. Fountains come before the baths, oldest first within each group. */
 export function dryPlaces(t: Town): ReadonlySet<number> {
   const supply = waterSupply(t);
-  const fountains = t.listOf('fountain', ['fountain']);
-  const known = DRY.get(fountains);
-  if (known?.supply === supply) return known.dry;
+  const all = t.listOf('fountains', FOUNTAINS);
+  const known = DRY.get(all);
+  // Each roof asks this in summer, so only the walls of fountains are looked at: a small one always drinks.
+  const open = openWalls(t);
+  if (known?.supply === supply && known.open === open) return known.dry;
+  const fountains = all.filter(drinks);
   const dry = new Set<number>();
-  DRY.set(fountains, { supply, dry });
+  DRY.set(all, { supply, open, dry });
   let left = supply;
   for (const places of [fountains, t.listOf('all baths', ['baths', 'largeBaths'])]) {
     for (const b of places) {
@@ -330,6 +337,15 @@ export type PlaceProblem =
   | 'bankForSeats'
   | 'one'
   | 'sameGod'
+  | 'notThisLand'
+  | 'oneWork'
+  | 'stakes'
+  | 'pigOaks'
+  | 'lastTrees'
+  | 'overStreet'
+  | 'atGate'
+  | 'inSmoke'
+  | 'dianaTrees'
   | 'godPlaces'
   | 'godWants'
   | 'dry'
@@ -344,14 +360,18 @@ const ON_THE_BANK: Kind[] = ['landing', 'quay'];
 
 /** The ground on which this kind may stand. Whoever asks later if a building or its ruin can lie there asks here too, so that a
  * new kind of building has one answer. */
+/** Stakes also stand between trees. */
+const ON_STAKES = [...BUILDABLE, TERRAIN.wood];
 export const groundFor = (kind: Kind): readonly number[] =>
   IN_WATER.includes(kind) ? [TERRAIN.water] : kind === 'pans' ? [TERRAIN.sand] : drySoil(kind);
 const drySoil = (kind: Kind): readonly number[] =>
   ON_FARMLAND.includes(kind)
     ? [TERRAIN.farmland]
-    : kind === 'farmhouse' || PRESSES.includes(kind)
-      ? [...BUILDABLE, TERRAIN.farmland]
-      : BUILDABLE;
+    : isGreat(kind)
+      ? ON_STAKES
+      : kind === 'farmhouse' || PRESSES.includes(kind)
+        ? [...BUILDABLE, TERRAIN.farmland]
+        : BUILDABLE;
 
 /** The first reason why this building cannot stand here. Undefined means that the place is good. */
 export function placeProblem(
@@ -361,6 +381,7 @@ export function placeProblem(
   y: number,
   spring?: number,
   streets?: ReadonlySet<number>,
+  front = 0,
 ): PlaceProblem | undefined {
   if (kind === 'patron' && !landRequest(t)) return 'closed';
   if (kind === 'clerks' && !canHaveClerks(t)) return 'closed';
@@ -378,6 +399,14 @@ export function placeProblem(
   }
   if (PRESSES.includes(kind) && !t.rules.vines) return 'closed';
   if (kind === 'brewhouse' && !t.rules.beer) return 'closed';
+  if (kind === 'brickyard' && !t.rules.brick) return 'closed';
+  if (kind === 'camp' && !t.rules.greatWorks) return 'closed';
+  if (isGreat(kind)) {
+    if (!t.rules.greatWorks) return 'closed';
+    if (!GREAT[kind].maps.includes(t.map.key)) return 'notThisLand';
+    if (t.listOf(kind, [kind]).length) return 'oneWork';
+    if (!mayStake(t, kind)) return 'stakes';
+  }
   if (kind === 'theatre') {
     if (!t.rules.theatre || !t.state.freePlay) return 'closed';
     if (t.listOf('theatre', ['theatre']).length) return 'oneTheatre';
@@ -396,16 +425,21 @@ export function placeProblem(
   }
   if (!t.rules.bigTown && LARGE_BUILDINGS.includes(kind)) return 'closed';
   if (isGod(kind) && !(t.rules.gods && t.state.freePlay)) return 'closed';
-  const { size } = BUILDINGS[kind];
-  if (!inside(t, x, y) || !inside(t, x + size - 1, y + size - 1)) return 'outside';
+  const size = sizeOf({ kind, front });
+  const [wide, deep] = spanOf(size);
+  if (!inside(t, x, y) || !inside(t, x + wide - 1, y + deep - 1)) return 'outside';
   const tiles = tilesIn(t, x, y, size);
   const isInRock = tiles.some((tile) => t.buildingAt[tile] === PIT_IN_LAND);
   if (isInRock) return tiles.some((tile) => rockTiles(t).has(tile)) ? 'oreRock' : 'pit';
+  // A street goes through the arch, and stays.
+  const below = kind === 'greatArch' ? streetBelow(t, { x, y, front }) : undefined;
+  if (kind === 'greatArch' && !below) return 'overStreet';
+  if (below && isAtGate(t, tiles)) return 'atGate';
   if (
     tiles.some(
       (tile) =>
         t.buildingAt[tile] ||
-        t.state.roads[tile] ||
+        (t.state.roads[tile] && !below?.includes(tile)) ||
         streets?.has(tile) ||
         pieceAt(t, tile) ||
         dug(t, tile) ||
@@ -427,7 +461,11 @@ export function placeProblem(
       : 'terrain';
   if (kind === 'theatre') {
     if (!theatreBack(t.map, x, y)) return 'bankForSeats';
-  } else if (tiles.some((tile) => t.map.height[tile] !== t.map.height[tiles[0]])) return 'slope';
+  } else if (
+    tiles.some((tile) => t.map.height[tile] !== t.map.height[tiles[0]]) &&
+    !carriesOnSlope(t.map, { kind, x, y, front })
+  )
+    return 'slope';
   if (kind === 'quarry' && hasPits(t)) {
     const bank = pitBank(t, { x, y });
     if (!bank) return 'noRock';
@@ -443,6 +481,9 @@ export function placeProblem(
     if (stretch === undefined) return 'noSand';
     if (drinksBelow(t, stretch)) return 'drinksBelow';
   }
+  if (kind === 'peaceAltar' && isInSmoke(t, x, y, size)) return 'inSmoke';
+  const stays = isGreat(kind) && treesStayAt(t, x, y, size);
+  if (stays) return stays;
   if (kind === 'weir' && !isWeirPlace(t, x, y)) return 'river';
   if (kind === 'port' && !wayToEdge(t, { id: t.state.next, kind, x, y })) return 'noExit';
   if (kind === 'port' || IN_WATER.includes(kind)) {
@@ -457,9 +498,10 @@ export function placeProblem(
   // Nobody walks to a bed over a street.
   if (kind === 'oysterbed')
     return t.state.money - BUILDINGS.oysterbed.cost < t.creditLimit ? 'money' : undefined;
-  if (!doorsAt(t, x, y, size, streets).length) return 'street';
+  // Stakes may stand in a meadow. The street comes before the first stage.
+  if (!isGreat(kind) && !doorsAt(t, x, y, size, streets).length) return 'street';
   if (kind === 'gateInn' && !isNearGate(t, doorsAt(t, x, y, size, streets))) return 'farFromGate';
-  if (kind === 'forester' && treesNear(t, x, y, size) < FORESTER.trees) return 'trees';
+  if (kind === 'forester' && treesNear(t, x, y, BUILDINGS.forester.size) < FORESTER.trees) return 'trees';
   if (kind === 'brewhouse' && !hasBrewWater(t, x, y, doorsAt(t, x, y, size, streets))) return 'well';
   const barren = landProblem(t, kind, x, y);
   if (barren) return barren;
@@ -474,7 +516,8 @@ export function placeProblem(
   const water = waterFor(t, kind, x, y);
   if (water && !waterSupply(t)) return 'dry';
   if (water && !towerReaches(t, x, y)) return 'tower';
-  if (water && publicWater(t) + water > waterSupply(t)) return 'water';
+  // Stakes drink nothing. The work asks for its water when it begins.
+  if (water && !isGreat(kind) && publicWater(t) + water > waterSupply(t)) return 'water';
   const price = priceAt(t, kind, x, y);
   if (price && t.state.money - price < t.creditLimit) return 'money';
   return undefined;
@@ -514,10 +557,10 @@ export function streetReason(t: Town, tile: number) {
 }
 
 /** The same reason in words. Empty text means that the place is good. */
-export function whyNot(t: Town, kind: Kind, x: number, y: number): string {
-  const problem = placeProblem(t, kind, x, y);
+export function whyNot(t: Town, kind: Kind, x: number, y: number, front = 0): string {
+  const problem = placeProblem(t, kind, x, y, undefined, undefined, front);
   if (!problem) return '';
-  const { size } = BUILDINGS[kind];
+  const size = sizeOf({ kind, front });
   if (problem === 'terrain')
     return wrongGround(t, tilesIn(t, x, y, size), ON_FARMLAND.includes(kind), kind === 'farmhouse');
   if (problem === 'taken') {

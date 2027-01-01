@@ -1,12 +1,15 @@
 // The first time that a roof smells of smoke, a wolf may come through the gate. He stops before that one door, and goes back. The
 // neighbours can carry water there for a few coins: the smoke goes, and the roof stays hot. Fire itself knows nothing of him: who
 // does nothing has the same fire as in any other town. See events.ts for when he comes, and view/wolf.ts for how it looks.
+
 import { NEWS } from '../data/events';
+import { FOUNTAINS, isFountain } from '../data/fountains';
 import { STORY_EVERY } from '../data/story';
 import { WOLF_WORDS } from '../data/text/visits';
 import { WOLF } from '../data/visits';
 import { MONTH } from '../data/year';
 import { douse, fireStage, hasRoof, warningOf } from './fire';
+import { drinks } from './fountains';
 import { doorsOf, dryPlaces, pathBetween, xyOf } from './ground';
 import { pay } from './harbour';
 import { ruinsOf } from './ruins';
@@ -65,8 +68,9 @@ export function whoSeesWolf(t: Town): ((w: Walker) => boolean) | undefined {
 export function bucketSource(t: Town, b: Bld): { well: Bld; path: number[] } | undefined {
   const doors = doorsOf(t, b);
   let nearest: { well: Bld; path: number[] } | undefined;
-  for (const well of t.listOf('wells and fountains', ['well', 'fountain'])) {
-    if (well.site || well.paused || (well.kind === 'fountain' && dryPlaces(t).has(well.id))) continue;
+  for (const well of t.listOf('wells and fountains', ['well', ...FOUNTAINS])) {
+    if (well.site || well.paused || !drinks(well) || (isFountain(well.kind) && dryPlaces(t).has(well.id)))
+      continue;
     const path = pathBetween(t, doorsOf(t, well), doors);
     if (path && path.length <= WOLF.water + 1 && (!nearest || path.length < nearest.path.length))
       nearest = { well, path };

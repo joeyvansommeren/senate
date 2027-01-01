@@ -22,6 +22,8 @@ import { waterGoods } from './water';
 const voice = (card: CardText | undefined) => ({ quote: card?.says.any?.[0], speaker: card?.who });
 const goodsArt: Record<string, string> = {
   beer: 'beermule',
+  brick: 'cart_clay',
+  bronze: 'cart_wood',
   iron: 'ironbar',
   shellfish: 'wade',
   salt: 'salt_basket',
@@ -45,6 +47,13 @@ function goods(r: Rules): Page[] {
     vegetables: 'Grow these on wet land. They can go beside another dish and still give variety.',
     barley: `${enabled(r, 'dry-spring') ? 'Barley stands where a [dry-spring|dry spring] stops the wheat, and grows well on grass.' : 'Barley grows well on grass.'} Good soil gives less of it. Homes without bread cook it before they touch the grain. A baker takes half barley only when his grain runs out, and he asks first. So a grown town uses little of it.`,
     beer: 'Plain and Decent homes drink it when they have no wine. After a cup, a home waits a month longer before it loses its level. One load lasts twenty homes half a year.',
+    brick:
+      'A [b-brickyard|brickyard] lays them out in the sun from March to October. Great works take them by the load. In new free towns garden walls and paving use them before they use plates.',
+    bronze:
+      'It comes in bars, by cart or by barge. No partner buys it back, so order only what a [great-works|great work] asks for.',
+    marble:
+      'It comes in whole blocks by cart, or from Luna by boat. At Comum a yard beside ' +
+      `${enabled(r, 'pit') ? '[rock-marble|pale rock]' : 'pale rock'} cuts it. [great-works|Great works] with reliefs and columns ask for it.`,
     silver: `Only for a [b-mint|mint] whose own bronze is out. One partner brings ${r.partners.pisae.sells.silver ?? 2} loads a year in a small heavy box. Nobody here buys it back.`,
     oil: 'Comes from an [b-olivePress|olive press] in winter. The [b-goods|pottery shop] carries it to Handsome homes. A jar lasts half a year.',
     ...waterGoods,
@@ -82,7 +91,8 @@ function goods(r: Rules): Page[] {
       if (users.length) facts.push(['Fetched by', users.map(connect).join(', ')]);
       const sells = r.pays[g] ?? d.sells;
       if (sells) facts.push(['Sale price', `${sells} coins per load`]);
-      if (d.costs && g !== 'stone') facts.push(['Buying price', `${d.costs} coins per load`]);
+      if (d.costs && (g !== 'stone' || Object.values(r.partners).some(({ sells }) => sells.stone)))
+        facts.push(['Buying price', `${d.costs} coins per load`]);
       if (g === 'pottery' || g === 'grain')
         for (const e of HOME_EPISODES) {
           const m = e.start.merchant;
@@ -95,7 +105,12 @@ function goods(r: Rules): Page[] {
         id: `g-${g}`,
         chapter: 'Goods',
         title: GOOD_NAMES[g],
-        picture: g === 'stone' ? building('quarryblocks0', 2) : person(goodsArt[g] ?? `cart_${g}`),
+        picture:
+          g === 'marble'
+            ? 'loose_1_3_0'
+            : g === 'stone'
+              ? building('quarryblocks0', 2)
+              : person(goodsArt[g] ?? `cart_${g}`),
         intro: notes[g],
         facts,
         tip:

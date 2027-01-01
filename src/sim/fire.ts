@@ -1,8 +1,11 @@
 // Fire in free play, without dice. Each roof has a heat that follows from the summer, from its neighbours and from who
 // comes by. The hottest roof warns for some months before it burns, and a visit of the watch, or water, ends it at every
 // step. A watchman looks only at the doors beside his step; everything else waits for the first of the month.
+
 import { BUILDINGS } from '../data/buildings';
 import { canBurn, FIRE, shareSide } from '../data/fire';
+import { sidesOf } from '../data/footprint';
+import { isFountain } from '../data/fountains';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import { LEVELS } from '../data/levels';
 import { DRY_MONTHS, WAGE } from '../data/rules';
@@ -12,6 +15,7 @@ import { isCold } from './baths';
 import { conditionOf } from './beauty';
 import { layout } from './beautyLayout';
 import { today } from './calendar';
+import { drinks, openWalls } from './fountains';
 import { doorsOf, dryPlaces, tileAt, towerReaches } from './ground';
 import { favourRuns } from './offerings';
 import { burnDown, lostInside, rebuildPrice, stepHomeless } from './ruins';
@@ -123,12 +127,8 @@ function visit(t: Town, tile: number, beside: number) {
 
 /** Tiles of open ground between a building and a place of so many tiles, corners included. */
 const isNear = (b: Bld, x: number, y: number, size = 1) =>
-  Math.max(
-    b.x - x - size,
-    x - b.x - BUILDINGS[b.kind].size,
-    b.y - y - size,
-    y - b.y - BUILDINGS[b.kind].size,
-  ) < FIRE.waterReach;
+  Math.max(b.x - x - size, x - b.x - sidesOf(b)[0], b.y - y - size, y - b.y - sidesOf(b)[1]) <
+  FIRE.waterReach;
 /** A pool or a trough in a garden is water too, as long as it is not dry. */
 function basinNear(t: Town, b: Bld) {
   for (const p of layout(t).water)
@@ -146,15 +146,22 @@ const runs = (t: Town, f: Bld) =>
 function waterNear(t: Town, b: Bld): 'water' | 'fountain' | undefined {
   const { size, terrain } = t.map;
   if (basinNear(t, b)) return 'water';
-  const end = BUILDINGS[b.kind].size - 1 + FIRE.waterReach;
-  const [x0, x1] = [Math.max(0, b.x - FIRE.waterReach), Math.min(size - 1, b.x + end)];
-  const [y0, y1] = [Math.max(0, b.y - FIRE.waterReach), Math.min(size - 1, b.y + end)];
+  // Who fetches water at the wall has more jars at home than a fire can empty.
+  const at = openWalls(t) ? t.bld(b.at.water) : undefined;
+  if (at?.kind === 'fountainWall' && runs(t, at)) return 'fountain';
+  // Most are square, and then nobody has to ask how it lies: every roof comes past here in summer.
+  const { size: wide, depth } = BUILDINGS[b.kind];
+  const sides = depth === undefined ? undefined : sidesOf(b);
+  const right = (sides?.[0] ?? wide) - 1 + FIRE.waterReach;
+  const down = (sides?.[1] ?? wide) - 1 + FIRE.waterReach;
+  const [x0, x1] = [Math.max(0, b.x - FIRE.waterReach), Math.min(size - 1, b.x + right)];
+  const [y0, y1] = [Math.max(0, b.y - FIRE.waterReach), Math.min(size - 1, b.y + down)];
   for (let y = y0; y <= y1; y++)
     for (let tile = y * size + x0; tile <= y * size + x1; tile++) {
       if (IS_WATER[terrain[tile]]) return 'water';
       const id = t.buildingAt[tile];
       const f = id ? t.bld(id) : undefined;
-      if (f?.kind === 'fountain' && !f.site && !f.paused && runs(t, f)) return 'fountain';
+      if (f && isFountain(f.kind) && drinks(f) && !f.site && !f.paused && runs(t, f)) return 'fountain';
     }
   return undefined;
 }

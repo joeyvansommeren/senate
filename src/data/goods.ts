@@ -31,7 +31,8 @@ export const GOOD_DEFS: Record<Good, GoodDef> = {
   wool: { keepers: ['store'], sells: 30, costs: 40, share: 4 },
   cloth: { keepers: ['store'], sells: 70, costs: 95, share: 4 },
   // Stone can come from the quarry or from Rome when the first baths open.
-  stone: { keepers: ['store'], sells: 39, costs: 52, share: 4 },
+  // A bought block is much dearer than one from an own quarry. It is for who has none.
+  stone: { keepers: ['store'], sells: 39, costs: 110, share: 4 },
   vegetables: { family: 'vegetables', keepers: ['granary'], share: 2 },
   // Porridge, as grain is, and what a brewer needs.
   barley: { family: 'grain', keepers: ['granary'], share: 6 },
@@ -40,6 +41,12 @@ export const GOOD_DEFS: Record<Good, GoodDef> = {
   oil: { keepers: ['store'], sells: 55, share: 3 },
   // Only where the brewer may stay. At this price barley for him is worth as much as the wheat that it replaces, no more.
   beer: { keepers: ['store'], sells: 80, share: 3 },
+  brick: { keepers: ['store'], sells: 28, costs: 38, share: 4 },
+  // Only from partners. Nobody buys it back.
+  bronze: { keepers: ['store'], costs: 120, share: 2 },
+  // In blocks, as stone. The mountain near Luna gives it, and the rock at Comum. Who buys a block and sells it again loses, also with
+  // Mercury on his side and a coin for each load at the quay and below the arch: a test adds all of that up.
+  marble: { keepers: ['store'], sells: 42, costs: 85, share: 2 },
   // Only for the mint of a town whose own bronze is out. Nobody buys it from us.
   silver: { keepers: ['store'], costs: 250, share: 2 },
   // Bars. A town knows it from its first shipyard or ironworks on: see wares.ts.
@@ -51,11 +58,25 @@ export const GOOD_DEFS: Record<Good, GoodDef> = {
 };
 export const ALL_GOODS = Object.keys(GOOD_DEFS) as Good[];
 /** Goods that came later. Each opens its books on first use. */
-const LATER: Good[] = [...WARES, 'stone', 'vegetables', 'barley', 'wine', 'oil', 'beer', 'silver'];
+const LATER: Good[] = [
+  ...WARES,
+  'stone',
+  'vegetables',
+  'barley',
+  'wine',
+  'oil',
+  'beer',
+  'brick',
+  'bronze',
+  'marble',
+  'silver',
+];
 /** The ten original goods keep their order in all old towns and saves. */
 export const GOODS: Good[] = ALL_GOODS.filter((good) => !LATER.includes(good));
-/** A block fills an ox cart. */
-export const cartUnits = (good: Good) => (good === 'stone' ? LOAD : CART_UNITS);
+/** These come in great blocks: whole loads only, and one of them fills an ox cart. */
+export const BLOCKS: Good[] = ['stone', 'marble'];
+export const isBlock = (good: Good | undefined) => good === 'stone' || good === 'marble';
+export const cartUnits = (good: Good) => (isBlock(good) ? LOAD : CART_UNITS);
 export const firstOrder = (good: Good): StoreOrder => ({ kind: 'takes', loads: GOOD_DEFS[good].share });
 /** Units that one cart carries. */
 export const CART_UNITS = 4 * LOAD;
@@ -102,7 +123,7 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
   store: { clay: 8 * LOAD, wood: 8 * LOAD, pottery: 8 * LOAD },
   granary: { grain: 30 * LOAD, bread: 30 * LOAD },
   claypit: { clay: 60 },
-  quarry: { stone: 2 * LOAD },
+  quarry: { stone: 2 * LOAD, marble: 2 * LOAD },
   forester: { wood: 40 },
   kiln: { clay: 40, wood: 20, pottery: 40 },
   bakery: { grain: 80, bread: 80, barley: 40 },
@@ -151,12 +172,25 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
   weaver: { wool: 40, cloth: 40 },
   mint: { silver: 2 * LOAD, wood: LOAD },
   brewhouse: { barley: 80, wood: 8, beer: 60 },
+  brickyard: { clay: 2 * LOAD, wood: 10, brick: 2 * LOAD },
   // What waits for the barge, and what the barge brought: one barge full of each.
   winePress: { wine: 80 },
   olivePress: { oil: 80 },
   // What her hunters bring waits in her yard for a cart.
   diana: { pork: 20 },
-  quay: { ...OLD_QUAY, beans: 80, pork: 80, wood: 80, silver: 80, iron: 80, salt: 80, sauce: 80 },
+  quay: {
+    ...OLD_QUAY,
+    beans: 80,
+    pork: 80,
+    wood: 80,
+    brick: 80,
+    bronze: 40,
+    marble: 40,
+    silver: 80,
+    iron: 80,
+    salt: 80,
+    sauce: 80,
+  },
   // By stages, see POST_ROOM: here stand the goods. Blocks of stone go straight from the store.
   port: { ...POST_SHELF, grain: 24 * LOAD },
   gateInn: POST_SHELF,

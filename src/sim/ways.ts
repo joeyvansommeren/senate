@@ -1,12 +1,13 @@
 // Ways that need no street: on foot over open land, and over deep water.
 
-import { BUILDINGS } from '../data/buildings';
 import { crossingStops } from '../data/crossings';
+import { sizeOf } from '../data/footprint';
 import { ON_FOOT } from '../data/land';
 import { DEEP } from '../data/terrain';
 import { crossingAt, crossingsOf, onFerry, streetStep, stride, widthOf } from './crossingLine';
 import { soilAt } from './ditches';
 import { cutAt, dug } from './ditchLine';
+import { isStaked } from './greatWorks';
 import { neighbours, tileAt, tilesIn } from './ground';
 import { closedWater } from './shoreSide';
 import type { Town } from './town';
@@ -18,6 +19,7 @@ export interface Place {
   kind: Kind;
   x: number;
   y: number;
+  front?: number;
 }
 /** The nearest tiles first. "before" is the tile before this one on the way, or the tile itself at the start. */
 export type Ways = Map<number, { before: number; steps: number }>;
@@ -44,14 +46,19 @@ export function wayAlong(ways: Ways, to: number): number[] {
 }
 
 const NOTHING: ReadonlySet<number> = new Set();
+/** Stakes and a cord keep nobody out. */
+const isStakedTile = (t: Town, tile: number) => {
+  const b = t.bld(t.buildingAt[tile]);
+  return !!b && isStaked(b);
+};
 /** Can somebody walk here? "taken" holds tiles where something would be built. */
 export const isOnFoot = (t: Town, tile: number, taken: ReadonlySet<number> = NOTHING) =>
-  !t.buildingAt[tile] &&
+  (!t.buildingAt[tile] || isStakedTile(t, tile)) &&
   !taken.has(tile) &&
   (dug(t, tile) ? !!t.state.roads[tile] : ON_FOOT.includes(soilAt(t, tile)));
 
-const besides = (t: Town, { kind, x, y }: Place) => {
-  const own = tilesIn(t, x, y, BUILDINGS[kind].size);
+const besides = (t: Town, { kind, x, y, front }: Place) => {
+  const own = tilesIn(t, x, y, sizeOf({ kind, front }));
   return [...new Set(own.flatMap((tile) => neighbours(t, tile)))].filter((tile) => !own.includes(tile));
 };
 /** The same from one tile of open land or street. */

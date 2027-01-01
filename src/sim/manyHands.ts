@@ -5,6 +5,7 @@ import { SHARES_WORK } from '../data/works';
 import { MONTH } from '../data/year';
 import { cartsOut } from './carts';
 import { onTheWay, stockOf } from './goods';
+import { greatHands, sendGreatHands } from './greatWorks';
 import { doorsOf } from './ground';
 import { countWorkers, filledJobs, paidHands } from './staff';
 import type { Town } from './town';
@@ -17,9 +18,9 @@ const mayShare = (t: Town) => t.rules.manyHands && !!t.state.freePlay && !t.stat
 const sharing = (t: Town) => (mayShare(t) ? t.listOf('works for two crews', SHARES_WORK) : []);
 /** Hands of the first crew and of the second one are the same number. */
 const handsOf = (b: Bld) => runningStage(b)?.hands ?? 0;
-/** People of all second crews. They are paid as everybody, and they are free for any other work. */
+/** People of all second crews, and those who help at a great work. They are paid as everybody, and they are free for any other work. */
 export const secondHands = (t: Town) =>
-  sharing(t).reduce((sum, b) => sum + (b.work!.second ? handsOf(b) : 0), 0);
+  sharing(t).reduce((sum, b) => sum + (b.work!.second ? handsOf(b) : 0), greatHands(t));
 
 /** A crew is at work here, so a second one has something to do. */
 const isAtWork = (t: Town, b: Bld) =>
@@ -35,6 +36,7 @@ export function sendSecondCrews(t: Town) {
     work.second = true;
     free -= handsOf(b);
   }
+  sendGreatHands(t, free);
   t.state.freePlay!.pay.hands = paidHands(t) + secondHands(t);
 }
 

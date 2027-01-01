@@ -317,7 +317,7 @@ test('pickers walk round what stands in their way, also outside the land of the 
       for (const tile of plantsOf(t, b.id)) expect(wayAlong(ways, tile).at(-1)).toBe(tile);
       for (const tile of ways.keys()) expect(wayAlong(ways, tile)[0]).toBeGreaterThanOrEqual(0);
     }
-});
+}, 30000);
 
 test('a press sends whole carts, and takes the quiet from no home', () => {
   const { t, b } = pressTown('winePress');

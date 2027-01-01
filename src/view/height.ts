@@ -3,11 +3,15 @@
 // Everything is worked out on the map and not in the picture, so a hill is the same hill from all four sides.
 
 import type { PieceKind } from '../data/beauty';
+import { type Fronted, sidesOf } from '../data/footprint';
 import { isTemple } from '../data/gods';
+import { isGreat } from '../data/greatWorks';
 import { tileHash } from '../data/hash';
 import { BUILDABLE, TERRAIN } from '../data/terrain';
 import { piecesOf, pieceTiles } from '../sim/beautyLayout';
 import { crossingAt } from '../sim/crossingLine';
+import { isOnSlope, lowestUnder } from '../sim/greatGround';
+import { greatsOf, isStaked } from '../sim/greatWorks';
 import { tilesOf } from '../sim/ground';
 import type { Town } from '../sim/town';
 import type { Kind, MapDef } from '../sim/types';
@@ -113,21 +117,54 @@ function landOf(map: MapDef) {
   return land;
 }
 
+type Plot = Fronted & { x: number; y: number };
+/** Who builds a great work on a slope first cuts the hill away to the low ground. As long as there are only stakes, it is a slope. */
+const hillsCut = (t: Town, planned?: Plot): Plot[] =>
+  [...greatsOf(t).filter((b) => !isStaked(b)), ...(planned && isGreat(planned.kind) ? [planned] : [])].filter(
+    (b) => isOnSlope(t.map, b),
+  );
+function levelsWithout(t: Town, cuts: Plot[]) {
+  const level = t.map.height.slice();
+  for (const b of cuts) {
+    const low = lowestUnder(t.map, b);
+    for (const tile of tilesOf(t, b)) level[tile] = low;
+  }
+  return level;
+}
+/** The cut makes new steps round the plot, and takes away those that were on it. */
+function lookAgain({ size, terrain }: MapDef, level: ArrayLike<number>, b: Plot, isUneven: Uint8Array) {
+  const [wide, deep] = sidesOf(b);
+  for (let y = Math.max(0, b.y - 1); y < Math.min(size, b.y + deep + 1); y++)
+    for (let x = Math.max(0, b.x - 1); x < Math.min(size, b.x + wide + 1); x++) {
+      const tile = y * size + x;
+      let isStep = false;
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(size - 1, y + 1); ny++)
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(size - 1, x + 1); nx++) {
+          const next = ny * size + nx;
+          if (level[next] !== level[tile] || terrain[next] === TERRAIN.mountain) isStep = true;
+        }
+      isUneven[tile] = isStep ? 1 : 0;
+    }
+}
+
 /** "roads" may also hold streets that the player only plans, and "planned" is a building that is not there yet. */
 export function findShape(
   t: Town,
   roads: ArrayLike<number>,
-  planned?: { kind: Kind; x: number; y: number },
+  planned?: Fronted & { x: number; y: number },
 ): Shape {
-  const { size, height: level, terrain, channel = [] } = t.map;
+  const { size, terrain, channel = [] } = t.map;
   const count = size * size;
   const land = landOf(t.map);
+  const cuts = hillsCut(t, planned);
+  const level = cuts.length ? levelsWithout(t, cuts) : t.map.height;
   const hold = new Uint8Array(count);
   const road = new Uint8Array(count);
   const middle = Float32Array.from(level);
   const sides = new Float32Array(count * 4).fill(Number.NaN);
   const climbs = new Uint8Array(count);
   const isUneven = land.isUneven.slice();
+  for (const b of cuts) lookAgain(t.map, level, b, isUneven);
   const streets: number[] = [];
   /** Streets with exactly two ways. */
   const runs: number[] = [];
@@ -144,7 +181,8 @@ export function findShape(
     if (road[tile] > 1) hold[tile] = road[tile] >= 3 ? HOLD.stone : HOLD.wall;
   }
   for (const b of t.state.blds) {
-    if (SOFT_KINDS.includes(b.kind)) continue;
+    // Stakes and a cord change nothing: it stays a meadow.
+    if (SOFT_KINDS.includes(b.kind) || isStaked(b)) continue;
     const own = isTemple(b.kind) || b.q > 1 ? HOLD.stone : HOLD.wall;
     for (const tile of tilesOf(t, b)) hold[tile] = own;
   }

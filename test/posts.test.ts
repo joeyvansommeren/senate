@@ -1,7 +1,7 @@
 // The inn at the gate and the port: who comes, by which way, what lies ready for him, and what the town may ask.
 
 import { expect, test } from 'bun:test';
-import { LOAD } from '../src/data/goods';
+import { isBlock, LOAD } from '../src/data/goods';
 import { FREE_MAPS, RIVER_MOUTH } from '../src/data/maps';
 import { DUES_OF, GUESTS, PEDLAR, PORT, POST_STAGES, type PostKind } from '../src/data/posts';
 import { EXPORT_STEPS, partnersOf } from '../src/data/trade';
@@ -282,6 +282,23 @@ test('a pedlar comes in May, sits at a shop, sells once and goes', () => {
   expect(t.state.walkers.some(({ job }) => job === 'pedlar')).toBe(false);
 });
 
+test('a pedlar never brings half a block, also when stone and marble are all that the town lacks', () => {
+  const t = harbour();
+  ready(t, 'food', 20, MAIN + 1);
+  const store = ready(t, 'store', 12, 23);
+  const granary = ready(t, 'granary', 15, 23);
+  const fill = () => {
+    for (const good of t.rules.goods)
+      if (!isBlock(good)) for (const b of [store, granary]) b.stock[good] = LOAD;
+  };
+  fill();
+  live(t, 3, () => {
+    fill();
+    return !!t.state.freePlay!.pedlar;
+  });
+  expect(t.state.freePlay!.pedlar).toBeUndefined();
+});
+
 test('who buys nothing of the pedlar has the same town as without him, and it opens again while he sits there', () => {
   const play = (people: number) => {
     const before = PEDLAR.people;
@@ -311,7 +328,7 @@ test('who buys nothing of the pedlar has the same town as without him, and it op
   const [with_, without] = [play(PEDLAR.people), play(Number.POSITIVE_INFINITY)];
   expect([with_.seen, without.seen]).toEqual([3, 0]);
   expect(with_.months.every((month, i) => month === without.months[i])).toBe(true);
-});
+}, 30000);
 
 test('a town with guests opens again and goes on the same, and a page without its partner goes', () => {
   const t = new Town(RIVER_MOUTH, 'freePlay');

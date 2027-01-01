@@ -1,6 +1,6 @@
 // An offering to a god whose temple is open: one payment at once, and one favour. One at a time in the whole town, and the next
 // one 24 months later. Nobody asks for it, and nothing happens to a town that never gives.
-import { FAVOUR_LASTS, GODS, type God, OFFERING } from '../data/gods';
+import { FAVOUR_LASTS, GODS, type God, godOf, OFFERING } from '../data/gods';
 import { LOAD } from '../data/goods';
 import { BUILDING_NAMES } from '../data/text';
 import { GOD_NEWS, OFFER_WORDS } from '../data/text/gods';
@@ -114,7 +114,7 @@ const sourcesOf = (t: Town, temple: Bld, good: Good) =>
   openPlaces(t, doorsOf(t, temple), good).map((store) => ({ store, units: availableAt(t, store, good) }));
 /** What the stores can give of each good that this god takes. */
 export function offeringNow(t: Town, temple: Bld) {
-  return GODS[temple.kind as God].gives.map(({ good, loads }) => ({
+  return GODS[godOf(temple)!].gives.map(({ good, loads }) => ({
     good,
     loads,
     there: unitsInStores(t, openPlaces(t, doorsOf(t, temple), good), good),
@@ -127,7 +127,7 @@ export const nextOffering = (t: Town) => {
 };
 /** Why nothing can be given here now. Empty if it can. */
 export function offeringProblem(t: Town, temple: Bld): string {
-  const god = temple.kind as God;
+  const god = godOf(temple)!;
   if (!isOpenTemple(temple) || templeOfGod(t, god) !== temple) return OFFER_WORDS.shut;
   if (nextOffering(t) > t.month()) return OFFER_WORDS.rests;
   if (!HELPS[god](t, temple)) return OFFER_WORDS.nothing[god];
@@ -141,7 +141,7 @@ export function giveOffering(t: Town, id: number): string {
   if (!temple?.god) return OFFER_WORDS.shut;
   const problem = offeringProblem(t, temple);
   if (problem) return problem;
-  const god = temple.kind as God;
+  const god = godOf(temple)!;
   const book = t.state.freePlay!;
   book.gods ??= { rest: {} };
   const { gods } = book;

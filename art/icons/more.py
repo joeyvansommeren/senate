@@ -410,6 +410,39 @@ def townHouse(i):
         i.put(i.rect(x - 0.7, y, x + 0.7, y + 4.6), WALL, 1)
 
 
+# ---- bricks, and bronze in bars
+def brick(i, x, y, light):  # one brick, its long side to the left
+    i.put(i.poly((x, y + 2.6), (x + 7, y + 6), (x + 7, y + 9.4), (x, y + 6)), RED, light)
+    i.put(i.poly((x + 7, y + 6), (x + 11, y + 4), (x + 11, y + 7.4), (x + 7, y + 9.4)), RED, light - 0.4)
+    i.put(i.poly((x, y + 2.6), (x + 4, y + 0.6), (x + 11, y + 4), (x + 7, y + 6)), CLAY, light + 0.12)
+
+
+@icon
+def bricks(i):
+    for x, y, light in ((8.4, 7.2, 0.62), (0.6, 11, 0.78), (12.6, 12.6, 0.7), (4.8, 3.2, 0.84)):
+        brick(i, x, y, light)
+
+
+@icon
+def bronzeBars(i):
+    # Three flat bars with a bright line along the back, as the smelter pours them. Longer and lower than silver.
+    for x, y in ((8, 7.6), (1, 11.6), (4.6, 3.2)):
+        i.put(i.poly((x, y + 3), (x + 10, y + 8), (x + 9.4, y + 10.8), (x - 0.6, y + 5.6)), WOOD, 0.5)
+        i.put(i.poly((x + 10, y + 8), (x + 14, y + 6), (x + 14.4, y + 8.6), (x + 9.4, y + 10.8)), WOOD, 0.2)
+        i.put(i.poly((x, y + 3), (x + 4, y + 1), (x + 14, y + 6), (x + 10, y + 8)), GOLD, 0.34)
+        i.put(i.line(x + 3.4, y + 3, x + 10.6, y + 6.6, 1.1), STRAW, 0.95)
+
+
+# ---- marble: one white block with sawn faces and grey veins. The block of stone is grey and rough
+@icon
+def marble(i):
+    i.put(i.poly((2, 9), (12.4, 14), (12.4, 22), (2, 17)), WALL, 0.9)
+    i.put(i.poly((12.4, 14), (22, 9.4), (22, 17.2), (12.4, 22)), STEEL, 0.7)
+    i.put(i.poly((2, 9), (11.6, 4.4), (22, 9.4), (12.4, 14)), STEEL, 1)
+    for x0, y0, x1, y1 in ((4, 10.6, 6.4, 14), (6.4, 14, 5.8, 18), (6.4, 14, 10.4, 16.4), (9, 6.8, 12.6, 9), (12.6, 9, 17.4, 9.4), (15.4, 13.4, 17.6, 16.4)):
+        i.put(i.line(x0, y0, x1, y1, 0.8), STEEL, 0.45)
+
+
 # ---- the money of the town
 @icon
 def clerks(i):
@@ -636,6 +669,7 @@ ROWS = [
     ["vine", "oliveTree", "winePress", "olivePress", "coinBlank", "die", "mint"],
     ["snakeSkin", "lamp", "wolf", "beerBarrel", "kettle", "goldPan"],
     ["letterClosed", "letterOpen", "letterWon", "stake", "gateBoard", "townHouse"],
+    ["bricks", "bronzeBars", "marble"],
     ["clerks", "silver"],
     ["iron", "salt", "sauce", "shellfish"],
     ["slip", "port", "gateInn", "weir", "shorehut"],

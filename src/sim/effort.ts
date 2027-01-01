@@ -13,6 +13,7 @@ export const WORKSHOPS: Kind[] = [
   'family',
   'kiln',
   'brewhouse',
+  'brickyard',
   'ironworks',
   ...(Object.keys(MADE) as Kind[]),
 ];

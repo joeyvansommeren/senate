@@ -2,7 +2,7 @@
 import { type Rock, rockNumber } from '../data/stone';
 import { rockAt } from '../sim/stoneLand';
 import type { Town } from '../sim/town';
-import type { MapDef } from '../sim/types';
+import type { Good, MapDef } from '../sim/types';
 
 export { rockNumber };
 
@@ -22,5 +22,8 @@ export function rocksOf(map: MapDef): Rock[] {
   }
   return rocks;
 }
+/** Marble blocks look like marble, wherever they come from. */
+export const blocksOf = (good: Good | undefined, stone: number) =>
+  good === 'marble' ? rockNumber('marble') : good === 'stone' ? stone : undefined;
 /** Of what stone the blocks of this town are. */
 export const stoneOf = ({ map }: Pick<Town, 'map'>) => rockNumber(rocksOf(map)[0] ?? 'limestone');

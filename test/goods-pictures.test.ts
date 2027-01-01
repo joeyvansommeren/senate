@@ -3,7 +3,7 @@
 import { expect, test } from 'bun:test';
 import table from '../art/out/sprites.json';
 import { BUILDINGS } from '../src/data/buildings';
-import { GOOD_DEFS, LOAD, ROOM } from '../src/data/goods';
+import { GOOD_DEFS, isBlock, LOAD, ROOM } from '../src/data/goods';
 import { VALLEY } from '../src/data/maps';
 import { CARRIERS } from '../src/data/porters';
 import { Town } from '../src/sim/town';
@@ -20,7 +20,8 @@ const STEPS = [0, 1, 2, 3, 4, 5, 6, 7];
 const town = new Town(VALLEY, 'freePlay');
 const { goods } = town.rules;
 /** Blocks have the colour of the rock of the land, so each of the four must be there. */
-const namesOf = (good: Good) => (good === 'stone' ? [0, 1, 2, 3].map((rock) => `stone${rock}`) : [good]);
+const namesOf = (good: Good) =>
+  good === 'stone' ? [0, 1, 2, 3].map((rock) => `stone${rock}`) : good === 'marble' ? ['stone3'] : [good];
 const STONE = 'stone';
 const walks = (role: string) => STEPS.flatMap((step) => SIDES.map((side) => `P${role}_${step}_${side}`));
 
@@ -38,8 +39,8 @@ test('each good lies in its own hall: a third, two thirds and full, in each plac
           if (!pile) return;
           for (const side of SIDES) {
             // From the front the three places of blocks look alike, so the picture of the middle one is moved.
-            const isMoved = good === STONE && (side === 0 || side === 3);
-            const at = good === STONE ? (isMoved ? 1 : place - 3) : place;
+            const isMoved = isBlock(good) && (side === 0 || side === 3);
+            const at = isBlock(good) ? (isMoved ? 1 : place - 3) : place;
             all.push(...namesOf(good).map((name) => `${kind}_${name}_${pile.size}_${at}_${side}`));
           }
         });
@@ -61,7 +62,7 @@ test('each good has its heap before a door, and in a hall where it finds no plac
 test('each good has its cart, and its porter if one man can carry it', () => {
   const all = walks('cart_empty');
   for (const good of goods) {
-    if (good === STONE) {
+    if (isBlock(good)) {
       all.push(
         ...walks('oxcart'),
         ...namesOf(good).flatMap((name) => SIDES.map((side) => `Poxload_${name}_0_${side}`)),

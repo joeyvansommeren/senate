@@ -56,6 +56,12 @@ export const ANNAL_LINES = [
   'bridge',
   'first',
   'temple',
+  'greatBronze',
+  'greatTemple',
+  'circus',
+  'greatArch',
+  'peaceAltar',
+  'fountainWall',
   // One temple for each of the eight gods, in the year in which its doors opened.
   'jupiter',
   'minerva',

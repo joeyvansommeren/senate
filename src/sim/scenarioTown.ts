@@ -45,6 +45,8 @@ export function buildScenario(def: ScenarioDef, previous?: Town): { town: Town; 
   // A scenario keeps the farms with which it was written.
   if (!scenarioFields(def.id)) delete state.freePlay!.fields;
   if (!def.features?.includes('beer')) delete state.freePlay!.barley;
+  delete state.freePlay!.bricks;
+  delete state.freePlay!.marble;
   delete state.freePlay!.news;
   delete state.freePlay!.visits;
   delete state.freePlay!.start;

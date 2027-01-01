@@ -20,6 +20,7 @@ export const JOB_NAMES: Record<Exclude<Job, 'round'> | 'porter', string> = {
   boat: 'Fishing boat',
   barge: 'Barge',
   stranger: 'Somebody',
+  master: 'Builders from away',
   pedlar: 'Pedlar',
 };
 export const ROUND_NAMES: Partial<Record<Kind, string>> = {

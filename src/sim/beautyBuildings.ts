@@ -1,6 +1,6 @@
 // A drag and a single building use the same price, checks, payment and undo.
 
-import { PIECES, type PieceKind } from '../data/beauty';
+import { BRICK_PIECES, PIECES, type PieceKind } from '../data/beauty';
 import { REFUND, STREET_COST } from '../data/rules';
 import { TERRAIN } from '../data/terrain';
 import { BEAUTY_PROBLEMS, PLACE_PROBLEMS } from '../data/text/rules';
@@ -8,6 +8,7 @@ import { goesUnder } from './aqueduct';
 import { piecesChanged } from './beauty';
 import { type PieceSite, pieceAt, piecesOf, pieceTiles } from './beautyLayout';
 import { sitesFor } from './beautySites';
+import { buildsInBrick } from './bricks';
 import { note } from './coins';
 import { isField } from './fieldLand';
 import { add, countUsed } from './goods';
@@ -25,8 +26,13 @@ export interface Design {
   pieces: PieceSite[];
   roads: number[];
 }
-export function costOf({ pieces, roads }: Design) {
-  const cost = { coins: roads.length * STREET_COST, pottery: 0, wood: 0, water: 0, gardenTiles: 0 };
+/** Units of bricks in the stores that nobody was promised. */
+const bricksReady = (t: Town) =>
+  t
+    .listOf('beauty stores', ['store'])
+    .reduce((sum, b) => sum + (isOpenStore(b) ? availableAt(t, b, 'brick') : 0), 0);
+export function costOf(t: Town, { pieces, roads }: Design) {
+  const cost = { coins: roads.length * STREET_COST, brick: 0, pottery: 0, wood: 0, water: 0, gardenTiles: 0 };
   for (const p of pieces) {
     const { coins, pottery, wood, water, hands } = PIECES[p.kind];
     cost.coins += coins;
@@ -34,13 +40,16 @@ export function costOf({ pieces, roads }: Design) {
     cost.wood += wood;
     cost.water += water;
     cost.gardenTiles += hands;
+    if (BRICK_PIECES.includes(p.kind)) cost.brick += pottery;
   }
+  cost.brick = cost.brick && buildsInBrick(t.state.freePlay) ? Math.min(cost.brick, bricksReady(t)) : 0;
+  cost.pottery -= cost.brick;
   return cost;
 }
 
 interface Payment {
   store: number;
-  good: 'pottery' | 'wood';
+  good: 'brick' | 'pottery' | 'wood';
   units: number;
 }
 
@@ -60,7 +69,7 @@ export function checkDesign(t: Town, design: Design) {
     return PLACE_PROBLEMS.taken;
   const problem = sitesFor(t, pieces, roads);
   if (problem) return problem;
-  const price = costOf(design);
+  const price = costOf(t, design);
   const goods: Payment[] = [];
   return { pieces, roads, price, goods, shortage: gather(t, price, goods) };
 }
@@ -69,7 +78,7 @@ export function checkDesign(t: Town, design: Design) {
 function gather(t: Town, price: ReturnType<typeof costOf>, goods: Payment[]) {
   if (price.coins && t.state.money - price.coins < t.creditLimit)
     return PLACE_PROBLEMS.money(price.coins, Math.floor(t.state.money));
-  for (const good of ['pottery', 'wood'] as const) {
+  for (const good of ['brick', 'pottery', 'wood'] as const) {
     let left = price[good];
     if (!left) continue;
     for (const b of t.listOf('beauty stores', ['store'])) {

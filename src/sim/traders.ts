@@ -2,21 +2,23 @@
 // goods, its room and its part of the yearly limit are promised. What a visit cannot do is free again at once.
 
 import { CONTRACT } from '../data/contracts';
-import { ALL_GOODS, LOAD, SMALLEST_TRIP } from '../data/goods';
-import { exportRoom, exportSpace, IN_A_BOX, PARTNER_DEFS, partnersOf } from '../data/trade';
+import { ALL_GOODS, isBlock, LOAD, SMALLEST_TRIP } from '../data/goods';
+import { exportRoom, exportSpace, IN_A_BOX, OX_CART, PARTNER_DEFS, partnersOf } from '../data/trade';
 import { SCHEDULE } from '../data/year';
+import { roadToll } from './arch';
 import { today } from './calendar';
 import { note } from './coins';
 import { grainReceived, winterFor } from './contracts';
 import { isOnRaft, streetStillOpen } from './crossingTraffic';
 import { bargeDocks, spareTown } from './events';
 import { add, countMade, countUsed } from './goods';
+import { goodAtRest } from './greatWorks';
 import { doorsOf, pathBetween } from './ground';
 import { sailsForPortunus } from './harbour';
 import { markUsed } from './offerings';
 import { send, setOff } from './people';
 import { giveBack, nearest, placesFor, storeWithRoom } from './places';
-import { duesAt, visitOf, waterPost } from './posts';
+import { duesAt, visitOf, WATER_POSTS, waterPost } from './posts';
 import { marketOf, priceNow, stepMarket, waitsForPrice } from './prices';
 import { forgetPromises } from './promises';
 import { roomBehind } from './quay';
@@ -102,22 +104,47 @@ export function planBuying(t: Town, trip: TradeTrip, room: number, quay?: Bld) {
   let free = room;
   let coins = 0;
   const behind = quay && roomBehind(t, quay);
-  const buy = (good: Good, winter?: number) => {
+  const isBoat = !!quay && WATER_POSTS.includes(quay.kind);
+  const hasBlock = () => trip.stops.some((stop) => stop.way === 'in' && isBlock(stop.good));
+  // All else is cheaper and goes first, so a place on a boat stays free for the one block that the town can have of him.
+  const isBlockDue =
+    isBoat &&
+    Math.min(
+      underOrder(t, trip.partner, 'marble'),
+      leftThisYear(t, trip.partner, 'buy', 'marble'),
+      canPay(t, 'marble', priceNow(t, trip.partner, 'marble', 'buy')),
+      behind!.room('marble'),
+    ) >= LOAD &&
+    !waitsForPrice(t, trip.partner, 'marble', 'buy');
+  const buy = (good: Good, winter?: number, most = Number.POSITIVE_INFINITY) => {
     const asked = winter !== undefined ? CONTRACT.price : priceNow(t, trip.partner, good, 'buy');
     const price = asked / LOAD;
     const paid = Math.floor(coins / price);
-    const room = () => (IN_A_BOX.includes(good) ? Number.POSITIVE_INFINITY : free);
+    // One block fills the whole cart. Marble comes by boat too, one block with other things. Nobody brings two.
+    if (isBlock(good) && (isBoat ? good !== 'marble' : free < OX_CART)) return;
+    if (isBlock(good) && hasBlock()) return;
+    // No inn has a crane: a block goes on to the store.
+    const post = isBlock(good) && !isBoat ? undefined : quay;
+    const keeps = isBlockDue && winter === undefined && !hasBlock() ? LOAD : 0;
+    const room = () =>
+      IN_A_BOX.includes(good)
+        ? Number.POSITIVE_INFINITY
+        : isBlock(good)
+          ? Math.min(LOAD, free)
+          : Math.max(0, free - keeps);
     let units = Math.min(
       room(),
+      most,
       winter !== undefined ? CONTRACT.perVisit : underOrder(t, trip.partner, good),
       leftThisYear(t, trip.partner, 'buy', good),
       canPay(t, good, asked) - paid,
-      behind?.room(good) ?? Number.POSITIVE_INFINITY,
+      (post && behind?.room(good)) ?? Number.POSITIVE_INFINITY,
     );
-    while (units >= SMALLEST_TRIP) {
-      const place = quay ?? storeWithRoom(t, endOf(t, trip), good, SMALLEST_TRIP)?.place;
+    const least = isBlock(good) ? LOAD : SMALLEST_TRIP;
+    while (units >= least) {
+      const place = post ?? storeWithRoom(t, endOf(t, trip), good, least)?.place;
       const some = place ? Math.min(units, roomFor(t, place, good)) : 0;
-      if (!place || some < SMALLEST_TRIP) break;
+      if (!place || some < least) break;
       // He keeps his word: this is the price when he unloads.
       const other = asked !== priceOf(t, good, 'buy') && { price: asked };
       addStop(t, trip, {
@@ -128,14 +155,18 @@ export function planBuying(t: Town, trip: TradeTrip, room: number, quay?: Bld) {
         ...other,
         ...(winter !== undefined && { winter }),
       });
-      behind?.take(good, some);
+      if (post) behind?.take(good, some);
       units -= some;
-      if (!IN_A_BOX.includes(good)) free -= some;
+      if (isBlock(good) && !isBoat) free -= OX_CART;
+      else if (!IN_A_BOX.includes(good)) free -= some;
       coins += some * price;
     }
   };
   const winter = winterFor(t, trip.partner, t.month());
   if (winter !== undefined) buy('grain', winter);
+  // A town that buys all its grain would never see a bar of bronze. So one load has room for the work that waits for it.
+  const waited = goodAtRest(t);
+  if (waited && !waitsForPrice(t, trip.partner, waited, 'buy')) buy(waited, undefined, LOAD);
   for (const good of goodsToTrade(t, trip.partner, 'buy').reverse())
     if (!waitsForPrice(t, trip.partner, good, 'buy')) buy(good);
 }
@@ -150,12 +181,11 @@ export function planSelling(t: Town, trip: TradeTrip, room: number, quay?: Bld) 
       quay ? availableAt(t, quay, good) : Number.POSITIVE_INFINITY,
     );
     // The last few units of an order are worth a stop too.
-    const least =
-      good === 'stone'
-        ? LOAD
-        : forOrder
-          ? Math.min(SMALLEST_TRIP, Math.max(1, heldForOrder(t, good)))
-          : SMALLEST_TRIP;
+    const least = isBlock(good)
+      ? LOAD
+      : forOrder
+        ? Math.min(SMALLEST_TRIP, Math.max(1, heldForOrder(t, good)))
+        : SMALLEST_TRIP;
     if (units < least) return;
     // The minimum is for the trip. A promised load may be spread over several small shelves.
     const gather = forOrder && !quay && t.state.freePlay?.visits;
@@ -259,10 +289,12 @@ export function traderArrives(t: Town, w: Walker): boolean {
 
 export function trade(t: Town, trip: TradeTrip, stop: TradeStop, place: Bld): number {
   const { good, units, way, price = priceOf(t, good, 'buy') } = stop;
-  const some =
+  const fits =
     way === 'in'
       ? Math.min(units, spaceIn(t, place, good), canPay(t, good, price))
       : Math.min(units, has(place, good));
+  // Nobody saws a block in two. He takes it home, and the town may order it again.
+  const some = way === 'in' && isBlock(good) && fits < LOAD ? 0 : fits;
   if (way === 'in') {
     add(place, good, some);
     countMade(t, good, some);
@@ -276,8 +308,10 @@ export function trade(t: Town, trip: TradeTrip, stop: TradeStop, place: Bld): nu
     trip.from = [...new Set([...(trip.from ?? []), place.id])];
     if (stop.forOrder) trip.ordered = { good, units: (trip.ordered?.units ?? 0) + some };
   }
-  // Portunus asks each boat for something, whichever way the load goes, and the town where somebody counts for it.
-  const dues = (some * duesAt(t, place)) / LOAD;
+  // Portunus asks each boat for something, whichever way the load goes, and the town where somebody counts for it. On the road the
+  // arch does.
+  const isByRoad = !WATER_POSTS.includes(place.kind);
+  const dues = (some * (duesAt(t, place) + (isByRoad ? roadToll(t) : 0))) / LOAD;
   t.state.money += dues;
   note(t, 'sold', dues);
   trip.stops = trip.stops.filter((one) => one !== stop);

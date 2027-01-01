@@ -23,7 +23,7 @@ import { PANEL_ACTIONS } from '../tools/random-panels';
 // Non-actions are deliberately named here. A new public method is a command until somebody checks it.
 const queries = ['bld', 'listOf', 'month', 'isFixed', 'familiesInUndo'];
 // Taking down a building uses refundAfterRelief. The clock calls clearUndo after relief,
-// and settleRemovals when a flood or its bill makes a removal final.
+// and settleRemovals when a flood or its bill makes a removal final. leaveAltar belongs to the opening of a great temple.
 const internal = [
   'act',
   'remember',
@@ -33,6 +33,7 @@ const internal = [
   'refundAfterRelief',
   'clearUndo',
   'settleRemovals',
+  'leaveAltar',
 ];
 
 async function scan(api: API, path: string, look: (node: Node) => void, functions?: string[]) {

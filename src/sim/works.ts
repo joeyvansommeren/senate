@@ -1,10 +1,12 @@
 // The great works. They go up in stages.
 
 import { aqueductStages, MARKET_HALL } from '../data/bigTown';
+import { inBrick } from '../data/bricks';
 import { EPISODES } from '../data/episodes';
 import { RETURN } from '../data/episodes/four';
-import { GOD_IDS, godStages, isGod, isTemple, ROOF } from '../data/gods';
+import { GOD_IDS, godStages, isGod, isTemple, templeHas } from '../data/gods';
 import { ALL_GOODS } from '../data/goods';
+import { GREAT, GREAT_WORKS, isGreat } from '../data/greatWorks';
 import type { ModeRules } from '../data/modes';
 import { isPostKind, POST_KINDS, POST_STAGES } from '../data/posts';
 import { STAGE_PROBLEMS, WORK } from '../data/text';
@@ -17,6 +19,7 @@ import { aqueductWater } from './aqueduct';
 import { note } from './coins';
 import { layCartWays, shareErrands } from './errands';
 import { godStageDone } from './gods';
+import { startGreat, stepGreatWorks } from './greatWorks';
 import { doorsOf } from './ground';
 import { holdFeast, recallBuilders } from './people';
 import { postStageDone } from './posts';
@@ -34,7 +37,8 @@ export function stagesOf(t: { rules: ModeRules }, b: Bld): StageDef[] {
   if (b.kind === 'conduit') return t.rules.secondChannel ? CONDUIT : WORKS.conduit;
   return stagesOfKind(b);
 }
-function stagesOfKind(b: Bld): StageDef[] {
+const stagesOfKind = (b: Bld) => (b.work?.brick ? inBrick(b.kind, usualStages(b)) : usualStages(b));
+function usualStages(b: Bld): StageDef[] {
   if (b.kind === 'conduit') return CONDUIT;
   if (b.kind === 'aqueduct') return aqueductStages(b.line!.length, b.work?.stone);
   if (b.kind === 'marketHall') return MARKET_HALL;
@@ -42,6 +46,7 @@ function stagesOfKind(b: Bld): StageDef[] {
   if (isPostKind(b.kind)) return POST_STAGES[b.kind];
   if (b.theatre) return theatreStages(b.theatre.back, b.theatre.seats);
   if (isGod(b.kind)) return godStages(b.kind);
+  if (isGreat(b.kind)) return GREAT[b.kind].stages;
   return b.kind === 'temple' ? WORKS.temple : [];
 }
 const conduitStage = (t: Town) => t.state.blds.find((b) => b.kind === 'conduit')?.work?.done ?? 0;
@@ -53,7 +58,9 @@ export const templeStage = (t: Town) => t.state.blds.find((b) => b.kind === 'tem
 export const templeStageCalled = (id: string) => WORKS.temple.findIndex((stage) => stage.id === id) + 1;
 /** Has this temple its roof, for Ceres or for one of the eight? */
 export const hasTempleRoof = ({ kind, work }: Bld) =>
-  isTemple(kind) && (work?.done ?? 0) >= (kind === 'temple' ? templeStageCalled('roof') : ROOF);
+  kind === 'temple'
+    ? (work?.done ?? 0) >= templeStageCalled('roof')
+    : isTemple(kind) && templeHas({ kind, work }, 'roof');
 export const waterSupply = (t: Town) => {
   if (t.isTest) return t.map.waterSupply;
   const book = t.state.freePlay?.scenario;
@@ -91,6 +98,7 @@ const worksOf = (t: Town) =>
     'marketHall',
     'theatre',
     ...GOD_IDS,
+    ...GREAT_WORKS,
     'slip',
     ...POST_KINDS,
   ]);
@@ -147,6 +155,7 @@ export function startStage(t: Town, id: number, name?: string, answer?: string):
   const b = t.bld(id);
   if (!b?.work) return STAGE_PROBLEMS.none;
   if (!isWorkOpen(t, b)) return WORK.closed;
+  if (isGreat(b.kind)) return startGreat(t, b, answer);
   const choice = b.theatre ? theatreChoice(t, b, answer) : undefined;
   const stage = b.theatre
     ? theatreStages(b.theatre.back, choice?.seats ?? b.theatre.seats)[b.work.done]
@@ -183,8 +192,10 @@ export function startStage(t: Town, id: number, name?: string, answer?: string):
 /** The hands work when all goods of the stage are there. */
 export function stepWorks(t: Town, tickOfMonth: number) {
   if (t.rules.theatre) stepShows(t, tickOfMonth);
+  stepGreatWorks(t, tickOfMonth);
   for (const b of worksOf(t)) {
     const { work } = b;
+    if (isGreat(b.kind)) continue;
     if (!work?.running || !hasBuilders(b) || b.paused || lackingGoods(b).length || !doorsOf(t, b).length)
       continue;
     // Two crews do in one day what one does in two.

@@ -1,10 +1,11 @@
 // The calm marker for "Show me": a ring on the ground and a small arrow above it.
+
 import { Graphics } from 'pixi.js';
-import { BUILDINGS } from '../data/buildings';
+import { type Size, spanOf } from '../data/footprint';
 import { COLOURS } from '../data/look';
 import type { Town } from '../sim/town';
-import { footOf, tallness } from './buildings';
-import { middleOf, TILE_X, TILE_Y } from './camera';
+import { footOf, groundCorners, groundNow, tallness } from './buildings';
+import { middleOf } from './camera';
 import type { View } from './view';
 
 export interface Marker {
@@ -12,7 +13,7 @@ export interface Marker {
   ring: Graphics;
   arrow: Graphics;
   /** Tiles along one side of the ring. */
-  size: number;
+  size: string;
 }
 
 export function newMarker(): Marker {
@@ -24,15 +25,15 @@ export function newMarker(): Marker {
     .rect(-10, -20, 20, 3)
     .fill(COLOURS.bronze);
   ring.visible = arrow.visible = false;
-  return { ring, arrow, size: 0 };
+  return { ring, arrow, size: '' };
 }
 
 /** A line round a place of so many tiles. */
-function drawRing(marker: Marker, size: number) {
-  if (marker.size === size) return;
-  marker.size = size;
-  const [w, h] = [TILE_X * (size + 0.02), TILE_Y * (size + 0.02)];
-  const line = [0, -h, w, 0, 0, h, -w, 0];
+function drawRing(marker: Marker, size: Size) {
+  if (marker.size === String(size)) return;
+  marker.size = String(size);
+  const [wide, deep] = spanOf(size);
+  const line = groundCorners([wide + 0.02, deep + 0.02]).flat();
   marker.ring
     .clear()
     .poly(line)
@@ -47,7 +48,7 @@ export function drawMarker(v: View, t: Town) {
   ring.visible = arrow.visible = tile !== undefined;
   if (tile === undefined) return;
   const b = t.bld(t.buildingAt[tile]);
-  drawRing(v.marker, b ? BUILDINGS[b.kind].size : 1);
+  drawRing(v.marker, b ? groundNow(v, b) : 1);
   const [x, y] = b ? footOf(v, t, b) : middleOf(v, t, tile);
   ring.position.set(x, y);
   const roof = b ? tallness(v, t, b) + 10 : 16;

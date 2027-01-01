@@ -1,4 +1,5 @@
 import type { Rules } from '../../data/handbook/page';
+import { hasBrickBills } from '../../sim/bricks';
 import { hasGold } from '../../sim/gold';
 import { levelRules } from '../../sim/levelRules';
 import { upkeepRate } from '../../sim/money';
@@ -13,6 +14,9 @@ export function bookRules(town: Town): Rules | undefined {
   return Object.assign(Object.create(town.rules), {
     pleasant: !!free.pleasant,
     fuel: !!free.fuel,
+    brick: town.rules.brick,
+    greatWorks: town.rules.greatWorks,
+    bricks: hasBrickBills(town),
     pit: !!free.pit,
     snow: !!free.snow,
     flood: !!free.flood,

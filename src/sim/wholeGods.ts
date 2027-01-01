@@ -1,6 +1,6 @@
 // Are the temples of the eight gods whole in a saved town? A favour or a rest that this version does not know is dropped, and
 // the town stays. Two temples of one god, or more than there are places, stay too: only the oldest ones do something.
-import { FAVOUR_LASTS, GOD_IDS, type God, isGod, OPEN } from '../data/gods';
+import { FAVOUR_LASTS, GOD_IDS, type God, isGod, templeHas } from '../data/gods';
 import { ALL_GOODS } from '../data/goods';
 import { MONTH } from '../data/year';
 import type { Bld, GodBook, Good, State } from './types';
@@ -13,9 +13,12 @@ const isKnown = (god: unknown): god is God => GOD_IDS.includes(god as God);
 
 /** Only the eight kinds have this, and all of them. */
 export function wholeTemple({ kind, god, work }: Bld, tick: number): boolean {
-  if (!isGod(kind)) return god === undefined;
+  const isGreat = kind === 'greatTemple';
+  if (!isGod(kind) && !(isGreat && work?.god)) return god === undefined;
   if (!isObject(god) || typeof god.whole !== 'boolean') return false;
-  const isOpen = (work?.done ?? 0) >= OPEN;
+  const isOpen = templeHas({ kind, work }, 'open');
+  // On its terrace the power is whole from the roof on, and nobody asks before that.
+  if (isGreat && god.whole !== templeHas({ kind, work }, 'roof')) return false;
   return (
     (god.opened === undefined ? !isOpen : isOpen && isMonth(god.opened, Math.floor(tick / MONTH))) &&
     (god.feast === undefined || (isOpen && Number.isSafeInteger(god.feast)))

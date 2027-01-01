@@ -13,6 +13,7 @@ import { wantsMint } from '../coin';
 import { offersElite } from '../elite';
 import { hasFields } from '../fieldLand';
 import { hasGold } from '../gold';
+import { greatTools } from '../greatWorks';
 import { countPeople } from '../homes';
 import { hasOre } from '../ironworks';
 import { MEASURES } from '../measures';
@@ -39,6 +40,7 @@ const BEAUTY_TOOLS: ToolName[] = [...(Object.keys(DESIGNS) as DesignTool[]), ...
 export function freePlayTools(t: Town): ToolName[] {
   const extra: ToolName[] = LARGE_KINDS.filter((kind) => canOffer(t, kind));
   if (t.rules.gods) extra.push(...GOD_IDS);
+  extra.push(...greatTools(t));
   if (t.rules.ships) extra.push('slip');
   if (t.rules.posts) extra.push(...POST_KINDS);
   if (hasOre(t)) extra.push('ironworks');
@@ -56,6 +58,7 @@ export function freePlayTools(t: Town): ToolName[] {
     if (t.rules.water && hasHighBank(t)) extra.push('pump');
     if (t.rules.vines) extra.push('winePress', 'olivePress');
     if (t.rules.beer) extra.push('brewhouse');
+    if (t.rules.brick) extra.push('brickyard');
   }
   if (t.rules.water) extra.push('ditch');
   if (t.rules.water && t.state.freePlay?.irrigation?.ditches.length) extra.push('fieldTrough');

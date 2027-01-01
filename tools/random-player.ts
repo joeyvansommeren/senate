@@ -10,6 +10,7 @@ import { RETURN } from '../src/data/episodes/four';
 import { EVENTS, type EventId } from '../src/data/events';
 import { FIELD_CROPS } from '../src/data/fields';
 import { isGod } from '../src/data/gods';
+import { isGreat } from '../src/data/greatWorks';
 import { HULL_KINDS } from '../src/data/hulls';
 import { IRON } from '../src/data/iron';
 import { LENDS, LOANS } from '../src/data/lenders';
@@ -969,9 +970,27 @@ export function randomPlayer(
           if (layPress(t, kind, x, y)) return `press ${kind} ${x},${y}`;
           if (t.place('plot', hx, hy)) return `build plot ${tileAt(t, hx, hy)}`;
         }
-        const kinds = tools(t).filter((k): k is Kind => Object.hasOwn(BUILDINGS, k));
+        // What came later takes the turn of an older kind now and then, so that no roll of the older games changes.
+        const later: Partial<Record<Kind, Kind>> = {
+          kiln: 'brickyard',
+          temple: 'greatBronze',
+          store: 'camp',
+          theatre: 'greatTemple',
+          bakery: 'circus',
+          fountain: 'greatArch',
+          shrine: 'peaceAltar',
+          well: 'fountainWall',
+        };
+        const mayBuild = tools(t).filter((k): k is Kind => Object.hasOwn(BUILDINGS, k));
+        const kinds = mayBuild.filter((k) => !Object.values(later).includes(k));
+        const newer = (k: Kind) => {
+          const other = later[k];
+          return other && mayBuild.includes(other) && t.state.tick % 3 === 1 ? other : k;
+        };
         const big = kinds.filter((k) => ['aqueduct', 'marketHall', 'temple'].includes(k));
-        return build(pick(what === 6 && big.length ? big : ([...kinds, 'plot', 'food', 'store'] as Kind[])));
+        return build(
+          newer(pick(what === 6 && big.length ? big : ([...kinds, 'plot', 'food', 'store'] as Kind[]))),
+        );
       }
       if (what === 14 && !roll(2)) {
         // A white place that lacks only a street, with the price of that street.
@@ -1157,6 +1176,15 @@ export function randomPlayer(
       } else if (what < 40) {
         const b = pick(s.blds.filter((b) => b.work || BUILDINGS[b.kind].jobs));
         if (b?.work && t.rules.manyHands && roll(2)) {
+          if (b.kind === 'circus' && t.state.tick % 3 === 1) {
+            t.holdRaces(b.id, !!b.races?.off);
+            return `races ${b.id} ${!b.races?.off}`;
+          }
+          if (isGreat(b.kind)) {
+            const before = b.work.when;
+            t.buildWhen(b.id, (['winter', 'first', undefined] as const)[t.state.tick % 3]);
+            return before !== b.work.when ? `when ${b.id}` : undefined;
+          }
           const { double } = b.work;
           t.doubleHands(b.id, !double);
           // Not every work takes a second crew.

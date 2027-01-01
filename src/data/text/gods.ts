@@ -144,6 +144,7 @@ export const IN_HAND = {
 export const GOD_PANEL = {
   whole: 'Whole power',
   half: 'Half power',
+  terrace: 'On a terrace every ground is good',
   feast: 'Feast',
   offering: 'Offering',
   /** The second good of two: one of them is enough. */

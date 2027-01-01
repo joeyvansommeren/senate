@@ -16,6 +16,8 @@ export interface Stop {
   looks: number;
   /** Which way he looks at the other end. */
   looksThere?: number;
+  /** Pixels above the ground. */
+  lift?: number;
   /** When he arrives, he is gone. */
   isLast?: boolean;
 }
@@ -25,6 +27,7 @@ export interface Moment {
   /** Tiles walked, 0 = he stands. */
   way: number;
   does?: Pose;
+  lift?: number;
 }
 
 /** Milliseconds for one tile. */
@@ -44,8 +47,8 @@ function along(a: Post, b: Post, walked: number): { post: Post; looks: number } 
 }
 
 /** To and fro, or on the spot. "passed" is the time since he arrived. */
-function atStop({ at, to, does, looks, looksThere = looks }: Stop, passed: number): Moment {
-  if (!to) return { post: at, looks, way: 0, does };
+function atStop({ at, to, does, looks, looksThere = looks, lift }: Stop, passed: number): Moment {
+  if (!to) return { post: at, looks, way: 0, does, ...(lift && { lift }) };
   const far = farFrom(at, to);
   const half = far * WALK + STANDS;
   // He stands first, so that a long day begins quietly.

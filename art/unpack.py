@@ -22,12 +22,12 @@ def picture(name):
 for name in table:
     if name == 'land': continue # the ground of a pack from before 29 December 2026: the page draws it now
     im, ax, ay = picture(name)
-    figure = re.match(r'P(.+)_(\d+)_(\d)$', name); pile = name.startswith('pile_'); model = re.match(r'\w+_\d+_\d+_\d(_s)?$', name)
+    figure = re.match(r'P(.+)_(\d+)_(\d)$', name); pile = name.startswith('pile_'); model = re.match(r'\w+_\d+_\d+_\d(_s)?$|gw[a-z]?_[\w-]+_\d$', name) # and the great works
     if figure: w, h, foot = figure_box(figure[1]); file = f'P{figure[1]}_{figure[2]}_0_{figure[3]}'
     elif pile: w, h, foot = 160, 230, 40; file = name + '_0_0'
     elif model: # any canvas of render.py that is large enough: it only fixes the middle
         file = name
-        for size in range(1, 12):
+        for size in range(1, 27):
             w, h, foot = size * 80 + 80 + (160 if model[1] else 0), size * 40 + 190, size * 20 + 20; x, y = w // 2 - ax, h - foot - ay
             if x >= 0 and y >= 0 and x + im.width <= w and y + im.height <= h: break
     else: continue # ground.py draws it

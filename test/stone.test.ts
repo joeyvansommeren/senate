@@ -185,11 +185,14 @@ test('Cortona buys by choice within ordinary export places, and the same stone c
   const { t, store, at } = hillside();
   expect(loadsWith(t, 'cortona', 'stone', 'sell')).toBe(4);
   expect(t.setTrade('pisae', 'stone', { kind: 'sell', loads: 0 })).not.toBe('');
-  expect(tradeRows(t).find((r) => r.good === 'stone')).toMatchObject({ price: 39, partner: 'cortona' });
+  expect(tradeRows(t).find((r) => r.good === 'stone' && r.way === 'sell')).toMatchObject({
+    price: 39,
+    partner: 'cortona',
+  });
   store.stock.stone = LOAD;
   t.setTrade('cortona', 'stone', { kind: 'sell', loads: 0 });
   store.stock.stone = LOAD / 2;
-  expect(tradeRows(t).find((r) => r.good === 'stone')!.why).not.toBe('');
+  expect(tradeRows(t).find((r) => r.good === 'stone' && r.way === 'sell')!.why).not.toBe('');
   store.stock.stone = LOAD;
   run(t, 423);
   expect(pavingOffer(t, [at(15)])?.canPay).toBe(false);

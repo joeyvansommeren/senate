@@ -65,6 +65,8 @@ export interface Ghost {
   kind: Kind;
   x: number;
   y: number;
+  /** To which side it looks, if it is longer than wide. */
+  front?: number;
   bad: boolean;
   /** An aqueduct: the spring that the player chose. Without it the nearest one. */
   spring?: number;

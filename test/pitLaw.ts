@@ -1,7 +1,7 @@
 // The laws of the pit, for law.ts: nothing on a tile that has opened, no second floor without its ledge, exact books of stone,
 // and no promise above what they can still give.
 
-import { LOAD } from '../src/data/goods';
+import { isBlock, LOAD } from '../src/data/goods';
 import { BLOCK_WORK, PIT } from '../src/data/rockFields';
 import { BATH_STONE } from '../src/data/stone';
 import { hasPits, sidesOf } from '../src/sim/pitLand';
@@ -58,18 +58,48 @@ export const PIT_SHAPE: Law = {
   },
 };
 
+/** Loads in blocks that a trader still has to put down. */
+const coming = ({ walkers }: State) =>
+  walkers.reduce(
+    (sum, { trip }) =>
+      sum +
+      (trip?.stops.reduce(
+        (all, { good, way, units }) => all + (way === 'in' && isBlock(good) ? units : 0),
+        0,
+      ) ?? 0),
+    0,
+  ) / LOAD;
+
+interface PitBooks {
+  made: Line[];
+  first: number;
+  /** Loads that came from a partner, and what is still on its way. */
+  bought: number;
+  coming: number;
+  before: number;
+}
 /** The rock that was cut is there as a block, was made into loads, or is written down as lost. Never more, never less. */
-export const PIT_BOOKS: Law<{ made: Line; first: number }> = {
+export const PIT_BOOKS: Law<PitBooks> = {
   name: 'stone',
   when: 'tick',
   isFor: hasPits,
   begin: ({ state }) => ({
-    made: new Line(state.tick, (s) => s.flows.stone?.made, state),
+    made: (['stone', 'marble'] as const).map(
+      (good) => new Line(state.tick, (s) => s.flows[good]?.made, state),
+    ),
     first: supplied(state) - inBlocks(state) - (state.freePlay!.pit!.lost ?? 0),
+    bought: 0,
+    coming: coming(state),
+    before: 0,
   }),
-  *wrong(t, { made, first }) {
+  *wrong(t, books) {
     const { state } = t;
-    const now = supplied(state) - inBlocks(state) - (state.freePlay!.pit!.lost ?? 0) - made.follow(t) / LOAD;
-    if (Math.abs(now - first) > 1e-6) yield `the books miss ${now - first} loads`;
+    const made = books.made.reduce((sum, line) => sum + line.follow(t), 0) / LOAD;
+    // A block that a trader puts down is a load that no pit gave. One that he takes home again is not made at all.
+    const [now, more] = [coming(state), made - books.before];
+    if (now < books.coming && more >= books.coming - now - 1e-6) books.bought += books.coming - now;
+    Object.assign(books, { coming: now, before: made });
+    const all = supplied(state) + books.bought - inBlocks(state) - (state.freePlay!.pit!.lost ?? 0) - made;
+    if (Math.abs(all - books.first) > 1e-6) yield `the books miss ${all - books.first} loads`;
   },
 };

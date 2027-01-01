@@ -4,6 +4,7 @@
 
 import { BREW } from '../data/beer';
 import { FUEL, MARKET_DAY } from '../data/bigTown';
+import { BRICKS } from '../data/bricks';
 import { BUILDINGS } from '../data/buildings';
 import { CONTRACT } from '../data/contracts';
 import {
@@ -15,6 +16,7 @@ import {
   FIRING,
   FIRING_NEEDS,
   GOOD_DEFS,
+  isBlock,
   LOAD,
   POTTERY_MONTHS,
   SMALLEST_TRIP,
@@ -31,11 +33,13 @@ import {
   grainSellerOf,
   IN_A_BOX,
   JARS,
+  OX_CART,
   PARTNER_DEFS,
   partnersOf,
 } from '../data/trade';
 import { PLANTS } from '../data/vines';
 import { MONTH } from '../data/year';
+import { roadToll } from './arch';
 import { burnsWood } from './baths';
 import { today } from './calendar';
 import { renewedOrder, winterFor } from './contracts';
@@ -46,6 +50,7 @@ import { cutsIn, fieldsAhead, helpersByMonth } from './fieldWork';
 import { floodBill, floodDue } from './flood';
 import { giftOf, isHuntMonth, powerOf } from './gods';
 import { isKiln, onTheWay, spoilsOf, unitsOfFood } from './goods';
+import { goodAtRest } from './greatWorks';
 import { doorsOf } from './ground';
 import { isPress, plantOf, pressAhead } from './groves';
 import { clothAMonth, jarsAMonth, seasoningAMonth, townFloors } from './hawkers';
@@ -54,11 +59,12 @@ import { oreOf, paceOf, woodFor } from './ironworks';
 import { sharedYields } from './land';
 import { fisheryAt } from './landing';
 import { loansAhead } from './lenders';
+import { goodOfYard } from './marble';
 import { grainPrice, markets } from './marketDay';
 import { type Appetite, appetiteOf, FOODS, OTHER_FOOD, potOf } from './meals';
 import { usualIncome } from './money';
 import { openPlaces, usualPartner, withinReach } from './places';
-import { duesAt, isPost, visitOf } from './posts';
+import { duesAt, isPost, visitOf, WATER_POSTS } from './posts';
 import { marketOf, priceNow, shelfAfter, shelfNow, waitsForPrice } from './prices';
 import { stoneAhead } from './quarry';
 import { isSeasonal, seasonAhead } from './seasons';
@@ -159,7 +165,7 @@ function gifts(t: Town, count: number): { good: Good; months: number[] }[] {
     );
   return t.state.blds.flatMap((b) => {
     if (b.kind === 'quarry' && b.staffed && !b.paused && usualPartner(t, b))
-      return { good: 'stone', months: stoneAhead(t, b, count) };
+      return { good: goodOfYard(t, b), months: stoneAhead(t, b, count) };
     if (b.kind === 'farmhouse') return isInUse(t, b) && usualPartner(t, b) ? fieldsAhead(t, b, count) : [];
     if (isPress(b))
       return isInUse(t, b) && usualPartner(t, b)
@@ -284,6 +290,17 @@ function workshops(t: Town): Workshop[] {
           months: BREW.months,
         },
       ];
+    if (b.kind === 'brickyard')
+      return [
+        {
+          good: 'brick',
+          perMonth: BRICKS.gives / BRICKS.takes,
+          needs: Object.fromEntries(
+            Object.entries(BRICKS.needs).map(([good, units]) => [good, units / BRICKS.gives]),
+          ),
+          months: BRICKS.months,
+        },
+      ];
     const ore = b.kind === 'ironworks' ? oreOf(t, b) : undefined;
     if (ore) return [{ good: 'iron', perMonth: paceOf(t, ore), needs: { wood: woodFor(ore) } }];
     const made = MADE[b.kind];
@@ -342,7 +359,8 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean)
     for (const { good, units, way, place, price, winter, forOrder } of trip.stops) {
       const destination = t.bld(place);
       const quay = isPost(destination);
-      if (quay) coins += (units * duesAt(t, destination)) / LOAD;
+      const isByRoad = !destination || !WATER_POSTS.includes(destination.kind);
+      coins += (units * (duesAt(t, destination) + (isByRoad ? roadToll(t) : 0))) / LOAD;
       if (way === 'out') {
         coins += (units * (forOrder ? priceOf(t, good, 'sell') : priceNamed(t, trip, good))) / LOAD;
         if (!countCargo) continue;
@@ -490,6 +508,7 @@ function forecast(
 
   const struck = runAhead(t, count);
   const loans = loansAhead(t, count).map((coins, i) => coins + struck[i]);
+  const waited = goodAtRest(t);
   const roomToBuy = buyingRoom(t, (good) => Math.max(0, stock[good] - outside[good]));
   // The orders and their order of loading stay fixed for this forecast. Roads, prices and limits can change each month.
   const visits = partnersOf(t.map).map((partner) => ({
@@ -502,10 +521,11 @@ function forecast(
     const how = visitOf(t, partner, after);
     if (!how) return;
     /** Coins that a load leaves at the place where he stops, and those that our own ship saves. */
-    const dues = duesAt(t, how.post) + (how.ship ? CARRIAGE : 0);
+    const isBoat = how.by === 'water';
+    const dues = duesAt(t, how.post) + (how.ship ? CARRIAGE : 0) + (isBoat ? 0 : roadToll(t));
     const now = t.month() + after;
     const countDues = (units: number) => {
-      if (how.by === 'water') outlook.byQuay += units;
+      if (isBoat) outlook.byQuay += units;
       const coins = (units * dues) / LOAD;
       outlook.coins += coins;
       purse += coins;
@@ -543,14 +563,43 @@ function forecast(
         way === 'sell' && marketOf(t)
           ? [...orders.sell].sort((a, b) => prices.get(b)! - prices.get(a)! || Number(a > b) - Number(a < b))
           : orders[way];
-      const goods: Good[] = winter ? ['grain', ...inTurn] : inTurn;
-      for (const [index, good] of goods.entries()) {
-        const fixed = winter && index === 0;
+      // One load of what a great work stands still for goes before all that is cheaper: see planBuying() in traders.ts.
+      const isFirst = way === 'buy' && !!waited && orders.buy.includes(waited);
+      const goods: { good: Good; fixed?: true; most?: number }[] = [
+        ...(winter ? [{ good: 'grain' as const, fixed: true as const }] : []),
+        ...(isFirst ? [{ good: waited, most: LOAD }] : []),
+        ...inTurn.map((good) => ({ good })),
+      ];
+      let hasBlock = false;
+      const lineOf = (good: Good) => tradeOrder(t, partner, good).loads * LOAD + outside[good];
+      const leftOf = (good: Good) => limits.left(partner, good, way) - (traded[`${partner} ${good}`] ?? 0);
+      const waits = (good: Good, asked: number) =>
+        waitsForPrice(t, partner, good, way, asked, food() / Math.max(1, floors));
+      const marble = prices.get('marble');
+      // A boat keeps a place for the one block that it can bring.
+      const isBlockDue =
+        way === 'buy' &&
+        isBoat &&
+        marble !== undefined &&
+        !waits('marble', marble) &&
+        Math.min(
+          lineOf('marble') - stock.marble,
+          leftOf('marble'),
+          (purse * LOAD) / marble,
+          roomToBuy('marble'),
+        ) >= LOAD;
+      const roomFor = (good: Good, fixed?: true) => {
+        if (way === 'sell') return exportRoom(good, free);
+        if (!isBlock(good)) return Math.max(0, free - (isBlockDue && !hasBlock && !fixed ? LOAD : 0));
+        const isCarried = isBoat ? good === 'marble' : free >= OX_CART;
+        return isCarried && !hasBlock ? Math.min(LOAD, free) : 0;
+      };
+      for (const { good, fixed, most = Number.POSITIVE_INFINITY } of goods) {
         const isBox = IN_A_BOX.includes(good);
         const key = `${partner} ${good}`;
-        const line = tradeOrder(t, partner, good).loads * LOAD + outside[good];
+        const line = lineOf(good);
         const asked = fixed ? CONTRACT.price : prices.get(good)!;
-        if (!fixed && waitsForPrice(t, partner, good, way, asked, food() / Math.max(1, floors))) continue;
+        if (!fixed && waits(good, asked)) continue;
         const price = asked / LOAD;
         const foodKept = GOOD_DEFS[good].family
           ? Math.max(0, floors * FOOD_KEPT_MONTHS - (food() - stock[good]))
@@ -564,14 +613,11 @@ function forecast(
               );
         const units = Math.max(
           0,
-          Math.min(
-            isBox ? Infinity : exportRoom(good, free),
-            wish,
-            limits.left(partner, good, way) - (traded[key] ?? 0),
-          ),
+          Math.min(isBox ? Infinity : roomFor(good, fixed), most, wish, leftOf(good)),
         );
-        if (units < (good === 'stone' ? LOAD : SMALLEST_TRIP)) continue;
-        if (!isBox) free -= exportSpace(good, units);
+        if (units < (isBlock(good) ? LOAD : SMALLEST_TRIP)) continue;
+        if (!isBox) free -= isBoat && way === 'buy' ? units : exportSpace(good, units);
+        if (way === 'buy' && isBlock(good)) hasBlock = true;
         traded[key] = (traded[key] ?? 0) + units;
         shelves.move(partner, good, way, now, units);
         if (way === 'sell' && !JARS.includes(good)) limits.exports -= units;

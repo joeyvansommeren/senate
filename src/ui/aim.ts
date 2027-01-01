@@ -1,6 +1,9 @@
 // Turns the tile under the pointer into a street, a round or a place for a building.
+
 import { BUILDINGS } from '../data/buildings';
+import { isOblong, sidesOf } from '../data/footprint';
 import { GOOD_NAMES, loadCount, loadsOf, TROUBLE } from '../data/text';
+import { archTurn } from '../sim/arch';
 import { doorsAt, doorsOf, path, placeProblem, stepsAround, tileAt, xyOf } from '../sim/ground';
 import { lostWith } from '../sim/places';
 import { keepersOf } from '../sim/stores';
@@ -55,32 +58,51 @@ export function closed(walk: number[]): number[] | null {
   return round;
 }
 
+/** To which side of the map a building that is longer than wide will look. It stays for the next one. */
+let front = 0;
+export const frontInHand = (kind: Kind) => (isOblong(kind) ? front : 0);
+/** True if there is something to turn. */
+export function turnBuildingInHand(): boolean {
+  if (!isOblong(game.tool as Kind)) return false;
+  front = (front + 1) % 4;
+  return true;
+}
 /** Lets the building slide so that it touches the street near the pointer. */
 export function snap(kind: Kind, tile: number) {
   const { town } = game;
   const [x, y] = xyOf(town, tile);
-  const { size } = BUILDINGS[kind];
+  // The arch turns with the street below the pointer. R only changes its front and its back.
+  const turn = kind === 'greatArch' ? archTurn(town, tile) : undefined;
+  if (turn !== undefined && front % 2 !== turn) front = (front + 1) % 4;
+  const looks = frontInHand(kind);
+  const [wide, deep] = sidesOf({ kind, front: looks });
+  const problemAt = (a: number, b: number) =>
+    placeProblem(town, kind, a, b, undefined, undefined, looks || undefined);
   // First every place that covers the tile under the pointer.
   const places: { x: number; y: number }[] = [];
-  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) places.push({ x: x - i, y: y - j });
-  const tries = places.map((place) => ({ ...place, problem: placeProblem(town, kind, place.x, place.y) }));
+  for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) places.push({ x: x - i, y: y - j });
+  // A long one lies with its middle under the pointer, and does not jump to its corner.
+  if (wide !== deep) places.sort((a, b) => fromMiddle(a) - fromMiddle(b));
+  function fromMiddle(place: { x: number; y: number }) {
+    return Math.hypot(place.x + (wide - 1) / 2 - x, place.y + (deep - 1) / 2 - y);
+  }
+  const tries = places.map((place) => ({ ...place, problem: problemAt(place.x, place.y) }));
   const good = tries.find((place) => !place.problem);
   if (good) return good;
   // A pointer on the street or just beside it still finds the nearest free place.
   if (!town.buildingAt[tile]) {
-    const near = placesNear(x, y, size).find((place) => !placeProblem(town, kind, place.x, place.y));
+    const near = placesNear(x, y, wide, deep).find((place) => !problemAt(place.x, place.y));
     if (near) return { ...near, problem: undefined };
   }
-  const middle = size === 3 ? 4 : 0;
+  const middle = wide === 3 && deep === 3 ? 4 : 0;
   return tries.find((place) => place.problem === 'water' || place.problem === 'money') ?? tries[middle];
 }
-function placesNear(x: number, y: number, size: number) {
-  const half = (size - 1) / 2;
+function placesNear(x: number, y: number, wide: number, deep: number) {
   const places: { x: number; y: number; far: number }[] = [];
-  for (let j = -size - 1; j <= 2; j++)
-    for (let i = -size - 1; i <= 2; i++)
-      places.push({ x: x + i, y: y + j, far: Math.hypot(i + half, j + half) });
-  return places.filter((place) => place.far < size / 2 + 1.6).sort((a, b) => a.far - b.far);
+  for (let j = -deep - 1; j <= 2; j++)
+    for (let i = -wide - 1; i <= 2; i++)
+      places.push({ x: x + i, y: y + j, far: Math.hypot(i + (wide - 1) / 2, j + (deep - 1) / 2) });
+  return places.filter((place) => place.far < Math.max(wide, deep) / 2 + 1.6).sort((a, b) => a.far - b.far);
 }
 
 /** Will a shop here find a store that is near enough? If not, says why. */

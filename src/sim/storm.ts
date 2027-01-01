@@ -1,6 +1,8 @@
 // Some days of wind in October. Boats stay on the bank, a few trees fall, and homes that stand in the open lose some tiles.
 // A tree beside a home keeps the wind off. See docs/plan/24-weather.md.
+
 import { BUILDINGS } from '../data/buildings';
+import { sidesOf } from '../data/footprint';
 import { textHash } from '../data/hash';
 import { TREES } from '../data/land';
 import { TERRAIN } from '../data/terrain';
@@ -74,9 +76,9 @@ function fallen(t: Town): number[] {
   const { size, terrain } = t.map;
   const near = new Set<number>();
   for (const b of t.state.blds) {
-    const end = BUILDINGS[b.kind].size - 1 + STORM.near;
-    for (let y = Math.max(0, b.y - STORM.near); y <= Math.min(size - 1, b.y + end); y++)
-      for (let x = Math.max(0, b.x - STORM.near); x <= Math.min(size - 1, b.x + end); x++)
+    const [right, down] = sidesOf(b).map((side) => side - 1 + STORM.near);
+    for (let y = Math.max(0, b.y - STORM.near); y <= Math.min(size - 1, b.y + down); y++)
+      for (let x = Math.max(0, b.x - STORM.near); x <= Math.min(size - 1, b.x + right); x++)
         near.add(y * size + x);
   }
   const taken = oaksOfPigs(t);

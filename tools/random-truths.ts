@@ -2,7 +2,7 @@
 // seed towns already own goods, and both books forget their oldest month on tax day.
 
 import { EPISODES } from '../src/data/episodes';
-import { ALL_GOODS, GOOD_DEFS, LOAD, ROOM } from '../src/data/goods';
+import { ALL_GOODS, GOOD_DEFS, isBlock, LOAD, ROOM } from '../src/data/goods';
 import { ON_FOOT } from '../src/data/land';
 import { BLOCK_WORK, PIT } from '../src/data/rockFields';
 import { PAVABLE } from '../src/data/terrain';
@@ -82,7 +82,20 @@ function checkPit(before: State, now: State, action: string, made: number) {
     floors += is - (was ?? 0);
   }
   const loads = PIT.loads * (floors - blocksOf(now) + blocksOf(before)) + dressed(now) - dressed(before);
-  if (isTime) balance('Stone from the pit', loads * LOAD, made);
+  if (isTime) {
+    // The rest are blocks that a partner brought: whole ones, and never more than one a month from each. The law of the pit counts
+    // each of them: see PIT_BOOKS.
+    const bought = (made - loads * LOAD) / LOAD;
+    const most = 2 * (Math.ceil((now.tick - before.tick) / MONTH) + 1);
+    const buys = [before, now].some(
+      ({ freePlay, walkers }) =>
+        Object.values(freePlay!.trade.orders).some(({ stone, marble }) =>
+          [stone, marble].some((o) => o?.kind === 'buy'),
+        ) || walkers.some(({ trip }) => trip?.stops.some(({ good, way }) => way === 'in' && isBlock(good))),
+    );
+    if (!Number.isInteger(bought) || bought < 0 || bought > (buys ? most : 0))
+      balance('Stone from the pit', loads * LOAD, made);
+  }
   // Only the block under the chisel can go with its yard, and only Undo brings it back.
   else if (action !== 'undo' && loads < 0)
     throw Error(`${action}: ${blocksOf(before)} blocks, now ${blocksOf(now)}`);
@@ -96,6 +109,8 @@ function checkBooks(before: State, now: State, action: string) {
   balance('Money', now.money - before.money, coins);
   const old = inventory(before);
   const current = inventory(now);
+  /** Stone and marble together: the rock says which of them it gives. */
+  let blocks = 0;
   for (const good of ALL_GOODS) {
     const from = before.flows[good];
     const to = now.flows[good];
@@ -103,9 +118,11 @@ function checkBooks(before: State, now: State, action: string) {
     const used = entries(from?.used, to?.used, turns);
     balance(good, (current[good] ?? 0) - (old[good] ?? 0), made - used);
     // Blocks recovered from a ruin or returned by Undo reverse a use. Only the quarry makes new ones.
-    if (good !== 'stone') continue;
-    if (now.freePlay?.pit) checkPit(before, now, action, made);
-    else balance('Stone cut', (cut(now) - cut(before)) * LOAD, made);
+    if (!isBlock(good)) continue;
+    if (now.freePlay?.pit) {
+      blocks += made;
+      if (good === 'marble') checkPit(before, now, action, blocks);
+    } else if (good === 'stone') balance('Stone cut', (cut(now) - cut(before)) * LOAD, made);
   }
 }
 

@@ -1,18 +1,20 @@
 // Reach is for the first floor of each new plot, once sites open. It promises neither workers nor goods.
 
 import { BUILDINGS } from '../data/buildings';
-import { isTemple } from '../data/gods';
+import { sidesOf, sizeOf } from '../data/footprint';
+import { isTemple, templeHas } from '../data/gods';
 import { HANDSOME, HANDSOME_WANTS } from '../data/homes';
 import { walkSteps } from '../data/patron';
 import { ALTAR } from '../data/works';
 import type { Site } from './blockFrame';
 import { onFerry, streetStep } from './crossingLine';
 import { errandOf, floorsServed } from './errands';
+import { drinks } from './fountains';
 import { doorsAt, dryPlaces, neighbours } from './ground';
 import { hallOf, roundsFor, sellsGoods } from './market';
 import { assignRounds, checkRounds } from './rounds';
 import { newBuilding, Town } from './town';
-import type { Errand, Service } from './types';
+import type { Bld, Errand, Service } from './types';
 
 export type Reach = Partial<Record<Errand | Service, number>>;
 /** For each service the plots that it reaches, by their place among the plots of the block. */
@@ -42,7 +44,8 @@ export function blockReach(t: Town, sites: Site[], roads: Set<number>, rounds: n
   const plots = proposed.filter((b) => b.kind === 'plot');
   if (!plots.length) return new Map();
   const numberOf = new Map(plots.map((b, i) => [b.id, i]));
-  const doors = ({ kind, x, y }: Site) => doorsAt(t, x, y, BUILDINGS[kind].size, roads);
+  const doors = ({ kind, x, y, front }: Site & Pick<Bld, 'front'>) =>
+    doorsAt(t, x, y, sizeOf({ kind, front }), roads);
   const at = new Map<number, number[]>();
   for (const home of plots)
     for (const tile of doors(home)) {
@@ -79,11 +82,12 @@ export function blockReach(t: Town, sites: Site[], roads: Set<number>, rounds: n
     bottom = Math.max(...ys) + 1;
   for (const b of all) {
     const errand = errandOf(b.kind);
-    const { size } = BUILDINGS[b.kind];
+    const [wide, deep] = sidesOf(b);
     const reach =
-      isTemple(b.kind) && b.work?.done ? ALTAR.reach : (BUILDINGS[b.kind].reach ?? 0) + walkSteps(b);
-    if (!errand || !reach || b.paused || dry?.has(b.id)) continue;
-    if (Math.max(left - b.x - size, b.x - right - 1, top - b.y - size, b.y - bottom - 1) > reach + 1)
+      isTemple(b.kind) && templeHas(b, 'altar') ? ALTAR.reach : (BUILDINGS[b.kind].reach ?? 0) + walkSteps(b);
+    // Every other site opens within weeks. A wall of fountains has no water for a year.
+    if (!errand || !reach || b.paused || !drinks(b) || dry?.has(b.id)) continue;
+    if (Math.max(left - b.x - wide, b.x - right - 1, top - b.y - deep, b.y - bottom - 1) > reach + 1)
       continue;
     const room = errand === 'water' ? floorsServed(t, b) - (loads.get(b.id) ?? 0) : Infinity;
     if (room > 0) add(errand, within(t, roads, doors(b), reach), room);

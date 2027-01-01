@@ -1,7 +1,9 @@
 // Homes: what they have, what they miss, and how they grow or decline.
+
 import { BEAUTY } from '../data/beauty';
 import { BUILDINGS, ROUND_SERVICES } from '../data/buildings';
 import { FAMILY_NAMES_ALL, MOST_FAMILIES } from '../data/families';
+import { isFountain } from '../data/fountains';
 import { OFFERING } from '../data/gods';
 import { tileHash } from '../data/hash';
 import {
@@ -37,7 +39,7 @@ import { favourRuns, markUsed } from './offerings';
 import { dustGap, quarryBank } from './quarry';
 import { floorsOutside, ruinsOf } from './ruins';
 import { missedMeal } from './scenario';
-import { remembersShow, showDay } from './shows';
+import { remembersRace, remembersShow, showDay } from './shows';
 import { savesOnAll, savesOnRooms } from './taxes';
 import { hearsTheatre, theatreOf } from './theatre';
 import type { Town } from './town';
@@ -70,7 +72,7 @@ export function hasNeed(t: Town, home: Bld, need: Need): boolean {
     case 'water':
       return home.at.water !== undefined;
     case 'fountain':
-      return t.bld(home.at.water)?.kind === 'fountain';
+      return isFountain(t.bld(home.at.water)?.kind);
     case 'shrine':
       return home.at.shrine !== undefined;
     case 'baths':
@@ -104,7 +106,7 @@ export function hasNeed(t: Town, home: Bld, need: Need): boolean {
     case 'quiet': {
       const theatre = theatreOf(t);
       if (theatre && showDay(t, theatre) && hearsTheatre(home, theatre)) return false;
-      return !doorsOf(t, home).some((door) => t.busy[door]);
+      return t.peace.has(home.id) || !doorsOf(t, home).some((door) => t.busy[door]);
     }
     case 'air':
       return !t.listOf('smoke', SMOKY).some((b) => {
@@ -173,7 +175,10 @@ function judge(t: Town, home: Bld) {
     home.calm = 0;
     // A good memory gives the street time to put a service right. Hunger never waits.
     // Wine or beer at the counter does the same as an afternoon at the theatre, and all together do no more.
-    const extra = Number((t.rules.theatre && remembersShow(t, home)) || !!home.wine || !!home.beer);
+    // The race day has a time of its own, and counts beside that.
+    const extra =
+      Number((t.rules.theatre && remembersShow(t, home)) || !!home.wine || !!home.beer) +
+      Number(remembersRace(t, home));
     const usual = home.hungry > 0 ? HUNGER.decline : BAD_MONTHS + levelRules(t).patience + extra;
     if (++home.bad < usual) return;
     // Somebody swore to stay one month more.
@@ -270,6 +275,7 @@ export function emptyHome(home: Bld) {
     'family',
     'invited',
     'joyUntil',
+    'raceUntil',
     'oil',
     'sauce',
     'wine',

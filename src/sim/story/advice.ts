@@ -1,6 +1,7 @@
 // What helps when something is lacking. Before the guide asks for another building, those that are there must work:
 // one more kiln beside a kiln without hands only stands still too.
 
+import { BRICKS } from '../../data/bricks';
 import { BUILDINGS } from '../../data/buildings';
 import { EPISODES } from '../../data/episodes';
 import { CLAY_PER_MONTH, FARM, FIRING, WOOD_PER_MONTH } from '../../data/goods';
@@ -141,7 +142,7 @@ export const moreGrain = (f: Scene, task: string): Look =>
   floorsOfFields(f.t) < countFloors(f.t) ? oneMore(f, 'farm', task) : { task, tool: null };
 
 // ---------- more of a good ----------
-const MAKERS = { clay: 'claypit', wood: 'forester', pottery: 'kiln' } as const;
+const MAKERS = { clay: 'claypit', wood: 'forester', pottery: 'kiln', brick: 'brickyard' } as const;
 type Made = keyof typeof MAKERS;
 /** If the workshops make what is lacking in so many months, the player simply waits. */
 const SOON = 2;
@@ -155,6 +156,7 @@ const PER_MONTH: Record<Made, number> = {
   clay: CLAY_PER_MONTH,
   wood: WOOD_PER_MONTH,
   pottery: FIRING.pottery / FIRING.months,
+  brick: (BRICKS.gives / BRICKS.takes) * (BRICKS.months.length / 12),
 };
 const makersOf = (t: Town, good: Made) =>
   good === 'pottery' ? [...kindsOf(t, 'family'), ...kindsOf(t, 'kiln')] : kindsOf(t, MAKERS[good]);

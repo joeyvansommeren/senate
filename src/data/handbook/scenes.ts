@@ -23,6 +23,8 @@ export const captions: Record<string, string> = {
   vines:
     'Vines stand in rows on the left, olive trees apart on the right. The street brings the cart to the door.',
   ditches: 'Planks carry the street across the ditch. The wheel lifts water to the next bank.',
+  'great-works':
+    'The camp and the site stand on one street, and the store is near. The masters come from the gate.',
   'dry-spring':
     'Barley stands on dry ground at the left. The wheat at the right keeps growing beside its ditch.',
   river: 'The field lies low beside the river, and the homes stand further back.',
@@ -270,6 +272,17 @@ export function scene(id: string, ladder?: Page['ladder']): Scene {
       put(person('boy'), 3, 3);
       put(person('girl'), 4, 3);
       mark([2, 3.2], [5.5, 3.2]);
+      break;
+    case 'great-works':
+      ground(0, 0, 9, 6);
+      road(0, 3, 9);
+      put(building('yard'), 1.5, 1.5);
+      put(building('godfigure'), 6, 1.5);
+      put(person('builder', 2), 5, 2.4);
+      put(person('oxled'), 4, 3);
+      put(building('store'), 6.5, 4.8);
+      mark([1.5, 3.5], [6, 3.5]);
+      tree(8, 0);
       break;
     case 'gold-sand':
       ground(0, 0, 9, 6);

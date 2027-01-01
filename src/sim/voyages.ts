@@ -2,7 +2,7 @@
 // sails out, sells, buys, and comes home. So the town pays nobody for the way. She is a trader as the others are, see traders.ts, and
 // only the two halves of her trip stand the other way round.
 
-import { LOAD } from '../data/goods';
+import { isBlock, LOAD } from '../data/goods';
 import { CARRIAGE, HULLS, hasMast, VOYAGE } from '../data/hulls';
 import { SHIP_WORDS } from '../data/text/ships';
 import { SCHEDULE } from '../data/year';
@@ -100,6 +100,8 @@ export function helpOwnShip(w: Walker) {
   if (w.left === 1) comesHome(w);
 }
 
+/** Half of it, and a block of marble as a whole. */
+const overSide = (good: Good, units: number) => (isBlock(good) ? units : Math.floor(units * VOYAGE.loses));
 /** The storm finds her at sea: half of the cargo goes over the side, and the sail is gone. Everybody comes home. */
 export function stormAtSea(t: Town) {
   // Behind the breakwater nobody loses anything.
@@ -110,13 +112,13 @@ export function stormAtSea(t: Town) {
     if (!ship || (w.left !== 1 && !w.i)) continue;
     const trip = w.trip!;
     for (const [good, units] of Object.entries(trip.load) as [Good, number][]) {
-      const lost = Math.floor(units * VOYAGE.loses);
+      const lost = overSide(good, units);
       trip.load[good] = units - lost;
       countUsed(t, good, lost);
     }
     // What she bought far away is not counted as ours before she is home.
     for (const stop of trip.stops) {
-      const lost = Math.floor(stop.units * VOYAGE.loses);
+      const lost = overSide(stop.good, stop.units);
       stop.units -= lost;
       countTrade(t, trip, stop.way === 'in' ? 'buy' : 'sell', stop.good, -lost);
     }

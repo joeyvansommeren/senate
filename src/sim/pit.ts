@@ -9,6 +9,7 @@ import { TERRAIN } from '../data/terrain';
 import { SCHEDULE } from '../data/year';
 import { add, countMade } from './goods';
 import { inside, tileAt, tilesIn, xyOf } from './ground';
+import { goodOfYard } from './marble';
 import { send, setOff } from './people';
 import {
   type Field,
@@ -458,7 +459,7 @@ export function stepPit(t: Town, b: Bld, hands: number) {
   if (dig.tile !== undefined && dig.cut >= BLOCK_WORK && dig.loose === undefined) finishTile(t, b, dig);
   if (inYard) dress(t, b, dig, inYard);
 }
-const hasRoom = (t: Town, b: Bld) => spaceIn(t, b, 'stone') >= LOAD;
+const hasRoom = (t: Town, b: Bld) => spaceIn(t, b, goodOfYard(t, b)) >= LOAD;
 /** Do they work at the next block? */
 const isCutting = (dig?: Dig) => dig?.tile !== undefined && dig.cut < BLOCK_WORK;
 /** So many whole months without a load, and somebody should say why. */
@@ -466,8 +467,8 @@ const RESTS = 2;
 /** The first yard whose chisel waited for room so long. Only in towns with pits: nothing changes in older ones. */
 export function yardAtRest(t: Town): Bld | undefined {
   if (!hasPits(t)) return;
-  const made = t.state.flows.stone?.made ?? [];
-  if (made.slice(-1 - RESTS).some((units) => units)) return;
+  const { stone, marble } = t.state.flows;
+  if ([stone, marble].some((flow) => flow?.made.slice(-1 - RESTS).some((units) => units))) return;
   return t
     .listOf('quarry', ['quarry'])
     .find((b) => !b.site && !b.paused && b.dig?.block !== undefined && !hasRoom(t, b));
@@ -489,8 +490,9 @@ function dress(t: Town, b: Bld, dig: Dig, work: number) {
   dig.block = before + work;
   const isLoad = Math.floor(dig.block / half) > Math.floor(before / half);
   if (!isLoad) return;
-  add(b, 'stone', LOAD);
-  countMade(t, 'stone', LOAD);
+  const good = goodOfYard(t, b);
+  add(b, good, LOAD);
+  countMade(t, good, LOAD);
   if (dig.block >= BLOCK_WORK) delete dig.block;
   t.revision++;
 }
@@ -646,7 +648,7 @@ export function yardLook(t: Town, b: Bld) {
     rests: !b.site && !b.paused && isFull(t, b) && !oxOf(t, b) && !!pitBank(t, b)?.left,
     isDressing: isWorking && dig?.block !== undefined && hasRoom(t, b),
     /** Loads that wait for the cart to the store. */
-    loads: Math.ceil((b.stock.stone ?? 0) / LOAD),
+    loads: Math.ceil(((b.stock.stone ?? 0) + (b.stock.marble ?? 0)) / LOAD),
     /** The ox stands in the yard. */
     isOxHome: !oxOf(t, b),
     /** People from the fields who help in winter, 0 to 1. */

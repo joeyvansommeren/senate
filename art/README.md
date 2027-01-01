@@ -24,6 +24,43 @@ python3 art/unpack.py &&
 
 `test/sheets.test.ts` checks that the old sprite is gone.
 
+## Great works
+
+A great work grows part by part. Its table, its finished model and the kit of poles, heaps and cords are in `monuments.py` (`GROW`, `KIT`). `great_grow.py` draws every state in Blender, `great_sheets.py` keeps only what a state changes and writes one table for the game. They are not in `models.py`, because a state is no model of its own.
+
+```sh
+export TMPDIR="$(mktemp -d)"
+python3 art/unpack.py && art/great.sh kit great_bronze great_temple circus
+W="$TMPDIR/senate-art"; python3 art/ground.py "$W/g" && python3 art/pack.py "$W/s" "$W/g" art/out
+```
+
+- Ask first if a table is whole, in some seconds: `Blender -b --factory-startup --python-exit-code 1 -P art/great_grow.py -- circus 0 check`.
+- `great_sheets.py` lays every work together as the game does and prints how many pixels differ. `end` must be 0. `outline` is the largest number of pixels, in one of the states it asked, that one sees too much or too little. `colour` says how many pixels of a hundred have a colour that one can tell from the true one. Look at some states too: a number does not see everything.
+- The two giants (`colosseum`, `great_circus`) begin with the finished picture of the small one: draw `amphitheatre` and `circus` first. The Colosseum has two sides, the sundial one (`VIEWS`).
+- `end` and `outline` are asked of the pictures before they are packed. Look also at some states that are read back out of the sheets: a wrong place of a whole picture shows only there.
+- Each work is a theme of its own, and so is the kit. A new work needs its name in `THEMES`.
+- A map (`gwm_`) holds numbers and no colours. It is written in the colours of `palette.json`, so `pack.py` puts the bare number on the sheet.
+
+## Who builds the great works
+
+`bricks.py`, theme `bricks`: the brickyard, the camp, bricks and bronze, and the masters on the road.
+
+| Name | Size | Stage | What |
+|---|---|---|---|
+| `brickyard_1` | 2 | March to October | Rows dry on the grass and below the long roof. Side 0 has the table of the moulder |
+| `brickyard_2` | 2 | November to February | The rows are gone, straw lies over the clay |
+| `brickyard_fire_1..3` | 2 | on both | Flames in the mouth, and the glow between the tiles on top. That glow shows from all four sides (180 ms) |
+| `brickyard_work_1..6` | 2 | on `brickyard_1` | A man fills the mould, a girl turns the bricks of yesterday (260 ms) |
+| `brickyard_cover` | 2 | on `brickyard_1` | The player stopped the work: straw over the rows, a cloth over the table |
+| `brickyard_burns` | 2 | 1 | Its flames, the loop of three. Its ruin is `ruin2` |
+| `camp_1` | 3 | nobody lives there | Tents shut, the cloth rolled up, the fire cold |
+| `camp_2` | 3 | they live there | The plan on the table, food, washing, a stone half cut |
+| `camp_fire_1..3` | 3 | on `camp_2` | The cooking fire (180 ms) |
+| `camp_work_1..6` | 3 | on `camp_2` | A cook, two masters over the plan, a builder who cuts a stone (420 ms) |
+| `camp_sleep_1..2` | 3 | on `camp_2`, at night | Feet look out of the tents. One man cannot sleep and sits at the fire (1800 ms) |
+
+While they are built they use `site2` and `site3`, as all others. Smoke and glow are in `src/view/bricksPoints.json`. `masters` (walk, 8): one leads a mule with the tool box, the rods and the rolled plan, an older one walks behind. One picture. `brick` and `bronze` are goods like all others: `cart_`, `cartless_`, `carrier_`, `piece_`, `pile_` and `store_`. The man who carries bricks is A, the one with bronze is B. The signs `bricks` and `bronzeBars` are in `icons/more.py`.
+
 ## Joined town models
 
 Run `python3 art/detail_views.py` to list the workshop, nature and public jobs once each, including the raft. Use `home_views.py` separately for homes. The lists share one check for duplicate names. A shadow, fire or moving part belongs with the model that hides it.

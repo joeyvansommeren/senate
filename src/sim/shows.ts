@@ -34,6 +34,8 @@ import type { Bld, Performance, Walker } from './types';
 const since = (t: Town, b: Bld) => t.state.tick - (b.theatre?.last?.tick ?? -Infinity);
 export const showDay = (t: Town, b = theatreOf(t)) => !!b && since(t, b) < DAY;
 export const remembersShow = (t: Town, home: Bld) => (home.joyUntil ?? 0) > t.state.tick;
+/** The same for the race day. */
+export const remembersRace = (t: Town, home: Bld) => (home.raceUntil ?? 0) > t.state.tick;
 export const theatreWish = (t: Town, home: Bld) => {
   if (!t.rules.theatre || home.kind !== 'plot' || !home.live || home.q < WISHES_FROM) return;
   return remembersShow(t, home) ? 'glad' : 'wishes';

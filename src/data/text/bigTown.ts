@@ -87,7 +87,8 @@ export const SPRING_CARD = {
   inWay: (what: string) => `Blocked by ${what}`,
   garden: 'A garden',
   homes: (n: number) => `${n} ${plural(n, 'home', 'homes')} here ${plural(n, 'has', 'have')} no tower now.`,
-  goods: (pottery: string, wood: string) => `In five stages, with ${pottery} of pottery and ${wood} of wood.`,
+  goods: (pipes: string, wood: string, isBrick: boolean) =>
+    `In five stages, with ${pipes} of ${isBrick ? 'bricks' : 'pottery'} and ${wood} of wood.`,
   build: 'Mark out this line',
   chosen: (name: string) => `${name} is chosen`,
 };

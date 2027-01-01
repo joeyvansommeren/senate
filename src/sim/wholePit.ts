@@ -1,6 +1,8 @@
 // Is the pit of a save whole? Only a free town from after this rule has one.
+
 import { PIECES } from '../data/beauty';
 import { BUILDINGS } from '../data/buildings';
+import { type Size, sizeOf, spanOf } from '../data/footprint';
 import { BLOCK_WORK, PIT } from '../data/rockFields';
 import { scenarioHas } from '../data/scenarios';
 import { BANKS, QUARRY } from '../data/stone';
@@ -99,10 +101,11 @@ function takenTiles(
   { size }: MapDef,
 ) {
   const taken = new Set<number>();
-  const cover = (corner: number, side: number) => {
-    for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) taken.add(corner + j * size + i);
+  const cover = (corner: number, ground: Size) => {
+    const [wide, deep] = spanOf(ground);
+    for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) taken.add(corner + j * size + i);
   };
-  for (const { kind, x, y } of [...blds, ...ruins]) cover(y * size + x, BUILDINGS[kind].size);
+  for (const b of [...blds, ...ruins]) cover(b.y * size + b.x, sizeOf(b));
   for (const { kind, tile, across } of pieces) if (across === undefined) cover(tile, PIECES[kind].size);
   return taken;
 }

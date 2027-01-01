@@ -31,6 +31,8 @@ THEMES = {
     # The house of a family that pays for the town, and the covered walk that it gives, see domus.py.
     'patron': r'domus|walk_',
     'large': r'hall|largeBaths|bath(dry|fire|ers)|ruin5|ash5|P(weigher|seller|fishwife|bather|stoker)', # the market hall and the large baths, see halls.py
+    # Who builds the great works, and with what: see bricks.py. Before the fire, or the flames of the yard go there.
+    'bricks': r'brickyard_|camp_|(store|pile)_(brick|bronze)_|P(masters|(cart|cartless|carrier|piece)_(brick|bronze))_',
     # The money system, see clerks.py. Before the fire, or the flames of the house go there.
     'clerks': r'clerks_|Pclerk(_stand)?_',
     'silver': r'(store|pile)_silver_|P(cart|cartless|carrier|piece)_silver_',
@@ -48,6 +50,11 @@ THEMES = {
     'iron': r'iron|oldslag|Piron',
     # The great houses and who lives there, see elite.py and elite_people.py.
     'elite': r'elite(_[a-z]+)?_|P(senator|lady|elder|diner|daughter|steward)(_stand)?_|P(hoop|puppy|client|neighbour|doorkeeper|musician|litter)_',
+    # The great works, see great_sheets.py. A town loads one of them only while it stands there, and the kit only while they build.
+    'great_kit': r'gwp_',
+    **{work: rf'gw[a-z]?_{work}[_-]' for work in ('great_bronze', 'great_temple', 'circus', 'forum', 'amphitheatre', 'great_arch', 'peace_altar', 'fountain_wall', 'lighthouse', 'great_sundial', 'round_tomb', 'library', 'colosseum', 'great_circus')},
+    # The teams race in the small circus and in the great one, which needs the sheet of the small one too.
+    'circus': r'gw[a-z]?_circus[_-]|Pracer(B)?(dye)?_',
     'free': r'home4|Pmatron|P(viper|fieldmouse|grainkeeper|drawback|startled|sill|castskin|milk|masonseal|silverwolf|smith|stranger|mooring|towline|votive|wetfeet)_|(deck|rail|pier)(low|high|worn)|pier(head|foam)|plank|ferrystage|ramp_|bank|bar_|Praft|herbs|roses|bed(cone|edge|corner)|hedge|clippedbird|topiary|fruitpot|flowerring|arbour|orchard|trough|poolrim|poolcorner|lilies|urn_|[gp]wall_|wallpost|gatepier|gatearch|gbench|benchsit|planetree|kerbtree|treebase|pergola|crossroads|offering|godfigure|trophy|(well|fountain|shrine|watch)fine',
 }
 # The page never shows these. What stands before a door is hidden from behind, a line for the washing always hangs along the wall,
@@ -74,7 +81,8 @@ for f in sorted(glob.glob(src + '/*.png')):
     if os.path.exists(f[:-4] + '_o.png'): shade = Image.open(f[:-4] + '_o.png'); shade.paste(im, (0, 0), im); im = shade # it carries its own shade
     a, x, y = crop(np.asarray(im))
     if n[0] == 'P': m = re.match(r'P(.+)_(\d+)_0_(\d)$', n); W, H, foot = figure_box(m[1]); n = f'P{m[1]}_{m[2]}_{m[3]}'
-    else: s = (im.height - 190) // 40; W, H, foot = im.width, im.height, s * 20 + 20 # the size in tiles, back from the picture height in render.py
+    else: # the size in tiles, back from the picture height in render.py. A great work of 9 x 24 has 16.5
+        s = (im.height - 190) / 40 if n.startswith('gw') else (im.height - 190) // 40; W, H, foot = im.width, im.height, round(s * 20 + 20)
     if direct and n.startswith('P'): W = im.width  # extra room for a tall walker's shadow
     if n.startswith('pile_'): # a heap has one side and carries its own shade: pile_grain_2
         if not n.endswith('_0_0'): continue  # older caches also have turned vegetable heaps
@@ -176,13 +184,13 @@ for i, (s, x, y) in pos.items():
         big[s][y:y+a.shape[0], x:x+a.shape[1]] = a
         continue
     a = uniq[i].astype(np.int64); q = (a[..., 0] << 24) | (a[..., 1] << 16) | (a[..., 2] << 8) | a[..., 3]; j = np.searchsorted(ks, q); assert (ks[np.minimum(j, len(ks) - 1)] == q).all(), items[i][0]; big[s][y:y+a.shape[0], x:x+a.shape[1]] = vs[j]
-total = 0
 for old in glob.glob(out + '/sheet*.*'): os.remove(old)
 def save(im, s): # and look whether all of it comes back
-    global total
-    p = f'{out}/sheet{s}.webp'; im.save(p, 'WEBP', lossless=True, quality=100, method=6); total += os.path.getsize(p); back = np.asarray(Image.open(p).convert('RGBA')); want = np.asarray(im.convert('RGBA')); assert (back[..., 3] == want[..., 3]).all() and (back == want)[want[..., 3] > 0].all(), p
-for s, b in enumerate(big): save(Image.fromarray(b) if direct else Image.fromarray(b).convert('RGB'), s)
+    p = f'{out}/sheet{s}.webp'; im.save(p, 'WEBP', lossless=True, quality=100, method=6); back = np.asarray(Image.open(p).convert('RGBA')); want = np.asarray(im.convert('RGBA')); assert (back[..., 3] == want[..., 3]).all() and (back == want)[want[..., 3] > 0].all(), p
+# Writing a sheet as small as possible takes seconds, and the library works outside Python's lock: four at a time.
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(4) as pool: list(pool.map(lambda s: save(Image.fromarray(big[s]) if direct else Image.fromarray(big[s]).convert('RGB'), s), range(len(big))))
 table = {n: [*pos[k], a.shape[1], a.shape[0], ax, ay] for n, a, ax, ay, k in items}
 json.dump(table, open(out + '/sprites.json', 'w'), separators=(',', ':')); json.dump([last[g] for g, _ in themes], open(out + '/sheets.json', 'w'))
 if not direct: json.dump(COLOURS, open(out + '/palette.json', 'w'), separators=(',', ':'))
-print(len(items), 'sprites on', len(big), 'sheets', [b.shape[0] for b in big], total // 1024, 'KB')
+print(len(items), 'sprites on', len(big), 'sheets', [b.shape[0] for b in big], sum(os.path.getsize(p) for p in glob.glob(out + '/sheet*.webp')) // 1024, 'KB')

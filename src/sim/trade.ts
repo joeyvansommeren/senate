@@ -4,12 +4,12 @@
 import { BEDS, MARKET_HALL } from '../data/bigTown';
 import { CROPS } from '../data/fields';
 import { OFFERING } from '../data/gods';
-import { ALL_GOODS, FARM, FIRED, GOOD_DEFS, LOAD, SMALLEST_TRIP } from '../data/goods';
+import { ALL_GOODS, FARM, FIRED, GOOD_DEFS, isBlock, LOAD, SMALLEST_TRIP } from '../data/goods';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import { BRINGS, FETCHES } from '../data/making';
 import { TRADE_PROBLEMS, TRADE_WAITS } from '../data/text';
 import { NEWS_WORDS } from '../data/text/events';
-import { STONE } from '../data/text/stone';
+import { MARBLE, STONE } from '../data/text/stone';
 import { ORDERS } from '../data/townOrder';
 import {
   FOOD_KEPT_MONTHS,
@@ -375,7 +375,7 @@ export const openRows = (t: Town) => tradeRows(t).filter((row) => !row.isShut);
 function whyNoTrade(t: Town, partner: Partner, good: Good): string {
   const { kind, loads } = tradeOrder(t, partner, good);
   if (kind === 'none') return '';
-  const least = good === 'stone' ? LOAD : SMALLEST_TRIP;
+  const least = isBlock(good) ? LOAD : SMALLEST_TRIP;
   if (kind === 'sell' && buysElsewhere(t, partner, good)) return NEWS_WORDS.elsewhere(partner);
   if (isGuest(partner) && isNextVisitShut(t, partner, true)) return guestWait(t, partner);
   if (t.rules.partners[partner].onlyBoat && isNextVisitShut(t, partner, hasQuay(t)))
@@ -393,7 +393,9 @@ function whyNoTrade(t: Town, partner: Partner, good: Good): string {
     if (!JARS.includes(good) && exportsLeft(t) < least) return TRADE_WAITS.exports(mostExports(t));
     const quay = visitOf(t, partner)?.post ?? (PARTNER_DEFS[partner].hasBarge ? waterPost(t) : undefined);
     if (mayLeave(t, partner, good, quay) >= least)
-      return good === 'stone' && !open.some((b) => availableAt(t, b, good) >= LOAD) ? STONE.block : '';
+      return isBlock(good) && !open.some((b) => availableAt(t, b, good) >= LOAD)
+        ? (good === 'marble' ? MARBLE : STONE).block
+        : '';
     if (heldForOrder(t, good)) return TRADE_WAITS.order;
     return keptAtHome(t, good) > loads * LOAD && withinReach(t, [t.map.gate], good) >= least
       ? TRADE_WAITS.needed

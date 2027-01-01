@@ -24,6 +24,8 @@ export interface EliteLayer {
   pictures: number;
   time: number;
   variant: number;
+  /** The pictures have the place of the floors in their names, as those of a workshop. */
+  onFloor?: true;
 }
 const still = (what: string, level: number, variant = 0): EliteLayer => ({
   name: `${HOUSE}_${what}_${level}`,
@@ -52,5 +54,11 @@ export function eliteLayers(t: Town, b: Bld, isLitterOut = false): EliteLayer[] 
   }
   return layers;
 }
-export const layerName = ({ name, pictures, time, variant }: EliteLayer, side: number, clock: number) =>
-  `${name}_${pictures > 1 ? Math.floor(clock / time) % pictures : variant}_${side}`;
+export function layerName(
+  { name, pictures, time, variant, onFloor }: EliteLayer,
+  side: number,
+  clock: number,
+) {
+  const now = pictures > 1 ? Math.floor(clock / time) % pictures : variant;
+  return onFloor ? `${name}_${now + 1}_0_${side}` : `${name}_${now}_${side}`;
+}

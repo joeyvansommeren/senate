@@ -1,6 +1,6 @@
 // Stores and granaries: what they keep, how much room is left, and the orders of the player.
 
-import { firstOrder, GOOD_DEFS, LOAD, OLD_QUAY, ROOM } from '../data/goods';
+import { firstOrder, GOOD_DEFS, isBlock, LOAD, OLD_QUAY, ROOM } from '../data/goods';
 import { isPostKind } from '../data/posts';
 import { layCartWays } from './errands';
 import { roomAtPost } from './posts';
@@ -58,7 +58,7 @@ export function setOrder(t: Town, id: number, good: Good, { kind, loads }: Store
   if (!b || !t.rules.goods.includes(good) || !hasOrders(t, b) || !keepersOf(good).includes(b.kind)) return;
   const most = t.rules.sharedRoom[b.kind]! / LOAD;
   b.orders = { ...b.orders, [good]: { kind, loads: Math.min(most, Math.max(0, Math.round(loads))) } };
-  if (good === 'stone') layCartWays(t);
+  if (isBlock(good)) layCartWays(t);
 }
 
 /** The goods that this building keeps for everybody, one row for each. Empty if it takes no orders. */
@@ -82,7 +82,7 @@ export function storeRows(t: Town, b: Bld): StoreRow[] {
 export function spaceIn(t: Town, b: Bld, good: Good) {
   const shared = t.rules.sharedRoom[b.kind];
   const space = Math.max(0, shared === undefined ? shelf(t, b, good) - has(b, good) : shared - allIn(b));
-  return good === 'stone' ? Math.floor(space) : space;
+  return isBlock(good) ? Math.floor(space) : space;
 }
 /** Units that all goods together may still bring. Infinity where each good has its own shelf. */
 export function sharedSpace(t: Town, b: Bld) {
@@ -95,12 +95,8 @@ export function sharedSpace(t: Town, b: Bld) {
 export function roomFor(t: Town, b: Bld, good: Good) {
   const most = mostKept(t, b, good);
   const room = Math.max(0, Math.min(most - has(b, good) - comingTo(t, b.id, good), sharedSpace(t, b)));
-  return good === 'stone' ? Math.floor(room) : room;
+  return isBlock(good) ? Math.floor(room) : room;
 }
 /** The same without a look at the order: for goods that come back to where they were. */
 export const roomToReturn = (t: Town, b: Bld, good: Good) =>
-  hasOrders(t, b)
-    ? good === 'stone'
-      ? Math.floor(sharedSpace(t, b))
-      : sharedSpace(t, b)
-    : roomFor(t, b, good);
+  hasOrders(t, b) ? (isBlock(good) ? Math.floor(sharedSpace(t, b)) : sharedSpace(t, b)) : roomFor(t, b, good);

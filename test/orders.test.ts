@@ -58,6 +58,9 @@ test('all goods of a store share its room, and no order goes over it', () => {
     'stone',
     'wine',
     'oil',
+    'brick',
+    'bronze',
+    'marble',
   ]);
 });
 

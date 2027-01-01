@@ -2247,6 +2247,633 @@ export const BUILDING_CARDS: Partial<Record<Kind, CardText>> = {
       ],
     },
   },
+  brickyard: {
+    about:
+      'Eight people make bricks and roof tiles from clay and a little wood, from March to October. Smoke and dust spoil the air near homes.',
+    who: 'The woman with the mould',
+    truth:
+      'Vitruvius praised an old wall at Arretium, excellently built of brick. He wanted bricks made in spring or autumn, so that they dry evenly.',
+    says: {
+      any: [
+        'One mould, two hands, and the same brick all day. I like it.',
+        'A cat walked over that row. Somebody will own a wall with paws.',
+        'My brother counts them. I turn them.',
+        'Knock on one. A good brick rings.',
+        'I know which roof has my tiles. I look up when it rains.',
+        'The straw goes in last. My feet do the rest.',
+        'We keep the bent ones for our own oven.',
+      ],
+      site: [
+        'First they flatten the ground. A brick lies as the grass lies.',
+        'I asked for the kiln at that end. The wind comes from here.',
+        'My mould hangs on the fence. It has nothing to do yet.',
+      ],
+      works: [
+        'Step between the rows, please.',
+        'Yesterday’s are on edge now. The sun wants the other side.',
+        'He looks into the fire so often that his beard is short.',
+      ],
+      waits: [
+        'I have an empty mould and a view of the road.',
+        'Clay or wood, one of them is always late.',
+        'We swept the drying floor. Then we swept it again.',
+      ],
+      full: [
+        'We stack them where we used to sit.',
+        'Send a cart. I cannot see over the pile.',
+        'Nobody has asked for a brick since the last market.',
+      ],
+      nobody: [
+        'Eight make a good day here. I am one.',
+        'The clay dries in the heap. That is the wrong place for it.',
+        'They went where the wages were surer.',
+      ],
+      paused: [
+        'They shut the kiln door. It was still warm.',
+        'My hands are clean. It feels strange.',
+        'We put a cloth over the wet rows and went home.',
+      ],
+      cutOff: [
+        'A load of bricks does not cross a field. We tried once.',
+        'Give us a street, and I give you a roof.',
+        'The driver looked at our path and laughed.',
+      ],
+      burns: [
+        'The drying roof has caught. Leave the bricks.',
+        'Pull the straw away. The straw.',
+        'Out of the yard. Count the children.',
+      ],
+      spring: [
+        'March, and the first row is on the grass.',
+        'Rain at night. We ran out in our shirts to cover them.',
+        'A brick made now takes its time. That is good.',
+      ],
+      summer: [
+        'In August the outside dries first, and they crack. I wet the cloths.',
+        'We work before the sun does.',
+        'My mark is in the corner of each. A leaf, because it is quick.',
+      ],
+      autumn: [
+        'The last rows. My brother looks at the clouds and lies to me.',
+        'After October I carry stones for the council. The food is better here.',
+        'Leaves fall on wet tiles. You can see them for ever.',
+      ],
+      winter: [
+        'The mould hangs by my bed until March.',
+        'Frost would break them all. So we leave the clay in the ground.',
+        'I walked past the hall today. I know some of that wall.',
+      ],
+      hungry: [
+        'You cannot bake bread from this. I heard a child ask.',
+        'We share one loaf on an upturned mould.',
+        'He is not at work. He stands in the queue for grain.',
+      ],
+      rich: [
+        'They want a pattern in the wall now. A pattern.',
+        'He ordered tiles with his name, on the side that nobody sees.',
+        'I bought shoes. I do not wear them here.',
+      ],
+    },
+  },
+  camp: {
+    about:
+      'Six builders work from here at one great work within 24 tiles. Masters from other towns sleep in the tents. Without work nobody is paid.',
+    who: 'The cook of the camp',
+    truth:
+      'A tomb at Rome from the late first century shows a crane with a large wheel. Men walk inside it, and the stones go up.',
+    says: {
+      any: [
+        'The plan lies on the table. The pot stands on the plan.',
+        'They ask me when it is ready. The wall or the soup?',
+        'I have fed men from six towns. All of them want more salt.',
+        'The crane sleeps in pieces. So do we.',
+        'Somebody drew a dog on the plan. It stays, says the old one.',
+        'I know the weather by how they come to eat.',
+      ],
+      site: [
+        'First the tents, then the table. Then everybody has an opinion.',
+        'They put my fire downwind. They learn quickly.',
+        'The mule stands in the kitchen until there is a stable.',
+      ],
+      works: [
+        'Listen. When the hammers stop, I ladle.',
+        'They left at first light and forgot the bread.',
+        'He came back for a rope and took a pear.',
+      ],
+      waits: [
+        'No load, no hammers. They play for beans at the table.',
+        'We look at the road. The road looks at us.',
+        'I have scrubbed the big pot. It was brown below.',
+      ],
+      nobody: [
+        'The tents are up, and I cook for one.',
+        'They have gone to the fields. The rope hangs still.',
+        'Six beds and no snoring. I cannot sleep.',
+      ],
+      paused: [
+        'They folded the plan. I kept the stones that held it.',
+        'We may stay, they said. So we stay and wait.',
+        'The saw is oiled and hung up.',
+      ],
+      cutOff: [
+        'My flour stands at the gate, and I stand here.',
+        'A camp without a street is a picnic.',
+        'They carry the beams over the field. I hear what they say about it.',
+      ],
+      spring: [
+        'The tent smells of grass again.',
+        'We dry the blankets on the crane.',
+        'Rain in the soup. Nobody noticed.',
+      ],
+      summer: [
+        'They eat at dusk now. The stones are too hot by noon.',
+        'I hang the water skins in the shade of the plan.',
+        'Two of them sleep on the wall. It is cooler.',
+      ],
+      autumn: [
+        'The hands from the fields come soon. I need a second pot.',
+        'Leaves on the plan. Somebody tried to build one.',
+        'We put stones on the tent ropes tonight.',
+      ],
+      winter: [
+        'Full tents. The fields rest, and everybody eats here.',
+        'They warm the hammers at my fire.',
+        'Ice in the bucket. I cook with it.',
+      ],
+      hungry: [
+        'I counted the beans. Then I counted the men.',
+        'Thin soup. They said nothing. That was worse.',
+        'The masters ask if there is bread in the next town.',
+      ],
+      rich: [
+        'Somebody sent a ham. For the men, he said, and stayed to eat.',
+        'The council came to look at the plan. They held it upside down.',
+        'We have a second lamp over the table.',
+      ],
+    },
+  },
+  greatBronze: {
+    about:
+      'A figure of bronze, five times as high as a man. People sit on its steps. When it is finished, homes within 7 tiles find their street more beautiful.',
+    who: 'Tertia, who passes each day',
+    truth:
+      'Pliny wrote of an Etruscan Apollo at Rome, 50 feet high from the toe. He could not say which was finer, the bronze or the work.',
+    says: {
+      any: [
+        'I say good morning to it. One gets used to that.',
+        'My aunt sold her old pan. She says it is in the left knee.',
+        'We meet at the steps. Nobody needs to say which.',
+        'A dog sleeps there from noon on. The same dog.',
+        'I pass it with the washing. It never helps.',
+        'My son measured the steps with his feet. Then with his sister.',
+      ],
+      site: [
+        'Four sticks and a cord. They say it will be large.',
+        'The sheep walk through it. Nobody told the sheep.',
+        'I stood where it will stand. A good view of the bakery.',
+      ],
+      works: [
+        'They lift as one man and swear as eight.',
+        'I bring my basket this way now. It is longer.',
+        'Yesterday that was not there. I am almost sure.',
+      ],
+      waits: [
+        'They sit on the stones that should be a step.',
+        'The rope hangs. A bird has found it.',
+        'He looks down the road, and up the road, and at his hands.',
+      ],
+      nobody: [
+        'Poles, boards and a hat. Whose hat?',
+        'My son asks if it is finished. I say it is resting.',
+        'Someone should put that ladder away.',
+      ],
+      paused: [
+        'They covered it with a cloth. Now it is a ghost.',
+        'It costs nothing to leave it, says the clerk. He says it often.',
+        'We hang nothing on the poles. That was agreed.',
+      ],
+      cutOff: [
+        'Nobody can bring a stone here. Not even a small one.',
+        'I came through the field. My shoes did not enjoy it.',
+        'It needs a street before it needs anything.',
+      ],
+      spring: [
+        'Grass between the steps already.',
+        'A swallow looks at it from all sides.',
+        'We ate our bread there in the first sun.',
+      ],
+      summer: [
+        'The stone is warm until midnight. We stay as long.',
+        'Its shade reaches my door at the ninth hour.',
+        'Do not touch the metal at noon.',
+      ],
+      autumn: [
+        'Leaves lie on the lowest step. Children sort them.',
+        'It drips long after the rain.',
+        'The evenings are short now. We meet earlier.',
+      ],
+      winter: [
+        'Frost on it this morning. It looked older.',
+        'I walk faster here. There is a wind round the corner of it.',
+        'Somebody put a scarf on the ladder.',
+      ],
+      hungry: [
+        'You cannot eat bronze. I did not say it loudly.',
+        'We sat on the steps and spoke of soup.',
+        'Fewer people stop here now. They stand at the food shop.',
+      ],
+      rich: [
+        'A man came from Cortona to look. He counted on his fingers.',
+        'They want a second one. Let us first finish looking at this.',
+        'She painted it on a jug. It leans a little.',
+      ],
+    },
+  },
+  fountainWall: {
+    about:
+      'A curved wall with six columns and a basin as long as a street. Its water comes from the aqueduct and serves as many homes as three small fountains.',
+    who: 'Salvia, who fills jars for the old people',
+    truth:
+      'Vitruvius gave a town three pipes from its water tower. The middle one went to the basins and fountains, and what was left over in the others joined it.',
+    says: {
+      any: [
+        'Eleven jars before breakfast. I count in jars, not in hours.',
+        'Everybody has news here, and wet feet.',
+        'To know who is ill, count the jars that do not come.',
+        'The donkey drinks at his end. He looks at us the whole time.',
+        'My sister washes one spoon here each day. For the talk.',
+        'Three small boys, one frog. The frog is winning.',
+      ],
+      site: [
+        'They dug a line for the water, and rain found it first.',
+        'He says the water will come from there. He pointed at a hill.',
+        'Four stakes. I have put my jar inside, to be the first.',
+      ],
+      works: [
+        'They sing behind the wall and the wall sings back.',
+        'Lead pipes, laid out like sleeping snakes.',
+        'The basin is full of tools. Nobody has jumped in yet.',
+      ],
+      waits: [
+        'All this wall, and not a drop.',
+        'The pipe layers play a game with little lead balls.',
+        'We still walk to the old one. It knows, I think.',
+      ],
+      nobody: [
+        'No builders. A cat walks along the edge of the basin.',
+        'I shouted at the wall, and it said the same.',
+        'Somebody left a level of water here. It is very level.',
+      ],
+      paused: [
+        'They stopped at the third column. It looks like a comb.',
+        'My jar has moved in with the bricks.',
+        'Later. Water can wait. We cannot.',
+      ],
+      cutOff: [
+        'No street. We hand the jars over the hedge.',
+        'I went round by the field. Half of it is on my skirt.',
+        'A fountain that nobody reaches is only noise.',
+      ],
+      spring: [
+        'The hill is melting, and we hear it here.',
+        'They clean the basin today. Four rings, one shoe, no owner.',
+        'The first warm day. The boys found out before I did.',
+      ],
+      summer: [
+        'I hold my arms in to the elbow and say nothing.',
+        'The whole street comes at noon, with small reasons.',
+        'It is cooler here by one tunic.',
+      ],
+      autumn: [
+        'They wash the grape baskets. The donkey end is purple.',
+        'Leaves go round and round and never decide.',
+        'Rain on the basin. We came all the same.',
+      ],
+      winter: [
+        'There is ice on the frog’s chin.',
+        'I warm my hands on the soup jar, then fill the other one.',
+        'The water smokes in the morning. It is warmer than we are.',
+      ],
+      hungry: [
+        'They drink twice before they go home. I know what that means.',
+        'Water soup, says my neighbour. With water.',
+        'Nobody talks at the basin today.',
+      ],
+      rich: [
+        'A girl came with a silver jar. It leaks.',
+        'They want fish in it. I asked who will talk to them.',
+        'He threw a coin in for luck. Six boys had luck.',
+      ],
+    },
+  },
+  peaceAltar: {
+    about:
+      'A table for a small fire, with white walls and people carved along them. Carts pass here in the evening, so the homes near it sleep by day.',
+    who: 'Quinta, who sweeps the steps',
+    truth:
+      'When Augustus came home from Spain and Gaul, the senate voted an altar to peace, with a sacrifice each year. That was in 13 BCE.',
+    says: {
+      any: [
+        'I sweep from the top. Peace begins with dry steps.',
+        'Two brothers met here by accident. They stayed until noon.',
+        'Strangers ask what it is for. I say, for not shouting.',
+        'The baker is on that wall. He leans on himself at lunch.',
+        'You can hear a cart stop, think, and turn round.',
+        'Somebody puts one apple on the step each week. I do not ask.',
+      ],
+      site: [
+        'Four stakes, and we quarrel already about what goes inside.',
+        'He held a finger up for the wind. I held the broom.',
+        'It is only a cord, and still people lower their voices.',
+      ],
+      works: [
+        'The hammer has no idea what we are building.',
+        'White dust. I look like my grandmother.',
+        'He carved a leaf all day. By evening it moved, almost.',
+      ],
+      waits: [
+        'The marble is still at sea, they say. So is my cousin.',
+        'We sit on the steps and wait together. It half works already.',
+        'He sharpens a chisel that was sharp yesterday.',
+      ],
+      nobody: [
+        'No builders. Sparrows, and a woman with her shoes off.',
+        'The tools lie in a row, very polite.',
+        'I sweep round the stones that nobody carved.',
+      ],
+      paused: [
+        'It is covered, and people still stand here for a moment.',
+        'Later, they say. Peace always hears that.',
+        'I folded the cord. It lies on the table.',
+      ],
+      cutOff: [
+        'No street comes here. It is quiet, but that was not the idea.',
+        'I climb over a hedge with the broom.',
+        'Nobody quarrels here, because nobody can come.',
+      ],
+      spring: [
+        'The first bee chose the carved vine. She was not amused.',
+        'Two children share one step, for once.',
+        'Somebody planted a tree on each side. Nobody admits it.',
+      ],
+      summer: [
+        'The walls are cool behind you until the third hour.',
+        'We sit inside at noon, out of the light, with our bread.',
+        'The marble is so white that I sweep with one eye.',
+      ],
+      autumn: [
+        'Leaves in the bowl. I turn it over and they come back.',
+        'They bring the first new wine and forget to go home.',
+        'Rain runs down the faces. They keep walking.',
+      ],
+      winter: [
+        'On 30 January I bring a second broom. For the cake.',
+        'Snow on every carved shoulder. It suits the baker.',
+        'The smoke stands up like a post on the cold days.',
+      ],
+      hungry: [
+        'An empty stomach has no neighbour.',
+        'The apple was gone today. Good.',
+        'They came and stood here, longer than other years.',
+      ],
+      rich: [
+        'Somebody offered gold for the edges. We said the edges are fine.',
+        'Three wreaths this morning. I need a bigger basket.',
+        'A man left a purse on the step. It was still there at night.',
+      ],
+    },
+  },
+  greatArch: {
+    about:
+      'Two piers and a vault over the street, with pictures of what this town did. New families go below it first, with a full cart.',
+    who: 'Hilara, who sells nuts beside the pier',
+    truth:
+      'Pliny wrote that statues stood on columns to raise a man above the others. Arches, he said, were a new idea for the same thing.',
+    says: {
+      any: [
+        'They look up, and then they walk into my table.',
+        'Three men fit on the picture of the bridge. On the bridge itself, four.',
+        'The left pier is warm until dark. The right one is for August.',
+        'A bride went through it backwards. For luck, or for a bet.',
+        'The swallow has the best room in the vault.',
+        'My voice comes back from the vault. It sells better than I do.',
+      ],
+      site: [
+        'They hung a cord across the sky and called it a plan.',
+        'He asked me to move the table. I moved it one hand.',
+        'Four stakes, and already the boys jump from one to the next.',
+      ],
+      works: [
+        'Dust on the nuts. I sell them as salted.',
+        'The mule goes below it with her ears flat.',
+        'They argue about the middle stone. Everybody argues about the middle stone.',
+      ],
+      waits: [
+        'Half an arch is two walls that do not speak.',
+        'The masons eat my nuts and look down the road.',
+        'He measures the same stone each morning, to have something to do.',
+      ],
+      nobody: [
+        'Nobody up there today. The pigeons have asked no questions.',
+        'I could finish it myself, says my husband. He cannot hang a door.',
+        'Their ladder is still here. So is one shoe.',
+      ],
+      paused: [
+        'It has straw on its head now, like a hen.',
+        'It rests. The street below it does not.',
+        'They took the ropes home. That says enough.',
+      ],
+      cutOff: [
+        'An arch, and no street that goes anywhere. We have looked through it twice.',
+        'My customers climb over a ditch to come here. Both of them.',
+        'A door in a field, my mother calls it.',
+      ],
+      spring: [
+        'Grass grows on the top. Somebody should send up a small goat.',
+        'New faces every day now. They all ask for the well.',
+        'It drips on the same stone since March.',
+      ],
+      summer: [
+        'The whole street stands in one shadow, and it is mine.',
+        'The draught below it is free. I thought about that.',
+        'At noon a dog, a priest and I share the shade.',
+      ],
+      autumn: [
+        'New nuts. The old ones are now last year’s nuts.',
+        'The first rain, and forty people love this arch.',
+        'Leaves come through it faster than carts.',
+      ],
+      winter: [
+        'The wind knows the way through as well.',
+        'I sit on a warm brick, and I do not lend it.',
+        'Icicles on the bridge in the picture. It looks right.',
+      ],
+      hungry: [
+        'They count the loaves in the picture of the granary.',
+        'I sell by the nut now.',
+        'A family came through and asked what we eat. We looked at the pictures.',
+      ],
+      rich: [
+        'Somebody bought a whole sack and did not ask the price.',
+        'They want a second one, for the other street. For symmetry.',
+        'A man had his own name cut below. By night they scratched it out.',
+      ],
+    },
+  },
+  circus: {
+    about:
+      'A long track with a wall in the middle. On 15 November four colours race here, seven laps. The rest of the year it is grass.',
+    who: 'Publius, who rakes the track',
+    truth:
+      'Pliny tells of Caecina of Volaterrae, who owned racing teams. He sent swallows home painted in the colour that won.',
+    says: {
+      any: [
+        'I rake it, and then a goat walks over it.',
+        'Left turn, always. My cousin has one shoe that is thinner.',
+        'My wife is for blue. We eat at two tables in November.',
+        'It takes me four hundred steps along one side. I counted for a bet.',
+        'Boys race here every evening. They use a goat, and the goat wins.',
+        'You find buttons, nuts and one tooth. Nobody asks for the tooth.',
+      ],
+      site: [
+        'A cord as long as a street. I tripped over both ends.',
+        'They say horses will run here. Now it is me and the wind.',
+        'He paced it out twice and got two numbers.',
+      ],
+      works: [
+        'They dig, I rake, they dig where I raked.',
+        'The carpenter sat on the first bench until noon. To test it, he said.',
+        'All day hammers. At night I still hear them.',
+      ],
+      waits: [
+        'Everybody looks down the road and nobody looks at the rake.',
+        'They play dice on the planks that did come.',
+        'Half a bench is a good place for one person.',
+      ],
+      nobody: [
+        'Only me and the rake.',
+        'A hare lives in the far turn. She is faster than all of them.',
+        'The poles creak. I say good evening to them.',
+      ],
+      paused: [
+        'They covered the posts. Two old women in white, from afar.',
+        'It rests. I rake it all the same.',
+        'Next year, they say. The grass has heard that too.',
+      ],
+      cutOff: [
+        'No street. Horses can jump, I told them. Carts cannot.',
+        'People wave from the road and go on.',
+        'A race that nobody can walk to is only running.',
+      ],
+      spring: [
+        'Daisies in the third lane. I go round them.',
+        'The sheep are here for the short grass. I count them for free.',
+        'Larks nest beside the turn, of all places.',
+      ],
+      summer: [
+        'The sand is too hot for feet by noon.',
+        'We sit below the benches now, where the shade is.',
+        'I wet the track in the evening. It smells of rain.',
+      ],
+      autumn: [
+        'In November everybody is my friend.',
+        'They ask me which lane is good. The dry one, I say.',
+        'Leaves in the gates. They open with a sigh.',
+      ],
+      winter: [
+        'Ice in the turn. A dog found it before I did.',
+        'I put straw on the corners and stay at home.',
+        'Snow, and one line of small feet, seven times round.',
+      ],
+      hungry: [
+        'Nobody shouts for a colour with an empty stomach.',
+        'Somebody asked if one can eat a race horse. Quietly.',
+        'I have a rake and no bread. The wrong way round.',
+      ],
+      rich: [
+        'A man wanted to buy the winner. The winner was asleep.',
+        'They bring cushions now. My father sat on a stone.',
+        'Someone gilded a hoof. The horse did not care for it.',
+      ],
+    },
+  },
+  greatTemple: {
+    about:
+      'A high hill made by hand, with a stair of fourteen steps and one god on top. There his power is whole, whatever the ground was.',
+    who: 'Aulus, who sweeps the stairs',
+    truth:
+      'Pliny wrote that the old Jupiter of the Capitol was of clay, painted red. The four horses on his roof were of clay too.',
+    says: {
+      any: [
+        'I begin at the top. The dust goes down by itself.',
+        'Everybody talks on the way up. Nobody talks for the last three steps.',
+        'You can see my house from there. The roof needs work.',
+        'A boy asked who lives below. I said the cat.',
+        'Old Prima goes up sideways. She says it is shorter.',
+        'I find one sandal a week. Never two.',
+      ],
+      site: [
+        'They put cords round my best sleeping place.',
+        'A hill, they say. We live among hills. They want one more.',
+        'I walked round it. It took a whole apple.',
+      ],
+      works: [
+        'Up with a full basket, down with an empty one. All day.',
+        'They sing when the rope is tight. It is not a good song.',
+        'I swept. They walked over it. We are both paid.',
+      ],
+      waits: [
+        'They sit in a row on the wall, like swallows.',
+        'Somebody has drawn a game in the lime.',
+        'The foreman counts what is there. It takes him one finger.',
+      ],
+      nobody: [
+        'Only the rope moves today.',
+        'I sweep round the shovels.',
+        'Two pigeons have moved in. They pay nothing.',
+      ],
+      paused: [
+        'They tied down the cloth and shook hands.',
+        'It will wait. It is mostly a hill.',
+        'My broom rests against the third stone.',
+      ],
+      cutOff: [
+        'No street, so no visitors. It is very clean.',
+        'I came over the grass with my broom. People looked.',
+        'Fourteen steps, and none of them leads to a street.',
+      ],
+      spring: [
+        'Swallows go in and out as if they built it.',
+        'Something green grows in the joint of the fifth step. I left it.',
+        'The girls sit on the wall and count carts.',
+      ],
+      summer: [
+        'Sweep before the sun is up. After that, sit.',
+        'Always wind at the top. Good for washing. I said nothing.',
+        'The stone keeps the day in it until late.',
+      ],
+      autumn: [
+        'Leaves come up the stairs by themselves. Going down they need me.',
+        'It drips from one corner. Always that corner.',
+        'In the fog it has no top.',
+      ],
+      winter: [
+        'I put ash on the steps. Then I swept the ash.',
+        'Hold the wall. Aulus Rasinius did not hold the wall.',
+        'From up there you can count who has a fire.',
+      ],
+      hungry: [
+        'They go up with less in their hands now.',
+        'I found a crust on the seventh step. I did not sweep it.',
+        'Fourteen steps are more than they were in summer.',
+      ],
+      rich: [
+        'Somebody left a silver cup. Somebody else left a note about it.',
+        'They want gold on the roof. The roofers laughed until noon.',
+        'I have a boy now, for the lower seven.',
+      ],
+    },
+  },
   winePress: {
     about:
       'Five people tend up to 20 vines around this house. They tread the grapes in September and October. The jars open in April.',
@@ -4759,6 +5386,11 @@ export const PEOPLE_CARDS: Partial<Record<Job | 'porter', CardText>> = {
     about:
       'A trader from another town. With a clear way to the quay, a barge can take twice as much as an ox cart.',
     truth: 'A painting found at Ostia shows workers loading the grain ship Isis Geminiana.',
+    says: {},
+  },
+  master: {
+    about:
+      'A company from another town. They work on one stage of a great work, sleep in the camp and eat what we eat. Some of them may not be free.',
     says: {},
   },
   pedlar: {

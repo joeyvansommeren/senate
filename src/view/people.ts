@@ -3,7 +3,8 @@
 import { Container, Graphics, Sprite } from 'pixi.js';
 import { STRANGERS } from '../data/cast';
 import { CROPS, FIELDS } from '../data/fields';
-import { isGod } from '../data/gods';
+import { godOf } from '../data/gods';
+import { isBlock } from '../data/goods';
 import { TREES } from '../data/land';
 import { COLOURS, roundColour } from '../data/look';
 import { CARRIERS } from '../data/porters';
@@ -18,6 +19,7 @@ import type { Town } from '../sim/town';
 import { hasTrunk, treeAtWork } from '../sim/trees';
 import type { GuestPartner, Kind, Walker } from '../sim/types';
 import { whoStops } from '../sim/visits';
+import { belowArch } from './archFront';
 import { isSolidAt, show, sprite } from './art';
 import { edgeAt } from './birds';
 import { boatPose, isBoat, placeOfBoat } from './boats';
@@ -50,7 +52,7 @@ import { bridgeNear, cutOnDeck, laneOnDeck } from './onDeck';
 import { showsRounds, tripAlpha } from './plans';
 import { WITH_MULES } from './port';
 import { POSES, type Pose, workBeat } from './poses';
-import { stoneOf } from './rockKinds';
+import { blocksOf, stoneOf } from './rockKinds';
 import { type Household, isOutOfSight, isTroupe, moveHousehold, newHousehold, rollsIn } from './showGoers';
 import { forgetStrips, hideStrips, showStrips, showWaist } from './strips';
 import { manAtTree } from './timber';
@@ -158,6 +160,7 @@ export function placeOfWalker(v: View, t: Town, w: Walker, part = 0, turnedAt?: 
     x = hereX + dx * done - dy * side * (2 * crossed - 1);
     y = hereY + dy * done + dx * side * (2 * crossed - 1);
   }
+  [x, y] = belowArch(t, x, y);
   const up = wayUp(t, here, next, done);
   const tree = placeAtTree(t, w, x, y);
   const guest =
@@ -374,7 +377,8 @@ export function setPose(f: Figure, heading: number, way: number) {
 function roleOf(t: Town, w: Walker, kind: Kind) {
   if (isPorter(t, w)) return w.units ? `carrier_${w.carry!}` : `carrier${CARRIERS[w.carry!]}`;
   // One block fills an ox cart. Oxen also go back with it when it is empty.
-  if (w.job === 'cart' && w.carry === 'stone') return w.units ? `${OX_CART}_${stoneOf(t)}` : OX_CART;
+  if (w.job === 'cart' && isBlock(w.carry))
+    return w.units ? `${OX_CART}_${blocksOf(w.carry, stoneOf(t))}` : OX_CART;
   if (w.job === 'ox') {
     const b = t.bld(w.bld);
     const isLoaded = w.left === 1 || (w.left === 3 && !isLifted(t, w));
@@ -384,7 +388,11 @@ function roleOf(t: Town, w: Walker, kind: Kind) {
   if (w.job === 'cart') return `cart_${w.units && w.carry ? w.carry : 'empty'}`;
   if (w.job === 'merchant' && WITH_MULES.includes(w.trip?.partner as GuestPartner)) return 'muleled';
   if (w.job === 'mover' || w.job === 'merchant') return w.job;
-  if (w.job === 'stranger') return isGod(kind) ? STRANGERS[kind] : 'resident';
+  if (w.job === 'stranger') {
+    const god = godOf(t.bld(w.bld));
+    return god ? STRANGERS[god] : 'resident';
+  }
+  if (w.job === 'master') return 'masters';
   if (w.job === 'pedlar') return 'pedlar';
   if (w.job === 'herder') return kind === 'sheep' ? 'shepherd' : 'pigboy';
   // He carries the trunk home. Before that he has only his axe, which is too small to see.
@@ -425,7 +433,7 @@ export function drawPeople(v: View, t: Town, part: number) {
     seen.add(w.id);
     const trip =
       // Nobody lifts a block by hand from an ox cart.
-      !v.isPhoto && w.job === 'cart' && w.carry && w.carry !== 'stone'
+      !v.isPhoto && w.job === 'cart' && w.carry && !isBlock(w.carry)
         ? cartTrip(t, w, v.figures.get(w.id)?.trip, v.carts.get(w.id)!.back, w.id >= v.nextWalker, transfers)
         : undefined;
     if (trip?.stop) {

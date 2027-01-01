@@ -84,12 +84,13 @@ import { THEATRE } from '../data/theatre';
 import { grainSellerOf, partnersOf, withPartners } from '../data/trade';
 import { GROVE, PLANTS, PRESSES } from '../data/vines';
 import { BOATMAN } from '../data/visits';
-import { WEATHER_YEARS } from '../data/weather';
+import { SNOW_LIES, WEATHER_YEARS } from '../data/weather';
 import { WORKS } from '../data/works';
 import { MONTH } from '../data/year';
 import { isBarleyLeft } from './barleyUse';
 import { stepBench } from './bench';
 import { isNews } from './bigPlans';
+import { hasBricks } from './bricks';
 import { askForCoin } from './coin';
 import { isCouncilNotice, stepCouncil, stillAsking } from './council';
 import { crossingsOf, isOpenCrossing } from './crossingLine';
@@ -117,6 +118,7 @@ import { floodBill, isRiverJustGone, isRiverUp, onLowGround, riverNow } from './
 import { couldWash, placeOfGold } from './gold';
 import { goodStreet, openAgain } from './goodStreet';
 import { flow, stockOf, waiting } from './goods';
+import { greatsOf, isFinished, isStaked } from './greatWorks';
 import { doorsOf, missingStreet, neighbours, placeProblem, stepsAround, tileAt, xyOf } from './ground';
 import { hillNear } from './groveLand';
 import { hasVines, waitOfPress } from './groves';
@@ -222,6 +224,9 @@ export const newFreePlay = (map: MapDef, level: Level = 'roman'): FreePlay => ({
   ...(MODES.freePlay.bigTown && { fuel: true }),
   ...(MODES.freePlay.fields && MODES.freePlay.water && { fields: {} }),
   ...(MODES.freePlay.fields && MODES.freePlay.water && MODES.freePlay.barley && { barley: true }),
+  ...(MODES.freePlay.fields &&
+    MODES.freePlay.water &&
+    MODES.freePlay.brick && { bricks: true, marble: true as const }),
   ...(MODES.freePlay.fields &&
     MODES.freePlay.water &&
     MODES.freePlay.drought &&
@@ -965,7 +970,6 @@ const isJustOver = (t: Town) => {
   return months >= 0 && months < 3;
 };
 /** So much of it must lie before anybody speaks of it. */
-const SNOW_LIES = 0.5;
 const growsWheat = (t: Town) =>
   Object.values(t.state.freePlay?.fields ?? {}).some(({ crop, farm }) => farm && crop === 'wheat');
 const hasGrainFields = (t: Town) =>
@@ -1004,6 +1008,7 @@ const WHEN: Partial<Record<FreeEventId, (f: Free) => boolean>> = {
   goldSand: ({ t, month, people }) => month === 11 && people >= PEOPLE_FOR_GOLD && couldWash(t),
   brewhouse: ({ t }) => t.rules.beer && !kindsOf(t, 'brewhouse').length,
   firstBeer: ({ t }) => t.rules.beer && kindsOf(t, 'plot').some((b) => !!b.beer),
+  brickyard: ({ t }) => greatsOf(t).some((b) => !isStaked(b) && !isFinished(b)) && !hasBricks(t),
   noLand: (f) => !!poorHerd(f),
   farFish: (f) => !!poorLanding(f),
   refuses: (f) => !!refusal(f),
@@ -1087,6 +1092,7 @@ const OF_THE_MOMENT: FreeEventId[] = [
     'barleyLeft',
     'goldSand',
     'brewhouse',
+    'brickyard',
     'noLand',
     'farFish',
     'refuses',

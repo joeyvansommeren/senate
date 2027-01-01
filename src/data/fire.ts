@@ -1,6 +1,7 @@
 // The rules of fire in free play, as numbers. Heat goes from 0 to 100 and follows only from what stands where.
+
 import type { Kind } from '../sim/types';
-import { BUILDINGS } from './buildings';
+import { type Fronted, sidesOf } from './footprint';
 import { GOD_IDS } from './gods';
 
 export const FIRE = {
@@ -53,6 +54,13 @@ const NEVER_BURN: Kind[] = [
     'theatre',
     'mint',
     'goldWasher',
+    'camp',
+    'greatBronze',
+    'greatTemple',
+    'circus',
+    'greatArch',
+    'peaceAltar',
+    'fountainWall',
   ] as const),
   ...GOD_IDS,
   ...([
@@ -77,12 +85,12 @@ const NEVER_BURN: Kind[] = [
 ];
 export const canBurn = (kind: Kind) => !NEVER_BURN.includes(kind);
 
-type Site = { kind: Kind; x: number; y: number };
+type Site = Fronted & { x: number; y: number };
 /** Wall to wall. One tile of open ground, garden, street or water between them is enough. */
 export function shareSide(a: Site, b: Site) {
-  const size = BUILDINGS[a.kind].size;
-  const other = BUILDINGS[b.kind].size;
-  const dx = Math.max(a.x - b.x - other, b.x - a.x - size);
-  const dy = Math.max(a.y - b.y - other, b.y - a.y - size);
+  const [wide, deep] = sidesOf(a);
+  const [otherWide, otherDeep] = sidesOf(b);
+  const dx = Math.max(a.x - b.x - otherWide, b.x - a.x - wide);
+  const dy = Math.max(a.y - b.y - otherDeep, b.y - a.y - deep);
   return (dx === 0 && dy < 0) || (dy === 0 && dx < 0);
 }

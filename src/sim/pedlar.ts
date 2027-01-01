@@ -1,7 +1,7 @@
 // A pedlar on foot, twice a year: he walks in through the gate, sits at a food shop, and has half a load of something that the town
 // lacks. He is there for who has no partner for it yet. Nobody has to buy, and he never gets angry.
 
-import { GOOD_DEFS, LOAD } from '../data/goods';
+import { GOOD_DEFS, isBlock, LOAD } from '../data/goods';
 import { PEDLAR } from '../data/posts';
 import { GOOD_NAMES } from '../data/text';
 import { POST_WORDS } from '../data/text/posts';
@@ -27,7 +27,8 @@ function lacks(t: Town): Good | undefined {
   return t.rules.goods
     .filter(
       (good) =>
-        good !== 'stone' &&
+        // Nobody carries half a block on his back.
+        !isBlock(good) &&
         !IN_A_BOX.includes(good) &&
         GOOD_DEFS[good].costs &&
         openPlaces(t, [t.map.gate], good).some((b) => roomFor(t, b, good) >= PEDLAR.units),

@@ -1,10 +1,12 @@
 // While you hold a tool, a building that hides the place under the pointer becomes clear, softly.
-import { BUILDINGS } from '../data/buildings';
+
+import { sidesOf } from '../data/footprint';
+import { FOUNTAINS } from '../data/fountains';
 import { FADED, MOTION } from '../data/look';
 import { inside, tileAt, tilesOf, xyOf } from '../sim/ground';
 import type { Town } from '../sim/town';
 import type { Bld, Kind } from '../sim/types';
-import { covers } from './buildings';
+import { covers, groundNow } from './buildings';
 import { depthOf, middleOf } from './camera';
 import { hidesPoint } from './ground';
 import { reducedMotion } from './motion';
@@ -14,7 +16,7 @@ import type { View } from './view';
 /** Streets so near to the pointer must also stay in sight. */
 const STREETS_NEAR = 2;
 /** These stay bright in the view of the errands. */
-const ERRAND_KINDS: Kind[] = ['plot', 'well', 'fountain', 'shrine', 'baths'];
+const ERRAND_KINDS: Kind[] = ['plot', 'well', ...FOUNTAINS, 'shrine', 'baths'];
 
 /** The tiles that the tool in the hand is about. */
 function tilesInHand(v: View, t: Town): number[] {
@@ -47,10 +49,12 @@ export function findHidingBuildings(v: View, t: Town) {
   for (const b of t.state.blds) {
     const picture = v.buildings.get(b.id);
     if (!picture?.sprite) continue;
-    const { size } = BUILDINGS[b.kind];
-    const tall = picture.high - size * 10;
+    const tall = picture.high - (sidesOf(b)[0] + sidesOf(b)[1]) * 5;
     const hides = points.some(
-      (p) => p.owner !== b.id && p.depth < picture.depth && covers(picture.foot, size, tall, p.px, p.py),
+      (p) =>
+        p.owner !== b.id &&
+        p.depth < picture.depth &&
+        covers(picture.foot, groundNow(v, b), tall, p.px, p.py),
     );
     if (hides) v.hiding.add(b.id);
   }

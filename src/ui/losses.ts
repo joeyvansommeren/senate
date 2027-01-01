@@ -2,7 +2,9 @@
 // lose their quiet, their clean air or their pleasant surroundings when something new comes. It tries it out on a copy of the
 // town. What herds would lose stands in losersOf() in src/sim/land.ts.
 // This file knows no page. A copy takes some milliseconds, so ask once for each tile, and not in each picture.
+
 import { ROUND_SERVICES } from '../data/buildings';
+import { isFountain } from '../data/fountains';
 import { ROOM } from '../data/goods';
 import type { SERVICE_NAMES } from '../data/text';
 import { isPleasant } from '../sim/beauty';
@@ -34,7 +36,7 @@ function servedIn(t: Town): Served {
   for (const b of t.state.blds) {
     if (b.kind !== 'plot' || !b.live) continue;
     const has = new Set<ServiceName>();
-    if (b.at.water !== undefined) has.add(t.bld(b.at.water)?.kind === 'fountain' ? 'fountain' : 'water');
+    if (b.at.water !== undefined) has.add(isFountain(t.bld(b.at.water)?.kind) ? 'fountain' : 'water');
     if (b.at.shrine !== undefined) has.add('shrine');
     if (b.at.baths !== undefined) has.add('baths');
     if (t.rules.beauty && isPleasant(t, b)) has.add('pleasant');

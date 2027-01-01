@@ -2,8 +2,8 @@
 // The rules know people and buildings. Trees, animals and the land are only in the picture.
 
 import type { Container, Sprite } from 'pixi.js';
-import { BUILDINGS } from '../data/buildings';
 import { CROSSINGS } from '../data/crossings';
+import { sidesOf } from '../data/footprint';
 import { BUILDABLE, TERRAIN } from '../data/terrain';
 import type { CardThing } from '../data/text/cards';
 import { piecesOf, pieceTiles } from '../sim/beautyLayout';
@@ -20,7 +20,7 @@ import type { Town } from '../sim/town';
 import type { CouncilMember, MapDef } from '../sim/types';
 import { aqueductUnder } from './aqueducts';
 import { heightOf, isSolidAt } from './art';
-import { covers, footOf, tallness } from './buildings';
+import { covers, footOf, groundNow, tallness } from './buildings';
 import {
   groundAt,
   isOnScreen,
@@ -335,9 +335,10 @@ export function hiders(v: View, t: Town, met: Met, [x, y]: Point): Container[] {
   const roofs = t.state.blds.flatMap((b) => {
     const picture = v.buildings.get(b.id);
     if (!picture || picture.depth <= depth) return [];
-    const { size } = BUILDINGS[b.kind];
+    const ground = groundNow(v, b);
     // A little more than the building: his whole picture must be free.
-    return covers(picture.foot, size + 0.5, picture.high, x, y) ? [picture.box] : [];
+    const wider = typeof ground === 'number' ? ground + 0.5 : ([ground[0] + 0.5, ground[1] + 0.5] as const);
+    return covers(picture.foot, wider, picture.high, x, y) ? [picture.box] : [];
   });
   const trees = treesInSight(v)
     .filter(({ sprite }) => sprite.zIndex > depth)
@@ -367,7 +368,7 @@ export function placeOf(v: View, t: Town, met: Met): Place | undefined {
       if (b.kind === 'aqueduct' && met.tile !== undefined && t.buildingAt[met.tile] !== b.id)
         return roundPoints([middleOf(v, t, met.tile)], 90);
       const foot = footOf(v, t, b);
-      const { size } = BUILDINGS[b.kind];
+      const size = (sidesOf(b)[0] + sidesOf(b)[1]) / 2;
       const high = met.is === 'ruin' ? 30 : tallness(v, t, t.bld(met.id)!);
       return {
         rect: around(foot, size * TILE_X, Math.max(size * TILE_Y, high), size * TILE_Y),

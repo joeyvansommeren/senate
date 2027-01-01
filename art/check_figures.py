@@ -20,6 +20,8 @@ def check_names():
     expected = {f'P{variant}_{i}_{r}' for name in figures.FIGURES
                 for variant in ([name + str(j) for j in range(4)] if name == 'oxload_great' else [name])
                 for i in range(figures.FRAMES.get(name, 8)) for r in range(4)}
+    # The teams of the races come from monuments.py and great_sheets.py, not from the table of figures.
+    packed = {key for key in packed if not key.startswith('Pracer')}
     assert expected == packed, ('missing', packed - expected, 'added', expected - packed)
     return len(expected)
 

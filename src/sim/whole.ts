@@ -9,9 +9,11 @@ import { EPISODES } from '../data/episodes';
 import { MOST_FAMILIES } from '../data/families';
 import { FIELDS } from '../data/fields';
 import { FIRE as FIRE_RULES } from '../data/fire';
+import { isOblong, sidesOf } from '../data/footprint';
 import { isGod, isTemple } from '../data/gods';
 import { GOLD } from '../data/gold';
-import { ALL_GOODS, GOODS, LOAD, ROOM } from '../data/goods';
+import { ALL_GOODS, GOODS, isBlock, LOAD, ROOM } from '../data/goods';
+import { isGreat } from '../data/greatWorks';
 import { BEST_QUALITY, HANDSOME } from '../data/homes';
 import { WATER } from '../data/irrigation';
 import { FISHING } from '../data/land';
@@ -65,6 +67,7 @@ import type {
   Walker,
 } from './types';
 import { wholeBarley } from './wholeBarley';
+import { wholeBricks } from './wholeBricks';
 import { wholeCoin } from './wholeCoin';
 import { wholeContracts } from './wholeContracts';
 import { isCouncilWhole } from './wholeCouncil';
@@ -73,6 +76,7 @@ import { areFavours } from './wholeFavours';
 import { wholeFields } from './wholeFields';
 import { wholeFire } from './wholeFire';
 import { wholeTemple } from './wholeGods';
+import { isGreatWhole, wholeRaceMemory, wholeRaces } from './wholeGreat';
 import { wholeGroves } from './wholeGroves';
 import { wholeIrrigation } from './wholeIrrigation';
 import { wholeMoney } from './wholeMoney';
@@ -139,7 +143,7 @@ const RESULT = { months: 0, people: 0, coins: 0, food: 0 };
 // The words that a field may have. Some of them become a part of the page, so another word is never let in.
 const JOBS: Job[] = [
   ...(['round', 'cart', 'resident', 'mover', 'merchant', 'hand'] as const),
-  ...(['herder', 'woodman', 'ox', 'farmer', 'boat', 'barge', 'stranger', 'pedlar'] as const),
+  ...(['herder', 'woodman', 'ox', 'farmer', 'boat', 'barge', 'stranger', 'master', 'pedlar'] as const),
 ];
 const STORE_ORDERS: StoreOrder['kind'][] = ['takes', 'fetches', 'refuses', 'clears'];
 const TRADE_ORDERS: TradeOrder['kind'][] = ['none', 'sell', 'buy'];
@@ -165,8 +169,8 @@ export function isWhole(state: State, map: MapDef): boolean {
     roads.length === map.size * map.size &&
     areNumbers(roads) &&
     Object.keys(flows).every((key) => isGood(key as Good)) &&
-    [flows.stone, flows.wine, flows.oil, flows.beer, ...WARES.map((ware) => flows[ware])].every((flow) =>
-      isMaybe(flow, (row) => !!row && isYear(row.made) && isYear(row.used)),
+    [flows.stone, flows.marble, flows.wine, flows.oil, flows.beer, ...WARES.map((ware) => flows[ware])].every(
+      (flow) => isMaybe(flow, (row) => !!row && isYear(row.made) && isYear(row.used)),
     ) &&
     GOODS.every((good) => isYear(flows[good].made) && isYear(flows[good].used)) &&
     // The buildings of a new town have every field that all buildings have.
@@ -185,6 +189,7 @@ export function isWhole(state: State, map: MapDef): boolean {
     wholeIrrigation(state, map, isYear) &&
     wholeFields(state, map) &&
     wholeBarley(state, isYear) &&
+    wholeBricks(state, isYear) &&
     wholeGroves(state, map) &&
     isConnected(state, map) &&
     (freshStory ? isStory(story, freshStory, isTile) : !story) &&
@@ -262,7 +267,7 @@ function wholeStone({ mode, freePlay, blds, roads, flows, walkers, tick }: State
         !bank ||
         !isWholeNumber(b.effort ?? 0, 0, MONTH * annualHands(BUILDINGS.quarry.jobs) - 1) ||
         !isWholeNumber(b.stock.stone ?? 0, 0, ROOM.quarry!.stone!) ||
-        Object.keys(b.stock).some((good) => good !== 'stone')
+        Object.keys(b.stock).some((good) => !isBlock(good as Good))
       )
         return false;
       const side = BUILDINGS.quarry.size;
@@ -274,8 +279,8 @@ function wholeStone({ mode, freePlay, blds, roads, flows, walkers, tick }: State
             other !== b &&
             other.x < b.x + side &&
             other.y < b.y + side &&
-            other.x + BUILDINGS[other.kind].size > b.x &&
-            other.y + BUILDINGS[other.kind].size > b.y,
+            other.x + sidesOf(other)[0] > b.x &&
+            other.y + sidesOf(other)[1] > b.y,
         )
       )
         return false;
@@ -299,7 +304,8 @@ function wholeStone({ mode, freePlay, blds, roads, flows, walkers, tick }: State
         (b.work.done === 2 && !b.work.running))
     )
       return false;
-    if (b.kind !== 'theatre' && !isPostKind(b.kind) && b.work?.got.stone !== undefined) {
+    // The stone of a great work is counted with its other goods: see isGreatWhole().
+    if (b.kind !== 'theatre' && !isGreat(b.kind) && !isPostKind(b.kind) && b.work?.got.stone !== undefined) {
       if (!b.work.stone || b.work.done + Number(b.work.running) !== 3) return false;
       const need = stagesOf({ rules: MODES.freePlay }, b)[2].goods.stone;
       if (!need || !isWholeNumber(b.work.got.stone, b.work.running ? 0 : need, need)) return false;
@@ -320,13 +326,26 @@ function wholeStone({ mode, freePlay, blds, roads, flows, walkers, tick }: State
       w.carry === 'stone' &&
       (!on ||
         (w.job !== 'cart' && w.job !== 'merchant') ||
-        !isWholeNumber(w.units ?? 0, 0, LOAD) ||
+        // A trader shows all his goods as one heap. His stops and his load are looked at below.
+        (!w.trip && !isWholeNumber(w.units ?? 0, 0, LOAD)) ||
         !isWholeNumber(w.wanted ?? 0, 0, LOAD))
     )
       return false;
     const trip = w.trip;
     if (!trip) continue;
-    const stone = trip.stops.filter((stop) => stop.good === 'stone');
+    const brings = trip.stops.filter((stop) => stop.good === 'stone' && stop.way === 'in');
+    if (
+      brings.length > 1 ||
+      brings.some(
+        ({ units }) =>
+          !on ||
+          w.job !== 'merchant' ||
+          units !== LOAD ||
+          !MODES.freePlay.partners[trip.partner]?.sells.stone,
+      )
+    )
+      return false;
+    const stone = trip.stops.filter((stop) => stop.good === 'stone' && stop.way !== 'in');
     if (trip.ordered?.good === 'stone') return false;
     if (trip.load.stone === undefined && !stone.length) continue;
     // A cart can cross New Year. Its cargo still has to fit, even after the books close.
@@ -360,8 +379,9 @@ function wholeStone({ mode, freePlay, blds, roads, flows, walkers, tick }: State
 function isBuilding(b: Bld, map: MapDef, rules: ModeRules, tick: number) {
   const { kind, x, y, q, floors, stock, beats, fire, crop, work, orders, season, land, meals, pantry } = b;
   if (!Object.hasOwn(BUILDINGS, kind)) return false;
-  const last = map.size - BUILDINGS[kind].size;
-  if (!isWholeNumber(x, 0, last) || !isWholeNumber(y, 0, last)) return false;
+  if (b.front !== undefined && !(isOblong(kind) && isWholeNumber(b.front, 1, 3))) return false;
+  const [wide, deep] = sidesOf(b);
+  if (!isWholeNumber(x, 0, map.size - wide) || !isWholeNumber(y, 0, map.size - deep)) return false;
   if (!isWholeNumber(q, 0, rules.meals ? HANDSOME : BEST_QUALITY) || floors < 0) return false;
   if (b.invited !== undefined && (b.invited !== true || kind !== 'plot' || !b.live)) return false;
   if (!isMaybe(b.family, (n) => isWholeNumber(n, 0, MOST_FAMILIES - 1))) return false;
@@ -387,7 +407,8 @@ function isBuilding(b: Bld, map: MapDef, rules: ModeRules, tick: number) {
     )
   )
     return false;
-  if (!wholeTemple(b, tick) || !wholeSlip(b)) return false;
+  if (!wholeTemple(b, tick) || !wholeRaces(b, tick) || !wholeRaceMemory(b, tick)) return false;
+  if (!wholeSlip(b)) return false;
   if (kind === 'slip') return rules.ships && isLike(work, WORK) && isStock(work!.got);
   if (kind === 'farm') return isLike(crop, CROP);
   if (work && !areHandsWhole(b, stagesOf({ rules }, b), rules, tick)) return false;
@@ -397,6 +418,7 @@ function isBuilding(b: Bld, map: MapDef, rules: ModeRules, tick: number) {
   if (kind === 'theatre')
     return !crop && isLike(work, WORK) && isStock(work!.got) && wholeStage(b, map, tick);
   if (isGod(kind) && !rules.gods) return false;
+  if (isGreat(kind)) return rules.greatWorks && !crop && isLike(work, WORK) && isGreatWhole(b, tick);
   if (!large && kind !== 'conduit' && !isTemple(kind)) return !crop && !work;
   if (!isLike(work, WORK) || !isStock(work!.got)) return false;
   if (kind === 'aqueduct' && !Array.isArray(b.line)) return false;
@@ -505,6 +527,8 @@ function isFreePlay(now: FreePlay | null, fresh: FreePlay, map: MapDef) {
     fuel: _fuel,
     fields: _fields,
     barley: _barley,
+    bricks: _bricks,
+    marble: _marble,
     drought: _drought,
     snow: _snow,
     flood: _flood,

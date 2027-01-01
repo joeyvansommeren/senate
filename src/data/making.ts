@@ -42,6 +42,7 @@ export const BRINGS: Partial<Record<Kind, Good>> = {
   winePress: 'wine',
   olivePress: 'oil',
   brewhouse: 'beer',
+  brickyard: 'brick',
   diana: 'pork',
 };
 
@@ -52,6 +53,7 @@ export const FETCHES: Partial<Record<Kind, Good[]>> = {
   bakery: ['grain'],
   weaver: ['wool'],
   brewhouse: ['barley', 'wood'],
+  brickyard: ['clay', 'wood'],
   sauceyard: ['fish', 'salt'],
   ironworks: ['wood'],
 };

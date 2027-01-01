@@ -1,6 +1,7 @@
-import { BUILDINGS, SITE_TICKS } from '../data/buildings';
+import { SITE_TICKS } from '../data/buildings';
 import { isDistrictName } from '../data/districts';
 import { MOST_FAMILIES } from '../data/families';
+import { sidesOf } from '../data/footprint';
 import { MAX_FLOORS } from '../data/homes';
 import { FREE_PLAY_START, MODES } from '../data/modes';
 import { scenarioHas } from '../data/scenarios';
@@ -155,8 +156,8 @@ export function wholeTheatre({ blds, freePlay, mode, roads, tick, walkers }: Sta
           o !== b &&
           o.x < b.x + side &&
           o.y < b.y + side &&
-          o.x + BUILDINGS[o.kind].size > b.x &&
-          o.y + BUILDINGS[o.kind].size > b.y,
+          o.x + sidesOf(o)[0] > b.x &&
+          o.y + sidesOf(o)[1] > b.y,
       )
     )
       return false;

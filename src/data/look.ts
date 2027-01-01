@@ -390,6 +390,9 @@ export const GOODS_TONES: Record<
   cloth: ['#e4d3b4', '#b98f86', '#8a5a5f', '#452c30'],
   wine: ['#c98a72', '#a8614c', '#7d4236', '#3f211d'],
   beer: ['#d9b98a', '#a87a44', '#74502c', '#3a2718'],
+  brick: ['#cf8460', '#b5603f', '#8c4630', '#4d251a'],
+  bronze: ['#c39a55', '#91703f', '#6b4b2d', '#3a2a1a'],
+  marble: ['#f2ece0', '#d8cfbf', '#a99e8c', '#574d42'],
   oil: ['#d8b98a', '#b8945f', '#8a6a40', '#43311c'],
   silver: ['#f1ede2', '#c3c4bd', '#83877f', '#3c3f3b'],
 };

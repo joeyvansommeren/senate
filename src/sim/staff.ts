@@ -4,6 +4,7 @@ import { BUILDINGS, STAFF_GROUPS, STAFF_ORDER } from '../data/buildings';
 import { PUMP } from '../data/fields';
 import { GOLD } from '../data/gold';
 import { FARM } from '../data/goods';
+import { isGreat } from '../data/greatWorks';
 import { WORKERS_PER_FLOOR } from '../data/homes';
 import { isPostKind } from '../data/posts';
 import { OYSTERS } from '../data/shore';
@@ -13,6 +14,7 @@ import { PRESSES } from '../data/vines';
 import { careChanged } from './beauty';
 import { checkGardens, gardenJobs, shareGardens, workingGardeners } from './beautyCare';
 import { isBrewing } from './brewer';
+import { isBrickSeason } from './bricks';
 import { today } from './calendar';
 import { wantsMint } from './coin';
 import { crossingsOf } from './crossingLine';
@@ -25,6 +27,7 @@ import { farmHands, helpersWanted, livesFromPumps } from './fieldWork';
 import { handsWithHercules } from './gods';
 import { goldHands, goldOf, goldYear, isGoldSeason, washerOf } from './gold';
 import { isKiln, waiting } from './goods';
+import { campJobs, greatJobs } from './greatWorks';
 import { doorsOf, dryPlaces, isJoined } from './ground';
 import { isPress, pressHands } from './groves';
 import { countFloors } from './homes';
@@ -57,6 +60,9 @@ export function jobsOf(t: Town, b: Bld): number {
   if (b.kind === 'ironworks') return ironHands(t, b);
   if (b.kind === 'farmhouse') return farmHands(t, b);
   if (b.kind === 'brewhouse' && !isBrewing(t) && !b.fire) return 0;
+  if (b.kind === 'camp') return campJobs(t, b);
+  if (isGreat(b.kind)) return greatJobs(t, b);
+  if (b.kind === 'brickyard' && !isBrickSeason(t) && !b.fire) return 0;
   if (isPress(b)) return pressHands(t, b);
   if (b.kind === 'pump' && !PUMP.months.includes(today(t).month)) return 0;
   if (b.kind === 'slip') return handsAtSlip(b);
@@ -201,7 +207,8 @@ function assignWorkers(t: Town, waiting: ReadonlySet<number>): StaffPlan {
     for (const b of crew) {
       if (b.site || b.paused || waiting.has(b.id)) continue;
       const jobs = jobsWithFerries(t, b);
-      const isIdle = b.crop || b.work || ['quarry', 'farmhouse', 'mint'].includes(b.kind) || isPress(b);
+      const isIdle =
+        b.crop || b.work || ['quarry', 'farmhouse', 'mint', 'camp'].includes(b.kind) || isPress(b);
       if (free < jobs || (!jobs && isIdle)) continue;
       plan.staffed.add(b.id);
       free -= jobs;
@@ -394,6 +401,7 @@ export function trouble(t: Town, b: Bld): string {
   const { rounds, fetch } = BUILDINGS[b.kind];
   if (b.kind === 'plot') return b.live || isJoined(t, [t.map.gate], doorsOf(t, b)) ? '' : TROUBLE.gate;
   if (b.site) return TROUBLE.site;
+  if (isGreat(b.kind)) return '';
   if (t.rules.bigTown && BUILDINGS[b.kind].water && dryPlaces(t).has(b.id)) return TROUBLE.dry;
   if (b.kind === 'oysterbed') return '';
   if (!doorsOf(t, b).length) return TROUBLE.street;

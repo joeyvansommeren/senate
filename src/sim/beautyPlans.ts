@@ -42,7 +42,7 @@ export function previewBeauty(t: Town, design: Design, problem = ''): Proposal {
   const result: Proposal = {
     ...design,
     problem,
-    cost: costOf(design),
+    cost: costOf(t, design),
     hands: 0,
     dry: 0,
     untended: 0,

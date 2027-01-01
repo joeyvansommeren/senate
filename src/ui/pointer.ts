@@ -5,7 +5,9 @@ import type { BeautyTool } from '../data/beauty';
 import { PIECES } from '../data/beauty';
 import { FUEL, HALL } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
-import { isGod, ROOF } from '../data/gods';
+import { sizeOf } from '../data/footprint';
+import { isGod, templeHas } from '../data/gods';
+import { CAMP, isGreat } from '../data/greatWorks';
 import { WATER } from '../data/irrigation';
 import { HERDS } from '../data/land';
 import { CLEAR_COST, ROUND_MAX_STEPS, STREET_COST } from '../data/rules';
@@ -26,6 +28,7 @@ import {
 import { FIELD_TOOL } from '../data/text/fields';
 import { DITCH_CARD, FIELD_WORDS, TROUGH_TIP } from '../data/text/fieldWater';
 import { GOD_PLACE } from '../data/text/gods';
+import { GREAT_TIPS } from '../data/text/greatWorks';
 import { GROVE_TOOL } from '../data/text/vines';
 import { removePieceAt } from '../sim/beautyBuildings';
 import { border, pieceAt, piecesOf, pieceTiles } from '../sim/beautyLayout';
@@ -39,9 +42,13 @@ import { buildTrough, ditchCrossings, layPlanks, troughProblem, wetTiles } from 
 import { cutAt } from '../sim/ditchLine';
 import { fieldAt, withoutFarm } from '../sim/fields';
 import { landingsBelow } from '../sim/gold';
+import { treesUnder } from '../sim/greatTrees';
+import { peopleFor, servesStakes } from '../sim/greatWorks';
 import { doorsAt, isJoined, neighbours, path, tilesIn, tilesOf, whyNot } from '../sim/ground';
 import { groveAt, isPress, plantOf, plantsOf, yearsOf } from '../sim/groves';
 import { losersOf, yieldAt } from '../sim/land';
+import { closesLastRock } from '../sim/lastRock';
+import { quietPlots } from '../sim/peace';
 import { homesOn, planRounds, proposeRound, roundSteps, turnsOnFerry } from '../sim/rounds';
 import { ruinAt } from '../sim/ruins';
 import { rockAt } from '../sim/stoneLand';
@@ -50,7 +57,7 @@ import { streetGaps } from '../sim/streetGaps';
 import type { Town } from '../sim/town';
 import { isOak } from '../sim/trees';
 import type { Kind, PlaceYield } from '../sim/types';
-import { closed, elbow, firstWay, goodsLost, missingStore, snap } from './aim';
+import { closed, elbow, firstWay, frontInHand, goodsLost, missingStore, snap } from './aim';
 import { clickTower, holdTower, markSprings, pinTower } from './aqueductCard';
 import { finishBlock, hideBlockCard, holdsBlock, lookBlock } from './blockTool';
 import { closeCard, isMet, knowsCards, meetAt, wantsLesson } from './card';
@@ -331,7 +338,7 @@ function lookRemove(tile: number) {
   const grove = groveAt(town, tile);
   if (grove) showTip(GROVE_TOOL.age(grove.plant, yearsOf(town, tile)));
   const temple = town.bld(id);
-  if (temple?.god && temple.work!.done >= ROOF) showTip(GOD_PLACE.removes, true);
+  if (temple?.god && templeHas(temple, 'roof')) showTip(GOD_PLACE.removes, true);
   const goods = goodsLost(id);
   const question = goods && TIPS.willLose(goods) + (game.asksToRemove ? TIPS.clickAgain : '');
   const line = id ? undefined : crossingAt(town, tile)?.crossing;
@@ -487,7 +494,10 @@ function lookStreet(tile: number) {
   } else {
     const { crops, lost } = cropsUnder(tiles);
     if (lost.length) view.hints.alone = lost;
-    const says = [drag && TIPS.streets(count, count * STREET_COST), crops, herds].filter(Boolean).join('. ');
+    const rock = closesLastRock(town, tiles) && GREAT_TIPS.lastRock;
+    const says = [drag && TIPS.streets(count, count * STREET_COST), crops, herds, rock]
+      .filter(Boolean)
+      .join('. ');
     if (says) showTip(says, !!crops);
     if (count) askPrice(tile, says, (copy) => copy.pave(tiles));
   }
@@ -576,19 +586,20 @@ function lookBuilding(kind: Kind, tile: number) {
   const { size, water, reach, rounds } = BUILDINGS[kind];
   const { x, y, problem } = snap(kind, tile);
   if (kind === 'aqueduct' && holdTower(x, y, problem)) return;
-  hints.ghost = { kind, x, y, bad: !!problem };
+  const front = frontInHand(kind);
+  hints.ghost = { kind, x, y, bad: !!problem, ...(front && { front }) };
   hideCard();
   if (kind === 'farmhouse' && !problem) return holdFarm(x, y);
   if (isPressKind(kind) && !problem) return holdPress(kind, x, y);
   hints.reach = !!water;
   if (problem) {
     const isPoor = problem === 'money';
-    showTip(isPoor ? TIPS.short(coinsShort(BUILDINGS[kind].cost)) : whyNot(town, kind, x, y), true);
+    showTip(isPoor ? TIPS.short(coinsShort(BUILDINGS[kind].cost)) : whyNot(town, kind, x, y, front), true);
     return;
   }
   const notes: string[] = [];
   if (reach) {
-    const { near, homes, words } = reachPreview(town, kind, x, y);
+    const { near, homes, words } = reachPreview(town, kind, x, y, front);
     hints.near = near;
     hints.marks = [...homes];
     notes.push(words);
@@ -641,6 +652,16 @@ function lookBuilding(kind: Kind, tile: number) {
     hints.loses = [...(hints.loses ?? []), ...poorer];
     hints.closes = dry.flatMap((p) => pieceTiles(town, p));
   }
+  if (kind === 'peaceAltar') {
+    const quiet = quietPlots(town, { x, y, kind });
+    hints.marks = quiet.map(({ id }) => id);
+    notes.push(GREAT_TIPS.quiet(quiet.length));
+  }
+  if (isGreat(kind)) notes.push(GREAT_TIPS.free, GREAT_TIPS.from(peopleFor(town, { kind })));
+  const trees = isGreat(kind) ? treesUnder(town, { kind, x, y, front: frontInHand(kind) }).length : 0;
+  if (trees) notes.push(GREAT_TIPS.trees(trees));
+  if (closesLastRock(town, tilesIn(town, x, y, sizeOf({ kind, front })))) notes.push(GREAT_TIPS.lastRock);
+  if (kind === 'camp') notes.push(servesStakes(town, x, y) ? GREAT_TIPS.camp(CAMP.reach) : GREAT_TIPS.far);
   // A missing store can wait. The price on low ground must be visible before the click.
   const lacks = missingStore(kind, x, y);
   const river = riverTip([{ kind, x, y }]);
@@ -705,7 +726,7 @@ function build(kind: Kind, tile: number) {
       ? buildFarm(x, y)
       : isPressKind(kind)
         ? buildPress(kind, x, y)
-        : (game.town.place(kind, x, y)?.id ?? 0);
+        : (game.town.place(kind, x, y, undefined, frontInHand(kind))?.id ?? 0);
   if (!placed) return false;
   wasBuilt(kind);
   return true;

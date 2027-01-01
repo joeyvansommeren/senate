@@ -1,6 +1,6 @@
 // The people of the rich houses in the street: clients and the doorkeeper at the door, and one of the house on a walk to a place that
 // the house likes. Only a picture. Who is not on the sheets yet does not show, so the houses do not wait for their people.
-import { GOD_IDS } from '../data/gods';
+import { GOD_HOUSES } from '../data/gods';
 import { TICK_MS, TILE_TICKS } from '../data/year';
 import { elitesOf, liveLevel } from '../sim/elite';
 import { doorsOf, pathBetween, stepsAround, xyOf } from '../sim/ground';
@@ -22,7 +22,15 @@ const PICTURES = 8;
 const LANE = 0.24;
 /** So far they walk, and so long they stay at home in between. */
 const WALK = { steps: 16, atHome: 14000 };
-const LIKED: Bld['kind'][] = ['shrine', 'temple', ...GOD_IDS, 'baths', 'largeBaths', 'theatre', 'fountain'];
+const LIKED: Bld['kind'][] = [
+  'shrine',
+  'temple',
+  ...GOD_HOUSES,
+  'baths',
+  'largeBaths',
+  'theatre',
+  'fountain',
+];
 
 /** The walks stay the same until the layout changes. */
 export interface Strolls {

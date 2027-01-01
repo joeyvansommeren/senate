@@ -56,6 +56,10 @@ export class Mayor {
     }
     this.next = 'done';
   }
+  /** Another player has built on this place: he goes on with the next thing of his list. */
+  skip() {
+    return this.plan.shift()?.goal ?? '';
+  }
   private order(goal: string, act: () => void) {
     this.plan.push({
       goal,
@@ -144,6 +148,8 @@ export class Mayor {
         const b = this.t.state.blds.filter((b) => b.kind === kind)[n]!;
         if (b.work!.running || b.site) return false;
         const stage = stagesOf(this.t, b)[b.work!.done];
+        // Somebody else has finished it.
+        if (!stage) return true;
         const isLast = b.work!.done === stagesOf(this.t, b).length - 1;
         // Stone brings after four stages what timber brings after five.
         if (this.stone === 'piers' && kind === 'aqueduct' && isLast) return true;

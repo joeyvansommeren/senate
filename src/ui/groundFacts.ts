@@ -1,5 +1,6 @@
 // What an empty place offers to somebody who wants to build: what it is good for, how much of it is level, the water that
 // people could walk to, and its surroundings. All of it follows from the rules, and nothing is a promise.
+
 import { BUILDINGS } from '../data/buildings';
 import { BUILDABLE, DEEP, TERRAIN } from '../data/terrain';
 import { BUILDING_NAMES, RIVER_WORDS, WATER_LINE, GROUND_WORDS as words } from '../data/text';
@@ -8,6 +9,7 @@ import { beautyAt, beautyWord } from '../sim/beauty';
 import { pieceAt } from '../sim/beautyLayout';
 import { districtAt } from '../sim/districts';
 import { lowTiles } from '../sim/flood';
+import { drinks } from '../sim/fountains';
 import { doorsOf, dryPlaces, inside, neighbours, stepsAround, tilesIn, xyOf } from '../sim/ground';
 import { loadsIn } from '../sim/pit';
 import { type Field, fieldAt, isPit, pitTile } from '../sim/pitLand';
@@ -55,9 +57,10 @@ function goodFor(t: Town, tile: number, hasTool: (kind: Kind) => boolean) {
 /** The nearest well or fountain that gives water, along the streets beside this tile. */
 function waterNear(t: Town, streets: number[]) {
   const reach = BUILDINGS.well.reach!;
-  const found = (['fountain', 'well'] as const).flatMap((kind) => {
+  const found = (['fountainWall', 'fountain', 'well'] as const).flatMap((kind) => {
     const runs = t.state.blds.filter(
-      (b) => b.kind === kind && !b.site && !b.paused && !(kind === 'fountain' && dryPlaces(t).has(b.id)),
+      (b) =>
+        b.kind === kind && drinks(b) && !b.site && !b.paused && !(kind !== 'well' && dryPlaces(t).has(b.id)),
     );
     const steps = stepsAround(
       t,

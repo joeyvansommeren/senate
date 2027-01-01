@@ -3,7 +3,7 @@
 import type { Sprite } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { RESIDENTS } from '../data/cast';
-import { isGod } from '../data/gods';
+import { isGod, isTemple } from '../data/gods';
 import { tileHash } from '../data/hash';
 import { MOTION } from '../data/look';
 import { TERRAIN } from '../data/terrain';
@@ -13,7 +13,7 @@ import type { Town } from '../sim/town';
 import type { Bld } from '../sim/types';
 import { isBelowLine } from './aqueductPlan';
 import { sprite } from './art';
-import { depthOf, groundAt, headingTo, middleOf, type Point, project, SIDES } from './camera';
+import { depthOf, floorOf, headingTo, middleOf, type Point, project, SIDES } from './camera';
 import { isAtFeast, isGuest, templeOfGuest } from './guests';
 import { surfaceAt } from './height';
 import { reducedMotion } from './motion';
@@ -57,7 +57,9 @@ export function drawFeast(v: View, t: Town, now: number) {
   feast.alpha = fade(feast.alpha, guests.length > 0);
   feast.crowdAlpha = Math.min(feast.alpha, fade(feast.crowdAlpha, guests.some(isAtFeast)));
   // In August two temples may have their guests at the same time.
-  const temples = [...new Set(guests.flatMap((w) => templeOfGuest(t, w) ?? []))];
+  const temples = [...new Set(guests.flatMap((w) => templeOfGuest(t, w) ?? []))].filter(({ kind }) =>
+    isTemple(kind),
+  );
   if (temples.length) feast.temples = temples.map(({ id }) => id);
   const ids = feast.alpha > 0 ? feast.temples.filter((id) => t.bld(id)) : [];
   const key = ids.length ? [t.revision, v.turn, ...ids].join() : '';
@@ -77,7 +79,7 @@ function decorate(v: View, t: Town, temple: Bld) {
   const { size } = BUILDINGS[temple.kind];
   const half = size / 2;
   const middle: Point = [temple.x + half, temple.y + half];
-  const up = groundAt(t, temple.x, temple.y);
+  const up = floorOf(t, temple);
   SIDES.forEach(([dx, dy], side) => {
     // Only the two sides that look to the player.
     if (depthOf(v, t, middle[0] + dx, middle[1] + dy) < depthOf(v, t, ...middle)) return;

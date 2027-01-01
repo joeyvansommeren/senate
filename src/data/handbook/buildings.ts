@@ -1,13 +1,16 @@
 import type { Kind, Stock } from '../../sim/types';
 import { BREW, BREW_YEAR, brewCosts } from '../beer';
 import { aqueductStages, FUEL, HALL, MARKET_HALL } from '../bigTown';
+import { BRICKS, BRICKS_A_YEAR, inBrick } from '../bricks';
 import { BUILDINGS } from '../buildings';
+import { RACES } from '../circus';
 import { COIN } from '../coin';
 import { ELITE, ELITE_GIFT, ELITE_LEVELS } from '../elite';
 import { CROPS, FIELDS, PUMP } from '../fields';
 import { godStages, isGod, isTemple } from '../gods';
 import { GOLD } from '../gold';
 import { BREAD_PER_MONTH, FARM, FIRING, FORESTER, GOOD_DEFS, LOAD, ROOM, SPOILS } from '../goods';
+import { CAMP, GREAT, GREAT_ARCH, GREAT_GODS, isGreat, PEACE, STAKES_FROM } from '../greatWorks';
 import { PEOPLE_PER_FLOOR } from '../homes';
 import { FISHING, HERDS, RHYTHMS, TREES, YIELDS } from '../land';
 import { BRINGS, FETCHES, MADE } from '../making';
@@ -21,6 +24,7 @@ import { BUILDING_NAMES, EPISODE_NAMES, exactLoads, GOOD_NAMES, STAGES } from '.
 import { BUILDING_CARDS } from '../text/cards';
 import { ELITE_WORDS } from '../text/elite';
 import { CROP_NAMES, fedForYear } from '../text/fields';
+import { GOD_NAMES } from '../text/gods';
 import { MONTH_NAMES } from '../text/rules';
 import { THEATRE, theatreStages } from '../theatre';
 import { BARGE, BARGE_MONTHS } from '../trade';
@@ -223,6 +227,46 @@ function notes(r: Rules): Record<string, Notes> {
       'In summer nobody works here, and nobody is paid. He buys his barley all year.',
       'g-beer',
     ],
+    brickyard: [
+      `It makes [g-brick|bricks and roof tiles] from clay and a little wood, from ${span([BRICKS.months[0], BRICKS.months.at(-1)!])}. The sun dries them, so in winter nobody works here and nobody is paid.`,
+      `Eight hands make up to ${BRICKS_A_YEAR} loads a year and take as much clay. Give the potters a pit of their own. When the town has ${BRICKS.most / LOAD} loads and no work waits, the yard rests.`,
+      'g-brick',
+    ],
+    camp: [
+      `Tents, a table with the plan and a crane. Its ${CAMP.builders} builders serve a [great-works|great work] within ${CAMP.reach} tiles. Only while they can work are they paid.`,
+      'Put it beside a street that joins the site. It serves one work after another, so leave room for the next one near by.',
+      'great-works',
+    ],
+    greatBronze: [
+      `First it is only stakes and a cord, from ${STAKES_FROM} people on. They cost nothing, and nothing else is built there. The first stage asks for ${GREAT.greatBronze.people} people, a street and a [b-camp|camp].`,
+      'Order the bronze early. A partner brings 4 loads in a year.',
+      'great-works',
+    ],
+    greatTemple: [
+      `One of ${GREAT_GODS.length} gods gets a house on a terrace: ${GREAT_GODS.map((god) => GOD_NAMES[god]).join(', ')}. It takes one of the places for [gods|gods]. From the roof on his power is whole on any ground. If he has a temple already, he keeps his place, and on the opening day the old house becomes an altar.`,
+      'It may stand on a slope of one step, with its stairs on the low side. The first stage asks for a Municipium. For the feast at the end you need wine and oil of your own, so plant early.',
+      'great-works',
+    ],
+    fountainWall: [
+      `One fountain for ${BUILDINGS.fountainWall.maxFloors} floors within ${BUILDINGS.fountainWall.reach} steps. It drinks ${BUILDINGS.fountainWall.water}, half of what three small ones take, and only from the day on which the pipes open.`,
+      'Homes near it go there first. Their roofs stay cool, as roofs beside water do, and Handsome homes have water for a second room. Then you can take small fountains away and give their water to baths or gardens.',
+      'great-works',
+    ],
+    peaceAltar: [
+      `Put it between homes on a busy street, and away from kilns. When its walls stand, carts pass there in the evening: up to ${PEACE.homes} homes within ${PEACE.reach} tiles have a quiet street, the nearest first. Fitted stone does the same for every home beside it.`,
+      'On 30 January the homes near it come and stand there for a while.',
+      'great-works',
+    ],
+    greatArch: [
+      `It stands over a straight street, and the street stays open. When the vault is closed, new families go to see it first: they fill ${GREAT_ARCH.floors} floors at once and bring plates for ${GREAT_ARCH.plates} months. When it has its pictures, a trader pays ${GREAT_ARCH.toll} coins for each load that he brings or takes by road.`,
+      'Point at a street, and it turns by itself. The town needs a deed that it can show.',
+      'great-works',
+    ],
+    circus: [
+      `Once a year, on 15 November, four colours race. Each named district drives for one, or else each side of the town. Guests take a colour that is free. A home that has a seat remembers the day ${RACES.joy.seat} months, however far it lives, and bears trouble a month longer. A play at the theatre counts beside it.`,
+      `The day costs ${RACES.price.at(-1)} coins, and you can say no for a year. Put the stakes early: it needs 6 by 12 level tiles. R turns it.`,
+      'great-works',
+    ],
     elite: [
       `From the rank of a Forum on, a rich family may build on a plot of yours. It brings no hands and pays high tax. The town may have one house for each ${ELITE.peopleEach} people, and at most ${ELITE.most}.`,
       `Do not build it when hands are short. A servant fetches what the house needs, but only what the street leaves: with less than ${ELITE.foodFirst} months of food, or half a load of a good in the stores, he goes home with nothing. Three good months add rooms. Three bad ones shut some.`,
@@ -266,6 +310,12 @@ const art: Record<string, string> = {
   pigs: building('pighut'),
   sheep: building('fold'),
   goldWasher: building('goldyard'),
+  greatBronze: building('gwf_great_bronze', 0),
+  greatTemple: building('gwf_great_temple', 0),
+  circus: building('gwf_circus', 0),
+  greatArch: building('gwf_great_arch', 0),
+  peaceAltar: building('gwf_peace_altar', 0),
+  fountainWall: building('gwf_fountain_wall', 0),
   conduit: building('conduit', 5),
   temple: building('temple', 5),
   ...godPictures,
@@ -286,7 +336,12 @@ const stock = (s: Stock, r: Rules) =>
     .map((g) => `${exactLoads(s[g]!)} of [g-${g}|${GOOD_NAMES[g].toLowerCase()}]`)
     .join(', ');
 function stages(k: Kind, r: Rules): StageDef[] | undefined {
+  const usual = usualStages(k, r);
+  return usual && r.bricks ? inBrick(k, usual) : usual;
+}
+function usualStages(k: Kind, r: Rules): StageDef[] | undefined {
   if (k === 'conduit') return r.secondChannel ? [...WORKS.conduit, SECOND_CHANNEL] : WORKS.conduit;
+  if (isGreat(k)) return GREAT[k].stages;
   if (k === 'marketHall') return MARKET_HALL;
   if (k === 'temple') return WORKS.temple;
   if (isGod(k)) return godStages(k);
@@ -381,6 +436,11 @@ function details(k: Kind, r: Rules) {
     add('Barley a year', `up to ${exactLoads(BREW_YEAR.barley * LOAD)}`);
     add('Beer a year', `up to ${exactLoads(BREW_YEAR.beer * LOAD)}`);
     add('Costs a year', `${brewCosts(r.upkeep ?? UPKEEP_PER_YEAR)} coins`);
+  }
+  if (k === 'brickyard') {
+    add('Works', span([BRICKS.months[0], BRICKS.months.at(-1)!]));
+    add('For one load', supply(BRICKS.needs));
+    add('Bricks a year', `up to ${exactLoads(BRICKS_A_YEAR * LOAD)}`);
   }
   if (k === 'elite') {
     for (const [i, level] of ELITE_LEVELS.entries())

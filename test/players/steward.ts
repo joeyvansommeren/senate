@@ -5,7 +5,7 @@ import { BEAUTY, PIECES, type PieceKind, REACH } from '../../src/data/beauty';
 import { BUILDINGS } from '../../src/data/buildings';
 import { CROPS, FIELDS } from '../../src/data/fields';
 import { canBurn, FIRE, shareSide } from '../../src/data/fire';
-import { GOOD_DEFS, LOAD, POTTERY_MONTHS } from '../../src/data/goods';
+import { GOOD_DEFS, isBlock, LOAD, POTTERY_MONTHS } from '../../src/data/goods';
 import { BEST_QUALITY, PEOPLE_PER_FLOOR } from '../../src/data/homes';
 import { YIELDS } from '../../src/data/land';
 import type { Level } from '../../src/data/levels';
@@ -37,10 +37,12 @@ import { farmHands } from '../../src/sim/fieldWork';
 import { openRoofs } from '../../src/sim/fire';
 import { monthsFed } from '../../src/sim/food';
 import { flow } from '../../src/sim/goods';
+import { greatsOf } from '../../src/sim/greatWorks';
 import {
   distancesFrom,
   doorsAt,
   doorsOf,
+  gapTo,
   inside,
   isJoined,
   neighbours,
@@ -130,6 +132,8 @@ export interface Ways {
   watch?: boolean;
   /** He does what the plan of the carts proposes. */
   wantsQuiet: boolean;
+  /** When both streets of his plan are full he looks for level land for one more, with a store and a granary of its own. */
+  spreads?: boolean;
 }
 /** Millet comes first after the wheat, and beans when they pay. */
 const TWO_CROPS = { wheat: 20, millet: 20 };
@@ -159,6 +163,8 @@ const COINS_FOR_GARDENS = 400;
 /** With so much in the chest he thinks of a Handsome street of so many homes. */
 const COINS_FOR_A_STREET = 700;
 const HOMES_IN_STREET = 5;
+/** With so much he thinks of one more closed street. */
+const COINS_FOR_A_QUARTER = 1400;
 const FOR_FINE = ['plane', 'urn', 'figure', 'trough', 'herbs', 'flowerRing', 'orchard'] as const;
 /** Enough people for the first bakery and the first workshops. */
 const OF_ONE_STREET = 400;
@@ -188,7 +194,15 @@ export class Steward {
   ) {
     this.t = new Town(map, 'freePlay', level);
     this.ways = { ...SENSIBLE, ...ways };
-    this.layout = LAYOUTS[map.key];
+    const plan = LAYOUTS[map.key];
+    // Who spreads adds to it.
+    this.layout = {
+      ...plan,
+      loops: [...plan.loops],
+      food: [...plan.food],
+      goods: [...plan.goods],
+      near: { ...plan.near },
+    };
     for (const loop of this.layout.loops) this.keep(loop);
     for (const [x, y] of [...this.layout.food, ...this.layout.goods]) this.kept.add(tileAt(this.t, x, y));
     this.t.setAuto(true);
@@ -270,6 +284,7 @@ export class Steward {
       this.answer() ||
       this.council() ||
       this.care() ||
+      this.supply() ||
       this.feed() ||
       this.sell() ||
       this.basics() ||
@@ -278,6 +293,7 @@ export class Steward {
       this.moreFood() ||
       this.grow(OF_ONE_STREET) ||
       this.earn(1) ||
+      this.bricks() ||
       this.comfort() ||
       this.quiet() ||
       this.handsome() ||
@@ -309,7 +325,8 @@ export class Steward {
     if (this.noPlace.has(kind) && t.month() - this.noPlace.get(kind)! < 12) return false;
     const full = kind === 'farmhouse' ? FIELDS.most : YIELDS[kind]?.units;
     const { size } = BUILDINGS[kind];
-    for (const [cx, cy] of this.layout.near[kind === 'farmhouse' ? 'farm' : kind] ?? [])
+    const corner = kind === 'farmhouse' ? 'farm' : kind === 'brickyard' ? 'kiln' : kind;
+    for (const [cx, cy] of this.layout.near[corner] ?? [])
       for (let r = 0; r < 9; r++) {
         let best: { spot: Spot; way: number[]; worth: number } | undefined;
         for (let y = cy - r; y <= cy + r; y++)
@@ -488,8 +505,12 @@ export class Steward {
   // ---------- the first day ----------
   private openLoop(): boolean {
     const { t, layout } = this;
+    if (!layout.loops[this.loops]) {
+      // A new quarter wants shops, water and carts before it pays anything.
+      const isRich = this.money >= COINS_FOR_A_QUARTER && monthlyBalance(t) > 10;
+      if (!this.ways.spreads || !isRich || !this.findLoop()) return false;
+    }
     const loop = layout.loops[this.loops];
-    if (!loop) return false;
     const [x0, y0, x1, y1] = loop;
     const street = line(t, [
       [x0, y0],
@@ -501,8 +522,91 @@ export class Steward {
     if (this.money - street.length * STREET_COST < (this.loops ? this.ways.reserve : 0)) return false;
     this.loops++;
     this.plan(loop);
-    if (this.loops > 1 && layout.link && hasFields(t)) street.push(...line(t, layout.link));
-    return this.note('street', t.pave([...new Set(street)]));
+    if (this.loops === 2 && layout.link && hasFields(t)) street.push(...line(t, layout.link));
+    const isPaved = t.pave([...new Set(street)]);
+    if (isPaved && this.loops > 2) this.joinLoop(street);
+    return this.note('street', isPaved);
+  }
+  /** A closed street of the same form on level land that nobody uses, the nearest one to the gate and to his homes. */
+  private findLoop(): boolean {
+    const { t, layout } = this;
+    if (this.noPlace.has('plot') && t.month() - this.noPlace.get('plot')! < 12) return false;
+    const { size, height } = t.map;
+    const [hx, hy] = xyOf(t, t.map.gate);
+    const [ox, oy] = layout.loops[0];
+    let best: { loop: Area; far: number } | undefined;
+    const long = [18, 14, 11];
+    for (const wide of long)
+      for (let y = 4; y < size - 10; y++)
+        for (let x = 4; x < size - wide - 4; x++) {
+          const far = Math.hypot(x + wide / 2 - ox, y - oy) + 0.3 * Math.hypot(x - hx, y - hy) - wide;
+          if (best && far >= best.far) continue;
+          const level = height[tileAt(t, x, y)];
+          let isFree = true;
+          for (let j = y - 2; j <= y + 7 && isFree; j++)
+            for (let i = x - 1; i <= x + wide + 1 && isFree; i++) {
+              const tile = tileAt(t, i, j);
+              isFree =
+                PAVABLE.includes(t.map.terrain[tile]) &&
+                height[tile] === level &&
+                !t.buildingAt[tile] &&
+                !t.state.roads[tile] &&
+                !this.kept.has(tile) &&
+                !pieceAt(t, tile);
+            }
+          if (isFree) best = { loop: [x, y, x + wide, y + 5], far };
+        }
+    if (!best) {
+      this.noPlace.set('plot', t.month());
+      return false;
+    }
+    const [x0, y0, x1, y1] = best.loop;
+    layout.loops.push(best.loop);
+    layout.food.push([x0 - 1, y1 - 1]);
+    layout.goods.push([x1 + 1, y0 + 1]);
+    this.keep(best.loop);
+    for (const [a, b] of [layout.food.at(-1)!, layout.goods.at(-1)!]) this.kept.add(tileAt(t, a, b));
+    clearFields(t, tilesIn(t, x0 - 1, y0 - 2, [x1 - x0 + 3, y1 - y0 + 5]));
+    return true;
+  }
+  /** A way to the old streets, and stores that fetch what the new shops sell. */
+  private joinLoop(street: number[]) {
+    const { t } = this;
+    const { steps } = distancesFrom(t, t.map.gate);
+    if (!street.some((tile) => steps[tile] >= 0)) {
+      const way = gapTo(t, new Set(street));
+      if (way) t.pave(way);
+    }
+    this.newQuarters.push(this.loops - 1);
+  }
+  private newQuarters: number[] = [];
+  /** The shops of a far quarter are too far from the first store. */
+  private supply(): boolean {
+    const { t, layout } = this;
+    const [i] = this.newQuarters;
+    if (i === undefined) return false;
+    const [x0, y0] = layout.loops[i];
+    for (const kind of ['granary', 'store'] as const) {
+      const near = kinds(t, kind).some((b) => Math.abs(b.x - x0) + Math.abs(b.y - y0) < 24);
+      if (near) continue;
+      if (this.money - BUILDINGS[kind].cost < this.ways.reserve || this.free < BUILDINGS[kind].jobs)
+        return false;
+      layout.near[kind] = [
+        [x0 - 4, y0 + 2],
+        [layout.loops[i][2] + 3, y0 + 2],
+      ];
+      const count = this.has(kind);
+      this.noPlace.delete(kind);
+      this.seek(kind);
+      if (this.has(kind) === count) continue;
+      const b = kinds(t, kind).at(-1)!;
+      const wanted =
+        kind === 'granary' ? (['grain', 'bread', 'beans'] as const) : (['pottery', 'cloth'] as const);
+      for (const good of wanted) t.setOrder(b.id, good, { kind: 'fetches', loads: 3 });
+      return true;
+    }
+    this.newQuarters.shift();
+    return false;
   }
   /** What stands where along a closed street: two groups of a well, a fountain and a shrine on each long side, baths and a watch
    * post in the middle outside, homes everywhere else. */
@@ -737,6 +841,10 @@ export class Steward {
     for (const good of t.rules.goods) {
       if (!flow(t, good).made || good === 'grain') continue;
       if (good === 'beans' && this.needsBeans()) continue;
+      // Bricks that he bought are for a work.
+      if (good === 'brick' && !this.has('brickyard')) continue;
+      // So are the blocks, as long as a work wants them.
+      if (isBlock(good) && greatsOf(t).some((b) => b.work!.running)) continue;
       // Enough stays for the homes, the works and the winter.
       const keeps = good === 'pottery' ? 1 : GOOD_DEFS[good].family ? 3 : good === 'cloth' ? 1 : 0;
       for (const partner of partnersOf(t.map)) {
@@ -810,6 +918,14 @@ export class Steward {
     const kilns = this.has('kiln') + 1;
     if (homes + 6 > kilns * 6 && this.aim('kiln', this.ways.debt)) return true;
     return this.has('claypit') * 18 < kilns * 6 && this.aim('claypit');
+  }
+
+  /** "The masons ask for bricks now." He builds the yard when the town has hands and coins to spare for it. */
+  private bricks(): boolean {
+    const { t } = this;
+    if (!t.rules.brickBills || this.people < 600 || this.has('brickyard')) return false;
+    if (this.free < BUILDINGS.brickyard.jobs || this.money < COINS_FOR_GARDENS) return false;
+    return this.aim('brickyard');
   }
 
   // ---------- Comfortable homes ----------

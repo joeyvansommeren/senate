@@ -3,6 +3,7 @@
 import type { Good, Kind, Partner, StaffGroup } from '../../sim/types';
 import type { PieceKind } from '../beauty';
 import { LOAD } from '../goods';
+import { STAKES_FROM } from '../greatWorks';
 import { IRON } from '../iron';
 import { FISHING, HERDS } from '../land';
 import { INN_REACH } from '../posts';
@@ -46,6 +47,14 @@ export const BUILDING_NAMES: Record<Kind, string> = {
   quay: 'Quay',
   weaver: 'Weaver',
   brewhouse: 'Brewhouse',
+  brickyard: 'Brickyard',
+  camp: "Builders' camp",
+  greatBronze: 'The great bronze',
+  greatTemple: 'The great temple',
+  circus: 'The circus',
+  greatArch: 'The great arch',
+  peaceAltar: 'The altar of peace',
+  fountainWall: 'The wall of fountains',
   slip: 'Shipyard',
   port: 'Port',
   gateInn: 'Gate inn',
@@ -99,6 +108,9 @@ export const GOOD_NAMES: Record<Good, string> = {
   wine: 'Wine',
   oil: 'Oil',
   beer: 'Beer',
+  brick: 'Bricks',
+  bronze: 'Bronze',
+  marble: 'Marble',
   iron: 'Iron',
   shellfish: 'Shellfish',
   salt: 'Salt',
@@ -185,6 +197,15 @@ export const PLACE_PROBLEMS = {
   oneTheatre: 'The town has a theatre already',
   bankForSeats: 'Needs level ground or one rise',
   one: 'One temple is enough',
+  notThisLand: 'Not in this land',
+  overStreet: 'Stands over a straight street',
+  atGate: 'Too close to the gate',
+  inSmoke: 'Too much smoke here',
+  oneWork: 'The town has one already',
+  pigOaks: 'Our pigs live under these oaks',
+  lastTrees: 'A woodman needs these trees',
+  dianaTrees: 'Diana looks at these trees',
+  stakes: `The town needs ${STAKES_FROM} people for this`,
   sameGod: GOD_PLACE.same,
   dry: 'No water. Mend the Old conduit',
   bank: 'Needs a bank beside deep water',
@@ -286,7 +307,7 @@ export const BEAUTY_PROBLEMS = {
   empty: 'There is no room here.',
   straight: 'Draw a straight line.',
   free: 'Build this in free play.',
-  goods: (units: number, good: 'pottery' | 'wood') =>
+  goods: (units: number, good: 'pottery' | 'wood' | 'brick') =>
     `Short of ${loadsOf(Number(loadCount(units)))} of ${GOOD_NAMES[good].toLowerCase()}.`,
 };
 

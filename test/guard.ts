@@ -4,6 +4,10 @@
 import { afterAll } from 'bun:test';
 import { appendFileSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
+import { workTables } from '../src/view/workTables';
+
+// build.ts gives the game these tables. Here nobody builds it.
+Object.assign(globalThis, { WORK_TABLES: workTables() });
 
 const folder = resolve(import.meta.dir, '../src/data');
 /** All tables of src/data, not the maps: they are large, and no rule writes in them. */

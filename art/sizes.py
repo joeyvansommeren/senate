@@ -11,6 +11,6 @@ SLIM = .93
 BOXES = {'person': (112, 96, 20), 'cart': (144, 124, 44), 'team': (188, 164, 64), 'beast': (56, 52, 18), 'boat': (150, 126, 52), 'barge': (212, 176, 78), 'ship': (252, 260, 92), 'wide': (150, 126, 52), 'grain': (300, 330, 110)}
 KINDS = {'cart': 'cart', 'cartless': 'cart', 'viper': 'cart', 'silverwolf': 'cart', 'beermule': 'cart', **{n: 'cart' for n in ('driverA', 'driverB', 'driverC', 'driverD', 'donkeyA', 'donkeyB')}, 'merchant': 'team', 'troupe': 'team', 'litter': 'team', 'plough': 'team', 'oxcart': 'team', 'oxload': 'team', 'oxled': 'team', 'oxrest': 'team', 'barge': 'barge', 'raft': 'barge', 'boat': 'boat', 'ship': 'ship',
          # In and at the water, on the slip and on the road: see water.py.
-         'coaster': 'ship', 'grainship': 'grain', **{n: 'wide' for n in ('castnet', 'haulnet', 'rake', 'panrake', 'sawpair', 'launchpull', 'launchpullB', 'launchpullC', 'mulepack', 'muleled')},
+         'masters': 'team', 'coaster': 'ship', 'grainship': 'grain', **{n: 'wide' for n in ('castnet', 'haulnet', 'rake', 'panrake', 'sawpair', 'launchpull', 'launchpullB', 'launchpullC', 'mulepack', 'muleled')},
          **{n: 'beast' for n in ('goat', 'dog', 'warmcat', 'hen', 'sheep', 'shorn', 'lamb', 'pig', 'boar', 'hare', 'deer', 'stag', 'swallow', 'gull', 'dove', 'heron', 'duck')}}
 def figure_box(name): return BOXES[KINDS.get(name.split('_')[0], 'person')]

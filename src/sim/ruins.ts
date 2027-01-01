@@ -13,6 +13,7 @@ import { errandOf, fullPlace, hasUsualWay, markCartWay, markHallFood } from './e
 import { countUsed } from './goods';
 import { doorsOf, pathBetween, tileAt } from './ground';
 import { pantryOf } from './meals';
+import { markPeace } from './peace';
 import { sendHomeLostWalkers } from './people';
 import { hasLostGround } from './pitLand';
 import { giveBack, loseStock, payGoods, usualPartner } from './places';
@@ -105,6 +106,7 @@ function rerouteCarts(t: Town, b: Bld) {
   t.busy.fill(0);
   for (const way of t.carts.values()) markCartWay(t, way);
   markHallFood(t);
+  markPeace(t);
   cartsChanged(t);
 }
 

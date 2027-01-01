@@ -286,6 +286,8 @@ export const FREE_LINES: Record<FreeEventId, FreeLine> = {
     'The stream is low, and its sand shines. Eight free people could wash gold this winter. The water below would run brown.',
   brewhouse:
     'The man with the kettle sleeps in the boat shed. A brewhouse needs barley, wood, and a well or the lake near by.',
+  brickyard:
+    'The masons ask for bricks now, and we have none. A brickyard makes them from clay and wood until October. A partner sells some too.',
   firstBeer:
     'The first beer is out. “It tastes like bread that somebody forgot in the rain,” says Petronius. “I had two, to be certain.”',
   snow: 'Snow this morning. The children have built a senator in the yard. He listens better than the others.',

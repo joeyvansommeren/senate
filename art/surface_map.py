@@ -52,7 +52,7 @@ APPROVED = {
     **{f'godsite{n}': (1, 2) for n in (2, 3, 4, 5)},
     'thseats': (1, 2), 'thstage': (1, 2), 'tharches': (1,), 'thwall': (1, 2),
     'slip': (1, 2), 'port': (1, 2, 3, 4, 5), 'pier': (1, 2), 'breakwater': (1, 2), 'gateinn': (1, 2, 3, 4),
-    'pans': (1, 2, 3, 4, 5), 'oysterbed': (1, 2, 3, 4), 'weir': (1, 2), 'shorehut': (1, 2, 3), 'sauceyard': (1, 2, 3),
+    'pans': (1, 2, 3, 4, 5), 'oysterbed': (1, 2, 3, 4), 'weir': (1, 2), 'shorehut': (1, 2, 3), 'sauceyard': (1, 2, 3), 'brickyard': (1, 2), 'camp': (1, 2),
     'ironrock': (1, 2), 'oldslag': (1,), 'ironcut': (1, 2, 3), 'ironadit': (1, 2, 3, 4),
     'ironyard': (1, 2), 'ironslag': (1, 2, 3, 4), 'ironore': (1, 2), 'ironstack': (1, 2, 3),
 }

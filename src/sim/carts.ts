@@ -3,8 +3,19 @@
 
 import { BREW } from '../data/beer';
 import { FUEL } from '../data/bigTown';
+import { BRICKS } from '../data/bricks';
 import { BUILDINGS } from '../data/buildings';
-import { CART_UNITS, cartUnits, FIRING_NEEDS, FOOD_SHOP, LOAD, ROOM, SMALLEST_TRIP } from '../data/goods';
+import {
+  BLOCKS,
+  CART_UNITS,
+  cartUnits,
+  FIRING_NEEDS,
+  FOOD_SHOP,
+  LOAD,
+  ROOM,
+  SMALLEST_TRIP,
+} from '../data/goods';
+import { isGreat } from '../data/greatWorks';
 import { BRINGS, FETCHES } from '../data/making';
 import { isPostKind } from '../data/posts';
 import { SAUCE_WAITS } from '../data/shore';
@@ -65,9 +76,10 @@ export function stepCarts(t: Town, b: Bld) {
     if (!growsAtWork(b) || !b.work.done) return;
   }
   if (b.kind === 'quarry') {
-    if (!b.paused && has(b, 'stone')) {
+    for (const good of BLOCKS) {
+      if (b.paused || !has(b, good)) continue;
       // A returned or salvaged block can be smaller than a whole load.
-      bring(t, b, 'stone', Math.min(LOAD, has(b, 'stone')), LOAD);
+      bring(t, b, good, Math.min(LOAD, has(b, good)), LOAD);
       lastBlockSent(t, b);
     }
     return;
@@ -115,6 +127,7 @@ export function wants(t: Town, b: Bld, good: Good) {
     return lackingGoods(b).find(([lacking]) => lacking === good)?.[1] ?? 0;
   if (b.kind === 'mint') return mintLacks(t, b).find(([lacking]) => lacking === good)?.[1] ?? 0;
   if (isKiln(b)) return Math.max(0, kilnWants(t, b, good));
+  if (b.kind === 'brickyard') return Math.max(0, kilnWants(t, b, good, BRICKS.needs));
   if (good === 'wine' && sellsFood(b)) return Math.max(0, jarsFor(t, b, good, wineWanted(t, b)));
   if (good === 'beer' && sellsFood(b)) return Math.max(0, jarsFor(t, b, good, beerWanted(t, b)));
   if (good === 'sauce' && sellsGoods(b)) return Math.max(0, jarsFor(t, b, good, sauceWanted(t, b)));
@@ -137,9 +150,9 @@ export function platesFor(t: Town, b: Bld) {
 
 /** A kiln fills its shelves. But while a great work waits for the same good, it takes only what its next fire needs,
  * and nothing while the last fire still burns. */
-function kilnWants(t: Town, b: Bld, good: Good) {
+function kilnWants(t: Town, b: Bld, good: Good, needs = FIRING_NEEDS) {
   if (!lackedByWorks(t, good)) return spaceIn(t, b, good);
-  return b.fire ? 0 : (FIRING_NEEDS[good] ?? 0) - has(b, good);
+  return b.fire ? 0 : (needs[good] ?? 0) - has(b, good);
 }
 
 /** Brings so much of this good to the nearest store that has room. What finds no room there goes with the next cart. */
@@ -199,6 +212,7 @@ function standsStill(t: Town, b: Bld, good: Good) {
   // One plate can be the whole pack.
   if (b.kind === 'elite') return true;
   if (isKiln(b)) return !b.fire && there < (FIRING_NEEDS[good] ?? 0);
+  if (b.kind === 'brickyard') return !b.fire && there < (BRICKS.needs[good] ?? 0);
   if (!there) return true;
   if (!t.state.freePlay?.visits) return false;
   if (b.kind === 'brewhouse') return !b.fire && there < (BREW.needs[good] ?? 0);
@@ -284,8 +298,9 @@ export function cartArrives(t: Town, w: Walker): boolean {
   const units = w.units ?? 0;
   // A hall sells some goods, and the pork of Diana's hunters found no room.
   const isOwn = owner.kind === 'marketHall' ? onSale(owner, good) : owner.kind === 'diana' && good === 'pork';
-  // An inn and a port take what their builders wait for, and the rest is for a trader.
-  if (units && isPostKind(owner.kind)) {
+  // An inn and a port take what their builders wait for, and the rest is for a trader. At a great work the builders may have got the
+  // same wood from its trees, and then the cart brings its load back to a store.
+  if (units && (isPostKind(owner.kind) || isGreat(owner.kind))) {
     const built = Math.min(units, lackingGoods(owner).find(([lacking]) => lacking === good)?.[1] ?? 0);
     if (!built) return unloadAtHome(t, w, owner, good);
     buildIn(t, owner, good, built);
@@ -309,7 +324,8 @@ function buildIn(t: Town, owner: Bld, good: Good, units: number) {
   // The episodes play as they always did, so there the panel knows all but this.
   if (t.state.freePlay) work.came = { ...work.came, [good]: t.month() };
   // That was the last of it: the hands come at once, else the guide would miss them for a moment.
-  if (lackingGoods(owner).length) return;
+  // A great work takes its loads one by one, so each of them can be the one that it waits for.
+  if (lackingGoods(owner).length && !isGreat(owner.kind)) return;
   layCartWays(t);
   shareWorkers(t);
 }
@@ -321,8 +337,8 @@ function unloadAtHome(t: Town, w: Walker, owner: Bld, good: Good): boolean {
   w.units = 0;
   const some = Math.min(units, roomToReturn(t, owner, good));
   if (good === 'vegetables') moveOld(w, some, owner);
-  // Nothing of a block of stone stays in an inn or a port, not even an empty shelf.
-  if (some || !isPostKind(owner.kind)) add(owner, good, some);
+  // Nothing of a block of stone stays in an inn or a port, not even an empty shelf. A great work has no shelf at all.
+  if (some || !(isPostKind(owner.kind) || isGreat(owner.kind))) add(owner, good, some);
   w.units = units - some;
   forgetPromises(t);
   if (!w.units) return true;

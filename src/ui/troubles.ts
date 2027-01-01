@@ -1,5 +1,6 @@
 // What does not work in the town now. The same trouble in several places is one line, with a way to go past them.
 
+import { isFountain } from '../data/fountains';
 import { isTemple } from '../data/gods';
 import { MAX_FLOORS } from '../data/homes';
 import {
@@ -14,7 +15,7 @@ import {
   WAITING,
 } from '../data/text';
 import { ELITE_WORDS } from '../data/text/elite';
-import { STONE } from '../data/text/stone';
+import { MARBLE, STONE } from '../data/text/stone';
 import { MONTH } from '../data/year';
 import { crossingsOf } from '../sim/crossingLine';
 import { crossingJobs, monthsOfDeck } from '../sim/crossingSites';
@@ -60,6 +61,7 @@ const FINE: string[] = [
   WAITING.bread,
   LAND.winter,
   STONE.store,
+  MARBLE.store,
 ];
 
 const LAST_MONTHS = 3;
@@ -153,7 +155,7 @@ function homeLoses(home: Bld, best: number): string {
   const full = fullPlace(town, home);
   if (!full) return '';
   if (full.kind === 'well') return 'water';
-  if (full.kind === 'fountain') return 'fountain';
+  if (isFountain(full.kind)) return 'fountain';
   if (isTemple(full.kind) || full.kind === 'shrine') return 'shrine';
   return 'baths';
 }

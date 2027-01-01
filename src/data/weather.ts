@@ -73,3 +73,5 @@ export const STORM = {
   /** A town with fewer coins pays nothing: its people mend the roofs themselves. */
   coins: 200,
 };
+/** From this depth on it is news, and lime does not set. */
+export const SNOW_LIES = 0.5;

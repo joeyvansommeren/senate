@@ -145,7 +145,7 @@ function paintCard() {
   const { town } = game;
   const { cost, problem } = plan;
   const short = Math.ceil(cost.coins - (town.state.money - town.creditLimit));
-  const goods = (['pottery', 'wood'] as const)
+  const goods = (['brick', 'pottery', 'wood'] as const)
     .filter((good) => cost[good])
     .map((good) => `${exactLoads(cost[good])} of ${GOOD_NAMES[good].toLowerCase()}`);
   const bad = [hasChanged && words.changed, problem && (short > 0 ? words.short(short) : problem)];

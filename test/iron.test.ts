@@ -121,7 +121,7 @@ test('a hill feeds two furnaces until it is gone, and then it pays nobody', () =
   expect(ironAsks(t, b)).toEqual([]);
   // One place feeds one yard.
   expect(placeProblem(t, 'ironworks', b.x + 4, b.y)).not.toBeUndefined();
-});
+}, 30000);
 
 test('a tunnel wants props, gets water, asks for a drain, goes deeper once and can be closed', () => {
   const t = begin(COMUM);

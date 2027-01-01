@@ -27,7 +27,7 @@ What does not fit: ads, payments, accounts, anything that calls a server, timers
 
 1. **Older towns open.** A saved town, a town file and every present story play on exactly as before.
 2. **The same town, the same result.** Rules in `src/sim` use no clock, no `Math.random` and no picture.
-3. **One file, no internet.** The built game stays below 24 MB and asks nothing from anywhere.
+3. **One file, no internet.** The built game stays below 40 MB and asks nothing from anywhere.
 4. **People are people.** Slavery and other peoples are shown honestly and with respect. Never as a tool, a reward or a joke. No skin colour belongs to a kind of work.
 5. **Everybody can read it.** Status is never colour alone: a mark, a word and a colour. Contrast at least 4.5 to 1. Every control works with the keyboard.
 6. **Calm on the eye.** Nothing flickers, shakes or drifts. The camera moves when the player moves it.

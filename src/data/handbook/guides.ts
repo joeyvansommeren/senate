@@ -14,6 +14,7 @@ import { FIRE } from '../fire';
 import { POWER } from '../gods';
 import { GOLD, GOLD_BANKS, goldWinters } from '../gold';
 import { CART_UNITS, GOOD_DEFS, LOAD } from '../goods';
+import { CAMP, STAKES_FROM, WORKS_FOR } from '../greatWorks';
 import { MEALS, PEOPLE_PER_FLOOR, WORKERS_PER_FLOOR } from '../homes';
 import { WATER } from '../irrigation';
 import { LENDS, LOANS } from '../lenders';
@@ -639,6 +640,40 @@ export function guides(r: Rules): Page[] {
         tip: 'Check which boats fish at the mouth. The town may need the fish more than the coins.',
         more: ['b-goldWasher', ...(r.stone ? ['b-quarry'] : []), 'b-landing', 'money'],
         find: 'gold sand dust stream river wash heather brown water money changer salassi pliny',
+      },
+    );
+  if (enabled(r, 'camp'))
+    guide(
+      'great-works',
+      'Great works',
+      `From ${STAKES_FROM} people on you can put stakes and a cord round the ground of a great work. It costs nothing, sheep still graze there, and nobody builds on it. Trees may stand there. They go when the work begins, and grow again if you ever take it away. A finished town has no such place left, so think of it early.`,
+      {
+        facts: [
+          ['Great works begun', 'People in the town'],
+          ...WORKS_FOR.map((people, i) => [String(i + 1), String(people)]),
+        ],
+        headings: [0],
+        paragraphs: [
+          `A [b-camp|camp] within ${CAMP.reach} tiles builds one stage after the other. Its ${CAMP.builders} builders are paid only while they can work. More hands come from people who have nothing else to do.`,
+          'One load is one piece of work. Coins go out piece by piece too, so you never save for the whole. If a load is late, the site stops and says which one.',
+          'You choose when to build. In winter the fields rest and it takes hands from nobody. When hands are free is the usual way. First takes hands before the workshops do.',
+          'For some stages a [p-master|company] comes by road. Half a figure may stand for years. It costs nothing, and it does not fall down.',
+          'Nobody asks for a great work. No rank and no home needs one.',
+        ],
+        tip: 'Buy bronze a year before the casting. A partner brings 4 loads a year.',
+        more: [
+          'b-camp',
+          'b-greatBronze',
+          'b-greatTemple',
+          'b-circus',
+          'b-greatArch',
+          'b-peaceAltar',
+          'b-fountainWall',
+          'g-brick',
+          'g-bronze',
+          'p-master',
+        ],
+        find: 'monument statue temple terrace arch altar peace fountain wall marble circus race horses bronze stakes cord reserve ground camp builders crane masters',
       },
     );
   if (r.theatre)

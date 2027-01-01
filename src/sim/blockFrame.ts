@@ -1,6 +1,7 @@
 // The clipboard holds ground and plans only. No goods, families, workers, ids or progress.
+
 import { PIECES } from '../data/beauty';
-import { BUILDINGS } from '../data/buildings';
+import { sidesOf } from '../data/footprint';
 import { BUILDING_NAMES, PIECE_NAMES } from '../data/text';
 import { BLOCK } from '../data/text/blocks';
 import { FIELD_NAMES } from '../data/text/fieldWater';
@@ -103,8 +104,8 @@ export function frameBlock(t: Town, from: number, to: number) {
     if (tiles.some(within)) skipped.push({ what: FIELD_NAMES.ditch, why: BLOCK.fixed });
   for (const b of t.state.blds) {
     const { x, y, kind } = b;
-    const size = BUILDINGS[kind].size;
-    if (x >= left + width || y >= top + height || x + size <= left || y + size <= top) continue;
+    const [wide, deep] = sidesOf(b);
+    if (x >= left + width || y >= top + height || x + wide <= left || y + deep <= top) continue;
     const isIdle = isUnneeded(t, kind);
     const isCopied = allowed.includes(kind) && !isIdle && !t.isFixed(b);
     const isMostlyIn = isHalfIn(tilesOf(t, b), within);

@@ -48,6 +48,9 @@ function withVoice(state: State): State {
     // It keeps its farms, its bean fields and its gardens.
     fields: _fields,
     barley: _barley,
+    // Its bills keep plates and clay.
+    bricks: _bricks,
+    marble: _marble,
     drought: _drought,
     snow: _snow,
     flood: _flood,

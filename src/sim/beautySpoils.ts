@@ -1,6 +1,8 @@
 // Each source leaves a count on the tiles it reaches. Only the first of a kind costs points.
+
 import { SCREENED_REACH, SPOILS, type Spoil } from '../data/beauty';
 import { BUILDINGS } from '../data/buildings';
+import { type Size, sizeOf, spanOf } from '../data/footprint';
 import { layout, pieceAt } from './beautyLayout';
 import type { Town } from './town';
 import type { Bld } from './types';
@@ -33,12 +35,13 @@ function spoils(b: Bld): Spoil | undefined {
 }
 
 /** The wall must stand against the face nearest this tile. It screens that side only. */
-function spread(t: Town, kind: Spoil, x: number, y: number, width: number) {
+function spread(t: Town, kind: Spoil, x: number, y: number, ground: Size) {
   const { size } = t.map;
   const { reach } = SPOILS[kind];
   const walls = reach > SCREENED_REACH && layout(t).walls.size > 0;
-  const right = x + width - 1,
-    bottom = y + width - 1;
+  const [wide, deep] = spanOf(ground);
+  const right = x + wide - 1,
+    bottom = y + deep - 1;
   const tiles: number[] = [];
   for (let j = Math.max(0, y - reach); j <= Math.min(size - 1, bottom + reach); j++)
     for (let i = Math.max(0, x - reach); i <= Math.min(size - 1, right + reach); i++) {
@@ -71,7 +74,7 @@ function replace(s: Spoils, id: number, now?: Source) {
 export function updateSource(t: Town, s: Spoils, b: Bld, wallChanged = false) {
   const kind = spoils(b);
   if (!wallChanged && s.sources.get(b.id)?.kind === kind) return false;
-  replace(s, b.id, kind && spread(t, kind, b.x, b.y, BUILDINGS[b.kind].size));
+  replace(s, b.id, kind && spread(t, kind, b.x, b.y, sizeOf(b)));
   return true;
 }
 
@@ -82,7 +85,7 @@ export function updateBuildings(t: Town, s: Spoils) {
       replace(s, id);
       changed = true;
     }
-  for (const b of t.listOf('spoils', ['conduit', 'claypit', 'quarry', 'pigs', 'kiln', 'family']))
+  for (const b of t.listOf('spoils', ['conduit', 'claypit', 'quarry', 'pigs', 'kiln', 'family', 'brickyard']))
     if (updateSource(t, s, b)) changed = true;
   return changed;
 }

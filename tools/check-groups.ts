@@ -16,6 +16,7 @@ const seconds: Record<string, number> = {
   'visit-law': 30,
   'news-law': 30,
   'grove-repairs-3': 24,
+  'great-trust': 40,
   annals: 20,
   'play-two': 15,
   'all-systems': 12,

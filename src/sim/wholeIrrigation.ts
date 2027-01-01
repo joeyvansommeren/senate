@@ -1,5 +1,6 @@
 // Only the cuts and the months belong in a save. Wet tiles and the order along a line follow from the layout.
-import { BUILDINGS } from '../data/buildings';
+
+import { sidesOf } from '../data/footprint';
 import { HANDSOME_WANTS } from '../data/homes';
 import { WATER } from '../data/irrigation';
 import { MODES } from '../data/modes';
@@ -90,8 +91,8 @@ export function wholeIrrigation(state: State, map: MapDef, year: (list: number[]
   if (Object.keys(plan).some((key) => key !== 'ditches' && key !== 'troughs')) return false;
   const taken = new Set(springsOf(map).map((s) => s.tile));
   for (const b of [...blds, ...(book?.ruins ?? [])]) {
-    const side = BUILDINGS[b.kind].size;
-    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) taken.add((b.y + y) * map.size + b.x + x);
+    const [wide, deep] = sidesOf(b);
+    for (let y = 0; y < deep; y++) for (let x = 0; x < wide; x++) taken.add((b.y + y) * map.size + b.x + x);
     if ('line' in b && b.line) for (const tile of b.line) taken.add(tile);
   }
   for (const c of book?.crossings ?? [])

@@ -3,7 +3,7 @@
 import { BUILDINGS } from '../data/buildings';
 import { RETURN } from '../data/episodes/four';
 import { familyName, familyOf } from '../data/families';
-import { GOD_IDS } from '../data/gods';
+import { GOD_HOUSES } from '../data/gods';
 import {
   BEST_QUALITY,
   FOOD_FOR_NEWCOMERS,
@@ -31,6 +31,7 @@ import {
   WORKPLACE,
 } from '../data/text';
 import { SUPPER_PLACE } from '../data/text/beer';
+import { CIRCUS_WORDS } from '../data/text/circus';
 import { ELITE_WORDS } from '../data/text/elite';
 import { missedTable } from '../data/text/meals';
 import { TAX_WORDS } from '../data/text/money';
@@ -44,6 +45,7 @@ import { placeAtSupper } from '../sim/beerTables';
 import { doorShop, stillHungry } from '../sim/doorShop';
 import { isSupperJoy } from '../sim/eliteGift';
 import { fullPlace } from '../sim/errands';
+import { drinks } from '../sim/fountains';
 import { doorsOf, stepsAround } from '../sim/ground';
 import { tableCause } from '../sim/hawkers';
 import { hasNeed, isSettled, missingNeeds, needsOf } from '../sim/homes';
@@ -52,7 +54,7 @@ import { isPoetRoom, poetRoad } from '../sim/poet';
 import { hasRock, knowsStone } from '../sim/quarryPlan';
 import { homesOn } from '../sim/rounds';
 import { shortWalks } from '../sim/shortWalk';
-import { remembersShow } from '../sim/shows';
+import { remembersRace, remembersShow } from '../sim/shows';
 import { trouble } from '../sim/staff';
 import { supper } from '../sim/supper';
 import { savesOnAll, savesOnRooms } from '../sim/taxes';
@@ -87,14 +89,14 @@ export interface Cause {
 
 /** Who gives it. The first one is the tool that we offer. */
 const GIVERS: Partial<Record<Need, Kind[]>> = {
-  water: ['well', 'fountain'],
+  water: ['well', 'fountain', 'fountainWall'],
   variety: ['food'],
   cloth: ['goods'],
   thirdFood: ['food'],
   newCloth: ['goods'],
-  moreWater: ['fountain'],
-  fountain: ['fountain'],
-  shrine: ['shrine', 'temple', ...GOD_IDS],
+  moreWater: ['fountain', 'fountainWall'],
+  fountain: ['fountain', 'fountainWall'],
+  shrine: ['shrine', 'temple', ...GOD_HOUSES],
   baths: ['baths'],
   food: ['food'],
   bread: ['food'],
@@ -140,7 +142,7 @@ function whyMissing(home: Bld, need: Need): Cause {
 }
 
 /** The temple is a shrine only when its altar stands. */
-const isGiver = (b: Bld) => !b.work || b.work.done > 0;
+const isGiver = (b: Bld) => (!b.work || b.work.done > 0) && drinks(b);
 
 /** Does this place lie near enough, or does its hawker walk past? */
 function serves(b: Bld, home: Bld) {
@@ -246,6 +248,7 @@ export function homeHtml(home: Bld) {
     game.town.rules.theatre &&
       remembersShow(game.town, home) &&
       `<p>${isSupperJoy(game.town, home) ? ELITE_WORDS.remembers : REMEMBERS}</p>`,
+    remembersRace(game.town, home) && `<p>${CIRCUS_WORDS.remembers}</p>`,
     event && `<p>${HOME.events[event]}</p>`,
     lenderOf(home) && `<p>${lenderOf(home)}</p>`,
     `<p class="cause">${!event && family !== undefined && text === HOME.content ? familyLine(family) : text}</p>`,

@@ -8,6 +8,7 @@ import { burnsWood } from './baths';
 import { moveOld } from './fresh';
 import { add, countUsed } from './goods';
 import { doorsOf, isJoined, pathBetween, tilesBetween } from './ground';
+import { goodOfYard } from './marble';
 import { quarryBank, quarryRoad } from './quarry';
 import {
   has,
@@ -123,8 +124,8 @@ function findPartner(t: Town, b: Bld): Trip | undefined {
   if (fetch) return find(b.kind === 'food' && !t.isTest ? ['granary', 'family'] : ['store'], fetch);
   if (t.isTest) return undefined;
   if (b.kind === 'quarry')
-    return !b.paused && (has(b, 'stone') || quarryBank(t, b)?.left)
-      ? quarryRoad(t, doorsOf(t, b))
+    return !b.paused && (has(b, 'stone') || has(b, 'marble') || quarryBank(t, b)?.left)
+      ? quarryRoad(t, doorsOf(t, b), goodOfYard(t, b))
       : undefined;
   // The large baths have a wood yard, and its carts are loud. The small ones burn a tenth of a load a month: one man with a
   // handcart disturbs nobody. And baths of a town from before the wood send nobody at all.

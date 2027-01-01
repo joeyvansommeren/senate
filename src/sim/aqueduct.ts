@@ -13,11 +13,14 @@ import {
   WATER_PARTS,
 } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
+import { sizeOf } from '../data/footprint';
+import { FOUNTAINS, isFountain } from '../data/fountains';
 import { BUILDABLE, DEEP, TERRAIN } from '../data/terrain';
 import type { StageDef } from '../data/works';
 import { pieceAt, piecesOf } from './beautyLayout';
 import { crossingAt } from './crossingLine';
 import { dug } from './ditchLine';
+import { drinks } from './fountains';
 import { isSpoilt } from './gold';
 import { neighbours, tileAt, tilesIn, towerReaches, xyOf } from './ground';
 import { isRedSpring } from './ironworks';
@@ -82,12 +85,12 @@ export const hasFirstPipe = (t: Town, pipe: FirstPipe, x: number, y: number) =>
 /** Units of water that the town would save if the first pipe of this tower led there. */
 export function firstPipeSaves(t: Town, b: Bld, pipe: FirstPipe): number {
   const ready = { ...b, work: { ...b.work!, done: TOWER_STAGE } };
-  const kinds: Kind[] = pipe === 'streets' ? ['fountain'] : ['baths', 'largeBaths'];
+  const kinds: Kind[] = pipe === 'streets' ? FOUNTAINS : ['baths', 'largeBaths'];
   const places =
     pipe === 'gardens'
       ? piecesOf(t).map(({ kind, tile }) => ({ units: PIECES[kind].water, at: xyOf(t, tile) }))
       : t.state.blds
-          .filter(({ kind }) => kinds.includes(kind))
+          .filter((b) => kinds.includes(b.kind) && drinks(b))
           .map(({ kind, x, y }) => ({ units: BUILDINGS[kind].water!, at: [x, y] as const }));
   return places
     .filter(({ units, at: [x, y] }) => units && towerServes(t, ready, x, y) && !hasFirstPipe(t, pipe, x, y))
@@ -97,7 +100,7 @@ export function firstPipeSaves(t: Town, b: Bld, pipe: FirstPipe): number {
 /** Units of water that a building takes, or would take here. */
 export function waterFor(t: Town, kind: Kind, x: number, y: number): number {
   const units = BUILDINGS[kind].water ?? 0;
-  const pipe: FirstPipe = kind === 'fountain' ? 'streets' : 'baths';
+  const pipe: FirstPipe = isFountain(kind) ? 'streets' : 'baths';
   return units && hasFirstPipe(t, pipe, x, y) ? units * FIRST_PIPE_TAKES[pipe] : units;
 }
 
@@ -335,11 +338,7 @@ export function areLinesWhole({ blds }: State, map: MapDef) {
   const towers = blds.filter((b) => b.kind === 'aqueduct');
   if (!towers.length) return true;
   const { size } = map;
-  const tilesOf = ({ kind, x, y }: Bld) => {
-    const side = BUILDINGS[kind].size;
-    return Array.from({ length: side * side }, (_, i) => (y + Math.floor(i / side)) * size + x + (i % side));
-  };
-  const taken = new Set(blds.flatMap(tilesOf));
+  const taken = new Set(blds.flatMap((b) => tilesIn({ map }, b.x, b.y, sizeOf(b))));
   const isBeside = (a: number, b: number) =>
     Math.abs((a % size) - (b % size)) + Math.abs(Math.floor(a / size) - Math.floor(b / size)) === 1;
   const springs = new Set(springsOf(map).map(({ tile }) => tile));
@@ -350,7 +349,7 @@ export function areLinesWhole({ blds }: State, map: MapDef) {
       Array.isArray(line) &&
       springs.delete(line[0]) &&
       new Set(line).size === line.length &&
-      tilesOf(b).some((tile) => isBeside(tile, line.at(-1)!)) &&
+      tilesIn({ map }, b.x, b.y, sizeOf(b)).some((tile) => isBeside(tile, line.at(-1)!)) &&
       line.every(
         (tile, i) =>
           Number.isInteger(tile) &&

@@ -17,7 +17,7 @@ const NEW_TOOLS = ['farmhouse', 'ditch', 'pump', 'fieldTrough'];
 /** Plays the same town with the new land and without it, and gives what each player has at the end. */
 function both(play: () => Town) {
   const [now, before] = [true, false].map((on) =>
-    during({ fields: on, water: on, vines: on }, () => {
+    during({ fields: on, water: on, vines: on, brick: on, greatWorks: on }, () => {
       const t = play();
       return { save: saveTown(t), tools: tools(t), goods: t.rules.goods, water: t.rules.water };
     }),
@@ -31,7 +31,7 @@ function both(play: () => Town) {
 for (const map of [VALLEY, RIVER_MOUTH])
   test(`${map.key}: an open town from an old save goes on as it was for two years`, () => {
     // From before the farmhouses, so from before the vines too.
-    const old = during({ fields: false, water: false, vines: false }, () => {
+    const old = during({ fields: false, water: false, vines: false, brick: false, greatWorks: false }, () => {
       const t = new Town(map, 'freePlay');
       playFree(t, 14, 1);
       return saveTown(t);

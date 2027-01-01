@@ -1,7 +1,6 @@
 // Who trades with a town in free play. Prices of the goods are in goods.ts, the merchant of the episodes in episodes/.
-
 import type { Good, GuestPartner, HomePartner, MapDef, Partner, TradeOrder } from '../sim/types';
-import { LOAD } from './goods';
+import { isBlock, LOAD } from './goods';
 import type { PostKind, Vessel } from './posts';
 import { PARTNER_NAMES } from './text/rules';
 
@@ -211,8 +210,8 @@ export const STONE_TRADE = {
   loads: 8,
 };
 export const exportRoom = (good: Good, free: number) =>
-  good === 'stone' ? (free === OX_CART ? LOAD : 0) : free;
-export const exportSpace = (good: Good, units: number) => (good === 'stone' ? OX_CART : units);
+  isBlock(good) ? (free === OX_CART ? LOAD : 0) : free;
+export const exportSpace = (good: Good, units: number) => (isBlock(good) ? OX_CART : units);
 
 /** One small heavy box under the seat: it takes no room from the grain on the same cart. Else a town that buys grain on each visit
  * would wait for its silver for ever. */

@@ -1,7 +1,7 @@
 // Is what a save tells about farmhouses and their fields possible? What follows from the map is not in it.
 
-import { BUILDINGS } from '../data/buildings';
 import { CROPS, FIELDS } from '../data/fields';
+import { sidesOf } from '../data/footprint';
 import { WATER } from '../data/irrigation';
 import { MODES } from '../data/modes';
 import { scenarioFields } from '../data/scenarios';
@@ -48,8 +48,8 @@ export function wholeFields(state: State, map: MapDef): boolean {
   if (!fields) return true;
   const built = new Set<number>();
   for (const b of [...blds, ...(book!.ruins ?? [])]) {
-    const side = BUILDINGS[b.kind].size;
-    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) built.add((b.y + y) * map.size + b.x + x);
+    const [wide, deep] = sidesOf(b);
+    for (let y = 0; y < deep; y++) for (let x = 0; x < wide; x++) built.add((b.y + y) * map.size + b.x + x);
     if ('line' in b && b.line) for (const tile of b.line) built.add(tile);
   }
   for (const { tile } of springsOf(map)) built.add(tile);

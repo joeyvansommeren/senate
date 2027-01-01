@@ -2,6 +2,7 @@
 // what all stages cost, and which land the water reaches. The line of the chosen spring lies on the map before the click.
 import { BUILDING_NAMES, loadCount, loadsOf, SPRING_CARD } from '../data/text';
 import { type SpringOffer, springOffers, springsOf } from '../sim/aqueduct';
+import { hasBrickBills } from '../sim/bricks';
 import type { PlaceProblem } from '../sim/ground';
 import { xyOf } from '../sim/ground';
 import type { Point } from '../view/camera';
@@ -108,7 +109,8 @@ function paintCard() {
       `<h2>${SPRING_CARD.title}${isMany ? `<kbd>${SPRING_CARD.next}</kbd>` : ''}</h2>`,
       `<div class="offers">${offers.map((one) => rowHtml(one, one === offer && !!one.line)).join('')}</div>`,
       riverNote([{ kind: 'aqueduct', x: aqueduct.x, y: aqueduct.y }]),
-      offer.line && `<p>${SPRING_CARD.goods(loadsIn(offer.goods.pottery), loadsIn(offer.goods.wood))}</p>`,
+      offer.line &&
+        `<p>${SPRING_CARD.goods(loadsIn(offer.goods.pottery), loadsIn(offer.goods.wood), hasBrickBills(game.town))}</p>`,
       offer.line && offer.homes.length > 0 && `<p>${SPRING_CARD.homes(offer.homes.length)}</p>`,
       crops && `<p class="warn">${crops}.</p>`,
       offer.line && `<button class="main" data-do="build-aqueduct">${SPRING_CARD.build}</button>`,

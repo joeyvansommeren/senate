@@ -2,6 +2,7 @@
 
 import { PIECES } from '../data/beauty';
 import { BREW } from '../data/beer';
+import { BRICKS } from '../data/bricks';
 import { BUILDINGS } from '../data/buildings';
 import { COIN } from '../data/coin';
 import { crossingCost } from '../data/crossings';
@@ -147,12 +148,11 @@ function wagesEvenedOut(t: Town) {
       const year = pressYear(t, b).reduce((all, hands) => all + hands, 0) / 12;
       return sum + ((b.staffed ? jobsOf(t, b) : 0) - year) * wage;
     }
-    if (b.kind === 'brewhouse' && !b.site && !b.paused)
-      return (
-        sum +
-        (b.staffed ? jobsOf(t, b) : 0) * wage -
-        (BUILDINGS.brewhouse.jobs * BREW.months.length * wage) / 12
-      );
+    if ((b.kind === 'brewhouse' || b.kind === 'brickyard') && !b.site && !b.paused) {
+      const { months } = b.kind === 'brewhouse' ? BREW : BRICKS;
+      const year = (BUILDINGS[b.kind].jobs * months.length * wage) / 12;
+      return sum + (b.staffed ? jobsOf(t, b) : 0) * wage - year;
+    }
     const season = SEASONS[b.kind];
     const shore = SHORE_MONTHS[b.kind];
     if (!(season || shore) || b.site || b.paused) return sum;

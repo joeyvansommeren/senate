@@ -1,6 +1,6 @@
 // Somebody whom nobody knows comes through the gate when a temple opens and after each offering. He stops at the work of that
 // god, walks on to the temple and is gone. He changes no number, and nobody explains him.
-import { GODS, type God, STRANGER_STAYS } from '../data/gods';
+import { GODS, godOf, STRANGER_STAYS } from '../data/gods';
 import { isPleasant } from './beauty';
 import { doorsOf, pathBetween } from './ground';
 import { send, setOff } from './people';
@@ -10,7 +10,7 @@ import type { Bld, Walker } from './types';
 
 /** The nearest place where people do what this god looks after. */
 function workOf(t: Town, temple: Bld): Bld | undefined {
-  const { works } = GODS[temple.kind as God];
+  const { works } = GODS[godOf(temple)!];
   const places = t.state.blds.filter(
     (b) => works.includes(b.kind) && !b.site && (b.kind !== 'plot' || (b.live && isPleasant(t, b))),
   );

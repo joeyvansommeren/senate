@@ -126,6 +126,7 @@ export const FREE_EVENTS = [
   { id: 'goldSand', kind: 'hint' },
   { id: 'brewhouse', kind: 'hint' },
   { id: 'firstBeer', kind: 'news' },
+  { id: 'brickyard', kind: 'hint' },
   { id: 'noLand', kind: 'hint' },
   { id: 'farFish', kind: 'hint' },
   { id: 'refuses', kind: 'hint' },

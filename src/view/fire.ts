@@ -5,6 +5,8 @@
 import type { Sprite } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { HANDSOME_HOUSE } from '../data/cast';
+import { isFountain } from '../data/fountains';
+import { drinks } from '../sim/fountains';
 import { doorsOf, inside, pathBetween, tileAt, xyOf } from '../sim/ground';
 import type { Town } from '../sim/town';
 import type { Bld, Kind } from '../sim/types';
@@ -209,7 +211,7 @@ function bucketWay(t: Town, b: Bld, neighbours: boolean): Point[] {
   let well = source?.well;
   if (!neighbours) {
     for (const one of t.state.blds) {
-      if ((one.kind !== 'well' && one.kind !== 'fountain') || one.site || one.paused) continue;
+      if ((one.kind !== 'well' && !isFountain(one.kind)) || !drinks(one) || one.site || one.paused) continue;
       if (Math.hypot(one.x + 0.5 - bx, one.y + 0.5 - by) > WELL_NEAR) continue;
       const path = pathBetween(t, doorsOf(t, one), doorsOf(t, b));
       if (path && path.length <= WELL_NEAR && path.length < (best?.length ?? Number.POSITIVE_INFINITY))

@@ -2,6 +2,7 @@
 
 import { BREW } from '../data/beer';
 import { FUEL } from '../data/bigTown';
+import { BRICKS, BRICKS_A_YEAR } from '../data/bricks';
 import { BUILDINGS, SITE_TICKS } from '../data/buildings';
 import { FARM, FIRING, ROOM } from '../data/goods';
 import { PIT } from '../data/rockFields';
@@ -23,16 +24,18 @@ import {
   WORKPLACE,
 } from '../data/text';
 import { BREW_WORDS } from '../data/text/beer';
+import { BRICK_WORDS } from '../data/text/bricks';
 import { COIN_WORDS } from '../data/text/coin';
 import { FOOD_ROAD } from '../data/text/foodRoad';
 import { SILVER_WORDS } from '../data/text/money';
 import { PATRON_WORDS } from '../data/text/patron';
-import { PAVING_TOOL, QUARRY_PANEL, STONE } from '../data/text/stone';
+import { MARBLE, PAVING_TOOL, QUARRY_PANEL, STONE } from '../data/text/stone';
 import { MONTH } from '../data/year';
 import { waterFor } from '../sim/aqueduct';
 import { burnsWood, isCold } from '../sim/baths';
 import { sparedShops } from '../sim/bigPlans';
 import { brewYear } from '../sim/brewer';
+import { brickWages } from '../sim/bricks';
 import { today } from '../sim/calendar';
 import { partStruck, wantsMint } from '../sim/coin';
 import { walkingLength } from '../sim/crossingLine';
@@ -41,6 +44,7 @@ import { foodRoad } from '../sim/foodRoad';
 import { doorsOf } from '../sim/ground';
 import { isPress } from '../sim/groves';
 import { fullHerd, herdOf, landYear } from '../sim/land';
+import { goodOfYard } from '../sim/marble';
 import { hallOf, onSale } from '../sim/market';
 import { gangOf, rockLeft, yardLook } from '../sim/pit';
 import { hasPits } from '../sim/pitLand';
@@ -110,13 +114,16 @@ export function workplaceHtml(b: Bld) {
     b.fire &&
       (b.kind === 'brewhouse'
         ? bar(BREW_WORDS.kettle, 1 - b.fire.ticksLeft / (BREW.takes * MONTH))
-        : bar(WORKPLACE.firing, 1 - b.fire.ticksLeft / (FIRING.months * MONTH))),
+        : b.kind === 'brickyard'
+          ? bar(BRICK_WORDS.drying, 1 - b.fire.ticksLeft / (BRICKS.takes * MONTH))
+          : bar(WORKPLACE.firing, 1 - b.fire.ticksLeft / (FIRING.months * MONTH))),
     roofRow(b),
     riverRow(b),
     b.crop && isGrowing && bar(WORKPLACE.field, b.crop.grown, WORKPLACE.fieldGrown(b.crop.grown)),
     // A store with orders has a line of its own for each good.
     ...quarryRows(b),
     ...brewRows(b),
+    ...brickRows(b),
     ...goldRows(b),
     b.kind === 'mint' && wantsMint(town) && bar(COIN_WORDS.panel.strikes, partStruck(town), partNow()),
     ...(b.kind === 'quarry' || b.kind === 'goldWasher'
@@ -160,6 +167,15 @@ export function workplaceHtml(b: Bld) {
   );
 }
 
+// ---------- the brickyard ----------
+const brickRows = (b: Bld) =>
+  b.kind !== 'brickyard' || b.site
+    ? []
+    : [
+        row(BRICK_WORDS.year, BRICK_WORDS.upTo(BRICKS_A_YEAR)),
+        row(BRICK_WORDS.wages, BRICK_WORDS.coins(brickWages())),
+      ];
+
 // ---------- the brewhouse ----------
 /** What he costs and brings in a year, before the player sows barley for him. */
 function brewRows(b: Bld) {
@@ -181,7 +197,7 @@ function quarryRows(b: Bld) {
   const helps = isQuarrySeason(today(town).month)
     ? WORKPLACE.handsNow(b.helpers ?? 0, QUARRY.helpers)
     : QUARRY_PANEL.upTo(winterHelpers(town));
-  const road = quarryRoad(town, doorsOf(town, b));
+  const road = quarryRoad(town, doorsOf(town, b), goodOfYard(town, b));
   return [
     ...pitRows(b),
     row(QUARRY_PANEL.winter, helps),
@@ -280,13 +296,14 @@ function refuserButton(b: Bld) {
 function moreStoneButton(b: Bld) {
   const { town } = game;
   const why = b.kind === 'quarry' && ask.waiting(town, b);
-  if (why !== STONE.store && why !== STONE.full && why !== STONE.none) return '';
+  const words = goodOfYard(town, b) === 'marble' ? MARBLE : STONE;
+  if (why !== words.store && why !== STONE.full && why !== words.none) return '';
   const more = moreStone(town, b);
   if (more) {
-    const { store, order } = more;
-    return `<button class="main" data-do="order" data-id="${store.id}" data-good="stone" data-kind="${order.kind}" data-loads="${order.loads}">${svg('stone')}${QUARRY_PANEL.more(order.loads)}</button>`;
+    const { store, order, good } = more;
+    return `<button class="main" data-do="order" data-id="${store.id}" data-good="${good}" data-kind="${order.kind}" data-loads="${order.loads}">${svg('stone')}${QUARRY_PANEL.more(order.loads)}</button>`;
   }
-  const refuser = why === STONE.none && refuserOf(town, 'stone');
+  const refuser = why === words.none && refuserOf(town, goodOfYard(town, b));
   if (refuser)
     return `<button class="main" data-do="show-building" data-id="${refuser.id}">${svg('pin')}${ACTIONS.show}</button>`;
   return `<button class="main" data-do="take" data-tool="store">${svg('store')}${ACTIONS.take(BUILDING_NAMES.store)}</button>`;

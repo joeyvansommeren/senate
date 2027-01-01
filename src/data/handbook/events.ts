@@ -159,6 +159,11 @@ const warnings: Record<string, [string, string, string]> = {
     'b-brewhouse',
     'Look for a place near a well or the lake where his carts pass no good homes.',
   ],
+  brickyard: [
+    'Bricks for the masons',
+    'b-brickyard',
+    'Dig more clay first if the kilns already wait for it. The yard takes as much as three kilns.',
+  ],
   hillVines: ['Vines on a hill', 'b-winePress', 'Leave ground for vines beside the press.'],
 };
 
@@ -166,7 +171,8 @@ function warningScope(id: FreeEventId, topic: string) {
   if (EVENTS_ALWAYS.some((event) => event.id === id)) return undefined;
   if (SCENARIO_WARNINGS.some((event) => event.id === id)) return 'Free play and scenarios';
   if (id === 'brewhouse' || id === 'goldSand') return 'New towns at Comum';
-  return ['fields', 'ditches', 'dry-spring', 'g-barley', 'river'].includes(topic) || id === 'stoneFull'
+  return ['fields', 'ditches', 'dry-spring', 'g-barley', 'river', 'b-brickyard'].includes(topic) ||
+    id === 'stoneFull'
     ? 'New free towns'
     : 'Free play';
 }

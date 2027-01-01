@@ -1,6 +1,8 @@
 // Treat older towns and unfinished trials alike. A lost invitation cannot take a town with it.
+
 import { BUILDINGS, SITE_TICKS } from '../data/buildings';
 import { MOST_FAMILIES } from '../data/families';
+import { sizeOf } from '../data/footprint';
 import { LOAD } from '../data/goods';
 import { mapOf } from '../data/maps';
 import { MODES } from '../data/modes';
@@ -85,8 +87,7 @@ export function standsFree(state: State, b: Bld, counts: (other: Pick<Bld, 'id' 
   return ![...state.blds, ...(state.freePlay?.ruins ?? [])].some(
     (other) =>
       counts(other) &&
-      (other.id === b.id ||
-        tilesIn({ map }, other.x, other.y, BUILDINGS[other.kind].size).some((i) => tiles.has(i))),
+      (other.id === b.id || tilesIn({ map }, other.x, other.y, sizeOf(other)).some((i) => tiles.has(i))),
   );
 }
 

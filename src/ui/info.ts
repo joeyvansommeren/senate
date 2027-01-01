@@ -1,4 +1,5 @@
 // The panel about the thing that you click on: a home, a building, a great work, a round or a person.
+import { isGreat } from '../data/greatWorks';
 
 import { CLOSE, WALK_ALONG } from '../data/text';
 import { crossingsOf } from '../sim/crossingLine';
@@ -16,7 +17,7 @@ import { buildingTopic, helpButton, walkerTopic } from './handbook/topics';
 import { causeOf, homeHtml, homeTitle, problemOf } from './home';
 import { svg } from './icons';
 import { closeLedger } from './ledger';
-import { freeMiddle, showBuilding } from './look';
+import { freeMiddle, freeWork, showBuilding } from './look';
 import { forgetOrder } from './orders';
 import { pumpHtml } from './pumpPanel';
 import { roundHtml } from './round';
@@ -109,6 +110,8 @@ export function showInfo(says = '', tour: Parameters<typeof beginTour>[0] = null
   redrawMarks();
   refreshInfo();
   chooseSide();
+  const work = game.town.bld(game.view.chosen.bld);
+  if (work && isGreat(work.kind)) freeWork(work);
 }
 
 /** The panel opens on the right. If it would cover the thing that it is about, it opens beside the guide. */

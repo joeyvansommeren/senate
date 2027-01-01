@@ -1,0 +1,217 @@
+// The great works that need a builders' camp: what each stage takes, who comes for it, and what it leaves. The numbers are those
+// of docs/plan/32-monuments.md. The rules are in sim/greatWorks.ts and sim/camp.ts, the words in text/greatWorks.ts, and the
+// pictures of the parts in view/greatParts.ts. Nothing here knows how many parts the artist drew.
+
+import type { Good, Kind, MapDef, Stock } from '../sim/types';
+import type { God } from './gods';
+import { LOAD } from './goods';
+import { DAY } from './theatre';
+import type { StageDef } from './works';
+
+export type Great = 'greatBronze' | 'greatTemple' | 'circus' | 'greatArch' | 'peaceAltar' | 'fountainWall';
+export const GREAT_WORKS: Great[] = [
+  'greatBronze',
+  'greatTemple',
+  'circus',
+  'greatArch',
+  'peaceAltar',
+  'fountainWall',
+];
+export const isGreat = (kind: Kind): kind is Great => (GREAT_WORKS as Kind[]).includes(kind);
+
+/** The small companies that come by road for one stage, and go on when it is done. */
+export type Master =
+  'surveyor' | 'sculptor' | 'caster' | 'crane' | 'roofers' | 'carvers' | 'painters' | 'pipeLayers';
+export const MASTERS: Record<Master, { people: number; notFree: number }> = {
+  surveyor: { people: 2, notFree: 0 },
+  sculptor: { people: 3, notFree: 1 },
+  caster: { people: 4, notFree: 2 },
+  crane: { people: 8, notFree: 4 },
+  roofers: { people: 5, notFree: 2 },
+  carvers: { people: 4, notFree: 1 },
+  painters: { people: 3, notFree: 1 },
+  pipeLayers: { people: 3, notFree: 2 },
+};
+/** Months between the letter and the day on which they set out at the gate. */
+export const MASTER_COMES = 2;
+/** They sleep in the camp and eat like the floors of a home. After so many months without food in the town they go home. */
+export const MASTER_EATS = { floors: 2, patience: 2 };
+
+/** The builders' camp. Its people are paid only while there is something to do. */
+export const CAMP = { reach: 24, builders: 6 };
+
+export interface GreatStage extends StageDef {
+  /** One load is one piece of work, in this order. A stage without loads is one piece. Coins go out piece by piece too. */
+  loads: Good[];
+  /** The town must be so large before this stage begins. */
+  people?: number;
+  master?: Master;
+  /** The answer to its question says whose house this is. */
+  sets?: 'god';
+  /** Lime does not set in snow. Digging, wood and bronze go on. */
+  frost?: true;
+}
+const stage = (
+  id: string,
+  coins: number,
+  loads: Good[],
+  hands: number,
+  months: number,
+  more: Partial<GreatStage> = {},
+): GreatStage => {
+  const goods: Stock = {};
+  for (const good of loads) goods[good] = (goods[good] ?? 0) + LOAD;
+  return { id, coins, loads, goods, hands, months, ...more };
+};
+
+/** These loads in one row, each kind spread over the whole stage: so a stage never waits at its end for one good alone. */
+const mixed = (...all: [good: Good, loads: number][]): Good[] =>
+  all
+    .flatMap(([good, loads]) => Array.from({ length: loads }, (_, i) => ({ good, at: (i + 0.5) / loads })))
+    .sort((a, b) => a.at - b.at)
+    .map(({ good }) => good);
+
+export interface GreatDef {
+  /** Who may have it at all. */
+  maps: MapDef['key'][];
+  /** People in the town when its first stage begins. */
+  people: number;
+  /** Deeds of the town that it can show. */
+  deeds?: number;
+  /** The rank of the town: see RANKS. */
+  rank?: number;
+  /** It may stand on a slope of one step, with its front on the low ground. */
+  onSlope?: true;
+  stages: GreatStage[];
+}
+export const WHO_STANDS = ['wheat', 'potter', 'god'] as const;
+/** Who may have a great temple. Jupiter has the widest house of the eight, and Hercules stood on such a terrace at Tibur. */
+export const GREAT_GODS = ['jupiter', 'minerva', 'hercules'] as const satisfies readonly God[];
+export const ARCH_WORDS = ['builders', 'welcome', 'year'] as const;
+export const ON_THE_WALLS = ['families', 'trades', 'fields'] as const;
+export const POURS = ['river', 'jar', 'frogs'] as const;
+export const BELOW_TERRACE = ['shops', 'stores', 'green'] as const;
+export const GREAT: Record<Great, GreatDef> = {
+  greatBronze: {
+    maps: ['arretium-open', 'river-mouth', 'faesulae'],
+    people: 450,
+    stages: [
+      stage('bronzeGround', 60, [], 6, 1, { master: 'surveyor' }),
+      stage('bronzeBase', 120, ['stone', 'brick', 'brick', 'brick', 'brick', 'stone'], 10, 2, {
+        frost: true,
+      }),
+      stage('bronzeClay', 160, ['wood', 'clay', 'clay', 'wood', 'clay'], 6, 3, {
+        master: 'sculptor',
+        asks: WHO_STANDS,
+      }),
+      stage('bronzeCast', 260, ['wood', 'bronze', 'bronze', 'wood', 'bronze', 'bronze'], 10, 4, {
+        master: 'caster',
+      }),
+      stage('bronzeOpening', 80, ['pottery'], 4, 1),
+    ],
+  },
+  greatTemple: {
+    maps: ['arretium-open', 'river-mouth', 'faesulae', 'comum'],
+    people: 750,
+    rank: 4,
+    onSlope: true,
+    stages: [
+      stage('templeEarth', 150, ['wood', 'wood', 'wood'], 30, 4, {
+        master: 'surveyor',
+        asks: GREAT_GODS,
+        sets: 'god',
+      }),
+      stage('templeWalls', 250, mixed(['stone', 8], ['brick', 4]), 16, 4, {
+        frost: true,
+        asks: BELOW_TERRACE,
+      }),
+      stage('templeColumns', 400, mixed(['brick', 8], ['stone', 6]), 16, 5, { frost: true, master: 'crane' }),
+      stage('templeTiles', 350, mixed(['wood', 8], ['brick', 6]), 14, 4, { master: 'roofers' }),
+      stage('templeFigures', 300, ['clay', 'bronze', 'clay', 'bronze'], 8, 3, { master: 'sculptor' }),
+      stage('templeFeast', 250, ['pottery', 'wine', 'oil', 'pottery'], 6, 1),
+    ],
+  },
+  circus: {
+    maps: ['arretium-open', 'comum'],
+    people: 700,
+    stages: [
+      stage('circusTrack', 200, ['wood', 'wood'], 24, 2, { master: 'surveyor' }),
+      stage('circusWall', 250, mixed(['brick', 4], ['stone', 3]), 12, 3, { frost: true }),
+      stage('circusGates', 350, mixed(['brick', 5], ['wood', 4], ['stone', 2]), 14, 4, {
+        people: 1000,
+        frost: true,
+        master: 'crane',
+      }),
+      stage('circusTimber', 180, mixed(['wood', 4], ['brick', 1]), 12, 2),
+      stage('circusStone', 260, mixed(['brick', 4], ['stone', 3]), 14, 3, { frost: true }),
+    ],
+  },
+  greatArch: {
+    maps: ['arretium-open', 'river-mouth', 'faesulae', 'comum'],
+    people: 600,
+    deeds: 1,
+    stages: [
+      stage('archPiers', 150, mixed(['stone', 4], ['brick', 2]), 10, 2, { frost: true, master: 'surveyor' }),
+      stage('archVault', 200, ['wood', 'stone', 'brick', 'stone', 'brick', 'wood'], 10, 2, { frost: true }),
+      stage('archReliefs', 250, ['marble', 'marble', 'marble', 'marble'], 6, 4, {
+        master: 'carvers',
+        asks: ARCH_WORDS,
+      }),
+    ],
+  },
+  peaceAltar: {
+    maps: ['river-mouth', 'faesulae', 'comum'],
+    people: 600,
+    stages: [
+      stage('altarSteps', 120, ['stone', 'stone', 'stone'], 10, 2, { frost: true }),
+      stage('altarTable', 150, ['marble'], 6, 2),
+      stage('altarWalls', 250, ['marble', 'marble', 'marble'], 8, 3, { frost: true }),
+      stage('altarCarving', 300, ['marble'], 6, 5, { master: 'carvers', asks: ON_THE_WALLS }),
+      stage('altarColours', 60, ['wine'], 4, 1, { master: 'painters' }),
+    ],
+  },
+  fountainWall: {
+    maps: ['arretium-open', 'faesulae', 'comum'],
+    people: 750,
+    stages: [
+      stage('wallBasin', 200, mixed(['stone', 4], ['brick', 3]), 12, 3, {
+        frost: true,
+        master: 'pipeLayers',
+      }),
+      stage('wallBricks', 350, mixed(['brick', 10]), 12, 4, { frost: true }),
+      stage('wallColumns', 350, ['marble', 'marble', 'marble', 'marble'], 8, 4, {
+        master: 'carvers',
+        asks: POURS,
+      }),
+      stage('wallWater', 150, ['bronze'], 6, 1, { master: 'pipeLayers' }),
+    ],
+  },
+};
+/** From so many people on a player may put stakes and a cord round the ground. It costs nothing, and nothing else is built there. */
+export const STAKES_FROM = 300;
+/** So many great works may a town of this size begin. One that is only staked does not count. */
+// Scripted towns that stop near 1,000 people had over 20,000 coins and no third place, so that one comes at 1,000.
+export const WORKS_FOR = [450, 750, 1000, 1800, 2400];
+
+/** Trees on the ground of a work: what it does not need itself goes to the stores, at most so many loads. The rest is firewood. */
+export const TREE_WOOD = { stores: 4 };
+/** The months in which the town builds when the player says "in winter". The fields rest. */
+export const WINTER_WORK = [11, 12, 1, 2];
+/** Years after the last stage: the town has taken it into use, and the picture of some works shows that. */
+export const TAKEN_IN_USE = 3;
+/** Once its vault is closed a family that moves here has seen a rich town, and comes with a full cart. It begins as a Plain
+ * home with two floors, with plates for so many months and more food in its bags. When it has its pictures, a
+ * trader pays so many coins for each load that he brings or takes by road. Where it stands makes no difference: families go to see it
+ * first, and the toll is for all streets. */
+export const GREAT_ARCH = { from: 2, quality: 1, floors: 2, plates: 6, bags: 4, toll: 5 };
+/** The altar of peace. From the table on people come on 30 January, from so many steps. From the walls on it is quiet for the nearest
+ * homes: more than twelve, and nobody would have to think about the ways of his carts any more. */
+export const PEACE = { table: 2, from: 3, reach: 6, homes: 12, month: 1, start: 29 * DAY, walk: 24 };
+/** The pipes of the wall of fountains open after so many stages: then it takes its water. */
+export const FOUNTAIN_OPENS = 3;
+/** What the finished bronze gives: points of beauty for all within so many tiles. No other thing reaches so far. */
+export const BRONZE_BEAUTY = { reach: 7, points: 10 };
+/** From this many finished stages on, people sit on the steps of the bronze. */
+export const BRONZE_SEATS = { from: 2 };
+/** The same for the stairs of the great temple. */
+export const TEMPLE_SEATS = { from: 2 };

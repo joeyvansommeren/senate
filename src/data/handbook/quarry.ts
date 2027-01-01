@@ -7,13 +7,13 @@ import { captions } from './scenes';
 
 const chapter = 'The quarry';
 const scope = 'New free towns';
-const advice: Record<Rock, string> = {
+const advice = (r: Rules): Record<Rock, string> => ({
   tufa: 'A street across the field leaves the stone beneath it in the ground. Run the street along the edge.',
   sandstone:
     'The cart can cross open land to reach the rock. Keep the yard on the same bank. The oxen cannot take a ferry.',
   limestone: 'Two yards can cut the same field. They share the stone that is left and finish the pit sooner.',
-  marble: 'Marble takes longer to cut than [rock-limestone|limestone]. The buyer pays the same for either.',
-};
+  marble: `Marble takes longer to cut than [rock-limestone|limestone]. ${r.goods.includes('marble') ? 'In a new town its blocks are [g-marble|marble], and a buyer pays more for them.' : 'The buyer pays the same for either.'}`,
+});
 
 export function quarry(r: Rules): Page[] {
   if (!enabled(r, 'pit')) return [];
@@ -86,7 +86,7 @@ export function quarry(r: Rules): Page[] {
       chapter,
       scope,
       picture: `loose_1_${rockNumber(rock)}_0`,
-      intro: advice[rock],
+      intro: advice(r)[rock],
       facts: [
         ...places.map(({ name, count }) => [name, `${count} ${count === 1 ? 'field' : 'fields'}`]),
         ['With full winter help', `${loadsOf(perYear)} a year`],

@@ -1,7 +1,9 @@
 // Who serves a god: one of them stands before the open temple, and walks up and down there while the feast is on. Only a picture.
 // Who is not on the sheets yet does not show.
+
 import { BUILDINGS } from '../data/buildings';
 import type { God } from '../data/gods';
+import { godOf } from '../data/gods';
 import { TICK_MS, TILE_TICKS } from '../data/year';
 import { godTemples, isOpenTemple } from '../sim/gods';
 import { doorsOf, xyOf } from '../sim/ground';
@@ -45,7 +47,7 @@ export function priestOf(t: Town, b: Bld, front: number, clock: number, walks: b
     .map(([x, y]) => (dx ? y - b.y : x - b.x))
     .sort((one, other) => one - other);
   if (!along.length) return undefined;
-  const who = PRIESTESSES.includes(b.kind as God) ? 'priestess' : 'priest';
+  const who = PRIESTESSES.includes(godOf(b)!) ? 'priestess' : 'priest';
   const at = (n: number, pose: string, looks: number[]): Priest => {
     const wall = (from: number, way: number) => (way < 0 ? from - BEFORE : from + size + BEFORE);
     const [x, y] = dx ? [wall(b.x, dx), b.y + n] : [b.x + n, wall(b.y, dy)];

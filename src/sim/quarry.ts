@@ -2,7 +2,7 @@ import { BUILDINGS } from '../data/buildings';
 import { LOAD, ROOM } from '../data/goods';
 import type { Rock } from '../data/stone';
 import { annualHands, BANKS, PAVING, QUARRY } from '../data/stone';
-import { STONE } from '../data/text/stone';
+import { MARBLE, STONE } from '../data/text/stone';
 import { MONTH } from '../data/year';
 import { today } from './calendar';
 import { walkingLength } from './crossingLine';
@@ -10,6 +10,7 @@ import { layCartWays } from './errands';
 import { add, countMade, type Wait } from './goods';
 import { doorsAt, doorsOf, isJoined, placeProblem } from './ground';
 import { hasNeed } from './homes';
+import { goodOfRock, goodOfYard } from './marble';
 import { isFull, pitAhead, pitBank, pitWork, stepPit } from './pit';
 import { hasPits } from './pitLand';
 import { nearest, placesFor } from './places';
@@ -17,7 +18,7 @@ import { winterHelpers } from './staff';
 import { bankAt, rockAt } from './stoneLand';
 import { has, mostKept, orderOf, sharedSpace, spaceIn } from './stores';
 import type { Town } from './town';
-import type { Bld } from './types';
+import type { Bld, Good } from './types';
 
 /** A scar belongs to this town. The shared map stays as it was. */
 export function stoneAt(t: Town, tile: number) {
@@ -55,8 +56,8 @@ export function rocksIn({ rock: now, rocks }: QuarryBank): { rock: Rock; left: n
   return [...all].filter(([rock, left]) => left || rock === now).map(([rock, left]) => ({ rock, left }));
 }
 /** Like other cart ways, this is the usual road. A full store can send a particular load further. */
-export function quarryRoad(t: Town, doors: number[]) {
-  const stores = placesFor(t, 'stone').filter((b) => !b.site && !b.paused && mostKept(t, b, 'stone') >= LOAD);
+export function quarryRoad(t: Town, doors: number[], good: Good = 'stone') {
+  const stores = placesFor(t, good).filter((b) => !b.site && !b.paused && mostKept(t, b, good) >= LOAD);
   return nearest(t, doors, stores);
 }
 
@@ -77,7 +78,8 @@ export function quarryAt(t: Town, x: number, y: number) {
   const bank = quarryBank(t, { x, y });
   if (!bank) return;
   const doors = doorsAt(t, x, y, BUILDINGS.quarry.size);
-  const road = quarryRoad(t, doors);
+  const good = goodOfRock(t, bank.rock);
+  const road = quarryRoad(t, doors, good);
   const passed = new Set<number>();
   for (const tile of road?.way ?? []) {
     if (t.state.roads[tile] === PAVING.level) continue;
@@ -89,6 +91,7 @@ export function quarryAt(t: Town, x: number, y: number) {
   const losesQuiet = [...passed].filter((id) => doorsOf(t, t.bld(id)!).every((tile) => !t.busy[tile]));
   return {
     ...bank,
+    good,
     problem: placeProblem(t, 'quarry', x, y),
     gate: isJoined(t, [t.map.gate], doors, true),
     store: road?.place.id,
@@ -125,26 +128,32 @@ export function quarryJobs(
 
 /** The stores have what he ordered, and still room: the store of this quarry, and an order for one more cart round. */
 export function moreStone(t: Town, b: Bld) {
-  const store = quarryRoad(t, doorsOf(t, b))?.place;
+  const good = goodOfYard(t, b);
+  const store = quarryRoad(t, doorsOf(t, b), good)?.place;
   if (!store) return;
-  const order = orderOf(store, 'stone');
+  const order = orderOf(store, good);
   const room = Math.floor(sharedSpace(t, store) / LOAD);
-  const loads = Math.min(order.loads + MORE_LOADS, Math.floor(has(store, 'stone') / LOAD) + room);
-  if (loads > order.loads) return { store, order: { kind: order.kind, loads } };
+  const loads = Math.min(order.loads + MORE_LOADS, Math.floor(has(store, good) / LOAD) + room);
+  if (loads > order.loads) return { store, good, order: { kind: order.kind, loads } };
 }
 
 export function quarryWait(t: Town, b: Bld): Wait {
+  const words = goodOfYard(t, b) === 'marble' ? MARBLE : STONE;
   if (!quarryBank(t, b)?.left) {
     const isShut = hasPits(t) && pitWork(t, b) === 'way';
-    return { why: 'land', text: isShut ? STONE.noWay : STONE.empty };
+    return { why: 'land', text: isShut ? STONE.noWay : words.empty };
   }
   if (!isJoined(t, [t.map.gate], doorsOf(t, b), true)) return { why: 'gate', text: STONE.cart };
   if (hasPits(t) && pitWork(t, b) === 'way') return { why: 'land', text: STONE.noWay };
-  if (!t.carts.has(b.id)) return { why: 'room', text: STONE.none };
+  if (!t.carts.has(b.id)) return { why: 'room', text: words.none };
   if (hasPits(t) ? isFull(t, b) : has(b, 'stone') >= ROOM.quarry!.stone!)
-    return { why: 'room', text: moreStone(t, b) ? STONE.store : STONE.full };
+    return { why: 'room', text: moreStone(t, b) ? words.store : STONE.full };
   return { why: 'works', text: '' };
 }
+
+/** Does a yard of the town still cut this? */
+export const makesNow = (t: Town, good: Good) =>
+  t.listOf('quarries', ['quarry']).some((b) => goodOfYard(t, b) === good && quarryWait(t, b).why !== 'land');
 
 /** Integer hand-ticks keep a half-cut block through winter, a pause and a save. */
 export function cutStone(t: Town, b: Bld) {
@@ -166,7 +175,7 @@ export function cutStone(t: Town, b: Bld) {
 
 /** When the last ox cart sets out there is no regular traffic left. */
 export function lastBlockSent(t: Town, b: Bld) {
-  if (!has(b, 'stone') && !quarryBank(t, b)?.left) layCartWays(t);
+  if (!has(b, 'stone') && !has(b, 'marble') && !quarryBank(t, b)?.left) layCartWays(t);
 }
 
 export function stoneAhead(t: Town, b: Bld, count: number) {

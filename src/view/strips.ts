@@ -71,7 +71,7 @@ export function showStrips(
       sprite.skew.y = lean;
       sprite.position.set(middle + at * shorter, foot + at * higher);
       sprite.zIndex = depth + order * 0.00001;
-      sprite.alpha = alpha;
+      sprite.alpha = alpha * body.alpha;
       sprite.visible = true;
       used++;
       from = to;

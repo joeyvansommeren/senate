@@ -1,8 +1,10 @@
 // "Show me": moves the map to a place and marks it. The map moves only when the player asks.
-import { BUILDINGS } from '../data/buildings';
+
+import { sidesOf } from '../data/footprint';
 import { tileAt } from '../sim/ground';
 import type { Bld, Need } from '../sim/types';
-import { LEVEL, type Point, project, type Rect } from '../view/camera';
+import { screenRectOf } from '../view/buildings';
+import { glideTo, LEVEL, type Point, project, type Rect } from '../view/camera';
 import type { Lens } from '../view/view';
 import { $ } from './dom';
 import { commands, game } from './game';
@@ -51,6 +53,36 @@ export function freeMiddle(): Point {
   return [(left + right) / 2, (top + bottom) / 2];
 }
 
+/** Between a great work and the panels around it. */
+const AIR = 12;
+/** Where the view was led for the panel of a work. If it is elsewhere when he opens the same one again, he moved it himself. */
+let led: { id: number; x: number; y: number } | undefined;
+/** A great work is as large as its panel. So the map moves calmly, and only so far that all of the work is free. */
+export function freeWork(b: Bld) {
+  const { view, town } = game;
+  const { x, y, scale } = view.world;
+  if (led?.id === b.id && Math.hypot(led.x - x, led.y - y) > 1) return;
+  const [thing, room] = [screenRectOf(view, town, b), freeRoom()];
+  /** So far must it go to lie between these two. A thing that is too large comes to the middle. */
+  const move = (from: number, to: number, low: number, high: number) =>
+    to - from > high - low
+      ? (low + high - from - to) / 2
+      : from < low
+        ? low - from
+        : to > high
+          ? high - to
+          : 0;
+  const dx = move(thing.left, thing.right, room.left + AIR, room.right - AIR);
+  const dy = move(thing.top, thing.bottom, room.top + AIR, room.bottom - AIR);
+  led = { id: b.id, x, y };
+  if (Math.hypot(dx, dy) < 1) return;
+  const middle: Point = [(thing.left + thing.right) / 2, (thing.top + thing.bottom) / 2];
+  const point: Point = [(middle[0] - x) / scale.x, (middle[1] - y) / scale.y];
+  glideTo(view, town, point, [middle[0] + dx, middle[1] + dy]);
+  const goal = view.glide?.to ?? [view.world.x, view.world.y];
+  led = { id: b.id, x: goal[0], y: goal[1] };
+}
+
 export function showPlace(tile: number) {
   const { view, town } = game;
   const b = town.bld(town.buildingAt[tile]);
@@ -81,7 +113,7 @@ export function showHomes(ids: number[], need: Need) {
   view.goTo(town, middleTile(middle), freeMiddle());
 }
 function middleTile(b: Bld) {
-  const half = Math.floor(BUILDINGS[b.kind].size / 2);
-  return tileAt(game.town, b.x + half, b.y + half);
+  const [right, down] = sidesOf(b).map((side) => Math.floor(side / 2));
+  return tileAt(game.town, b.x + right, b.y + down);
 }
 export const hideMark = () => game.view.unmark();

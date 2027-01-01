@@ -3,12 +3,13 @@
 import { BUILDINGS } from '../data/buildings';
 import { MOST_FAMILIES } from '../data/families';
 import { canBurn, FIRE, shareSide } from '../data/fire';
+import { sizeOf } from '../data/footprint';
 import { MAX_FLOORS } from '../data/homes';
 import { WATER } from '../data/irrigation';
 import { LEVELS } from '../data/levels';
 import { TERRAIN } from '../data/terrain';
 import { MONTH } from '../data/year';
-import { groundFor } from './ground';
+import { groundFor, tilesIn } from './ground';
 import type { Bld, FreePlay, MapDef, Ruin, State, Stock } from './types';
 
 const isWhole = (n: unknown, from: number, to: number) =>
@@ -73,13 +74,8 @@ function areRuinsWhole(
 ) {
   if (!ruins.length) return true;
   const taken = new Set<number>();
-  const tilesAt = ({ kind, x, y }: Pick<Bld, 'kind' | 'x' | 'y'>) => {
-    const { size } = BUILDINGS[kind];
-    return Array.from(
-      { length: size * size },
-      (_, i) => (y + Math.floor(i / size)) * map.size + x + (i % size),
-    );
-  };
+  const tilesAt = ({ kind, x, y, front }: Pick<Bld, 'kind' | 'x' | 'y' | 'front'>) =>
+    tilesIn({ map }, x, y, sizeOf({ kind, front }));
   for (const b of blds) for (const tile of tilesAt(b)) taken.add(tile);
   return ruins.every((r) => {
     if (!r || !Object.hasOwn(BUILDINGS, r.kind) || !canBurn(r.kind)) return false;

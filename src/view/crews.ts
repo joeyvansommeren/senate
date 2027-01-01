@@ -2,7 +2,9 @@
 // where is in posts.ts, when they come and go in shift.ts, and where somebody is at a moment in day.ts.
 
 import { BUILDINGS } from '../data/buildings';
+import { sidesOf } from '../data/footprint';
 import { GOLD } from '../data/gold';
+import { BRONZE_SEATS, type Great, isGreat, TEMPLE_SEATS } from '../data/greatWorks';
 import { isPostKind } from '../data/posts';
 import { BUILDABLE, TERRAIN } from '../data/terrain';
 import { pieceAt } from '../sim/beautyLayout';
@@ -16,15 +18,16 @@ import type { Town } from '../sim/town';
 import type { Bld, Kind } from '../sim/types';
 import { hasArt } from './art';
 import type { BuildingPicture } from './buildings';
-import { groundAt, LEVEL, turned } from './camera';
+import { floorOf, groundAt, turned } from './camera';
 import { type Moment, type Post, type Stop, whereIs } from './day';
+import { GREAT_LIMITS, menAt, partNow } from './greatParts';
 import { isQuayWatching } from './harbour';
 import { surfaceAt } from './height';
 import { chance, place } from './life';
 import { someResident } from './looks';
 import { landingKind } from './pictures';
 import { isOnPortFloor, PORT_FLOOR, postCrew } from './port';
-import { beatOfPose } from './poses';
+import { beatOfPose, type Pose } from './poses';
 import {
   BEAN_PICKERS,
   BUYERS,
@@ -211,6 +214,7 @@ function peopleAt(v: View, t: Town, b: Bld, state: State, clock: number, side: n
   if (state === 'waits' || state === 'full')
     return BUILDINGS[b.kind].size > 2 && b.crop ? [] : idleCrew(b, clock);
   if (state === 'enough') return [...idleCrew(b, clock).slice(0, 1), ...always(b, [sweeper(b.kind)], clock)];
+  if (isGreat(b.kind)) return greatCrew(v, t, b, clock);
   if (b.kind === 'slip' && (state === 'works' || state === 'rests'))
     return always(b, slipCrew(b, side), clock);
   if (isPostKind(b.kind) && !b.work?.running && state === 'works') return always(b, postCrew(t, b), clock);
@@ -239,6 +243,96 @@ function peopleAt(v: View, t: Town, b: Bld, state: State, clock: number, side: n
   return b.kind === 'food' || b.kind === 'goods' ? [...people, ...buyersOf(b, clock)] : people;
 }
 
+/** What each trade does in the picture, in the figures that we have. */
+const TRADES: Record<string, Pose> = {
+  digger: 'dig',
+  mason: 'hammer',
+  carpenter: 'hammer',
+  sculptor: 'prune',
+  'bronze caster': 'goldstoke',
+  surveyor: 'lookup',
+  carrier: 'haul',
+  'crane crew': 'haul',
+  roofer: 'hammer',
+  painter: 'prune',
+  plasterer: 'prune',
+  gardener: 'prune',
+};
+/** Those who set the part that comes next, at the height where they stand. The others go to and fro with what they need. */
+function greatCrew(v: View, t: Town, b: Bld, clock: number): Person[] {
+  const crowd = t.state.walkers.length;
+  const part = partNow(b);
+  const men = menAt(t, b, crowd);
+  const seated = crowd > GREAT_LIMITS.crowd ? [] : sitters(b, clock);
+  if (!part || !men.length) return seated;
+  const { size, depth = size } = BUILDINGS[b.kind];
+  const set = men.map(
+    ([x, y, up, looks]): Worker => ({
+      who: 'builder',
+      does: TRADES[part.who] ?? 'hammer',
+      at: [x, y],
+      looks,
+      lift: up * TILE_HIGH,
+    }),
+  );
+  const side = Number(v.buildings.get(b.id)?.name.slice(-1)) || 0;
+  // One goes to and fro before the work, unless there is water or a cliff.
+  const walks = (crowd > GREAT_LIMITS.crowd ? [] : workCrew(b.kind).slice(-1))
+    .map((one) => ({ ...one, at: [one.at[0], -depth / 2 - 0.3] as Post }))
+    .filter(({ at }) => isWayClear(v, t, b, side, at, at));
+  const all = [...set, ...walks];
+  return [...always(b, all, clock), ...seated];
+}
+/** On the steps, with the back to it. Now and then a place is empty, and later somebody else sits there. */
+const SEATS: Record<Great, { from: number; lift: number; at: Post[] }> = {
+  greatBronze: {
+    from: BRONZE_SEATS.from,
+    lift: 9,
+    at: [
+      [-0.75, -1.02],
+      [0.85, -1.02],
+    ],
+  },
+  circus: { from: 0, lift: 0, at: [] },
+  greatArch: { from: 0, lift: 0, at: [] },
+  fountainWall: { from: 0, lift: 0, at: [] },
+  // The lowest step.
+  peaceAltar: {
+    from: 1,
+    lift: 6,
+    at: [
+      [-1.1, -1.72],
+      [0.95, -1.72],
+    ],
+  },
+  // The third step of its stairs.
+  greatTemple: {
+    from: TEMPLE_SEATS.from,
+    lift: 28,
+    at: [
+      [-1, -3.15],
+      [-0.55, -3.15],
+      [1.05, -3.15],
+    ],
+  },
+};
+const SITS_FOR = 24000;
+function sitters(b: Bld, clock: number): Person[] {
+  if (!isGreat(b.kind)) return [];
+  const { from, lift, at: seats } = SEATS[b.kind];
+  if (b.work!.done < from) return [];
+  return seats.flatMap((at, i): Person[] => {
+    const turn = Math.floor(clock / SITS_FOR + chance(b.id, i));
+    if (chance(b.id * 3 + i, turn) > 0.7) return [];
+    const does = chance(b.id + i, turn) < 0.5 ? 'sits' : 'sitsB';
+    return [
+      { key: `seat ${i}`, who: 'resident', stops: [{ from: 0, at, does, looks: 0, lift }], time: clock },
+    ];
+  });
+}
+/** Pixels of a wall as high as a tile is wide. */
+const TILE_HIGH = 46;
+
 // ---------- drawing ----------
 /** These lie flat, so nobody stands behind them. */
 const FLAT: Kind[] = ['farm', 'beans', 'quay', 'slip', 'port', 'gateInn', 'pans', 'oysterbed', 'weir'];
@@ -265,7 +359,7 @@ export function drawCrews(v: View, t: Town) {
       if (!now) continue;
       const looks = hushed && hasArt(`P${who}_0_0`) ? looksAtHer(v, t, b, side, now.post) : undefined;
       if (looks === undefined)
-        stand(v, t, b, picture, side, key, poseOf(who, now, clock, b.id * 8 + key.length), now);
+        stand(v, t, b, picture, side, key, poseOf(who, now, clock, b.id * 8 + key.length), now, now.lift);
       // He lets his hands rest, and turns to her.
       else stand(v, t, b, picture, side, key, `P${who}_0`, { post: now.post, looks });
     }
@@ -366,10 +460,10 @@ function drawTeam(v: View, t: Town, b: Bld, picture: BuildingPicture, side: numb
 /** He goes softly from the floor of the building to its street, which may lie a little higher or lower. */
 const DOORSTEP = 0.25;
 function groundBeside(t: Town, b: Bld, x: number, y: number, post: Post) {
-  const { size } = BUILDINGS[b.kind];
-  const floor = t.map.height[tileAt(t, b.x, b.y)] * LEVEL;
+  const [wide, deep] = sidesOf(b);
+  const floor = floorOf(t, b);
   if (b.kind === 'port' && isOnPortFloor(post)) return floor + PORT_FLOOR;
-  const outside = Math.max(b.x - x, x - b.x - size, b.y - y, y - b.y - size);
+  const outside = Math.max(b.x - x, x - b.x - wide, b.y - y, y - b.y - deep);
   const [tileX, tileY] = [Math.floor(x), Math.floor(y)];
   if (outside <= 0 || !inside(t, tileX, tileY) || !t.state.roads[tileAt(t, tileX, tileY)]) return floor;
   return floor + (surfaceAt(t, x, y) - floor) * Math.min(1, outside / DOORSTEP);
@@ -378,9 +472,9 @@ function groundBeside(t: Town, b: Bld, x: number, y: number, post: Post) {
 /** Where a post beside a building is on the map: from the building to the picture, and from there back, because the map may be
  * turned. */
 function onMap(v: View, b: Bld, side: number, [x, y]: Post): Post {
-  const half = BUILDINGS[b.kind].size / 2;
+  const [wide, deep] = sidesOf(b);
   const [dx, dy] = turned(...turned(x, -y, 0, side), 0, (4 - v.turn) % 4);
-  return [b.x + half + dx, b.y + half + dy];
+  return [b.x + wide / 2 + dx, b.y + deep / 2 + dy];
 }
 
 /** Puts somebody at his place beside a building. "side" is the way the building looks in the picture. */

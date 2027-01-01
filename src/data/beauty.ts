@@ -58,6 +58,8 @@ function piece(
   };
 }
 
+/** Made of brick and tiles. A new town uses its bricks for these first, and plates only when it has none. */
+export const BRICK_PIECES: string[] = ['wall', 'paintedWall', 'paving'];
 // Fired tiles and a timber bench let the potters build a square before there is a quarry.
 export const PIECES = {
   herbs: piece('garden', 6, { joins: 'area' }),

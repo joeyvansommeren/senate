@@ -1,6 +1,7 @@
 // What is different in the story, in free play and on the test maps. The rules ask for one of these lines and never for
 // the name of the mode, so that a rule can move from one mode to another without a change of the code.
 import type { Good, Kind, Mode, Partner, Stock, TownStart } from '../sim/types';
+import { withBrickTrade } from './bricks';
 import { ALL_GOODS, LOAD } from './goods';
 import { FREE_TAX_PER_FLOOR, TAX_PER_FLOOR } from './homes';
 import { BEER_PARTNERS, EXPORT_STEPS, FIELD_PARTNERS, PARTNER_DEFS, type PartnerDef } from './trade';
@@ -56,6 +57,13 @@ export interface ModeRules {
   barley: boolean;
   /** The brewer from over the pass may stay: he has a house, and his beer is a good. Only a town that said yes has it. */
   beer: boolean;
+  /** Bricks from clay and wood, and bronze by trade: data/bricks.ts. Open towns with farmhouses only. A new one also builds with
+   * bricks. */
+  brick: boolean;
+  /** The aqueduct, the market hall and the roofs of temples take bricks in a new town. */
+  brickBills: boolean;
+  /** A builders' camp and the great works: data/greatWorks.ts. It needs "brick". */
+  greatWorks: boolean;
   /** In new open towns the rain stays away in some springs. It needs "fields". */
   drought: boolean;
   /** In some autumns the river comes over the low ground. */
@@ -131,11 +139,11 @@ const FIVE_GOODS: Good[] = ['grain', 'bread', 'clay', 'wood', 'pottery'];
 const NOT_YET = Object.fromEntries(WARES.map((good) => [good, false]));
 const lists = new Map<string, Good[]>();
 export function goodsWith(
-  rules: Pick<ModeRules, 'barley' | 'beer' | 'fields' | 'stone' | 'water' | 'vines' | 'minting'>,
+  rules: Pick<ModeRules, 'barley' | 'beer' | 'brick' | 'fields' | 'stone' | 'water' | 'vines' | 'minting'>,
 ): Good[] {
-  const { stone, water, vines, beer, minting } = rules;
+  const { stone, water, vines, beer, brick, minting } = rules;
   const barley = rules.barley && rules.fields && water;
-  const key = [stone, water, vines, barley, beer, minting].join();
+  const key = [stone, water, vines, barley, beer, brick, minting].join();
   const known = lists.get(key);
   if (known) return known;
   const has: Partial<Record<Good, boolean>> = {
@@ -147,6 +155,9 @@ export function goodsWith(
     wine: vines,
     oil: vines,
     beer,
+    brick,
+    bronze: brick,
+    marble: brick,
     silver: minting,
   };
   const list = ALL_GOODS.filter((good) => has[good] ?? true);
@@ -179,6 +190,9 @@ export const MODES: Record<Mode, ModeRules> = {
     fields: false,
     barley: false,
     beer: false,
+    brick: false,
+    brickBills: false,
+    greatWorks: false,
     drought: false,
     snow: false,
     flood: false,
@@ -238,6 +252,11 @@ export const MODES: Record<Mode, ModeRules> = {
     fields: true,
     barley: true,
     beer: false,
+    brick: true,
+    // Built and measured, and not open: 16 pairs of towns had no more plates on the table and 90 coins a year less. See
+    // docs/plan/32-monuments.md.
+    brickBills: false,
+    greatWorks: true,
     // Built and measured, and not open yet: see docs/plan/19-barley.md.
     drought: false,
     snow: true,
@@ -268,7 +287,8 @@ export const MODES: Record<Mode, ModeRules> = {
     iron: true,
     secondChannel: true,
     get partners() {
-      return this.beer ? BEER_PARTNERS : this.fields ? FIELD_PARTNERS : PARTNER_DEFS;
+      const own = this.beer ? BEER_PARTNERS : this.fields ? FIELD_PARTNERS : PARTNER_DEFS;
+      return this.brick ? withBrickTrade(own) : own;
     },
     exports: EXPORT_STEPS,
     pays: {},
@@ -298,6 +318,9 @@ export const MODES: Record<Mode, ModeRules> = {
     fields: false,
     barley: false,
     beer: false,
+    brick: false,
+    brickBills: false,
+    greatWorks: false,
     drought: false,
     snow: false,
     flood: false,
@@ -339,6 +362,8 @@ export const OLD_FREE_PLAY: ModeRules = Object.create(MODES.freePlay, {
   fields: { value: false },
   vines: { value: false },
   elite: { value: false },
+  brick: { value: false },
+  greatWorks: { value: false },
 });
 /** A town in which the brewer may stay. */
 export const WITH_BEER: ModeRules = Object.create(MODES.freePlay, { beer: { value: true } });

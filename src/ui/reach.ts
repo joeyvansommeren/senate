@@ -1,5 +1,6 @@
 import { BUILDINGS } from '../data/buildings';
 import { RETURN } from '../data/episodes/four';
+import { sizeOf } from '../data/footprint';
 import { TIPS } from '../data/text';
 import { WALK_TIP } from '../data/text/shortWalk';
 import { doorsAt, stepsAround } from '../sim/ground';
@@ -9,9 +10,9 @@ import type { Town } from '../sim/town';
 import type { Kind } from '../sim/types';
 
 /** The street band, the ticks over homes and the words beside the pointer. */
-export function reachPreview(t: Town, kind: Kind, x: number, y: number) {
-  const { size, reach = 0 } = BUILDINGS[kind];
-  const near = stepsAround(t, doorsAt(t, x, y, size), reach);
+export function reachPreview(t: Town, kind: Kind, x: number, y: number, front = 0) {
+  const { reach = 0 } = BUILDINGS[kind];
+  const near = stepsAround(t, doorsAt(t, x, y, sizeOf({ kind, front })), reach);
   const homes = homesOn(t, [...near.keys()]);
   const words = TIPS.homesNear(homes.size, reach);
   const book = t.state.freePlay?.scenario;

@@ -86,7 +86,7 @@ export const GOD_CARDS: Record<God, CardText> = {
     about:
       'The guild hall of all who make things. Weavers and presses bring out more from the same wool and fruit. She wants no carts at her doors.',
     who: 'The weaver who keeps the shelves',
-    truth: 'The craftsmen of Rome kept 19 March as a day of Minerva. Pupils brought their teachers a fee.',
+    truth: 'The craftsmen of Rome kept 19 March as a day of Minerva. In March teachers got their fee.',
     says: {
       any: [
         'Three shelves of small pots. Each potter gave his first good one.',
@@ -320,7 +320,7 @@ export const GOD_CARDS: Record<God, CardText> = {
     about:
       'A walled yard under the open sky, with one fire. Kilns give more pots from the same clay. He wants no home within 8 tiles.',
     who: 'The potter who minds the fire',
-    truth: 'On 23 August people in Rome threw small living fish into the fire for Vulcan.',
+    truth: 'On 23 August people in Rome threw living creatures into the fire for Vulcan.',
     says: {
       any: [
         'Warped pots go on this wall. That tall one is mine.',

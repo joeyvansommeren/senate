@@ -1,4 +1,6 @@
 // The page "Town": what needs me now? The troubles, each with a way to its place, and the great works.
+
+import { FOUNTAINS } from '../data/fountains';
 import { isTemple } from '../data/gods';
 import {
   BUILDING_NAMES,
@@ -16,6 +18,7 @@ import {
 import { waterAt, waterFor } from '../sim/aqueduct';
 import { care } from '../sim/beautyCare';
 import { canOffer } from '../sim/bigPlans';
+import { drinks } from '../sim/fountains';
 import { dryPlaces, waterUsed } from '../sim/ground';
 import { countPeople } from '../sim/homes';
 import { nearHome } from '../sim/nearHome';
@@ -130,14 +133,14 @@ function waterTable() {
   const dry = dryPlaces(town);
   const taken = (...kinds: string[]) =>
     blds
-      .filter((b) => kinds.includes(b.kind) && !dry.has(b.id))
+      .filter((b) => kinds.includes(b.kind) && drinks(b) && !dry.has(b.id))
       .reduce((sum, b) => sum + waterFor(town, b.kind, b.x, b.y), 0);
   const [baths, gardens] = [taken('baths', 'largeBaths'), care(town).used];
   return html(
     `<table class="water"><thead><tr><th colspan="3">${WATER_TABLE.title} <small>${WATER_TABLE.used(waterUsed(town), all)}</small></th></tr></thead><tbody>`,
     old && row(WATER_TABLE.old, all - brought.reduce((sum, n) => sum + n, 0), old),
     ...lines.map((b, i) => row(BUILDING_NAMES.aqueduct, brought[i], b)),
-    row(WATER_TABLE.fountains, -taken('fountain')),
+    row(WATER_TABLE.fountains, -taken(...FOUNTAINS)),
     baths > 0 && row(WATER_TABLE.baths, -baths),
     gardens > 0 && row(WATER_TABLE.gardens, -gardens),
     '</tbody></table>',

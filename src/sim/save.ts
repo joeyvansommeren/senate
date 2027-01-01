@@ -6,6 +6,7 @@ import { bronzeNote, readBronzeNote } from './bronze';
 import { mapOfTown } from './clearing';
 import { shareErrands } from './errands';
 import { fireOldTown } from './fire';
+import { giveSurplus, renewBills } from './greatBills';
 import { foldGrowth, growthFolded } from './guideFold';
 import { rankOldTown } from './rank';
 import { goals, guide, report, tools } from './story';
@@ -65,6 +66,7 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     settleVisits(state, map);
     settleContracts(state, map);
     settleMoney(state, state?.freePlay ? mapOfTown(map, state) : map);
+    const surplus = renewBills(state);
     if (!isWhole(state, map)) return damaged;
     // A home may still point to a distant shrine after its walk was lost. Keep all other saves as they were.
     if (lostWalk) shareErrands(new Town(map, state));
@@ -74,6 +76,7 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     for (let i = 0; i < TRIAL; i++) trial.step();
     for (const look of [goals, guide, tools, report]) look(trial);
     const town = new Town(map, state);
+    giveSurplus(town, surplus);
     readBronzeNote(town, save.fullBills);
     foldGrowth(town, save.foldedGrowth === true);
     rankOldTown(town);

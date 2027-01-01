@@ -13,6 +13,8 @@ export interface Worker {
   at: Post;
   to?: Post;
   looks: number;
+  /** Pixels above the ground: he stands on what he builds. */
+  lift?: number;
   /** Which way he looks at the other end. */
   looksThere?: number;
 }

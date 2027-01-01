@@ -1,8 +1,9 @@
 // A real town, cut out along its own streets, at the size of the map of Italy. It is drawn from the town itself by a view that
 // has no screen, so what lives behind the title does not move. The land around it stays away: only what is built is kept, with a
 // soft rim, so that the painted land goes on right behind the last wall.
+
 import { Matrix } from 'pixi.js';
-import { BUILDINGS } from '../data/buildings';
+import { sidesOf } from '../data/footprint';
 import { MONTH } from '../data/year';
 import { today } from '../sim/calendar';
 import { inside, xyOf } from '../sim/ground';
@@ -46,10 +47,11 @@ export interface TownCut {
 export function townTiles(t: Town): number[] {
   const { size } = t.map;
   const built = new Set<number>();
-  for (const { kind, x, y } of t.state.blds) {
+  for (const b of t.state.blds) {
+    const { kind, x, y } = b;
     if (OUTSIDE.includes(kind)) continue;
-    const side = BUILDINGS[kind].size;
-    for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) built.add((y + j) * size + x + i);
+    const [wide, deep] = sidesOf(b);
+    for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) built.add((y + j) * size + x + i);
   }
   const around = (tile: number, far: number) => {
     const [x, y] = xyOf(t, tile);

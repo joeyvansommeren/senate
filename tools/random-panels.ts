@@ -65,6 +65,8 @@ export const PANEL_ACTIONS: string[] = [
   'call-neighbours',
   'show-visit',
   'double-hands',
+  'build-when',
+  'hold-races',
   'remove-crossing',
   'cancel-district',
   'save-district',

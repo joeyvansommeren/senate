@@ -4,6 +4,8 @@ import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import { PIECES } from '../data/beauty';
 import { BUILDINGS } from '../data/buildings';
 import { ELITE_SIGNS } from '../data/elite';
+import { type Size, sidesOf } from '../data/footprint';
+import { isGreat } from '../data/greatWorks';
 import { COLOURS } from '../data/look';
 import { walkSteps } from '../data/patron';
 import { BUILDABLE } from '../data/terrain';
@@ -23,6 +25,7 @@ import { isWatered, soilOf } from '../sim/fieldLand';
 import { fireStage } from '../sim/fire';
 import { lowTiles } from '../sim/flood';
 import { foodRoad } from '../sim/foodRoad';
+import { restOf } from '../sim/greatWorks';
 import {
   canPave,
   cliffsOn,
@@ -54,8 +57,18 @@ import { lackingGoods } from '../sim/works';
 import { ghostOfAqueduct } from './aqueducts';
 import { sprite } from './art';
 import { drawBeauty, leavesOf } from './beautyMap';
-import { footOf, iconOf, tallness } from './buildings';
-import { groundAt, LEVEL, middleOf, type Point, pointUnder, project, TILE_X, TILE_Y } from './camera';
+import { footOf, groundCorners, groundNow, iconOf, tallness } from './buildings';
+import {
+  floorOf,
+  groundAt,
+  LEVEL,
+  middleOf,
+  type Point,
+  pointUnder,
+  project,
+  TILE_X,
+  TILE_Y,
+} from './camera';
 import { ghostOf } from './crossings';
 import { spanOf } from './decks';
 import { ghostOfDitch } from './ditchGhost';
@@ -501,8 +514,8 @@ function drawGains(v: View, t: Town, labels: Label[]) {
   for (const { id, words } of v.hints.gains ?? []) {
     const b = t.bld(id);
     if (!b) continue;
-    const half = BUILDINGS[b.kind].size / 2;
-    const [x, y] = project(v, t, b.x + half, b.y + half, groundAt(t, b.x, b.y) + tallness(v, t, b) + 18);
+    const [wide, deep] = sidesOf(b);
+    const [x, y] = project(v, t, b.x + wide / 2, b.y + deep / 2, floorOf(t, b) + tallness(v, t, b) + 18);
     labels.push({ x, y, words, colour: COLOURS.good });
   }
 }
@@ -630,8 +643,8 @@ function drawFaces(v: View, t: Town) {
 function drawTick(v: View, t: Town, id: number, isLoss = false) {
   const b = t.bld(id);
   if (!b) return;
-  const half = BUILDINGS[b.kind].size / 2;
-  const [x, y] = project(v, t, b.x + half, b.y + half, groundAt(t, b.x, b.y) + tallness(v, t, b) + 14);
+  const [wide, deep] = sidesOf(b);
+  const [x, y] = project(v, t, b.x + wide / 2, b.y + deep / 2, floorOf(t, b) + tallness(v, t, b) + 14);
   const { top } = v.layers;
   top.circle(x, y, 11).fill(isLoss ? COLOURS.bad : COLOURS.good);
   if (isLoss)
@@ -667,8 +680,8 @@ function drawLack(v: View, t: Town, { kind, x, y }: { kind: Kind; x: number; y: 
 function drawHears(v: View, t: Town, id: number) {
   const b = t.bld(id);
   if (!b) return;
-  const half = BUILDINGS[b.kind].size / 2;
-  const [x, y] = project(v, t, b.x + half, b.y + half, groundAt(t, b.x, b.y) + tallness(v, t, b) + 8);
+  const [wide, deep] = sidesOf(b);
+  const [x, y] = project(v, t, b.x + wide / 2, b.y + deep / 2, floorOf(t, b) + tallness(v, t, b) + 8);
   v.layers.top
     .circle(x, y, 5)
     .fill({ color: COLOURS.signPaper, alpha: 0.95 })
@@ -679,8 +692,8 @@ function drawHears(v: View, t: Town, id: number) {
 function drawSpare(v: View, t: Town, id: number) {
   const b = t.bld(id);
   if (!b) return;
-  const half = BUILDINGS[b.kind].size / 2;
-  const [x, y] = project(v, t, b.x + half, b.y + half, groundAt(t, b.x, b.y) + tallness(v, t, b) + 14);
+  const [wide, deep] = sidesOf(b);
+  const [x, y] = project(v, t, b.x + wide / 2, b.y + deep / 2, floorOf(t, b) + tallness(v, t, b) + 14);
   v.layers.top
     .circle(x, y, 11)
     .fill(COLOURS.ink)
@@ -701,11 +714,17 @@ function drawGhost(v: View, t: Town, ghost: Ghost) {
   }
   const [x, y] = footOf(v, t, ghost);
   v.layers.lines
-    .poly(outline(ghost.kind, [x, y]))
+    .poly(outline(groundNow(v, ghost), [x, y]))
     .fill({ color: ghost.bad ? COLOURS.bad : COLOURS.good, alpha: 0.55 });
   const wall = ghost.bad ? undefined : wallUnder(v, t, ghost);
   if (wall) v.layers.ghost.addChild(wall);
-  const name = spriteName(v, t, { kind: ghost.kind, x: ghost.x, y: ghost.y, live: true });
+  const name = spriteName(v, t, {
+    kind: ghost.kind,
+    x: ghost.x,
+    y: ghost.y,
+    front: ghost.front,
+    live: true,
+  });
   const picture = emptyHall(name) ?? sprite(name);
   picture.position.set(x, y);
   picture.alpha = ghost.bad ? 0.55 : 0.9;
@@ -758,7 +777,7 @@ function drawChosen(v: View, t: Town, labels: Label[]) {
   if (!stands) return;
   // On the ground, so that the building stands in it. In the plans the blocks have no walls to hide it.
   const layer = isFlat(v) ? v.layers.top : v.layers.lines;
-  const line = outline(stands.kind, footOf(v, t, stands), 1.03);
+  const line = outline(groundNow(v, stands), footOf(v, t, stands), 1.03);
   layer
     .poly(line)
     .stroke({ width: 5, color: COLOURS.white, join: 'round' })
@@ -942,7 +961,7 @@ function findSigns(v: View, t: Town) {
       continue;
     }
     const lost = missingNeeds(t, b, b.q);
-    if (lost.length && b.bad) add(b, lost[0], true);
+    if (lost.length && b.bad > 0) add(b, lost[0], true);
     else if (v.lens === 'missing') {
       const wanted = wantedBy(t, b, best);
       if (wanted) add(b, wanted, false, b.id);
@@ -969,8 +988,13 @@ function lackOfWater(t: Town, b: Bld) {
 }
 /** What a great work waits for, as the name of a drawing: the first of its goods, or hands. Hands come only when
  * all goods are there. */
-function lackOfWork(t: Town, b: Bld) {
+export function lackOfWork(t: Town, b: Bld) {
   if (!b.work?.running || b.paused || b.site || !doorsOf(t, b).length) return;
+  if (isGreat(b.kind)) {
+    // Its loads come one by one, and only the next one can stop it. What else is wrong has signs of its own.
+    const rest = restOf(t, b);
+    return rest?.good ? GOOD_ICONS[rest.good] : rest?.why === 'hands' ? 'hands' : undefined;
+  }
   const [lack] = lackingGoods(b);
   if (lack) return GOOD_ICONS[lack[0]];
   return trouble(t, b) ? 'hands' : undefined;
@@ -1048,9 +1072,9 @@ function showLabels(v: View, labels: Label[]) {
 
 // ---------- shapes ----------
 /** The ground of a building. */
-function outline(kind: Kind, [x, y]: Point, larger = 1) {
-  const { size } = BUILDINGS[kind];
-  const [w, h] = [size * TILE_X * larger, size * TILE_Y * larger];
+function outline(ground: Size, [x, y]: Point, larger = 1) {
+  if (typeof ground !== 'number') return groundCorners(ground, larger).flatMap(([a, b]) => [x + a, y + b]);
+  const [w, h] = [ground * TILE_X * larger, ground * TILE_Y * larger];
   return [x, y - h, x + w, y, x, y + h, x - w, y];
 }
 

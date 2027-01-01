@@ -1,5 +1,5 @@
-import { BUILDINGS } from '../data/buildings';
 import { buildingTicks, CROSSINGS, ferryTicks, wearsOut } from '../data/crossings';
+import { sidesOf } from '../data/footprint';
 import { MODES } from '../data/modes';
 import { scenarioHas } from '../data/scenarios';
 import { DEEP } from '../data/terrain';
@@ -17,8 +17,8 @@ export function areCrossingsWhole({ freePlay, roads, blds, tick }: State, map: M
   if (!Array.isArray(all)) return false;
   const taken = new Set<number>();
   for (const b of blds) {
-    const size = BUILDINGS[b.kind].size;
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) taken.add((b.y + y) * map.size + b.x + x);
+    const [wide, deep] = sidesOf(b);
+    for (let y = 0; y < deep; y++) for (let x = 0; x < wide; x++) taken.add((b.y + y) * map.size + b.x + x);
   }
   for (const c of all) {
     if (!c || typeof c.kind !== 'string' || !Object.hasOwn(CROSSINGS, c.kind)) return false;

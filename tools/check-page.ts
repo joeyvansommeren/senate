@@ -32,6 +32,7 @@ import { blackBoxChecks } from './check-blackbox';
 import { eliteChecks } from './check-elite';
 import { eveningChecks, height, width } from './check-evenings';
 import { godChecks } from './check-gods';
+import { greatChecks } from './check-great';
 import { fullItaly, ITALY_SIZES } from './check-italy';
 import { patronChecks } from './check-patron';
 import { twoStreetChecks } from './check-two-streets';
@@ -2200,7 +2201,7 @@ const checks: Record<string, () => Promise<void>> = {
       for (let i = 0; i < 20; i++) step(100);
       return { size, before, during, after: view.feast.sprites.length + view.feast.crowd.length };
     });
-    deepEqual(seen, { size: 4, before: 0, during: [true, true, 1], after: 0 });
+    deepEqual(seen, { size: '4', before: 0, during: [true, true, 1], after: 0 });
   },
   'tools 41: the list keeps its form for a whole episode, and its order for ever': async () => {
     const page = await newTown();
@@ -2672,8 +2673,8 @@ const checks: Record<string, () => Promise<void>> = {
       }
       await page.evaluate(() => turnPage('goods'));
       const goods = page.locator('#ledger :is(.goods, .trade) tbody tr');
-      // A free town can also have stone, vegetables and barley.
-      equal(await goods.count(), isFree ? 21 : 18);
+      // A free town also has stone, vegetables, barley, bronze and a marble of its own. 24 is the most for a map.
+      equal(await goods.count(), isFree ? 23 : 18);
       await goods.last().scrollIntoViewIfNeeded();
       await holds('the last good');
       await page.evaluate(() => {
@@ -2682,7 +2683,7 @@ const checks: Record<string, () => Promise<void>> = {
       });
       await holds('store');
       if (isFree) {
-        equal(await page.locator('#info .order').count(), 13);
+        equal(await page.locator('#info .order').count(), 15);
         await page.locator('#info .order').last().click();
         await holds('an open order');
       }
@@ -3935,6 +3936,7 @@ Object.assign(
   patronChecks(() => newTown({ viewport: { width, height } })),
   godChecks(() => newTown({ viewport: { width, height } })),
   eliteChecks(() => newTown({ viewport: { width, height } })),
+  greatChecks(() => newTown({ viewport: { width, height } })),
 );
 
 Object.assign(checks, {
@@ -7232,8 +7234,8 @@ Object.assign(checks, {
     await page.evaluate(() => void freeTown());
     const packed = await page.evaluate(() => document.querySelectorAll('script[data-part^=sheet]').length);
     // The valley of Arretium has tufa, and needs no picture of the other three rocks. What it may not build stays packed too.
-    const { fire, bigTown, pit, water, fields } = await page.evaluate(() => game.town.rules);
-    const allowed = Object.entries({ fire, aqueduct: bigTown, pit, water, fields });
+    const { fire, bigTown, pit, water, fields, brick } = await page.evaluate(() => game.town.rules);
+    const allowed = Object.entries({ fire, aqueduct: bigTown, pit, water, fields, bricks: brick });
     equal(
       packed,
       without('town', 'free', 'stone', 'stone0', ...allowed.flatMap(([theme, on]) => (on ? theme : []))),
@@ -11524,7 +11526,7 @@ for (const viewport of [
     await bookPicture(page, 'quarry-in-town');
     await page.click('.book article [data-id=old-pit]');
     await reading(page, 'old-pit');
-    await search.fill('marble');
+    await search.fill('pale marble');
     await search.press('Enter');
     await reading(page, 'rock-marble');
     await page.waitForSelector('.book article img[src]');

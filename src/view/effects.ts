@@ -1,11 +1,15 @@
 // Smoke, dust and the small landing of a new building. Everything is short and soft; nothing shakes.
+
 import { Graphics, Sprite } from 'pixi.js';
 import { type God, isGod } from '../data/gods';
+import { isGreat } from '../data/greatWorks';
 import { COLOURS, MOTION } from '../data/look';
+import type { Town } from '../sim/town';
 import type { Bld, Kind } from '../sim/types';
 import { show, sprite } from './art';
 import { type Point, TILE_X, TILE_Y } from './camera';
 import { smokeOfGod } from './gods';
+import { smokeOfGreat } from './greatParts';
 import { chance } from './life';
 import { reducedMotion } from './motion';
 import { setPlume } from './plume';
@@ -44,6 +48,8 @@ const CHIMNEYS: Partial<Record<Kind, Chimney>> = {
   mint: { x: -1.007, y: -0.214, up: 0.76, puffs: 6, scale: 0.86 },
   // Old tablets are melted smooth behind the house.
   clerks: { x: 0.17, y: 0.87, up: 0.28, puffs: 5, scale: 0.54, steam: true },
+  brickyard: { x: 0.38, y: 0.4, up: 0.72, puffs: 7, scale: 1, thick: 0.94 },
+  camp: { x: 0.24, y: -0.02, up: 0.5, puffs: 5, scale: 0.54, steam: true },
   // Heather burns quickly, and it is damp.
   goldWasher: { x: -0.74, y: -0.66, up: 0.16, puffs: 5, scale: 0.73, steam: true },
   baths: { x: -1.23, y: 1.14, up: 1.4, puffs: 6, scale: 0.73, steam: true },
@@ -75,10 +81,17 @@ function kitchenOf(b: Bld): Chimney {
   return { ...at, puffs: 7, scale: 0.54, steam: steam.length > 0 };
 }
 
+/** The furnace of the casters, or the altar when all is ready. */
+function greatSmoke(t: Town, b: Bld): Chimney | undefined {
+  const at = smokeOfGreat(t, b);
+  return at && { ...at, puffs: 7, scale: at.kind === 'smoke' ? 1 : 0.54, steam: at.kind === 'fire' };
+}
+
 /** Without "foot" the fire is out. "side" is the way the building looks in the picture. "clock" is that of life.ts: when
  * the town stands still, the smoke does too. */
 export function drawSmoke(
   v: View,
+  t: Town,
   b: Bld,
   foot: Point | undefined,
   side: number,
@@ -94,7 +107,9 @@ export function drawSmoke(
         ? kitchenOf(b)
         : isGod(b.kind)
           ? fireOf(b.kind)
-          : CHIMNEYS[b.kind];
+          : isGreat(b.kind)
+            ? greatSmoke(t, b)
+            : CHIMNEYS[b.kind];
   if (!chimney) return;
   let plume = v.smoke.get(b.id);
   if (!foot) {

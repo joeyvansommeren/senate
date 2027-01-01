@@ -4,6 +4,7 @@ import type { FirstPipe } from '../data/bigTown';
 import { BUILDINGS, SITE_TICKS } from '../data/buildings';
 import { isGod, isTemple } from '../data/gods';
 import { ALL_GOODS, LOAD } from '../data/goods';
+import { isGreat } from '../data/greatWorks';
 import { CREDIT } from '../data/rules';
 import {
   BEAM_NAMES,
@@ -22,6 +23,7 @@ import {
   WORK,
 } from '../data/text';
 import { POWER_LINES } from '../data/text/gods';
+import { GREAT_QUESTIONS } from '../data/text/greatWorks';
 import { POST_WORDS } from '../data/text/posts';
 import type { StageDef } from '../data/works';
 import { MONTH } from '../data/year';
@@ -43,6 +45,7 @@ import { ask } from './ask';
 import { asText, html, onAction } from './dom';
 import { commands, game } from './game';
 import { godHtml } from './gods';
+import { greatHtml } from './greatWork';
 import { mark, svg } from './icons';
 import { postHtml } from './posts';
 import { handsHtml, lateHtml, monthsLeft } from './workHands';
@@ -55,6 +58,9 @@ let answer = '';
 let refused = '';
 /** The number of the stage that the player looks at. Undefined = the next one. */
 let looksAt: number | undefined;
+/** What the player chose at the question that is open now. A great work of the camp marks its first answer: each of them is good. */
+export const answerNow = (b: Bld, asks?: readonly string[]) =>
+  answer || (isGreat(b.kind) ? (asks?.[0] ?? '') : '');
 export const forgetWork = () => {
   refused = '';
   looksAt = undefined;
@@ -62,6 +68,7 @@ export const forgetWork = () => {
 };
 
 export function workHtml(b: Bld) {
+  if (isGreat(b.kind)) return greatHtml(b, looksAt, refused);
   const work = b.work!;
   // A town from before this rule may have begun already, and may finish that stage.
   if (!isWorkOpen(game.town, b) && !work.running)
@@ -145,15 +152,16 @@ function waterRows(b: Bld) {
   );
 }
 type AnyQuestion = { ask: string; answers: Record<string, { name: string; gives: string }> };
-const questionOf = (id: string) => (BIG_QUESTIONS as Record<string, AnyQuestion>)[id];
+const questionOf = (id: string) => ({ ...BIG_QUESTIONS, ...GREAT_QUESTIONS })[id] as AnyQuestion;
 /** The question of this stage. For the water each answer says what it would save today. */
-function questionHtml(b: Bld, { id }: StageDef) {
+export function questionHtml(b: Bld, { id, asks }: StageDef) {
+  const chosen = answerNow(b, asks);
   const { ask: words, answers } = questionOf(id);
   return html(
     `<fieldset class="ask"><legend>${words}</legend>`,
     ...Object.entries(answers).map(([key, { name, gives }]) =>
       html(
-        `<label><input type="radio" name="answer" value="${key}" data-change="answer-stage"${key === answer ? ' checked' : ''}>`,
+        `<label><input type="radio" name="answer" value="${key}" data-change="answer-stage"${key === chosen ? ' checked' : ''}>`,
         `<span><b>${name}</b><small>${gives}</small>`,
         b.kind === 'aqueduct' &&
           `<small>${LARGE_PANEL.saves(firstPipeSaves(game.town, b, key as FirstPipe))}</small>`,
@@ -183,9 +191,11 @@ function piersHtml(b: Bld) {
     '</fieldset>',
   );
 }
-function answerRow(b: Bld) {
-  const now = b.work!.answer;
-  const stage = stagesOf(game.town, b).find(({ asks }) => asks);
+export function answerRow(b: Bld) {
+  const { answer: now, god } = b.work!;
+  const stage = stagesOf(game.town, b).find(
+    ({ asks }) => asks && !(god && (asks as readonly string[]).includes(god)),
+  );
   if (!now || !stage) return '';
   const { name, gives } = questionOf(stage.id).answers[now];
   return `<p class="answer"><b>${name}.</b> ${gives}</p>`;
@@ -198,7 +208,7 @@ export function workState(b: Bld) {
   return b.paused ? WORK.paused : ask.waiting(game.town, b) || WORK.works;
 }
 
-function stageMark(i: number, name: string, work: Work, isShown: boolean) {
+export function stageMark(i: number, name: string, work: Work, isShown: boolean) {
   const state = i < work.done ? 'done' : i === work.done ? 'now' : 'later';
   return html(
     `<li class="${state}"${state === 'now' ? ' aria-current="step"' : ''}>`,
@@ -318,7 +328,8 @@ onAction({
     if (!b?.work) return;
     const isOpening = stagesOf(game.town, b)[b.work.done]?.id === 'opening';
     looksAt = undefined;
-    refused = game.town.startStage(id, isOpening ? beam : undefined, answer || undefined);
+    const { asks } = stagesOf(game.town, b)[b.work.done] ?? {};
+    refused = game.town.startStage(id, isOpening ? beam : undefined, answerNow(b, asks) || undefined);
     commands.refresh();
   },
 });

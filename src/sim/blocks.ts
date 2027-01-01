@@ -174,7 +174,7 @@ export function proposeBlock(t: Town, block: Block, at: number, turns = 0) {
     else rounds.push(walk);
   }
   const design = { roads: [...roads], pieces };
-  const cost = costOf(design);
+  const cost = costOf(t, design);
   cost.water = water + gardenWater;
   for (const b of buildings) cost.coins += BUILDINGS[b.kind].cost;
   for (const { crop } of fields) cost.coins += CROPS[crop].coins;

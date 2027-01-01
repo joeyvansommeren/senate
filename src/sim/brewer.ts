@@ -1,11 +1,14 @@
 // The brewhouse: when he works, what he waits for, and the water that he needs.
+
 import { BREW, BREW_YEAR, BREWER, brewCosts } from '../data/beer';
 import { BUILDINGS } from '../data/buildings';
+import { FOUNTAINS } from '../data/fountains';
 import { TERRAIN } from '../data/terrain';
 import { WAITING } from '../data/text';
 import { BREW_WORDS } from '../data/text/beer';
 import { MONTH } from '../data/year';
 import { today } from './calendar';
+import { drinks } from './fountains';
 import { priceGift } from './gods';
 import { add, countMade, countUsed, noGoods, noRoom, stockOf, type Wait } from './goods';
 import { doorsOf, dryPlaces, inside, stepsAround, tileAt } from './ground';
@@ -50,10 +53,11 @@ export function hasBrewWater(t: Town, x: number, y: number, doors: number[]): bo
       if (inside(t, a, b) && FRESH.includes(t.map.terrain[tileAt(t, a, b)])) return true;
   const near = stepsAround(t, doors, BREW.water);
   return t
-    .listOf('wells and fountains', ['well', 'fountain'])
+    .listOf('wells and fountains', ['well', ...FOUNTAINS])
     .some(
       (b) =>
         !b.site &&
+        drinks(b) &&
         (!t.state.freePlay?.visits || (!b.paused && !dryPlaces(t).has(b.id))) &&
         doorsOf(t, b).some((door) => near.has(door)),
     );

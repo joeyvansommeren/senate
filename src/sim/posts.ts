@@ -1,7 +1,7 @@
 // The inn at the gate and the port: who comes, by which way, to which place, and how much he can carry. The carts, the look ahead, the
 // page of trade and the panels all ask here, so that they always speak of the same visit.
 
-import { LOAD } from '../data/goods';
+import { BLOCKS, LOAD } from '../data/goods';
 import { HULLS } from '../data/hulls';
 import {
   CARAVAN,
@@ -46,7 +46,7 @@ const doneOf = (b: Bld | undefined) => b?.work?.done ?? 0;
 /** Goods lie there for strangers: a quay, a port or an inn. */
 export const POSTS: Kind[] = ['quay', ...POST_KINDS];
 export const isPost = (b: Pick<Bld, 'kind'> | undefined) => !!b && POSTS.includes(b.kind);
-const WATER_POSTS: Kind[] = ['port', 'quay'];
+export const WATER_POSTS: Kind[] = ['port', 'quay'];
 /** It has a floor and a roof, while people may still build its next part. */
 export const isOpenPost = (b: Bld) => isPostKind(b.kind) && !b.site && doneOf(b) > 0;
 const worksNow = (b: Bld) => isOpenPost(b) && b.staffed && !b.paused;
@@ -100,7 +100,7 @@ export interface Visit {
 }
 /** A block of stone goes straight from its store onto his cart, and no inn has a crane. */
 const takesStone = (t: Town, partner: Partner) =>
-  t.rules.goods.includes('stone') && tradeOrder(t, partner, 'stone').kind === 'sell';
+  BLOCKS.some((good) => t.rules.goods.includes(good) && tradeOrder(t, partner, good).kind === 'sell');
 
 /** How this partner would come so many months from now. Undefined if he stays away. */
 export function visitOf(t: Town, partner: Partner, after = 0): Visit | undefined {
