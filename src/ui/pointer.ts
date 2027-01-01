@@ -1116,6 +1116,28 @@ function pointerLost(e: Event) {
   if (game.drag && (!(e instanceof PointerEvent) || e.pointerId === game.drag.pointer)) dropDrag();
 }
 
+/** A trackpad sends wheel events. A touch screen gives us the two fingers themselves. */
+function wirePinch(canvas: HTMLCanvasElement) {
+  let distance = 0;
+  canvas.addEventListener('touchstart', ({ targetTouches }) => {
+    distance = 0;
+    if (targetTouches.length !== 2 || isCalm() || game.smallPointer !== undefined) return;
+    // Neither finger should finish a street, select a building or ask for its card.
+    dropDrag();
+    const [a, b] = targetTouches;
+    distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  });
+  canvas.addEventListener('touchmove', ({ targetTouches }) => {
+    if (!distance || targetTouches.length !== 2 || isCalm()) return;
+    const [a, b] = targetTouches;
+    const next = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (!next) return;
+    game.view.zoom(next / distance, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    distance = next;
+    mapMoved();
+  });
+}
+
 const gesture = wheelGesture();
 function wheel(e: WheelEvent) {
   const { view } = game;
@@ -1139,6 +1161,7 @@ export function mapMoved() {
 }
 
 export function wirePointer(canvas: HTMLCanvasElement) {
+  wirePinch(canvas);
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointerdown = (e) => {
     if (game.tool === 'hand') return pointerDown(e);

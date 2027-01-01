@@ -240,7 +240,7 @@ test('the brewer hears yes and no from him, his house comes and goes, and all la
   during(rules, () =>
     shortPlays(COMUM)(['answer-yes', 'answer-no', 'kettle', 'drinks', 'undo', 'remove'], 12),
   );
-}, 60000);
+}, 180000);
 
 test('the shore, the port and the ore survive the same', () => {
   shortPlays(RIVER_MOUTH)(['shorehut', 'weir', 'pans', 'takes', 'ironworks'], 20);

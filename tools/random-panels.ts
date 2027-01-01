@@ -172,6 +172,7 @@ export const PANEL_ACTIONS: string[] = [
   'letter',
   'episode',
   'keep-town',
+  'play-anyway',
   'lose-town',
   'tool',
   'take',

@@ -2,20 +2,22 @@
 import { BUILDINGS } from '../data/buildings';
 import { WATER } from '../data/irrigation';
 import { MODES } from '../data/modes';
+import { POST_KINDS } from '../data/posts';
 import { TERRAIN } from '../data/terrain';
 import { GROVE, PLANTS, PRESS_GOODS, PRESSES } from '../data/vines';
 import { MONTH } from '../data/year';
 import { isNearPress } from './groveLand';
-import type { Bld, MapDef, State } from './types';
+import type { Bld, Kind, MapDef, State } from './types';
 import { allowsFarmhouses } from './wholeFields';
 
 const PLANTED: number[] = [TERRAIN.farmland, TERRAIN.grass, TERRAIN.meadow, TERRAIN.dry];
 const count = (n: unknown, most = Number.MAX_SAFE_INTEGER) =>
   Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most;
 const part = (n: unknown, most: number) => Number.isFinite(n) && (n as number) >= 0 && (n as number) <= most;
-const KEEPERS = {
-  wine: ['patron', 'elite', 'winePress', 'store', 'food', 'marketHall', 'quay'],
-  oil: ['patron', 'elite', 'olivePress', 'store', 'goods', 'marketHall', 'quay'],
+/** Besides its own places, a good lies at the quay, the port and the inn until its trader comes. */
+const KEEPERS: Record<'wine' | 'oil', Kind[]> = {
+  wine: ['patron', 'elite', 'winePress', 'store', 'food', 'marketHall', 'quay', ...POST_KINDS],
+  oil: ['patron', 'elite', 'olivePress', 'store', 'goods', 'marketHall', 'quay', ...POST_KINDS],
 };
 
 /** Tiles on which a plant cannot stand: below houses, ruins, streets, ditches, crops and the pits of a quarry. */

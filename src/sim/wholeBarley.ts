@@ -2,14 +2,15 @@
 import { BEER_MONTHS, BREW } from '../data/beer';
 import { DROUGHT } from '../data/fields';
 import { FREE_PLAY_START, MODES } from '../data/modes';
+import { POST_KINDS } from '../data/posts';
 import { scenarioHas } from '../data/scenarios';
 import { MONTH } from '../data/year';
 import { hasBrewer } from './brewer';
 import type { Kind, State } from './types';
 
 /** Where barley can lie. */
-const PLACES: Kind[] = ['farmhouse', 'granary', 'food', 'marketHall', 'bakery', 'brewhouse'];
-const BEER_PLACES: Kind[] = ['brewhouse', 'store', 'food', 'marketHall', 'quay'];
+const PLACES: Kind[] = ['farmhouse', 'granary', 'food', 'marketHall', 'bakery', 'brewhouse', ...POST_KINDS];
+const BEER_PLACES: Kind[] = ['brewhouse', 'store', 'food', 'marketHall', 'quay', ...POST_KINDS];
 const LOAVES = ['asked', 'mixed', 'refused'];
 
 export function wholeBarley(state: State, isYear: (list: number[]) => boolean): boolean {

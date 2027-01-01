@@ -33,6 +33,7 @@ import {
   usedPlaces,
 } from './saves';
 import { closeScreen, showScreen } from './screens';
+import { changeSettings, settings } from './settings';
 
 export const dateOf = (town: Town) => {
   const { month, year } = today(town);
@@ -71,6 +72,21 @@ export function refreshTitle() {
 }
 
 export function showTitle() {
+  // Keep the town behind this card under the same save rules as the title.
+  if (
+    !settings.sawPhoneMessage &&
+    Math.min(screen.width, screen.height) < 600 &&
+    matchMedia('(pointer: coarse)').matches
+  ) {
+    return showScreen({
+      id: 'title',
+      label: TITLE.phone,
+      html: () =>
+        `<p class="phone">${TITLE.phone}</p><button class="main" data-do="play-anyway">${TITLE.playAnyway}</button>`,
+      escape: playAnyway,
+      hidesPanels: true,
+    });
+  }
   // Another window may have saved while the pictures were loading.
   if (last !== lastSave() || !isAsShown(last) || !isAsShown('game')) readTitle();
   showScreen({
@@ -80,6 +96,10 @@ export function showTitle() {
     escape: () => {},
     hidesPanels: true,
   });
+}
+function playAnyway() {
+  changeSettings({ sawPhoneMessage: true });
+  showTitle();
 }
 let redraw = () => {};
 let onTitle = () => {};
@@ -206,6 +226,7 @@ export function askLoss(
 const keepTown = () => closeScreen('fresh');
 
 onAction({
+  'play-anyway': playAnyway,
   'keep-town': () => onKeep(),
   'cancel-fresh': () => keepTown(),
   'lose-town': () => {

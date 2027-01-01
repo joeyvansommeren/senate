@@ -509,6 +509,12 @@ dl.crops dd{white-space:nowrap}
 #screen-title header{display:block;padding:0 20px}
 #screen-title h1{font-size:60px;line-height:1;letter-spacing:-.015em;margin-left:-3px}
 #screen-title nav{display:grid;gap:4px}
+/* Even invisible bars can make a phone shrink the whole page to fit them. */
+body:has(#screen-title .phone) #hud{display:none}
+#screen-title:has(.phone){margin:auto;max-height:calc(100dvh - 32px);border-left:7px solid var(--joint);padding:22px;gap:18px;font-size:18px}
+#screen-title:has(.phone)::backdrop{background:rgb(42 29 23/.28)}
+#screen-title .phone{text-wrap:balance}
+#screen-title .phone+button{min-height:44px}
 /* While the game still arrives from a website. From a disk it is gone before it shows. */
 #opening{background:var(--papyrus);position:absolute;left:0;top:clamp(24px,16vh,160px);width:370px;padding:34px 48px 36px;border-left:0;animation:opening .2s .5s backwards}
 #opening p{font-size:60px;line-height:1;letter-spacing:-.015em;margin:0 0 28px -3px;font-weight:700;color:var(--roof-red)}
@@ -1036,6 +1042,44 @@ td.end svg{margin-left:auto}
   .go .warn::before,.state.warn::before{margin:0}
   #tip.bad{background:var(--roof-red)}
   #tip.bad::before{background:var(--light);color:var(--roof-red)}
+}
+
+/* Leave the mouse layout alone, even in a small window. */
+@media(pointer:coarse) and (min-width:600px) and (min-height:600px){
+  :root{--foot:47px}
+  #hud button:not(.stat,.year button),#crossing button:not(.main),#rock-way,
+  .screen:not(#screen-title) button:not(.towns .flat,#screen-letter footer button,#screen-coin .answers button){min-height:40px}
+  #hud button.book-help,.screen button.book-help{width:40px}
+  #hud :is(#info,#card) .book-help{top:10px}
+  .stages li{height:40px}
+  #info :is(h1,.house-name,blockquote),#card header h1{padding-right:76px}
+  :root:has(#bar .today){--beam:70px}
+}
+@media(pointer:coarse) and (600px <= width < 900px) and (min-height:600px){
+  :root{--beam:112px}
+  :root:has(#bar .today){--beam:122px}
+  #bar{flex-wrap:wrap;justify-content:space-between;row-gap:0}
+  #bar .more{margin-left:0}
+  #bar .stats{order:1;flex:0 0 100%;max-width:none}
+  #bar .speeds button{min-width:40px}
+  #hud:has(#info:not([hidden])){--left:clamp(250px,100vw - var(--tools) - var(--info-width),280px)}
+}
+
+/* The ledger needs room for a finger, including the handbook button. */
+@media(max-width:899px),(pointer:coarse){
+  #ledger button,#ledger label{min-height:40px}
+  #ledger>button.book-help{top:10px;width:40px}
+  #ledger article>h1:first-child{padding-right:92px}
+}
+@media(max-width:680px){
+  #ledger:not(.alone){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  #ledger nav{display:flex;flex-wrap:wrap;padding:6px 90px 6px 6px;border-right:0;border-bottom:4px double var(--cut)}
+  #ledger nav .tool{width:auto;padding:0 8px}
+  #ledger:not(.alone) article>h1{padding-right:16px}
+  #ledger :is(.goods,.trade,.works) td{white-space:normal}
+  #ledger .trade .detail td{padding-left:0}
+  #ledger .trade .detail td>label{grid-template-columns:1fr auto auto 44px;gap:8px}
+  #ledger .price-year,#ledger .annal dl{flex-wrap:wrap;gap:8px}
 }
 </style>
 </head>

@@ -633,6 +633,8 @@ export const WALL = { title: 'Messages', deeds: 'Milestones', notices: 'Notices'
 // ---------- the title screen ----------
 export const TITLE = {
   name: 'Senate',
+  phone: 'Senate is made for a larger screen. For now it plays best on a desktop.',
+  playAnyway: 'Play anyway',
   goOn: 'Continue',
   /** On the title: which town it opens. */
   goOnIn: (town: string) => (town ? `Continue · ${town}` : 'Continue'),

@@ -332,6 +332,7 @@ async function play(browser: Browser, size: string, initial: ReturnType<typeof o
       'next-card',
       'answer',
       'keep-town',
+      'play-anyway',
       'to-january',
       'refuse-council',
       'to-title',

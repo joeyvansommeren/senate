@@ -8916,10 +8916,147 @@ Object.assign(checks, {
     },
 });
 
+// ---------- touch screens ----------
+async function fillLedger(page: Page) {
+  await page.evaluate(() => {
+    const { town } = game;
+    town.place('store', 9, 21);
+    const book = town.state.freePlay!;
+    book.districts = [{ name: 'Olives', tiles: row(11, 25, 5) }];
+    book.annals = [{ year: 0, people: 20, coins: 100, sold: 0, line: 'plain' }];
+    town.rebuild();
+    game.refresh();
+    turnPage('goods');
+    document.querySelector<HTMLButtonElement>('#ledger [data-do=open-good] button')!.click();
+    document.querySelector<HTMLInputElement>('#ledger [data-partner]:not(:checked)')?.click();
+  });
+}
+
+/** Long ledger pages scroll. Each button must fit when reached, with nothing over its centre. */
+async function checkTouchButtons(page: Page, selector: string) {
+  const result = await page.locator(selector).evaluateAll((boxes) => {
+    const bad: string[] = [];
+    let count = 0;
+    for (const box of boxes) {
+      for (const button of box.querySelectorAll('button')) {
+        if (!button.offsetHeight || getComputedStyle(button).visibility !== 'visible') continue;
+        count++;
+        if (button.closest('#ledger article, #drawer, #info, #screen-settings'))
+          button.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const { left, right, top, bottom, height } = button.getBoundingClientRect();
+        const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+        if (
+          height < 40 ||
+          left < 0 ||
+          top < 0 ||
+          right > document.documentElement.clientWidth ||
+          bottom > document.documentElement.clientHeight ||
+          !button.contains(hit)
+        )
+          bad.push(`${button.textContent || button.dataset.do} at ${left},${top} to ${right},${bottom}`);
+      }
+    }
+    return { count, bad };
+  });
+  ok(result.count, selector);
+  deepEqual(result.bad, [], selector);
+}
+
+for (const [width, height] of [
+  [1024, 768],
+  [768, 1024],
+  [1180, 820],
+]) {
+  const viewport = { width, height };
+  const tablet = () => blockTown({ viewport, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  checks[`touch screen: tablet ${width} × ${height} bars, groups, panels and ledger`] = async () => {
+    const page = await tablet();
+    await page.evaluate(() => document.fonts.ready);
+    for (const box of ['#bar', '#tools', '#plans', '#guide']) await checkTouchButtons(page, box);
+    for (const group of await page.locator('#tools .group').all()) {
+      await group.tap();
+      await checkTouchButtons(page, '#drawer');
+      const more = page.locator('#drawer [data-do=more-tools]');
+      if (await more.isVisible()) {
+        await more.tap();
+        await checkTouchButtons(page, '#drawer');
+      }
+    }
+    await page.keyboard.press('Escape');
+    await page.locator('#tools [data-do=find]').tap();
+    await checkTouchButtons(page, '#drawer');
+    await page.keyboard.press('Escape');
+    await page.locator('#bar [data-do=settings]').tap();
+    await checkTouchButtons(page, '#screen-settings');
+    await page.keyboard.press('Escape');
+    await fillLedger(page);
+    for (const name of ['goods', 'town', 'people', 'districts', 'food', 'money', 'annals']) {
+      await page.evaluate((name) => {
+        turnPage(name);
+        if (name === 'districts') act('open-district');
+      }, name);
+      ok(
+        await page.locator('#ledger article').evaluate((box) => box.scrollWidth <= box.clientWidth + 1),
+        name,
+      );
+      equal(await page.locator('#ledger article').getAttribute('data-key'), name);
+      await checkTouchButtons(page, '#ledger');
+    }
+    await page.locator('#ledger .close').tap();
+    await page.evaluate(() => {
+      game.view.chosen = { bld: game.town.state.blds.find((b) => b.kind === 'store')!.id };
+      game.refresh();
+    });
+    await checkTouchButtons(page, '#info');
+  };
+  checks[`touch screen: tablet ${width} × ${height} tap, hold, street, pan and pinch`] = async () => {
+    const page = await tablet();
+    const session = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: [number, number][]) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      });
+    const well = await placeOf(page, 15, 25);
+    await page.touchscreen.tap(...well);
+    ok((await words(page, '#info')).includes('Well'));
+    await checkTouchButtons(page, '#info');
+    await page.locator('#info .close').tap();
+    await touch('touchStart', well);
+    await page.locator('#card.open').waitFor();
+    await touch('touchEnd');
+    ok((await words(page, '#card-name')).includes('Well'));
+    await checkTouchButtons(page, '#card');
+    await page.locator('#card .close').tap();
+    await page.locator('#tools [data-group=streets]').tap();
+    await page.locator('#drawer [data-tool=street]').tap();
+    await touch('touchStart', await placeOf(page, 13, 22));
+    await touch('touchMove', await placeOf(page, 16, 22));
+    await touch('touchEnd');
+    ok(await page.evaluate(() => row(13, 22, 4).every((tile) => game.town.state.roads[tile])), 'street');
+    await page.locator('#tools [data-group=streets]').tap();
+    await page.locator('#drawer [data-tool=street]').tap();
+    equal(await page.evaluate(() => game.tool), 'hand');
+    const x = width / 2;
+    const y = height / 2;
+    const before = await page.evaluate(() => game.view.world.x);
+    await touch('touchStart', [x, y]);
+    await touch('touchMove', [x + 60, y]);
+    await touch('touchEnd');
+    equal(await page.evaluate(() => game.view.world.x), before + 60);
+    const scale = () => page.evaluate(() => game.view.world.scale.x);
+    const start = await scale();
+    await touch('touchStart', [x - 40, y], [x + 40, y]);
+    await touch('touchMove', [x - 80, y], [x + 80, y]);
+    await touch('touchEnd');
+    ok((await scale()) > start, 'pinch');
+  };
+}
+
 // ---------- blocks and districts ----------
 /** A street with two homes and a well, in a town with water in its tower. */
-async function blockTown() {
-  const page = await newTown();
+async function blockTown(options?: BrowserContextOptions) {
+  const page = await newTown(options);
   await page.evaluate(() => {
     const { town, view } = freeTown();
     town.state.blds.find((b) => b.kind === 'conduit')!.work!.done = 2;
@@ -9337,6 +9474,93 @@ Object.assign(checks, {
     ok(seen.during.includes('deed-years'), seen.during);
     ok(!seen.after.some((text) => text.includes('asked-')));
     ok(!seen.after.at(-1)?.includes('deed-years'));
+  },
+  'touch screen: the phone message comes before the title, once in either orientation': async () => {
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+    ]) {
+      const page = await open(
+        await newVisitor({ viewport: { width, height }, hasTouch: true, isMobile: true }),
+      );
+      const card = page.getByRole('dialog', { name: /best on a desktop/ });
+      ok(await card.isVisible());
+      equal(await page.evaluate(() => visualViewport?.scale), 1);
+      ok(
+        await card.evaluate((box) => {
+          const { left, right, top, bottom } = box.getBoundingClientRect();
+          return (
+            left >= 0 &&
+            top >= 0 &&
+            right <= screen.width &&
+            bottom <= screen.height &&
+            box.scrollHeight <= box.clientHeight
+          );
+        }),
+      );
+      equal(await card.getByRole('button').count(), 1);
+      ok(await page.locator('#screen-title nav').isHidden());
+      const button = card.getByRole('button', { name: 'Play anyway' });
+      await checkTouchButtons(page, 'dialog');
+      if (width < height) {
+        await page.keyboard.press('Tab');
+        ok(await button.evaluate((b) => document.activeElement === b));
+        await page.keyboard.press('Enter');
+      } else await button.tap();
+      ok(await page.locator('#screen-title nav').isVisible());
+      await reload(page);
+      ok(await page.locator('#screen-title nav').isVisible());
+      ok(await card.isHidden());
+    }
+  },
+  'touch screen: a small mouse window and a 600 pixel tablet go straight to the title': async () => {
+    for (const hasTouch of [false, true]) {
+      const viewport = { width: hasTouch ? 600 : 390, height: 844 };
+      const page = await open(await newVisitor({ viewport, hasTouch }));
+      ok(await page.locator('#screen-title nav').isVisible());
+    }
+  },
+  'touch screen: Escape works even when the browser cannot remember the answer': async () => {
+    const page = await open(await newVisitor({ viewport: { width: 390, height: 844 }, hasTouch: true }));
+    await page.evaluate(() => breakSaves('senate-settings'));
+    await page.keyboard.press('Escape');
+    ok(await page.locator('#screen-title nav').isVisible());
+    await reload(page);
+    ok(await page.getByRole('button', { name: 'Play anyway' }).isVisible());
+  },
+  'phone ledger: all pages fit and buttons are at least 40 pixels high': async () => {
+    const page = await blockTown();
+    await fillLedger(page);
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const name of ['goods', 'town', 'people', 'districts', 'food', 'money', 'annals']) {
+        const sizes = await page.evaluate(async (name) => {
+          turnPage(name);
+          if (name === 'districts') act('open-district');
+          await document.fonts.ready;
+          const ledger = document.getElementById('ledger')!;
+          const article = ledger.querySelector('article')!;
+          const buttons = [...ledger.querySelectorAll('button')].filter((b) => b.offsetHeight);
+          const { left, right } = ledger.getBoundingClientRect();
+          return {
+            page: article.dataset.key,
+            inside: left >= 0 && right <= innerWidth,
+            extra: article.scrollWidth - article.clientWidth,
+            shortest: Math.min(...buttons.map((b) => b.offsetHeight)),
+          };
+        }, name);
+        const label = `${width} × ${height} ${name}`;
+        equal(sizes.page, name, label);
+        if (name === 'goods')
+          ok(await page.locator('#ledger .trade .detail [role=switch]').first().isVisible());
+        ok(sizes.inside, label);
+        ok(sizes.extra <= 1, `${label} needs ${sizes.extra} extra pixels`);
+        ok(sizes.shortest >= 40, `${label} has a ${sizes.shortest}px button`);
+      }
+    }
   },
   'night ledger: full district, people and trade rows fit at 720 by 480': async () => {
     const page = await blockTown();

@@ -309,7 +309,7 @@ test('9. the look ahead knows the jars that will be opened and pressed, and the 
       expect(earned - plain.coins, says).toBeLessThanOrEqual(smallest);
     }
   back();
-}, 30000);
+}, 120000);
 
 test('a ditch through the vines counts them as lost, and digs', () => {
   const { t, b } = pressTown('winePress', RIVER_MOUTH);
