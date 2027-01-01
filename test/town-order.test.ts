@@ -31,10 +31,9 @@ import { isWhole } from '../src/sim/whole';
 import { firstFourYears } from './players/guideReadings';
 import { BANK, coast, feed, ready, MAIN as SHORE } from './small-coast';
 import { Books, run, runTo, SMALL, village } from './small-valley';
-import { during, OLD_MONEY, playWith } from './switches';
+import { during, inOldMoney, OLD_MONEY } from './switches';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 const copyOf = (t: Town) => new Town(t.map, JSON.parse(JSON.stringify(t.state)) as State);
 const order = (t: Town) => orderOfYear(t)!;
@@ -98,59 +97,65 @@ test('every good that a partner buys has a reason, and every line fits the wall'
     }
 });
 
-test('a taken order goes first and outside the limits, and is worth a tenth more and more room', () => {
-  const t = taken();
-  const { partner, good, units } = order(t);
-  const books = new Books(t);
-  const [money, free] = [t.state.money, exportsLeft(t)];
-  while (order(t).state === 'taken') books.run(20);
-  expect(order(t)).toMatchObject({ state: 'done', sent: units });
-  // Nothing else is for sale here, so no limit was touched.
-  expect(exportsLeft(t)).toBe(free);
-  expect(t.state.money).not.toBe(money);
-  const bonus = coinsOf(t).find(([kind]) => kind === 'rewards')?.[1];
-  expect(bonus).toBe(bonusOf(order(t)));
-  for (const one of GOODS) {
-    const { there, should } = books.check(one);
-    expect(there, one).toBeCloseTo(should);
-  }
-  const usual = mostLoads(t, partner, good, 'sell');
-  expect(loadsWith(t, partner, good, 'sell')).toBe(usual);
-  runTo(t, 1);
-  run(t, ORDERS.asksAt);
-  expect(loadsWith(t, partner, good, 'sell')).toBe(usual + ORDERS.thanks);
-  // The next order does not forget it, and the year after that it is over.
-  runTo(t, 4);
-  answerOrder(t, false);
-  expect(loadsWith(t, partner, good, 'sell')).toBe(usual + ORDERS.thanks);
-  runTo(t, 1);
-  run(t, ORDERS.asksAt);
-  expect(loadsWith(t, partner, good, 'sell')).toBe(usual);
-});
+test(
+  'a taken order goes first and outside the limits, and is worth a tenth more and more room',
+  inOldMoney(() => {
+    const t = taken();
+    const { partner, good, units } = order(t);
+    const books = new Books(t);
+    const [money, free] = [t.state.money, exportsLeft(t)];
+    while (order(t).state === 'taken') books.run(20);
+    expect(order(t)).toMatchObject({ state: 'done', sent: units });
+    // Nothing else is for sale here, so no limit was touched.
+    expect(exportsLeft(t)).toBe(free);
+    expect(t.state.money).not.toBe(money);
+    const bonus = coinsOf(t).find(([kind]) => kind === 'rewards')?.[1];
+    expect(bonus).toBe(bonusOf(order(t)));
+    for (const one of GOODS) {
+      const { there, should } = books.check(one);
+      expect(there, one).toBeCloseTo(should);
+    }
+    const usual = mostLoads(t, partner, good, 'sell');
+    expect(loadsWith(t, partner, good, 'sell')).toBe(usual);
+    runTo(t, 1);
+    run(t, ORDERS.asksAt);
+    expect(loadsWith(t, partner, good, 'sell')).toBe(usual + ORDERS.thanks);
+    // The next order does not forget it, and the year after that it is over.
+    runTo(t, 4);
+    answerOrder(t, false);
+    expect(loadsWith(t, partner, good, 'sell')).toBe(usual + ORDERS.thanks);
+    runTo(t, 1);
+    run(t, ORDERS.asksAt);
+    expect(loadsWith(t, partner, good, 'sell')).toBe(usual);
+  }),
+);
 
-test('only a risky order offers a smaller promise, paid at the ordinary price', () => {
-  const t = copyOf(ASKED);
-  const request = order(t);
-  expect(smallerPledge(t, request)).toBeUndefined();
-  answerOrder(t, true, true);
-  expect(request.state).toBe('asked');
-  Object.assign(request, { partner: 'pisae', good: 'cloth', units: 60 });
-  expect(smallerPledge(t, request)?.pledge.units).toBe(40);
-  answerOrder(t, false);
-  answerOrder(t, true, true);
-  expect(request).toMatchObject({ units: 40, state: 'taken', smaller: true });
-  expect(isWhole(copyOf(t).state, SMALL)).toBe(true);
-  expect(bonusOf(request)).toBe(0);
-  const money = t.state.money;
-  countSent(t, { partner: request.partner, year: today(t).year }, { good: request.good, units: 40 });
-  expect(t.state.money).toBe(money);
-  expect(request.state).toBe('done');
-  // A kept promise is a kept promise: next year he buys a little more, as after a full order.
-  const { partner, good } = request;
-  expect(loadsWith(t, partner, good, 'sell', today(t).year + 1)).toBe(
-    mostLoads(t, partner, good, 'sell') + ORDERS.thanks,
-  );
-});
+test(
+  'only a risky order offers a smaller promise, paid at the ordinary price',
+  inOldMoney(() => {
+    const t = copyOf(ASKED);
+    const request = order(t);
+    expect(smallerPledge(t, request)).toBeUndefined();
+    answerOrder(t, true, true);
+    expect(request.state).toBe('asked');
+    Object.assign(request, { partner: 'pisae', good: 'cloth', units: 60 });
+    expect(smallerPledge(t, request)?.pledge.units).toBe(40);
+    answerOrder(t, false);
+    answerOrder(t, true, true);
+    expect(request).toMatchObject({ units: 40, state: 'taken', smaller: true });
+    expect(isWhole(copyOf(t).state, SMALL)).toBe(true);
+    expect(bonusOf(request)).toBe(0);
+    const money = t.state.money;
+    countSent(t, { partner: request.partner, year: today(t).year }, { good: request.good, units: 40 });
+    expect(t.state.money).toBe(money);
+    expect(request.state).toBe('done');
+    // A kept promise is a kept promise: next year he buys a little more, as after a full order.
+    const { partner, good } = request;
+    expect(loadsWith(t, partner, good, 'sell', today(t).year + 1)).toBe(
+      mostLoads(t, partner, good, 'sell') + ORDERS.thanks,
+    );
+  }),
+);
 
 test('"not this year" changes nothing in the town, and can be taken back until June', () => {
   const [refused, silent] = [copyOf(ASKED), copyOf(ASKED)];
@@ -177,28 +182,31 @@ test('"not this year" changes nothing in the town, and can be taken back until J
   expect([order(quiet).state, canAnswer(quiet)]).toEqual(['refused', false]);
 });
 
-test('a late order costs nothing: each load is paid, and he asks for less', () => {
-  const t = taken({ units: ORDERS.most * LOAD });
-  for (const b of t.state.blds) if (b.kind === 'kiln' || b.kind === 'family') t.pause(b.id, true);
-  expect(sentInTime(t, order(t))).toBeLessThan(order(t).units);
-  runTo(t, 12);
-  const before = coinsOf(t).find(([kind]) => kind === 'rewards')?.[1] ?? 0;
-  run(t, ORDERS.asksAt);
-  expect(order(t).state).toBe('late');
-  expect(coinsOf(t).find(([kind]) => kind === 'rewards')?.[1] ?? 0).toBe(before);
-  expect(
-    wall(t)
-      .concat(t.state.freePlay!.queue)
-      .some(({ key }) => key.startsWith('order-late')),
-  ).toBe(true);
-  const { partner, good } = order(t);
-  expect(loadsWith(t, partner, good, 'sell')).toBe(mostLoads(t, partner, good, 'sell'));
-  // In the same town the next one is smaller than after a good year.
-  const [late, good2] = [copyOf(ASKED), copyOf(ASKED)];
-  order(late).state = 'late';
-  Object.assign(order(good2), { state: 'done' });
-  expect(nextOrder(late)!.units).toBeLessThanOrEqual(nextOrder(good2)!.units);
-});
+test(
+  'a late order costs nothing: each load is paid, and he asks for less',
+  inOldMoney(() => {
+    const t = taken({ units: ORDERS.most * LOAD });
+    for (const b of t.state.blds) if (b.kind === 'kiln' || b.kind === 'family') t.pause(b.id, true);
+    expect(sentInTime(t, order(t))).toBeLessThan(order(t).units);
+    runTo(t, 12);
+    const before = coinsOf(t).find(([kind]) => kind === 'rewards')?.[1] ?? 0;
+    run(t, ORDERS.asksAt);
+    expect(order(t).state).toBe('late');
+    expect(coinsOf(t).find(([kind]) => kind === 'rewards')?.[1] ?? 0).toBe(before);
+    expect(
+      wall(t)
+        .concat(t.state.freePlay!.queue)
+        .some(({ key }) => key.startsWith('order-late')),
+    ).toBe(true);
+    const { partner, good } = order(t);
+    expect(loadsWith(t, partner, good, 'sell')).toBe(mostLoads(t, partner, good, 'sell'));
+    // In the same town the next one is smaller than after a good year.
+    const [late, good2] = [copyOf(ASKED), copyOf(ASKED)];
+    order(late).state = 'late';
+    Object.assign(order(good2), { state: 'done' });
+    expect(nextOrder(late)!.units).toBeLessThanOrEqual(nextOrder(good2)!.units);
+  }),
+);
 
 test('a street that is cut gives the goods back, and the order waits for the next cart', () => {
   const t = taken();

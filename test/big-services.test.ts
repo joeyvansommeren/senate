@@ -19,11 +19,10 @@ import { loadTown, saveTown } from '../src/sim/save';
 import { jobsOf } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
 import { stagesOf, stepWorks, waterSupply } from '../src/sim/works';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney, playWith } from './switches';
 import { elbow } from './towns';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 playWith({ bigTown: true });
 
@@ -160,43 +159,46 @@ test('a large bath heats 300 floors with less wood and water per floor and goes 
   expect(hasNeed(t, homes[0], 'baths')).toBe(false);
 });
 
-test('a hall sends two sellers down different streets and gets paid grain only up to the reserve', () => {
-  const { t, homes } = street();
-  const first = t.addBeat([14, 15, 16, 17, 18, 17, 16, 15].map((x) => tileAt(t, x, 24)))!;
-  const second = t.addBeat([24, 25, 26, 27, 28, 27, 26, 25].map((x) => tileAt(t, x, 24)))!;
-  const b = t.place('marketHall', 18, 25)!;
-  b.site = 0;
-  const granary = t.place('granary', 25, 25)!;
-  granary.site = 0;
-  t.rebuild();
-  expect(b.beats).toEqual([]);
-  for (const [i, stage] of MARKET_HALL.entries()) {
-    expect(t.startStage(b.id, undefined, stage.asks && 'weights')).toBe('');
-    b.work!.got = { ...stage.goods };
-    b.work!.ticksLeft = 1;
+test(
+  'a hall sends two sellers down different streets and gets paid grain only up to the reserve',
+  inOldMoney(() => {
+    const { t, homes } = street();
+    const first = t.addBeat([14, 15, 16, 17, 18, 17, 16, 15].map((x) => tileAt(t, x, 24)))!;
+    const second = t.addBeat([24, 25, 26, 27, 28, 27, 26, 25].map((x) => tileAt(t, x, 24)))!;
+    const b = t.place('marketHall', 18, 25)!;
+    b.site = 0;
+    const granary = t.place('granary', 25, 25)!;
+    granary.site = 0;
     t.rebuild();
-    stepWorks(t, 0);
-    expect(b.beats.length).toBe(HALL[i + 1].sellers);
-    expect(jobsOf(t, b)).toBe(HALL[i + 1].hands);
-  }
-  expect(b.beats).toEqual([first.id, second.id]);
-  const before = t.state.money;
-  t.state.tick = monthTick(t, 9);
-  marketDay(t, MARKET_DAY.tick);
-  expect(t.state.money).toBe(before);
-  t.setTrade('pisae', 'grain', { kind: 'buy', loads: 13 });
-  marketDay(t, MARKET_DAY.tick);
-  expect(before - t.state.money).toBe(30);
-  expect(flow(t, 'grain').made).toBe(LOAD);
-  expect(stockOf(t, 'grain')).toBe(12 * LOAD);
-  Object.assign(b.stock, { grain: 100, pottery: 50 });
-  sendRound(t, b, 0);
-  expect(t.state.walkers.filter((w) => w.job === 'round')).toHaveLength(2);
-  ticks(t, 170);
-  expect(homes[0].got.food).toBeGreaterThan(0);
-  expect(homes[5].got.food).toBeGreaterThan(0);
-  expect(loadTown(saveTown(t)).town).not.toBeNull();
-});
+    expect(b.beats).toEqual([]);
+    for (const [i, stage] of MARKET_HALL.entries()) {
+      expect(t.startStage(b.id, undefined, stage.asks && 'weights')).toBe('');
+      b.work!.got = { ...stage.goods };
+      b.work!.ticksLeft = 1;
+      t.rebuild();
+      stepWorks(t, 0);
+      expect(b.beats.length).toBe(HALL[i + 1].sellers);
+      expect(jobsOf(t, b)).toBe(HALL[i + 1].hands);
+    }
+    expect(b.beats).toEqual([first.id, second.id]);
+    const before = t.state.money;
+    t.state.tick = monthTick(t, 9);
+    marketDay(t, MARKET_DAY.tick);
+    expect(t.state.money).toBe(before);
+    t.setTrade('pisae', 'grain', { kind: 'buy', loads: 13 });
+    marketDay(t, MARKET_DAY.tick);
+    expect(before - t.state.money).toBe(30);
+    expect(flow(t, 'grain').made).toBe(LOAD);
+    expect(stockOf(t, 'grain')).toBe(12 * LOAD);
+    Object.assign(b.stock, { grain: 100, pottery: 50 });
+    sendRound(t, b, 0);
+    expect(t.state.walkers.filter((w) => w.job === 'round')).toHaveLength(2);
+    ticks(t, 170);
+    expect(homes[0].got.food).toBeGreaterThan(0);
+    expect(homes[5].got.food).toBeGreaterThan(0);
+    expect(loadTown(saveTown(t)).town).not.toBeNull();
+  }),
+);
 
 test('one hall at the stores leaves more homes quiet than two pairs of shops on the same rounds', () => {
   function serve(hall: boolean) {

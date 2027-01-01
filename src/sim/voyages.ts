@@ -19,7 +19,7 @@ import { isOnStocks, isSound, ownShips, shipsOf } from './ships';
 import { addNotice } from './story/wall';
 import type { Town } from './town';
 import { countTrade } from './trade';
-import { dropStop, payForLoad, planBuying, planSelling, showLoad, trade } from './traders';
+import { dropStop, payForLoad, planBuying, planSelling, sendSecond, showLoad, trade } from './traders';
 import type { Bld, Good, Partner, Ship, TradeTrip, Walker } from './types';
 import { wayToEdge, wayUnderSail } from './water';
 
@@ -42,7 +42,7 @@ export function shipFor(t: Town, quay: Bld | undefined, after = 0): Ship | undef
 export const shipOf = (t: Town, trip: TradeTrip | undefined) =>
   trip?.own === undefined ? undefined : shipsOf(t).find(({ id }) => id === trip.own);
 /** A coaster needs a way without a timber bridge over it. */
-const wayOfShip = (t: Town, { kind }: Ship, quay: Bld) =>
+export const wayOfShip = (t: Town, { kind }: Ship, quay: Bld) =>
   hasMast(kind) ? wayUnderSail(t, quay, 'coaster') : wayToEdge(t, quay);
 /** She loads and leaves. False, and nothing happens, if there is nothing to sell and nothing to fetch. */
 export function sailOut(t: Town, ship: Ship, quay: Bld, partner: Partner): boolean {
@@ -84,6 +84,8 @@ export function ownShipArrives(t: Town, w: Walker): boolean {
     payForLoad(t, w);
     const ship = shipOf(t, trip);
     if (quay && ship) planBuying(t, trip, roomOfShip(ship, quay), quay);
+    // What she left has his cart.
+    sendSecond(t, { partner: trip.partner, stops: [...trip.stops] }, true);
     w.left = 1;
     setOff(w, [...w.path].reverse(), VOYAGE.away);
     comesHome(w);

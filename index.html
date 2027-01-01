@@ -364,6 +364,26 @@ input[type=radio]{appearance:none;width:18px;height:18px;margin:0;border:1.5px s
 #card footer{display:flex;gap:8px;margin-top:16px}
 #card .close{position:absolute;right:10px;top:10px}
 #card-tail{position:absolute;width:16px;height:16px;margin:-15px;background:var(--bronze);border:2px solid var(--joint);rotate:45deg}
+/* A reply belongs to the speaker. Only the small line beneath it belongs to the clerk. */
+#speaker-mark{position:absolute;top:-21px;left:-9px;z-index:3;pointer-events:none;width:18px;height:18px;border-radius:50%;border:3px solid var(--bronze);background:var(--roof-red);box-shadow:0 0 0 2px var(--walnut),0 0 0 3px var(--light),0 3px 4px #30160688}
+#speaker-mark::after{content:"";position:absolute;left:2px;bottom:-7px;width:8px;height:8px;background:var(--bronze);transform:rotate(45deg);border-right:2px solid var(--walnut);border-bottom:2px solid var(--walnut)}
+#card.talking{width:min(484px,100vw - var(--tools) - 24px);padding:16px 18px 12px;transition:none}
+#card.talking #card-picture{display:none}
+#card.talking #card-words{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:12px 16px}
+#card.talking .face{width:112px;height:112px;display:block}
+#card.talking h1{font-size:20px;line-height:1.2;padding-right:78px}
+#card.talking h1 span{font-size:16px;color:var(--dim);font-weight:400;white-space:nowrap}
+#card.talking blockquote{font-size:21px;line-height:1.2;padding:8px 0 0;text-wrap:pretty}
+#card.talking footer{grid-column:1/-1;align-items:center;justify-content:flex-end;margin:0;padding-top:8px;border-top:1px solid var(--line);font-size:15px;color:var(--dim);line-height:1.2}
+#card.talking footer span{margin-right:auto}
+#card.talking button{min-width:44px;min-height:44px;color:var(--ink);flex:none}
+#card.talking .close{top:5px;right:5px}
+@media(max-height:740px),(max-width:1080px){
+  #card.talking{padding:10px 14px 8px}
+  #card.talking #card-words{gap:7px 14px}
+  #card.talking blockquote{font-size:19px;line-height:1.16;padding-top:5px}
+  #card.talking footer{padding-top:5px}
+}
 
 /* ---------- on the map ---------- */
 #tip{white-space:pre-line;position:absolute;pointer-events:none;background:var(--wood);color:var(--light);padding:6px 10px;border:1px solid var(--ink);box-shadow:var(--lift);font-weight:700;font-size:15px;line-height:1.3;max-width:300px;width:max-content;z-index:5}
@@ -837,7 +857,7 @@ td.end svg{margin-left:auto}
   #screen-raid-begins>p.small{margin:4px 0 12px}
   #screen-raid-report>:is(table,ul,p){margin-top:6px}
 }
-body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#crossing,#district,#block,#shade){visibility:hidden}
+body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#crossing,#district,#block,#shade,#speaker-mark){visibility:hidden}
 :is(#screen-raid-begins,#screen-raid-report){width:520px;margin-bottom:0;border-bottom:0;padding:26px 32px 24px}
 :is(#screen-raid-begins,#screen-raid-report)::backdrop{background:rgb(42 29 23/.12)}
 :is(#screen-raid-begins,#screen-raid-report) h1{font-size:21px;line-height:1.2}
@@ -1199,6 +1219,8 @@ body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#
   #tip.bad::before{background:var(--light);color:var(--roof-red)}
 }
 
+#hud #card.talking .book-help{height:44px;min-height:44px;top:5px;right:49px;box-shadow:none;background:none;border:0;color:var(--dim)}
+
 /* Leave the mouse layout alone, even in a small window. */
 @media(pointer:coarse) and (min-width:600px) and (min-height:600px){
   :root{--foot:51px}
@@ -1256,6 +1278,7 @@ body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#
   </div>
   <div id="drawer" class="box" hidden></div>
   <ul id="legend" class="box" hidden></ul>
+  <i id="speaker-mark" aria-hidden="true" hidden></i>
   <section id="card" class="box" role="dialog" aria-labelledby="card-name" tabindex="-1">
     <canvas id="card-picture" aria-hidden="true"></canvas><div id="card-words"></div><i id="card-tail"></i>
   </section>

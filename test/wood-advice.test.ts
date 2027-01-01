@@ -37,6 +37,18 @@ test('wood is on its way only if the town does not burn all of it', () => {
   expect(says(busy.t)).toMatchObject({ tool: 'forester' });
 });
 
+// The review of Codex on mended2, 3.
+test('loads that came more than a year ago say nothing about who burns the wood now', () => {
+  const { t, temple } = waiting(20);
+  t.state.flows.wood.used.fill(20);
+  Object.assign(temple.work!, { got: { wood: 4 * LOAD }, came: { wood: t.month() - 13 } });
+  expect(says(t).task).not.toContain(STAGE_HELP.carts());
+  // All that came last month was used last month, and no other month paid for it.
+  const now = waiting(0);
+  Object.assign(now.temple.work!, { came: { wood: now.t.month() } });
+  expect(says(now.t).task).toContain(STAGE_HELP.carts());
+});
+
 test('a home near cold baths needs wood and no second baths', () => {
   const { t, near } = greatTown({ homes: 4 });
   withChannel(t, near);

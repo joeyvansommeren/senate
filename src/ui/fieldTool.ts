@@ -210,12 +210,9 @@ export function holdBrush(tile: number, from?: number, isErasing = false): { wor
   const house = houseAt(tile, preview);
   // A tree in the middle of a stroke is no mistake. That nobody has a free hand is worth knowing.
   const isFull = preview.tiles.some(({ lack }) => lack === 'hands');
-  const refused = preview.tiles
-    .filter(
-      ({ lack, tile: one }) =>
-        lack === 'hands' || lack === 'money' || lack === 'water' || (lack && one === tile),
-    )
-    .map((one) => one.tile);
+  const refused = preview.tiles.length
+    ? preview.tiles.filter((one) => one.lack && !one.same).map((one) => one.tile)
+    : all;
   view.hints.sowing = sowingOf(house, { sown: new Map(fresh.map((one) => [one.tile, crop])), refused });
   showFarm(house, from === undefined ? undefined : preview);
   if (!fresh.length) {

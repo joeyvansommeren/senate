@@ -44,7 +44,7 @@ import { answerOrder, orderOfYear, sentInTime } from '../src/sim/townOrder';
 import type { Bld, Walker } from '../src/sim/types';
 import { isWhole } from '../src/sim/whole';
 import { stepWorks } from '../src/sim/works';
-import { topicOf, walkerSays } from '../src/ui/speech';
+import { quietLines, topicOf } from '../src/ui/speech';
 import { Books, run, runTo, SMALL, village } from './small-valley';
 import { playWith } from './switches';
 
@@ -152,7 +152,7 @@ test('one afternoon, including a save during rehearsal, actual sales and the wal
   // Who is on the way there speaks of it, and so does every second one in the street.
   const says = (line: readonly string[]) => {
     const guest = t.state.walkers.find((w) => w.job === 'resident' && w.show !== undefined);
-    if (guest) expect(line).toContain(walkerSays(t, guest));
+    if (guest) expect(quietLines(t, guest)).toEqual([...line]);
     const home = { id: 900, job: 'resident', bld: near.id, path: [tile], i: 0, t: 0, wait: 0 } as Walker;
     expect(line).toContain(VOICES[topicOf(t, home, 1)][0]);
   };

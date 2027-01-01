@@ -5,7 +5,7 @@ import type { BeautyTool } from '../data/beauty';
 import { PIECES } from '../data/beauty';
 import { FUEL, HALL } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
-import { sizeOf } from '../data/footprint';
+import { sidesOf, sizeOf } from '../data/footprint';
 import { isGod, templeHas } from '../data/gods';
 import { CAMP, isGreat } from '../data/greatWorks';
 import { WATER } from '../data/irrigation';
@@ -75,7 +75,8 @@ import { homesByHour } from '../sim/sundial';
 import type { Town } from '../sim/town';
 import { isOak } from '../sim/trees';
 import type { Kind, PlaceYield } from '../sim/types';
-import type { Point } from '../view/camera';
+import { type Point, TILE_Y } from '../view/camera';
+import { type Square, squaresOf } from '../view/squares';
 import { closed, elbow, firstWay, frontInHand, goodsLost, missingStore, snap } from './aim';
 import { clickTower, holdTower, markSprings, pinTower } from './aqueductCard';
 import { finishBlock, hideBlockCard, holdsBlock, lookBlock } from './blockTool';
@@ -97,6 +98,7 @@ import {
   formOf,
   homesBetter,
   isBeautyTool,
+  leftOut,
   planAt,
   planSays,
   sideOf,
@@ -127,6 +129,7 @@ import {
   fingerMove,
   fingerUp,
   type Hands,
+  holdsShade,
   isTouch,
   saysPrice,
   wireTouch,
@@ -171,9 +174,13 @@ function placeTip() {
   // The shade of a finger places them itself.
   if (isTouch() && game.tool !== 'hand') return;
   const right = $('tools').getBoundingClientRect().left - 8;
-  const below = mouse.y + 20 + tip.offsetHeight < innerHeight - 8;
+  // Leave the crosses on the far side of the footprint in sight.
+  const { hints, world } = game.view;
+  const [wide, deep] = hints.ghost ? sidesOf(hints.ghost) : hints.design ? [2, 2] : [0, 0];
+  const gap = Math.max(20, (wide + deep - 1) * TILE_Y * world.scale.y + 8);
+  const below = mouse.y + gap + tip.offsetHeight < innerHeight - 8;
   tip.style.left = `${Math.max(8, Math.min(mouse.x + 18, right - tip.offsetWidth))}px`;
-  tip.style.top = `${below ? mouse.y + 20 : mouse.y - 12 - tip.offsetHeight}px`;
+  tip.style.top = `${below ? mouse.y + gap : mouse.y - (wide ? gap : 12) - tip.offsetHeight}px`;
 }
 
 /** Milliseconds for a note that comes only once. */
@@ -262,12 +269,50 @@ export function lookNow() {
   game.hover = LOOK_AGAIN;
   if (mouse.isOnMap) look(game.view.tileUnder(game.town, mouse.x, mouse.y));
 }
+/** Milliseconds on the wall between two looks at a hand that rests while the town goes on. */
+const RESTS = 500;
+/** The town for which the hand gave its last answer. */
+let answered = { at: '', when: 0 };
+/** A shortcut, Undo or a finished line can change the next offer without moving the mouse. So can the town itself: coins come and
+ * go, and somebody may take the place. */
+export function refreshHand() {
+  const { tool, town, view } = game;
+  const isAtRest = !game.drag && mouse.isOnMap && !isCardWaiting() && (!isTouch() || holdsShade());
+  if (!isAtRest || ['hand', 'district', 'round', 'remove'].includes(tool)) return;
+  const at = `${town.revision} ${Math.floor(town.state.money)}`;
+  const isNew = game.hover === LOOK_AGAIN;
+  const now = performance.now();
+  if (!isNew && (at === answered.at || now - answered.when < RESTS)) return;
+  answered = { at, when: now };
+  if (isNew) {
+    if (!isTouch()) lookNow();
+    return;
+  }
+  const tip = $('tip');
+  const old = { hints: view.hints, squares: view.marks.squares, tip: tip.textContent, isHidden: tip.hidden };
+  const isBad = !tip.hidden && tip.classList.contains('bad');
+  const wasBad = lossSaid ? lossSaid.wasBad : isBad;
+  const wasLoss = lossSaid;
+  lookNow();
+  const isSame =
+    wasBad === (!tip.hidden && tip.classList.contains('bad')) &&
+    isSameSquares(old.squares, squaresOf(town, view.hints));
+  if (!isSame) return;
+  // The answer is the same. What the note told about the homes nearby stays, and it is not asked again.
+  if (wasLoss) clearTimeout(lossTimer);
+  lossSaid = wasLoss;
+  view.hints = old.hints;
+  showTip(old.isHidden ? '' : old.tip!, isBad);
+}
+const isSameSquares = (a: ReadonlyMap<number, Square>, b: ReadonlyMap<number, Square>) =>
+  a.size === b.size && [...a].every(([tile, state]) => b.get(tile) === state);
 /** The pointer is over this tile now. */
 function look(tile: number) {
   const now = partOf(tile);
   // The bridge waits for a click, and the ghost of it stays where it is.
   if ((tile === game.hover && now === part) || isCardWaiting()) return;
   clearTimeout(lossTimer);
+  lossSaid = undefined;
   game.hover = tile;
   part = now;
   game.view.hints = { over: game.town.buildingAt[tile] };
@@ -311,7 +356,7 @@ function look(tile: number) {
 let plan: Proposal | null = null;
 function lookGarden(tool: BeautyTool, tile: number) {
   const { town, drag, view } = game;
-  const isStreet = tool === 'avenue' && !drag;
+  const isStreet = tool === 'avenue';
   plan = planAt(tool, drag?.start ?? pointNow(), tile);
   if (!plan) {
     if (isStreet) view.hints.streets = town.state.roads[tile] ? undefined : [tile];
@@ -319,12 +364,13 @@ function lookGarden(tool: BeautyTool, tile: number) {
     showTip(DESIGN_TIPS.line);
     return;
   }
+  view.hints.design = { pieces: plan.pieces, roads: plan.roads, bad: !!plan.problem };
+  view.hints.refused = leftOut(tool, drag?.from ?? tile, tile, plan);
   // What you placed a moment ago lies under the pointer, and that is no reason for a warning.
   if (plan.problem && drag?.kind !== 'design' && plan.pieces.some((p) => justBuilt.has(placeKey(p)))) {
     plan = null;
     return;
   }
-  view.hints.design = { pieces: plan.pieces, roads: plan.roads, bad: !!plan.problem };
   const safe = savedByGarden(plan);
   view.hints.marks = [...new Set([...homesBetter(plan), ...safe.ids])];
   const says = planSays(plan, drag ? sizeSays(tool, drag.from, tile) : '');
@@ -344,12 +390,13 @@ const placeKey = ({ tile, across }: { tile: number; across?: number }) =>
   across === undefined ? `${tile}` : `wall ${border(tile, across)}`;
 function buildGarden(tool: BeautyTool) {
   if (!buildPlan(plan)) return false;
+  const planTiles = plan!.pieces.flatMap((p) => pieceTiles(game.town, p));
   const places = plan!.pieces.flatMap((p) =>
     p.across === undefined ? pieceTiles(game.town, p).map((tile) => placeKey({ tile })) : [placeKey(p)],
   );
   justBuilt = new Set(game.drag?.kind === 'rows' ? [...justBuilt, ...places] : places);
   plan = null;
-  game.view.hints = {};
+  game.view.hints = { refused: planTiles };
   redrawMarks();
   game.lastBuilt = tool;
   play('place');
@@ -412,6 +459,8 @@ function lookRemove(tile: number) {
 /** To find out who loses something the town is tried out on a copy. That takes some milliseconds, so it waits until the
  * pointer rests, and it never happens inside a picture. */
 const LOSS_DELAY = 70;
+/** The note tells what homes lose. Before that it was good or bad. */
+let lossSaid: { wasBad: boolean } | undefined;
 let lossTimer = 0;
 function showLoss(tile: number, question: string) {
   const { town, view } = game;
@@ -451,11 +500,12 @@ function troughPlaces() {
 function showTrough(tile: number) {
   const { town, view } = game;
   const why = troughProblem(town, tile);
+  if (why) view.hints.refused = [tile];
+  else view.hints.ready = [tile];
   const good = troughPlaces();
   view.hints.better = good;
   if (why) {
     const isOnWay = why === FIELD_WORDS.trough;
-    if (!isOnWay) view.hints.closes = [tile];
     showTip(isOnWay ? (good.length ? TROUGH_TIP.begin : TROUGH_TIP.none) : why, !isOnWay);
     return;
   }
@@ -487,6 +537,8 @@ function askPrice(tile: number, says: string, build: (copy: Town) => unknown) {
     const { hints } = game.view;
     hints.loses = [...(hints.loses ?? []), ...lost.homes];
     redrawMarks();
+    const tip = $('tip');
+    lossSaid = { wasBad: !tip.hidden && tip.classList.contains('bad') };
     showTip([says, HOMES_LOSE[lost.what](lost.homes.length)].filter(Boolean).join('. '), true);
   }, LOSS_DELAY);
 }
@@ -511,7 +563,9 @@ function lookStreet(tile: number) {
   view.hints.streets = tiles;
   if (isDrawn && tiles.some((one) => cutAt(town, one))) {
     if (game.crossing) dropCrossing();
-    const { why, cost } = ditchCrossings(town, tiles);
+    const { why, cost, planks } = ditchCrossings(town, tiles);
+    if (why || !planks.length) view.hints.refused = tiles;
+    else view.hints.ready = planks;
     showTip(why || DITCH_CARD.over(cost), !!why);
     return;
   }
@@ -520,9 +574,7 @@ function lookStreet(tile: number) {
     showTip(note);
     return;
   }
-  const { free, gaps, better, reason } = streetGaps(town, tiles);
-  view.hints.gaps = gaps;
-  if (better.length) view.hints.better = better;
+  const { free, gaps, better, ways, reason } = streetGaps(town, tiles);
   const count = free.length;
   const short = count ? coinsShort((drag ? count : 1) * STREET_COST) : 0;
   const herds = markHerds(tiles, true);
@@ -532,7 +584,7 @@ function lookStreet(tile: number) {
     const isWay = better.length > 0 && better.length - gaps.length < LONG_WAY;
     const clears = gaps.every((gap) => canClear(town.map, gap));
     showTip(isWay ? TIPS.detour(reason) : clears ? TIPS.clearFirst(reason) : reason, true);
-    if (!isWay) view.hints.better = undefined;
+    if (isWay) view.hints.ways = ways;
   } else {
     const { crops, lost } = cropsUnder(tiles);
     if (lost.length) view.hints.alone = lost;
@@ -737,7 +789,7 @@ function lookBuilding(kind: Kind, tile: number) {
   // Once for each tile, so that a click on the street does not fill both sides.
   if (drag?.asked && !drag.asked.has(tile)) {
     drag.asked.add(tile);
-    boxLog.change(() => build(kind, tile));
+    if (boxLog.change(() => build(kind, tile))) look(tile);
   }
 }
 
@@ -1270,6 +1322,7 @@ function drawRow(path: Point[]) {
       pieces.push(...one.pieces);
       for (const at of own) taken.add(at);
     }
+    view.hints.refused = tiles.filter((tile) => !taken.has(tile));
     plan = pieces.length ? previewBeauty(town, { pieces, roads: [] }) : null;
     if (!plan) return showTip('');
     view.hints.design = { pieces, roads: [], bad: !!plan.problem };
@@ -1301,6 +1354,7 @@ function drawPlots(tiles: number[]) {
     rowSites.push({ x: site.x, y: site.y });
     for (const at of tilesIn(town, site.x, site.y, size)) taken.add(at);
   }
+  view.hints.refused = tiles.filter((tile) => !taken.has(tile));
   view.hints.ghosts = rowSites.map((site) => ({ kind: 'plot', ...site, bad: false }));
   const coins = cost * rowSites.length;
   const [last] = rowSites.length ? [] : [tiles.at(-1)];

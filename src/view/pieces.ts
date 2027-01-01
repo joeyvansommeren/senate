@@ -205,10 +205,12 @@ const isLow = ({ kind }: BeautyBuilding) => ['paving', 'pool', 'herbs', 'roses']
 /** Shows a plan as it will stand, over the town. The town has these pieces for the time of this look only. */
 export function drawPlan(v: View, t: Town, design: Design, isBad: boolean) {
   // Two pieces on one tile would leave the town without either of them in its index.
-  const isFree = ({ tile, across, ...p }: PieceSite) =>
-    across === undefined
-      ? pieceTiles(t, { tile, ...p }).every((one) => !pieceAt(t, one))
-      : !pieceAt(t, tile, across);
+  const isFree = (p: PieceSite) => {
+    if (p.across !== undefined) return !pieceAt(t, p.tile, p.across);
+    const [x, y] = xyOf(t, p.tile);
+    const last = PIECES[p.kind].size - 1;
+    return inside(t, x + last, y + last) && pieceTiles(t, p).every((one) => !pieceAt(t, one));
+  };
   const plan = design.pieces.filter(isFree).map((p, i) => ({ id: -1 - i, ...p }));
   const box = v.layers.ghost;
   withPieces(t, plan, new Set(design.roads), (town) => {

@@ -42,19 +42,18 @@ import { stepKey } from '../src/sim/story/steps';
 import { Town } from '../src/sim/town';
 import type { CouncilAsk, CouncilWork, Kind, Walker } from '../src/sim/types';
 import { mark } from '../src/ui/icons';
+import { quietLines } from '../src/ui/speech';
 import { standsStill } from '../src/ui/standsStill';
 import { lookOf } from '../src/view/looks';
 import { build, greatTown, live } from './great-town';
 import { harbour, ready, SEA, SHORE } from './water-town';
 
-test('the pedlar answers the first question in every month, for his number is below zero', async () => {
+test('the pedlar answers the first question in every month, for his number is below zero', () => {
   const t = new Town(VALLEY, 'freePlay');
   const lines: readonly string[] = VOICES.pedlar;
   for (let month = 1; month <= 24; month++) {
-    // Only the first question counts, and the page remembers it. So each month has a page of its own.
-    const page: typeof import('../src/ui/speech') = await import(`../src/ui/speech.ts?month=${month}`);
     const w: Walker = { id: -month, job: 'pedlar', bld: 0, path: [t.map.gate], i: 0, t: 0, wait: 0 };
-    expect(lines).toContain(page.walkerSays(t, w));
+    for (const line of quietLines(t, w)) expect(lines).toContain(line);
     expect(typeof lookOf('pedlar', -month)).toBe('string');
   }
 });
@@ -182,6 +181,8 @@ test('the gatherers’ hut and the weir are a first choice too, and both feed a 
   );
   t.rebuild(true);
   expect(guide(t)?.id).toBe('land');
+  // He names the shore too, so that somebody who begins with shells knows that he has chosen.
+  expect(guide(t)?.task).toMatch(/fish.*shells.*sheep.*clay.*Choose one/i);
   build(t, 'shorehut', near);
   t.rebuild(true);
   expect(guide(t)?.id).not.toBe('land');

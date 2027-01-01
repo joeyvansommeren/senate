@@ -7,6 +7,9 @@ import type { Ware } from './wares';
 export const ROUND_COLOURS = [0x873d33, 0x346072, 0x53375e, 0x6b4a26, 0x3d5530, 0x703949, 0x305953, 0x5a3c29];
 export const roundColour = (index: number) => ROUND_COLOURS[index % ROUND_COLOURS.length];
 
+/** A picture in the hand leaves the ground visible. */
+export const IN_HAND_ALPHA = 0.8;
+
 export const COLOURS = {
   /** The paper around the map. The page in index.html has the same colour. */
   background: 0xe6e0cf,
@@ -19,6 +22,11 @@ export const COLOURS = {
   /** Good places, served homes and a new round. */
   good: 0x536b37,
   bad: 0x873d33,
+  /** Ground in the hand. The pale rims stay above the picture. */
+  build: 0x24dc79,
+  buildEdge: 0xafffbd,
+  blocked: 0xff5140,
+  blockedEdge: 0xffc2a8,
   /** Everything within walking distance, and the reach of the water tower. */
   reach: 0x346072,
   waterReach: 0x5f97a2,
@@ -42,7 +50,7 @@ export const COLOURS = {
   kilnSmoke: 0xdcd6cc,
   /** A building that does not work, and a building that cannot stand here. */
   offTint: 0x9d9a94,
-  badTint: 0xe59a90,
+  badTint: 0xffd9d2,
 };
 
 /** Lies over the soil of a field that a ditch waters. */

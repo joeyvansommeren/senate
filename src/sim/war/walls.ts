@@ -186,14 +186,19 @@ export function planTower(t: Town, x: number, y: number): WallPlan {
   return sumOf([{ kind: 'tower', tiles }], bad, bad.length ? why || words.level : '');
 }
 
-/** Gives the reason if it cannot be built, else an empty text. */
-export function buildWalls(t: Town, plan: WallPlan): string {
-  const book = warOf(t);
-  if (!book || !isArmed(t)) return words.peace;
+/** Why this cannot be built now, else an empty text. The note and the colour in the hand ask the same. */
+export function wallProblem(t: Town, plan: WallPlan): string {
+  if (!isArmed(t)) return words.peace;
   if (isBesieged(t)) return words.besieged;
   if (plan.bad.length || plan.why) return plan.why;
   if (!plan.parts.length) return words.stands;
-  if (t.state.money - plan.coins < t.creditLimit) return words.money;
+  return t.state.money - plan.coins < t.creditLimit ? words.money : '';
+}
+/** Gives the reason if it cannot be built, else an empty text. */
+export function buildWalls(t: Town, plan: WallPlan): string {
+  const book = warOf(t);
+  const why = wallProblem(t, plan);
+  if (!book || why) return why;
   const before = book.walls;
   const taken = new Set(plan.parts.flatMap(({ tiles }) => tiles));
   t.act(

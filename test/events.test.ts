@@ -31,10 +31,9 @@ import { answerOrder, countSent, orderOfYear, paidFor } from '../src/sim/townOrd
 import { loadsWith, openRows, tradeRows } from '../src/sim/trade';
 import type { Good, Kind, MapDef, Partner, State, TownEvent, TownOrder } from '../src/sim/types';
 import { isWhole } from '../src/sim/whole';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney } from './switches';
 
 // One reason for a price at a time. The season and the shelves are in prices.test.ts.
-playWith(OLD_MONEY);
 
 const COMUM = FREE_MAPS.find(({ key }) => key === 'comum')!;
 const NO_ORDER = { ended: () => undefined, ask: () => undefined };
@@ -265,34 +264,37 @@ test('fire goes first, two things never begin in one month, and a question leave
   expect(eventOf(never, 'order')!.state).toBe('skipped');
 });
 
-test('the soldiers buy grain in the autumn of 25 BCE, and a price that was named is paid', () => {
-  const t = town(COMUM);
-  const usual = GOOD_DEFS.grain.costs!;
-  t.setTrade('mediolanum', 'grain', { kind: 'buy', loads: 40 });
-  const july = monthOf(7, -25);
-  look(t, july);
-  const price = (after: number) => priceNow(t, 'mediolanum', 'grain', 'buy', july + after);
-  expect([0, 1, 2, 3, 4].map(price)).toEqual([usual, usual, usual + 5, usual + 5, usual]);
-  expect(priceNow(t, 'mediolanum', 'pork', 'buy', july + 2)).toBe(GOOD_DEFS.pork.costs!);
-  // Far from the gate, so that he is on the road for some days.
-  put(t, 'granary', t.map.gate + (t.map.start[1] - t.map.start[0]) * 18);
-  // His cart leaves in October and unloads there. In November it is over.
-  goTo(t, (july + 3) * MONTH + PARTNER_DEFS.mediolanum.comes - 1);
-  t.step();
-  const cart = t.state.walkers.find((w) => w.trip?.partner === 'mediolanum')!;
-  expect(cart.trip!.stops[0].price).toBe(usual + 5);
-  eventOf(t, 'army')!.state = 'over';
-  const before = t.state.money;
-  const { units } = cart.trip!.stops[0];
-  while (cart.trip!.stops.length) t.step();
-  const paid = t.state.coins!.bought!.reduce((sum, coins) => sum + coins, 0);
-  expect(paid).toBeCloseTo((-units * (usual + 5)) / LOAD, 6);
-  expect(t.state.money).toBeLessThan(before);
-  // It is true for everybody: to switch the order off for a day does not keep the soldiers away.
-  const other = town(COMUM);
-  look(other, july);
-  expect(eventOf(other, 'army')!.state).toBe('said');
-});
+test(
+  'the soldiers buy grain in the autumn of 25 BCE, and a price that was named is paid',
+  inOldMoney(() => {
+    const t = town(COMUM);
+    const usual = GOOD_DEFS.grain.costs!;
+    t.setTrade('mediolanum', 'grain', { kind: 'buy', loads: 40 });
+    const july = monthOf(7, -25);
+    look(t, july);
+    const price = (after: number) => priceNow(t, 'mediolanum', 'grain', 'buy', july + after);
+    expect([0, 1, 2, 3, 4].map(price)).toEqual([usual, usual, usual + 5, usual + 5, usual]);
+    expect(priceNow(t, 'mediolanum', 'pork', 'buy', july + 2)).toBe(GOOD_DEFS.pork.costs!);
+    // Far from the gate, so that he is on the road for some days.
+    put(t, 'granary', t.map.gate + (t.map.start[1] - t.map.start[0]) * 18);
+    // His cart leaves in October and unloads there. In November it is over.
+    goTo(t, (july + 3) * MONTH + PARTNER_DEFS.mediolanum.comes - 1);
+    t.step();
+    const cart = t.state.walkers.find((w) => w.trip?.partner === 'mediolanum')!;
+    expect(cart.trip!.stops[0].price).toBe(usual + 5);
+    eventOf(t, 'army')!.state = 'over';
+    const before = t.state.money;
+    const { units } = cart.trip!.stops[0];
+    while (cart.trip!.stops.length) t.step();
+    const paid = t.state.coins!.bought!.reduce((sum, coins) => sum + coins, 0);
+    expect(paid).toBeCloseTo((-units * (usual + 5)) / LOAD, 6);
+    expect(t.state.money).toBeLessThan(before);
+    // It is true for everybody: to switch the order off for a day does not keep the soldiers away.
+    const other = town(COMUM);
+    look(other, july);
+    expect(eventOf(other, 'army')!.state).toBe('said');
+  }),
+);
 
 /** An order that was taken in March, with so many of its units sent on the first of December. */
 function promised(sent: number, change: (t: Town) => void = () => {}) {
@@ -339,27 +341,30 @@ test('who got less than half buys elsewhere for a year, and nobody blames a fire
   }
 });
 
-test('who had his order comes back once with a lower price for what we buy, and says what became of our load', () => {
-  const t = promised(4 * LOAD);
-  expect(eventOf(t, 'order')!.outcome).toBe('done');
-  // It is drawn: one time in two.
-  const planned = eventOf(t, 'thanks')!;
-  expect(['waits', 'skipped']).toContain(planned.state);
-  planned.state = 'waits';
-  t.setTrade('cortona', 'beans', { kind: 'buy', loads: 4 });
-  look(t, planned.at);
-  const [entry] = newsEntries(t);
-  expect(entry.facts).toMatchObject({ partner: 'cortona', good: 'beans', about: 'pottery' });
-  expect(EVENT_WORDS.thanks.says(entry.facts)).toContain('bowl of ours');
-  expect(priceNow(t, 'cortona', 'beans', 'buy', planned.at + 1)).toBe(GOOD_DEFS.beans.costs! - 6);
-  for (let month = planned.at + 1; month < planned.at + 30; month++) look(t, month);
-  expect(eventOf(t, 'thanks')!.state).toBe('over');
-  // It helps nobody who buys nothing from him.
-  const other = promised(4 * LOAD);
-  const { until } = Object.assign(eventOf(other, 'thanks')!, { state: 'waits' });
-  for (let month = other.month() + 1; month <= until; month++) look(other, month);
-  expect(eventOf(other, 'thanks')!.state).toBe('skipped');
-});
+test(
+  'who had his order comes back once with a lower price for what we buy, and says what became of our load',
+  inOldMoney(() => {
+    const t = promised(4 * LOAD);
+    expect(eventOf(t, 'order')!.outcome).toBe('done');
+    // It is drawn: one time in two.
+    const planned = eventOf(t, 'thanks')!;
+    expect(['waits', 'skipped']).toContain(planned.state);
+    planned.state = 'waits';
+    t.setTrade('cortona', 'beans', { kind: 'buy', loads: 4 });
+    look(t, planned.at);
+    const [entry] = newsEntries(t);
+    expect(entry.facts).toMatchObject({ partner: 'cortona', good: 'beans', about: 'pottery' });
+    expect(EVENT_WORDS.thanks.says(entry.facts)).toContain('bowl of ours');
+    expect(priceNow(t, 'cortona', 'beans', 'buy', planned.at + 1)).toBe(GOOD_DEFS.beans.costs! - 6);
+    for (let month = planned.at + 1; month < planned.at + 30; month++) look(t, month);
+    expect(eventOf(t, 'thanks')!.state).toBe('over');
+    // It helps nobody who buys nothing from him.
+    const other = promised(4 * LOAD);
+    const { until } = Object.assign(eventOf(other, 'thanks')!, { state: 'waits' });
+    for (let month = other.month() + 1; month <= until; month++) look(other, month);
+    expect(eventOf(other, 'thanks')!.state).toBe('skipped');
+  }),
+);
 
 test('in a whole town the order is asked, answered and settled by the scheduler, and Undo changes nothing of it', () => {
   const t = town();
@@ -497,45 +502,48 @@ test('nobody closes the last road that really pays: a buyer with a full year is 
   ).toBe('skipped');
 });
 
-test('what was named ends before it can ruin the town or leave a home hungry', () => {
-  const june = monthOf(6, -26);
-  const poor = trader(VALLEY, 'store', GOODS);
-  goTo(poor, june * MONTH + 30);
-  sellsAll(poor);
-  said(poor, 'road', june);
-  look(poor, june + 1);
-  expect(eventOf(poor, 'road')!.state).toBe('said');
-  poor.state.money = NEWS.debt - 700;
-  poor.state.freePlay!.queue = [];
-  look(poor, june + 1);
-  expect(eventOf(poor, 'road')).toMatchObject({ state: 'over', outcome: 'passed' });
-  expect(isRoadShut(poor, 'cortona', june + 2)).toBe(false);
-  expect(poor.state.freePlay!.queue.at(-1)!.text).toContain('stays open');
+test(
+  'what was named ends before it can ruin the town or leave a home hungry',
+  inOldMoney(() => {
+    const june = monthOf(6, -26);
+    const poor = trader(VALLEY, 'store', GOODS);
+    goTo(poor, june * MONTH + 30);
+    sellsAll(poor);
+    said(poor, 'road', june);
+    look(poor, june + 1);
+    expect(eventOf(poor, 'road')!.state).toBe('said');
+    poor.state.money = NEWS.debt - 700;
+    poor.state.freePlay!.queue = [];
+    look(poor, june + 1);
+    expect(eventOf(poor, 'road')).toMatchObject({ state: 'over', outcome: 'passed' });
+    expect(isRoadShut(poor, 'cortona', june + 2)).toBe(false);
+    expect(poor.state.freePlay!.queue.at(-1)!.text).toContain('stays open');
 
-  // A town that has become poor since the last look is spared on the very tick on which the cart comes.
-  const july = monthOf(7, -25);
-  const pays = (coins: number) => {
-    const t = town(COMUM);
-    // Far from the gate, so that he is on the road for some days.
-    put(t, 'granary', t.map.gate + (t.map.start[1] - t.map.start[0]) * 18);
-    goTo(t, july * MONTH);
-    t.setTrade('mediolanum', 'grain', { kind: 'buy', loads: 3 });
-    look(t, july);
-    look(t, july + 1);
-    expect(eventOf(t, 'army')!.state).toBe('said');
-    goTo(t, (july + 2) * MONTH + PARTNER_DEFS.mediolanum.comes - 1);
-    t.state.money = coins;
-    for (const b of t.state.blds) b.stock = {};
-    open(t);
-    t.step();
-    const [stop] = t.state.walkers.find((w) => w.trip)!.trip!.stops;
-    const price = priceNow(t, 'mediolanum', 'grain', 'buy');
-    expect(stop.price ?? GOOD_DEFS.grain.costs!).toBe(price);
-    return price;
-  };
-  const usual = GOOD_DEFS.grain.costs!;
-  expect([NEWS.poor + 50, NEWS.poor - 50, -470].map(pays)).toEqual([usual + 5, usual, usual]);
-});
+    // A town that has become poor since the last look is spared on the very tick on which the cart comes.
+    const july = monthOf(7, -25);
+    const pays = (coins: number) => {
+      const t = town(COMUM);
+      // Far from the gate, so that he is on the road for some days.
+      put(t, 'granary', t.map.gate + (t.map.start[1] - t.map.start[0]) * 18);
+      goTo(t, july * MONTH);
+      t.setTrade('mediolanum', 'grain', { kind: 'buy', loads: 3 });
+      look(t, july);
+      look(t, july + 1);
+      expect(eventOf(t, 'army')!.state).toBe('said');
+      goTo(t, (july + 2) * MONTH + PARTNER_DEFS.mediolanum.comes - 1);
+      t.state.money = coins;
+      for (const b of t.state.blds) b.stock = {};
+      open(t);
+      t.step();
+      const [stop] = t.state.walkers.find((w) => w.trip)!.trip!.stops;
+      const price = priceNow(t, 'mediolanum', 'grain', 'buy');
+      expect(stop.price ?? GOOD_DEFS.grain.costs!).toBe(price);
+      return price;
+    };
+    const usual = GOOD_DEFS.grain.costs!;
+    expect([NEWS.poor + 50, NEWS.poor - 50, -470].map(pays)).toEqual([usual + 5, usual, usual]);
+  }),
+);
 
 test('with an almost empty chest nothing begins that could hurt, and what helps still comes', () => {
   const june = monthOf(6, -26);
@@ -612,37 +620,40 @@ test('an order that is off for a day, or taken back, changes no news', () => {
   expect(eventOf(t, 'road')!.state).toBe('skipped');
 });
 
-test('there is one price at a time, and the order of the clicks does not matter', () => {
-  const july = monthOf(7, -25);
-  const heard = (goods: Good[]) => {
-    const t = town(COMUM);
-    goTo(t, july * MONTH);
-    for (const good of goods) t.setTrade('mediolanum', good, { kind: 'buy', loads: 4 });
-    look(t, july);
-    t.state.freePlay!.news!.events['thanks-mediolanum'] = {
-      cycle: july - 6,
-      state: 'waits',
-      at: july + 1,
-      until: july + 1,
-      partner: 'mediolanum',
-      about: 'pottery',
-      good: 'pottery',
+test(
+  'there is one price at a time, and the order of the clicks does not matter',
+  inOldMoney(() => {
+    const july = monthOf(7, -25);
+    const heard = (goods: Good[]) => {
+      const t = town(COMUM);
+      goTo(t, july * MONTH);
+      for (const good of goods) t.setTrade('mediolanum', good, { kind: 'buy', loads: 4 });
+      look(t, july);
+      t.state.freePlay!.news!.events['thanks-mediolanum'] = {
+        cycle: july - 6,
+        state: 'waits',
+        at: july + 1,
+        until: july + 1,
+        partner: 'mediolanum',
+        about: 'pottery',
+        good: 'pottery',
+      };
+      look(t, july + 1);
+      return t;
     };
-    look(t, july + 1);
-    return t;
-  };
-  const only = heard(['grain']);
-  // The soldiers have named a price for grain, so nobody names another one.
-  expect(eventOf(only, 'thanks')!.state).toBe('skipped');
-  const [one, other] = [heard(['grain', 'pork']), heard(['pork', 'grain'])];
-  expect(eventOf(one, 'thanks')).toMatchObject({ state: 'said', good: 'pork' });
-  expect(eventOf(other, 'thanks')).toEqual(eventOf(one, 'thanks')!);
-  for (const { facts } of newsEntries(one))
-    expect(facts.price).toBe(priceNow(one, facts.partner, facts.good, 'buy', july + 2));
-  // And if a save has both, the lower one counts alone.
-  eventOf(one, 'thanks')!.good = 'grain';
-  expect(priceNow(one, 'mediolanum', 'grain', 'buy', july + 2)).toBe(GOOD_DEFS.grain.costs! - 6);
-});
+    const only = heard(['grain']);
+    // The soldiers have named a price for grain, so nobody names another one.
+    expect(eventOf(only, 'thanks')!.state).toBe('skipped');
+    const [one, other] = [heard(['grain', 'pork']), heard(['pork', 'grain'])];
+    expect(eventOf(one, 'thanks')).toMatchObject({ state: 'said', good: 'pork' });
+    expect(eventOf(other, 'thanks')).toEqual(eventOf(one, 'thanks')!);
+    for (const { facts } of newsEntries(one))
+      expect(facts.price).toBe(priceNow(one, facts.partner, facts.good, 'buy', july + 2));
+    // And if a save has both, the lower one counts alone.
+    eventOf(one, 'thanks')!.good = 'grain';
+    expect(priceNow(one, 'mediolanum', 'grain', 'buy', july + 2)).toBe(GOOD_DEFS.grain.costs! - 6);
+  }),
+);
 
 test('every buyer who was let down remembers it, also two of them one after the other', () => {
   const t = promised(0);

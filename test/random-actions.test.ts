@@ -4,6 +4,7 @@ import {
   isArrowFunction,
   isCallExpression,
   isClassDeclaration,
+  isConditionalExpression,
   isFunctionDeclaration,
   isFunctionExpression,
   isIdentifier,
@@ -148,7 +149,15 @@ test('every act of the rules that a panel uses has a call in the random player',
       }
     }
   }
-  const played = (await Promise.all(PLAYERS.map(broughtIn))).flat();
+  // A player must use it: a name that is only brought in does nothing.
+  const played: string[] = [];
+  for (const path of PLAYERS)
+    await scan(api, path, (node) => {
+      if (isCallExpression(node) && isIdentifier(node.expression)) played.push(node.expression.text);
+      // "const say = isLamp ? lightLamp : callNeighbours", and then say(t).
+      if (isConditionalExpression(node))
+        for (const one of [node.whenTrue, node.whenFalse]) if (isIdentifier(one)) played.push(one.text);
+    });
   expect(acts.size).toBeGreaterThan(20);
   checkActions('the rules', acts, played);
 });

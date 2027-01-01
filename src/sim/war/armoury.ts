@@ -9,7 +9,7 @@ import { layCartWays } from '../errands';
 import type { Wait } from '../goods';
 import { shareWorkers } from '../staff';
 import type { Town } from '../town';
-import type { Bld, Good } from '../types';
+import type { Bld } from '../types';
 import { dealPieces, hasArmoury } from './bands';
 import { isArmed, lacksOf, warOf } from './book';
 
@@ -67,12 +67,6 @@ export function lotDone(t: Town, b: Bld) {
   dealPieces(t);
   beginLots(t);
 }
-/** A shop began a lot and has not all of this good yet. A merchant's cart takes it first, or the grain of a year would fill each cart. */
-export const shopWaitsFor = (t: Town, good: Good) =>
-  isArmed(t) &&
-  shopsOf(t).some(
-    ({ lot, work }) => lot && work?.running && (LOTS[lot].goods[good] ?? 0) > (work.got[good] ?? 0),
-  );
 /** Why nobody works there. Undefined while a lot is made. */
 export function shopWait(t: Town, b: Bld): Wait | undefined {
   if (b.lot) return undefined;

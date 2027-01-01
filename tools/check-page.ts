@@ -41,6 +41,8 @@ import { greatChecks } from './check-great';
 import { fullItaly, ITALY_SIZES } from './check-italy';
 import { mendedChecks } from './check-mended';
 import { patronChecks } from './check-patron';
+import { squareChecks } from './check-square';
+import { talkChecks } from './check-talk';
 import { touchChecks } from './check-touch';
 import { twoStreetChecks } from './check-two-streets';
 import { warChecks } from './check-war';
@@ -157,6 +159,8 @@ interface Run {
   errors: string[];
 }
 const runs = new AsyncLocalStorage<Run>();
+/** A machine without a graphics card needs longer for each picture: see check.yml. */
+const SLOWER = Number(process.env.TEST_LIMITS_TIMES ?? 1);
 
 const newVisitor = async (options: BrowserContextOptions = {}) => {
   const context = await browser.newContext({ viewport: { width: 1100, height: 720 }, ...options });
@@ -164,7 +168,7 @@ const newVisitor = async (options: BrowserContextOptions = {}) => {
   return context;
 };
 async function ready(page: Page) {
-  await page.waitForFunction('Boolean(window.game)', undefined, { timeout: 15000 });
+  await page.waitForFunction('Boolean(window.game)', undefined, { timeout: 15000 * SLOWER });
   const code = Object.entries(helpers).map(([name, work]) => {
     const text = String(work);
     // A short method is no function yet when it stands alone.
@@ -188,7 +192,7 @@ function clickOnPictures(page: Page) {
 async function open(context: BrowserContext, before?: () => void) {
   const page = await context.newPage();
   const { errors } = runs.getStore()!;
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(10000 * SLOWER);
   page.on('pageerror', (e) => errors.push(e.message.slice(0, 300)));
   if (before) await page.addInitScript(before);
   await page.goto(GAME_PAGE);
@@ -4110,6 +4114,12 @@ Object.assign(
   eveningChecks(() => newTown({ viewport: { width, height } })),
   patronChecks(() => newTown({ viewport: { width, height } })),
   fishChecks(newTown),
+  squareChecks(newTown, async () => {
+    const page = await open(await newVisitor({ viewport: { width: 1440, height: 900 } }));
+    await beginSaga(page);
+    return page;
+  }),
+  talkChecks(newTown),
   touchChecks(newTown),
   mendedChecks(newTown),
   godChecks(() => newTown({ viewport: { width, height } })),
@@ -11569,7 +11579,10 @@ Object.assign(checks, {
     await page.mouse.click(at[0]!, at[1]!, { button: 'right' });
     await page.evaluate(() => step());
     const card = await words(page, '#card');
-    ok(card.includes('Porter') && card.includes('half a load') && !card.includes('driver'), card);
+    ok(card.includes('Porter') && !card.includes('Carter') && !card.includes('driver'), card);
+    // The card is for meeting him. How much a man carries stands one click away.
+    await page.click('#card .book-help');
+    ok((await words(page, '#screen-handbook article')).includes('A porter carries small deliveries'));
     await page.keyboard.press('Escape');
   },
 });
@@ -12235,7 +12248,9 @@ for (const viewport of [
     ok(await isCardOpen(page));
     const says = await quote(page);
     ok(says);
-    ok(await page.locator('#card header p').isVisible());
+    ok(await page.locator('#card-name span').isVisible());
+    equal(await page.locator('#card header p').count(), 0);
+    ok(await page.locator('#card [data-do=card-walk]').isVisible());
     await bookPicture(page, 'walker-card');
     await page.click('#card .book-help');
     await reading(page, 'p-resident');
@@ -12769,12 +12784,24 @@ Object.assign(checks, {
 const args = process.argv.slice(2);
 const atOnce = Number(args.find((a) => a.startsWith('--at-once='))?.split('=')[1] ?? 3);
 const wanted = args.find((a) => !a.startsWith('--')) ?? '';
-const waiting = Object.entries(checks).filter(([name]) => name.includes(wanted));
+/** The small part that GitHub plays on each change, in some minutes: the title, a free town, a story, save and open again, touch, keys. */
+const SMALL = [
+  'title: Continue names',
+  'free play 61:',
+  'story: both menus',
+  'save 1: an older',
+  'disk 2:',
+  'touch screen: tablet 1024',
+  'touch screen: the phone message',
+  'mended:',
+];
+const parts = args.includes('--small') ? SMALL : [wanted];
+const waiting = Object.entries(checks).filter(([name]) => parts.some((word) => name.includes(word)));
 let failed = 0;
 // A word that fits nothing checks nothing, and that is not good.
-if (!waiting.length) {
+for (const word of parts.filter((one) => !waiting.some(([name]) => name.includes(one)))) {
   failed++;
-  console.error(`BAD   No check has "${wanted}" in its name.`);
+  console.error(`BAD   No check has "${word}" in its name.`);
 }
 
 async function runOne(name: string, check: () => Promise<void>) {

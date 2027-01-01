@@ -65,6 +65,7 @@ export function lookDitch(tile: number, from?: number, alongX?: boolean): { word
   // Before the drag a wrong place is no mistake: he is on his way to the water.
   if (from === undefined && quote.why) {
     dropDitch();
+    hints.refused = [tile];
     hints.better = goodDitches();
     return { words: cutAt(town, tile) ? '' : words.begin, isBad: false };
   }
@@ -72,6 +73,8 @@ export function lookDitch(tile: number, from?: number, alongX?: boolean): { word
     dropDitch();
     const [wrongs, says] = whatIsWrong(quote.why, drawn);
     hints.closes = wrongs;
+    const bad = quote.why === FIELD_WORDS.taken ? drawn.filter(standsAt) : wrongs;
+    hints.footprint = { tiles: drawn, bad: bad.length ? bad : wrongs };
     return { words: says, isBad: true };
   }
   game.ditch = { drawn, plan: quote, isPinned: false };
@@ -90,6 +93,7 @@ function show() {
   const fresh = new Set(drawn);
   const tiles = line.tiles.filter((one) => fresh.has(one));
   const first = line.tiles.indexOf(tiles[0]);
+  if (!tiles.length) hints.ready = drawn;
   hints.ditch = {
     line: { source: line.tiles[first - 1] ?? line.source, tiles, outlet: line.outlet },
     planks,

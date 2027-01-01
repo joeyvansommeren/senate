@@ -13,7 +13,7 @@ import { supper } from '../src/sim/supper';
 import { Town } from '../src/sim/town';
 import type { Bld, Kind } from '../src/sim/types';
 import { bigTown } from './big-town';
-import { atMost, watch } from './clock';
+import { costOf, quickEnough, watch } from './clock';
 import { coast, put as putOnCoast, ready } from './small-coast';
 
 function put(t: Town, kind: Kind, x: number, y = 25): Bld {
@@ -108,15 +108,20 @@ test('the first warning stands on the wall of a town of 10,000 without a pause',
   t.state.freePlay!.fire = { month: 27, id: home.id };
   const place = tileAt(t, home.x, home.y);
   const notice = { key: 'fire-smell', kind: 'important' as const, text: 'Smoke.', tick: t.state.tick, place };
-  const times = Array.from({ length: 20 }, () => {
-    // Each change of the town asks again.
-    t.revision++;
-    const start = watch();
-    expect(noticeNow(t, notice)).toContain('Rebuild');
-    return start();
-  });
+  const { times } = costOf(() => ({
+    times: Array.from({ length: 5 }, () => {
+      // Each change of the town asks again.
+      t.revision++;
+      const spent = watch();
+      const text = noticeNow(t, notice);
+      const ms = spent();
+      expect(text).toContain('Rebuild');
+      return ms;
+    }),
+  }));
   times.sort((a, b) => a - b);
-  expect(times[15]).toBeLessThan(atMost(5));
+  console.log(`The word of the smell (ms), ${times[4].toFixed(3)}`);
+  quickEnough(times[4], 0.5);
 });
 
 test('a pinned family that goes away, burns out or whose home is undone opens again from a save', () => {

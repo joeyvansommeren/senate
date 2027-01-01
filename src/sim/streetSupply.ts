@@ -7,7 +7,7 @@ import type { Free } from './freePlay';
 import { doorsAt, doorsOf, tileAt, tilesBetween, xyOf } from './ground';
 import { homesOf } from './hawkers';
 import { hasNeed } from './homes';
-import { doesWorkOf } from './market';
+import { doesWorkOf, onSale } from './market';
 import { nearest, placesFor } from './places';
 import { availableAt, has, hasOrders, isOpenStore, orderOf, roomFor } from './stores';
 import { freeHands } from './story/advice';
@@ -33,7 +33,12 @@ export function fetchForStreet(t: Town, homes: Bld[]): GuideStep | undefined {
     );
     if (!sources.length) continue;
     const shops = t.state.blds.filter(
-      (s) => doesWorkOf(s, kind) && isOpenStore(s) && homesOf(t, s).some((h) => missing.includes(h)),
+      (s) =>
+        doesWorkOf(s, kind) &&
+        // A hall sells fish and pork only from its third stage on.
+        onSale(s, good) &&
+        isOpenStore(s) &&
+        homesOf(t, s).some((h) => missing.includes(h)),
     );
     const stocked = stores.filter((b) => has(b, good) > 0 || orderOf(b, good).kind === 'fetches');
     const destinations = stores.filter(

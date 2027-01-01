@@ -1,4 +1,18 @@
 import { expect, expectTypeOf, test } from 'bun:test';
+import { resolve } from 'node:path';
+import {
+  isArrowFunction,
+  isFunctionDeclaration,
+  isFunctionExpression,
+  isIdentifier,
+  isImportDeclaration,
+  isNoSubstitutionTemplateLiteral,
+  isPropertyAssignment,
+  isStringLiteral,
+  isTemplateExpression,
+  type Node,
+} from 'typescript/ast';
+import { API } from 'typescript/async';
 import { PIECES, type PieceKind } from '../src/data/beauty';
 import { BUILDINGS, STAFF_GROUPS } from '../src/data/buildings';
 import { buildingTicks, CROSSINGS, type CrossingKind } from '../src/data/crossings';
@@ -333,6 +347,40 @@ test('brief, distinct lines across all cards, walkers, stories and letters', () 
     );
   line(words.FIRE_NEWS.smell(2, true), 'FIRE_NEWS.smell');
   line(words.FIRE_NEWS.ruin(4, 20, { coins: 30, wood: 1 }), 'FIRE_NEWS.ruin');
+});
+
+// The test above walks through tables, and a function in them is silent. So these are read from the files themselves.
+test('a sentence that a function makes follows the same words and marks', async () => {
+  await using api = new API();
+  let count = 0;
+  const wrong: string[] = [];
+  for (const file of new Bun.Glob('src/data/{text,handbook}/**/*.ts').scanSync('.')) {
+    await using parsed = await api.createSourceFile(resolve(file), await Bun.file(file).text());
+    const look = (node: Node, inside: boolean) => {
+      if (isImportDeclaration(node)) return;
+      // What somebody types in the search of the handbook is no text of ours.
+      if (isPropertyAssignment(node) && isIdentifier(node.name) && node.name.text === 'find') return;
+      const isMade =
+        inside || isArrowFunction(node) || isFunctionExpression(node) || isFunctionDeclaration(node);
+      const text =
+        isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node)
+          ? node.text
+          : isTemplateExpression(node)
+            ? node.head.text + node.templateSpans.map(({ literal }) => `0${literal.text}`).join('')
+            : '';
+      // One word alone is a key of a table or a part of a name.
+      if (isMade && /[a-z] [a-z]/i.test(text)) {
+        count++;
+        const isLength = text.endsWith('minutes at normal speed');
+        if ((never.test(text) && !isLength) || dash.test(text) || text.includes('!'))
+          wrong.push(`${file}: ${text}`);
+      }
+      node.forEachChild((child) => look(child, isMade));
+    };
+    look(parsed.sourceFile, false);
+  }
+  expect(count).toBeGreaterThan(1500);
+  expect(wrong).toEqual([]);
 });
 
 test('titles, first cards and letters fit their places', () => {

@@ -41,6 +41,7 @@ export function lookPaving(tile: number, from?: number): { words: string; isBad:
   const { hints } = view;
   const { roads } = town.state;
   street = [];
+  hints.refused = [tile];
   hints.loud = roads.flatMap((road, one) => (road && isLoud(one) ? [one] : []));
   if (from === undefined && !roads[tile]) return { words: words.begin, isBad: false };
   const whole = from === undefined || from === tile ? [tile] : [from, ...(path(town, from, tile) ?? [])];
@@ -59,9 +60,12 @@ export function lookPaving(tile: number, from?: number): { words: string; isBad:
   const offer = all.short ? pavingOffer(town, street) : all;
   if (!offer) {
     street = [];
-    hints.paving = all.tiles;
+    hints.refused = all.tiles;
     return { words: words.empty, isBad: true };
   }
+  const ready = new Set(offer.tiles);
+  hints.refused = offer.canPay ? whole.filter((one) => !ready.has(one)) : whole;
+  if (!whole.includes(tile)) hints.refused.push(tile);
   hints.paving = offer.tiles;
   hints.marks = offer.quieter;
   if (!offer.canPay)

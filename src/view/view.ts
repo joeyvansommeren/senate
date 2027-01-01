@@ -106,8 +106,11 @@ export interface Sowing {
 
 /** What the tool in the hand shows on the map. Tiles are numbers, homes are building ids. */
 export interface Hints {
-  /** A wall that is not paid yet, and the tiles on which it cannot stand. */
-  wallPlan?: { tiles: number[]; bad: number[] };
+  /** Tiles without a picture, including places that a tool had to leave out. */
+  ready?: number[];
+  refused?: number[];
+  /** A fortification or a refused ditch, and the tiles in its way. */
+  footprint?: { tiles: number[]; bad: number[] };
   ghost?: Ghost;
   ghosts?: Ghost[];
   walks?: number[][];
@@ -121,7 +124,6 @@ export interface Hints {
   gains?: { id: number; words: string }[];
   /** Land that ditches water now. */
   wet?: number[];
-  gaps?: number[];
   /** Rocks at which a quarry can stand. */
   faces?: number[];
   /** Fields of rock in the land. The ones that this yard would cut glow, the others are only pale. */
@@ -154,6 +156,8 @@ export interface Hints {
   closes?: number[];
   /** A better place for what the player draws. */
   better?: number[];
+  /** The ways round what stands before a street, tile after tile. */
+  ways?: number[][];
   /** Shows how far the water tower reaches. */
   reach?: boolean;
   /** An aqueduct: its line from the spring, the land around its tower up to this level, and all springs. */

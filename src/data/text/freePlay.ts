@@ -34,7 +34,7 @@ export const MAP_WORDS: Record<string, MapWords> = {
     name: 'The river mouth, near Pisae',
     offers: 'Fish in the lagoon. Little room to grow wheat.',
     card: 'You are Vibius Hilarus, free since autumn. Your family sent a kiln and twelve loads of grain. The first man to call at the house brought a net. He wants to know if you can mend it.',
-    choice: 'Fish in the lagoon. Sheep on the meadow. Or clay under the hill. Choose one.',
+    choice: 'Fish and shells on the shore. Sheep on the meadow. Or clay. Choose one.',
   },
   comum: {
     name: 'The lake near Comum',

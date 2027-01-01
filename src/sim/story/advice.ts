@@ -212,9 +212,22 @@ export function moreOf(f: Scene, good: Made): Help {
 }
 
 // ---------- the great works ----------
+/** Units that this work took in the months that the flows still know. A work that waits long got its loads before that. The book knows only
+ * the month of the last cart, so no more than the town used until then. */
+function lately(t: Town, b: Bld, good: Good) {
+  const { got, came } = b.work!;
+  const all = got[good] ?? 0;
+  const since = t.month() - (came?.[good] ?? t.month());
+  const used = t.state.flows[good]?.used ?? [];
+  const until = used.slice(0, Math.max(0, used.length - since));
+  return Math.min(
+    all,
+    until.reduce((sum, units) => sum + units, 0),
+  );
+}
 /** Units a month that all others took in the last year: ironworks, baths and kilns do not wait until this work has its loads. */
 const othersUse = (t: Town, b: Bld, good: Good) =>
-  Math.max(0, flow(t, good).used - (b.work!.got[good] ?? 0)) / Math.min(YEAR, t.month() + 1);
+  Math.max(0, flow(t, good).used - lately(t, b, good)) / Math.min(YEAR, t.month() + 1);
 /** Why this running stage does not go on, and what helps. Without a reason: how long it still takes. */
 function stageTask(f: Scene, b: Bld): Look {
   const { t } = f;

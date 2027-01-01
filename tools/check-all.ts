@@ -7,6 +7,7 @@ import {
   afterRetry,
   failures,
   groups,
+  onlySlow,
   slower,
   type Timing,
   timings,
@@ -44,7 +45,9 @@ const { apart, walks, batches } = groups(files, last.files ?? {});
 const tests: Timing[] = [];
 const times: Record<string, number> = {};
 const retry = new Set<string>();
-/** A test of speed gets so many more tries alone. A core that had something else to do is not slow three times. */
+/** Those of them that were only too slow. */
+const slow = new Set<string>();
+/** A measurement of speed gets so many more tries alone. A core that had something else to do is not slow three times. */
 const TRIES = 3;
 let ok = true;
 
@@ -78,6 +81,10 @@ async function check(name: string, group: string[], alone = false, isLast = alon
   const failed = failures(log);
   if (code || failed.length) console.error(log);
   for (const file of failed) if (group.includes(file) && !alone) retry.add(file);
+  const slowHere = onlySlow(log);
+  if (!alone) for (const file of slowHere) slow.add(file);
+  // It failed again, and now for another reason.
+  else for (const file of failed) if (!slowHere.has(file)) slow.delete(file);
   // A crash, import error or a failed shared-table guard must never disappear behind a retry.
   const total = Number(/^ *(\d+) fail$/m.exec(log)?.[1]);
   if (
@@ -135,12 +142,11 @@ console.log(`Load ${loadavg()[0].toFixed(0)} on ${cpus().length} cores`);
 await Promise.all([worker(1, walks), worker(2), worker(3)]);
 if (apart.length) await check('apart', apart);
 for (const file of retry) {
-  const isSpeed = apart.includes(file);
-  const tries = isSpeed ? TRIES : 1;
+  const tries = slow.has(file) ? TRIES : 1;
   let passed = false;
   for (let i = 1; i <= tries && !passed; i++)
     passed = await check(`alone-${i}-${basename(file)}`, [file], true, i === tries);
-  if (afterRetry(isSpeed, passed) !== 'together') continue;
+  if (afterRetry(slow.has(file), passed) !== 'together') continue;
   ok = false;
   console.error(`GOOD ALONE, BAD TOGETHER: ${file}. A file before it in its group leaves something changed.`);
 }

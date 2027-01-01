@@ -1,5 +1,6 @@
 // A ditch that nobody dug yet, for the hand of the player: the real picture of it, half clear.
 import { Container, Graphics } from 'pixi.js';
+import { IN_HAND_ALPHA } from '../data/look';
 import { xyOf } from '../sim/ground';
 import type { Town } from '../sim/town';
 import { project } from './camera';
@@ -9,7 +10,6 @@ import { landMesh } from './land';
 import { landTile } from './tiles';
 import type { View } from './view';
 
-const ALPHA = 0.75;
 /** Where a slope is, only a line shows the way: the water, as wide as the ditch. */
 const SLOPE = { width: 9, color: 0x457175 };
 
@@ -36,6 +36,6 @@ export function ghostOfDitch(v: View, t: Town, line: Line) {
     }
   });
   box.addChild(slope.stroke({ ...SLOPE, cap: 'round' }));
-  box.alpha = ALPHA;
+  box.alpha = IN_HAND_ALPHA;
   return box;
 }

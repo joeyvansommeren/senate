@@ -7,10 +7,9 @@ import { today } from '../src/sim/calendar';
 import { answerNews, eventOf, mayAnswer, offerOf, stepNews } from '../src/sim/events';
 import { loadTown, saveTown } from '../src/sim/save';
 import { Town } from '../src/sim/town';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney } from './switches';
 
 // The snake alone: news that moves a price is in price-orders.test.ts.
-playWith(OLD_MONEY);
 
 const NO_ORDER = { ended: () => undefined, ask: () => undefined };
 const plain: EventDef = { ...EVENTS.thanks };
@@ -73,25 +72,28 @@ test('a no ends it at once, and silence ends it later: both lead to what comes a
   expect(events.thanks).toBeUndefined();
 });
 
-test('Undo takes an answer back in the same month, with what was drawn from it, and nothing else', () => {
-  follows(['refused', 'passed']);
-  for (const yes of [true, false]) {
-    const { t, events } = offered();
-    const before = structuredClone(events.snake);
-    answerNews(t, 'snake', yes);
-    expect(t.undo()).toBe(true);
-    expect(events.snake).toEqual(before);
-    expect(events.thanks).toBeUndefined();
-    expect(mayAnswer(t, 'snake')).toBe(true);
-    answerNews(t, 'snake', yes);
-    const answered = structuredClone(events);
-    nextMonth(t);
-    const later = structuredClone(events);
-    t.undo();
-    expect(events).toEqual(later);
-    expect(Object.keys(answered)).toEqual(Object.keys(later));
-  }
-});
+test(
+  'Undo takes an answer back in the same month, with what was drawn from it, and nothing else',
+  inOldMoney(() => {
+    follows(['refused', 'passed']);
+    for (const yes of [true, false]) {
+      const { t, events } = offered();
+      const before = structuredClone(events.snake);
+      answerNews(t, 'snake', yes);
+      expect(t.undo()).toBe(true);
+      expect(events.snake).toEqual(before);
+      expect(events.thanks).toBeUndefined();
+      expect(mayAnswer(t, 'snake')).toBe(true);
+      answerNews(t, 'snake', yes);
+      const answered = structuredClone(events);
+      nextMonth(t);
+      const later = structuredClone(events);
+      t.undo();
+      expect(events).toEqual(later);
+      expect(Object.keys(answered)).toEqual(Object.keys(later));
+    }
+  }),
+);
 
 test('a save cannot say yes to what nobody offered', () => {
   const { t, events } = offered();

@@ -37,7 +37,7 @@ import { isGoalGone } from '../sim/scenario';
 import { isFromBefore, isWharf } from '../sim/shoreSide';
 import { countWorkers, filledJobs } from '../sim/staff';
 import type { Bld, Work } from '../sim/types';
-import { isWorkOpen, stagesOf } from '../sim/works';
+import { isWorkOpen, lackingGoods, stagesOf } from '../sim/works';
 import { pictureOfAqueduct } from '../view/aqueducts';
 import { pictureOf, pictureOfAll } from '../view/art';
 import { godLayers } from '../view/gods';
@@ -51,6 +51,7 @@ import { godHtml } from './gods';
 import { greatHtml } from './greatWork';
 import { mark, svg } from './icons';
 import { postHtml } from './posts';
+import { supplyHtml } from './supply';
 import { handsHtml, lateHtml, monthsLeft } from './workHands';
 import { cartsHtml, hallShop, pauseButton, progress, stateLine } from './workplace';
 
@@ -111,6 +112,7 @@ export function workHtml(b: Bld) {
     head,
     `<div class="stage now"><h2>${wordsOf(b, stage.id).name}</h2><p>${givesOf(b, stage)}</p>${stagePicture(b, shown, SMALL)}</div>`,
     work.running && stateLine(b, WORK.works),
+    work.running && supplyHtml(lackingGoods(b)),
     work.running && progress(1 - work.ticksLeft / (stage.months * MONTH)),
     // The question comes first: in a low window it would lie below the edge.
     stage.asks && (work.running ? answerRow(b) : questionHtml(b, stage)),

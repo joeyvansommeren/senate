@@ -21,10 +21,9 @@ import type { Town } from '../src/sim/town';
 import { tradeRows } from '../src/sim/trade';
 import { followGuide } from './players/free';
 import { put, settlers, valley } from './small-valley';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney } from './switches';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 function forum() {
   const t = valley('freePlay');
@@ -42,46 +41,52 @@ function forum() {
 const advice = (t: Town, look: ActLook = { tool: 'plot' }) =>
   tableGuide({ ...sceneOf(t), book: t.state.freePlay! }, look);
 
-test('the first affordable order names the cheaper partner only between the two ranks', () => {
-  const { t } = forum();
-  const book = t.state.freePlay!;
-  t.state.money = 35;
-  book.rank = 1;
-  expect(advice(t)).toBeUndefined();
-  book.rank = 2;
-  const order = advice(t);
-  expect(order?.good).toBe('beans');
-  expect(order?.task).toContain('Cortona');
-  expect(order?.task).toContain('35 coins');
-  t.state.money = 1;
-  expect(advice(t)).toEqual(order);
-  expect(t.setTrade('cortona', 'beans', { kind: 'buy', loads: 6 })).toBe('');
-  expect(t.state.money).toBe(1);
-  t.undo();
-  t.state.money = 35;
-  book.rank = 3;
-  expect(advice(t)).toBeUndefined();
-  book.rank = 2;
-  expect(t.setTrade('pisae', 'fish', { kind: 'buy', loads: 1 })).toBe('');
-  expect(advice(t)?.good).toBeUndefined();
-  t.undo();
-  expect(advice(t)).toEqual(order);
-});
+test(
+  'the first affordable order names the cheaper partner only between the two ranks',
+  inOldMoney(() => {
+    const { t } = forum();
+    const book = t.state.freePlay!;
+    t.state.money = 35;
+    book.rank = 1;
+    expect(advice(t)).toBeUndefined();
+    book.rank = 2;
+    const order = advice(t);
+    expect(order?.good).toBe('beans');
+    expect(order?.task).toContain('Cortona');
+    expect(order?.task).toContain('35 coins');
+    t.state.money = 1;
+    expect(advice(t)).toEqual(order);
+    expect(t.setTrade('cortona', 'beans', { kind: 'buy', loads: 6 })).toBe('');
+    expect(t.state.money).toBe(1);
+    t.undo();
+    t.state.money = 35;
+    book.rank = 3;
+    expect(advice(t)).toBeUndefined();
+    book.rank = 2;
+    expect(t.setTrade('pisae', 'fish', { kind: 'buy', loads: 1 })).toBe('');
+    expect(advice(t)?.good).toBeUndefined();
+    t.undo();
+    expect(advice(t)).toEqual(order);
+  }),
+);
 
-test('the free town player can place the named order before the first load is affordable', () => {
-  const { t } = forum();
-  const granary = put(t, 'granary', 6, 17);
-  granary.stock.grain = 24 * LOAD;
-  granary.site = 0;
-  granary.staffed = true;
-  t.state.money = 1;
-  expect(guide(t)).toMatchObject({ good: 'beans', task: TABLE_GUIDE.order('beans', 'cortona', 35) });
-  followGuide(t, 0, { built: [], tasks: [] });
-  const order = tradeRows(t).find((row) => row.good === 'beans' && row.partner === 'cortona');
-  expect(order?.order).toEqual({ kind: 'buy', loads: 6 });
-  expect(t.state.money).toBe(1);
-  expect(guide(t)?.good).not.toBe('beans');
-});
+test(
+  'the free town player can place the named order before the first load is affordable',
+  inOldMoney(() => {
+    const { t } = forum();
+    const granary = put(t, 'granary', 6, 17);
+    granary.stock.grain = 24 * LOAD;
+    granary.site = 0;
+    granary.staffed = true;
+    t.state.money = 1;
+    expect(guide(t)).toMatchObject({ good: 'beans', task: TABLE_GUIDE.order('beans', 'cortona', 35) });
+    followGuide(t, 0, { built: [], tasks: [] });
+    const order = tradeRows(t).find((row) => row.good === 'beans' && row.partner === 'cortona');
+    expect(order?.order).toEqual({ kind: 'buy', loads: 6 });
+    expect(t.state.money).toBe(1);
+    expect(guide(t)?.good).not.toBe('beans');
+  }),
+);
 
 test('while saving, the guide names the next building and keeps its legal site marked', () => {
   const { t } = forum();

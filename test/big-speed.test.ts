@@ -7,7 +7,7 @@ import { dryPlaces, tileAt } from '../src/sim/ground';
 import { countPeople } from '../src/sim/homes';
 import { stagesOf } from '../src/sim/works';
 import { bigTown } from './big-town';
-import { atMost, watch } from './clock';
+import { quickEnough, watch } from './clock';
 import { playWith } from './switches';
 
 playWith({ bigTown: true });
@@ -57,6 +57,6 @@ test('10,000 people on 192 tiles at speed four: the rules fit inside a frame at 
   }
   times.sort((a, b) => a - b);
   console.log('Large town rules, ms per frame', { median: times[150], p99: times[297] });
-  expect(times[297]).toBeLessThan(atMost(frame));
+  quickEnough(times[297], frame, 'a frame');
   expect(countPeople(t)).toBeGreaterThan(9500);
 }, 20000);

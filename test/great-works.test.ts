@@ -214,8 +214,10 @@ test('a cart that is full of grain keeps room for one load that the work waits f
     }
     let found = 0;
     live(t, 1, () => {
+      // On the cart with the grain. A second cart is another question: see second-cart.test.ts.
       for (const { trip } of t.state.walkers)
-        for (const stop of trip?.stops ?? []) if (stop.good === 'bronze') found = Math.max(found, stop.units);
+        if (trip?.stops.some(({ good }) => good === 'grain'))
+          for (const stop of trip.stops) if (stop.good === 'bronze') found = Math.max(found, stop.units);
     });
     return found;
   };

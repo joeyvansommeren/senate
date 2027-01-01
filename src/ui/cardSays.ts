@@ -17,7 +17,7 @@ import { isOpenPost } from '../sim/posts';
 import { has, sharedSpace, spaceIn } from '../sim/stores';
 import { windNow } from '../sim/storm';
 import type { Town } from '../sim/town';
-import type { BeautyBuilding, Bld, Crossing, Walker, Wall } from '../sim/types';
+import type { BeautyBuilding, Bld, Crossing, Wall } from '../sim/types';
 import { isShut } from '../sim/war/wallLine';
 import { snowNow } from '../sim/weather';
 import { type State, stateOf } from '../view/states';
@@ -93,21 +93,6 @@ export function momentOfPiece(t: Town, p: BeautyBuilding): CardMoment {
   const condition = conditionOf(t, p);
   if (condition === 'kept') return 'works';
   return condition === 'dry' ? 'waits' : 'nobody';
-}
-
-/** The thing that somebody drives or rows. It has a card of its own, and a witness who speaks about it. */
-export const VEHICLES: Partial<Record<Walker['job'], CardThing>> = {
-  cart: 'cart',
-  merchant: 'ox',
-  ox: 'ox',
-  boat: 'boat',
-  barge: 'barge',
-};
-export function momentOfVehicle(w: Walker): CardMoment | undefined {
-  if (w.job === 'cart') return w.units ? 'full' : 'works';
-  // The nets are in the water only while the boat lies there.
-  if (w.job === 'boat') return w.wait > 0 ? 'works' : undefined;
-  return w.job === 'barge' && w.wait <= 0 ? 'works' : undefined;
 }
 
 /** All that is true now, the most important first. "own" is the state of the thing itself. */

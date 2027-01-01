@@ -128,6 +128,8 @@ export interface ModeRules {
   /** Smoke reaches equally far on all sides of a building, whatever its size. New open towns only: an older one has built its homes by
    * the old measure. */
   evenSmoke: boolean;
+  /** A partner may send a second cart with one load of what found no room on the first: sim/secondCart.ts. */
+  secondCart: boolean;
   /** The old conduit has a third stage. */
   secondChannel: boolean;
   /** What each partner buys and sells, and how many loads a year the town may sell to all of them. */
@@ -232,6 +234,7 @@ export const MODES: Record<Mode, ModeRules> = {
     iron: false,
     coast: false,
     evenSmoke: false,
+    secondCart: false,
     secondChannel: false,
     partners: PARTNER_DEFS,
     exports: EXPORT_STEPS,
@@ -300,6 +303,7 @@ export const MODES: Record<Mode, ModeRules> = {
     iron: true,
     coast: true,
     evenSmoke: true,
+    secondCart: true,
     secondChannel: true,
     get partners() {
       const own = this.beer ? BEER_PARTNERS : this.fields ? FIELD_PARTNERS : PARTNER_DEFS;
@@ -366,6 +370,7 @@ export const MODES: Record<Mode, ModeRules> = {
     iron: false,
     coast: false,
     evenSmoke: false,
+    secondCart: false,
     secondChannel: false,
     partners: PARTNER_DEFS,
     exports: EXPORT_STEPS,
@@ -402,6 +407,8 @@ export const RUNNING_TOWNS: Record<Switch, 'all' | 'see rulesOf' | Book> = {
   war: 'all',
   // What an older town built at a brook stays and works: see isFromBefore() in sim/shoreSide.ts.
   ...{ secondChannel: 'all', coast: 'all' },
+  // The first cart loads as before, and the second brings only what was left behind. Not in a saga: see rulesOfAge().
+  secondCart: 'all',
 };
 const BY_BOOK = (Object.entries(RUNNING_TOWNS) as [Switch, Book][]).filter(
   ([, book]) => !['all', 'see rulesOf'].includes(book),
@@ -412,6 +419,7 @@ const older = new WeakMap<ModeRules, Map<string, ModeRules>>();
 export function rulesOfAge(rules: ModeRules, free: FreePlay): ModeRules {
   let key = '';
   for (const [one, book] of BY_BOOK) if (free[book] === undefined) key += `${one} `;
+  if (free.saga) key += 'saga';
   if (!key) return rules;
   let known = older.get(rules);
   if (!known) {
@@ -420,8 +428,10 @@ export function rulesOfAge(rules: ModeRules, free: FreePlay): ModeRules {
   }
   let mine = known.get(key);
   if (!mine) {
-    const off = BY_BOOK.filter(([, book]) => free[book] === undefined);
-    mine = Object.create(rules, Object.fromEntries(off.map(([one]) => [one, { value: false }]))) as ModeRules;
+    const off = BY_BOOK.flatMap(([one, book]) => (free[book] === undefined ? [one] : []));
+    // A saga is counted in coins and months, and was proved with one cart. When its story is over the town gets the second one too.
+    if (free.saga) off.push('secondCart');
+    mine = Object.create(rules, Object.fromEntries(off.map((one) => [one, { value: false }]))) as ModeRules;
     known.set(key, mine);
   }
   return mine;

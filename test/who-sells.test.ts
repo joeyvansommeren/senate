@@ -3,11 +3,12 @@
 
 import { expect, test } from 'bun:test';
 import { MARKET_HALL } from '../src/data/bigTown';
-import { ROUND_SERVICES } from '../src/data/buildings';
+import { BUILDINGS, ROUND_SERVICES } from '../src/data/buildings';
 import { goodStreet } from '../src/sim/goodStreet';
 import { tileAt } from '../src/sim/ground';
 import { missingOn } from '../src/sim/market';
 import { sceneOf } from '../src/sim/story/facts';
+import { fetchForStreet } from '../src/sim/streetSupply';
 import type { Town } from '../src/sim/town';
 import type { Bld } from '../src/sim/types';
 import { giversNear } from '../src/ui/givers';
@@ -102,4 +103,29 @@ test('the sign writer does not ask for a small shop on the round of a hall', () 
   book.rank = 3;
   const tool = goodStreet({ ...sceneOf(t), book }).offers?.[0].tool;
   expect(['goods', 'food']).not.toContain(tool!);
+});
+
+// The review of Codex on mended2, 4.
+test('nobody fetches fish for a hall that cannot sell it yet', () => {
+  const { fetch } = BUILDINGS.marketHall;
+  // A short way for its carts, so that this small map has a store beyond it.
+  BUILDINGS.marketHall.fetch = 12;
+  try {
+    for (const done of [2, MARKET_HALL.length]) {
+      const { t, hall } = hallTown(done);
+      const homes = t.state.blds.filter((b) => b.kind === 'plot' && b.live);
+      t.pave(elbow(t, 30, MAIN, 44, MAIN));
+      ready(t, 'granary', 26, SHORE - 5).stock = {};
+      ready(t, 'granary', 42, MAIN + 1).stock = { fish: 200 };
+      hall.stock = {};
+      for (const b of t.state.blds) b.staffed = b.kind !== 'plot';
+      // The homes have all but a second food.
+      for (const home of homes)
+        Object.assign(home, { got: { ...home.got, food: 3, bread: 3, goods: 3 }, meals: ['bread'] });
+      t.rebuild(true);
+      expect(fetchForStreet(t, homes)?.good, `${done} stages`).toBe(done > 2 ? 'fish' : undefined);
+    }
+  } finally {
+    BUILDINGS.marketHall.fetch = fetch;
+  }
 });

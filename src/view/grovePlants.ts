@@ -2,6 +2,7 @@
 // rules say how old each one is and whether it bears (sim/groves.ts). What the hand holds stands here too, as young plants.
 import { Container, type Sprite } from 'pixi.js';
 import { tileHash } from '../data/hash';
+import { IN_HAND_ALPHA } from '../data/look';
 import { PLANTS } from '../data/vines';
 import { TILE_TICKS } from '../data/year';
 import { today } from '../sim/calendar';
@@ -236,7 +237,7 @@ function stood(v: View, t: Town, tile: number, stand: Stand): Omit<Shown, 'key'>
   const body = v.layers.things.addChild(sprite(`${stand.name}_${stand.side}`, x, y));
   body.zIndex = depthOf(v, t, tx + 0.5 + stand.off[0], ty + 0.5 + stand.off[1]);
   body.tint = stand.isAlone ? ALONE : WHITE;
-  body.alpha = stand.isNew ? 0.9 : 1;
+  body.alpha = stand.isNew ? IN_HAND_ALPHA : 1;
   const [soil, shade] = lowParts(v, t, tile, stand);
   groves.soil.addChild(soil);
   groves.shades.addChild(shade);

@@ -3,7 +3,6 @@
 
 import { RETURN } from '../data/episodes/four';
 import { familyOf } from '../data/families';
-import { godOf } from '../data/gods';
 import { isGreat } from '../data/greatWorks';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import {
@@ -13,10 +12,9 @@ import {
   COUNCIL_NAMES,
   CROSSING_NAMES,
   FAMILY_LINES,
+  GUIDE_WORDS,
   HOME,
-  JOB_NAMES,
   PIECE_NAMES,
-  ROUND_NAMES,
   THING_NAMES,
   WATER_LINE,
 } from '../data/text';
@@ -27,16 +25,13 @@ import {
   type CardText,
   CROSSING_CARDS,
   GATE_CARDS,
-  PEOPLE_CARDS,
   PIECE_CARDS,
   SCENARIO_GATES,
   THING_CARDS,
   tertiasFountain,
   WEATHER_CARDS,
-  WINTER_CARD,
 } from '../data/text/cards';
 import { HOUSE_VOICES, HOUSE_WHO } from '../data/text/elite';
-import { STRANGER_CARD } from '../data/text/gods';
 import { GREAT_FOR } from '../data/text/greatWorks';
 import { PLATE } from '../data/text/plate';
 import { GROVE_TOOL } from '../data/text/vines';
@@ -45,31 +40,31 @@ import { WALL_NAMES } from '../data/text/war';
 import { WHARF_CARD } from '../data/text/waterCards';
 import { piecesOf } from '../sim/beautyLayout';
 import { crossingsOf } from '../sim/crossingLine';
+import { tileAt } from '../sim/ground';
 import { groveAt, yearsOf } from '../sim/groves';
-import { isPorter } from '../sim/porters';
 import { ruinsOf } from '../sim/ruins';
 import { isWharf } from '../sim/shoreSide';
-import type { Bld, Walker } from '../sim/types';
+import type { Bld } from '../sim/types';
 import { wallsOf } from '../sim/war/wallLine';
 import { glideTo, type Point, type Rect } from '../view/camera';
 import { hiders, isBuildable, isSame, type Met, metAt, onScreen, placeOf } from '../view/meet';
 import { drawPortrait, renewPortrait } from '../view/portrait';
+import type { Person, Thought } from './answer';
 import { nameOfBuilding } from './buildingName';
 import {
   lineOf,
   momentOfBuilding,
   momentOfCrossing,
   momentOfPiece,
-  momentOfVehicle,
   momentOfWall,
   momentsNow,
   momentsOfCard,
   momentsOfPlot,
-  VEHICLES,
   weatherCardAt,
 } from './cardSays';
 import { $, blurInside, html, onAction, paint } from './dom';
 import { houseTitle } from './elite';
+import { faceSvg } from './faces';
 import { ruinNote } from './fire';
 import { game, redrawMarks, storage } from './game';
 import { groundFacts, rockFacts } from './groundFacts';
@@ -78,16 +73,20 @@ import { homeTitle } from './home';
 import { svg } from './icons';
 import { closeInfo, hasInfo, showInfo, walkWith } from './info';
 import { oreFacts } from './iron';
-import { closeLedger, isLedgerOpen } from './ledger';
-import { freeRoom } from './look';
+import { closeLedger, isLedgerOpen, openPage, pageFor } from './ledger';
+import { freeRoom, showPlace } from './look';
 import { isOpen as isScreenOpen } from './screens';
-import { homeSays, tentsSay, walkerSays } from './speech';
+import { homeSays, tentsSay } from './speech';
+import { hear } from './talk';
 import { closeDrawer, hasDrawer, hasTool } from './tools';
 
 interface Card {
   topic: string;
   met: Met;
   name: string;
+  person?: Person;
+  place?: number;
+  page?: Thought['page'];
   /** What it is for: only a great work says it apart. */
   purpose?: string;
   about?: string;
@@ -107,14 +106,16 @@ export const cardSubject = () => card?.met;
 export const isMet = (id?: number) => card?.met.is !== 'thing' && card?.met.id === id;
 
 const BUTTONS = {
-  walk: CARD_WORDS.walk,
-  round: CARD_WORDS.round,
   home: CARD_WORDS.home,
+  round: CARD_WORDS.round,
   panel: CARD_WORDS.panel,
 };
 
 // ---------- what it tells ----------
-type Words = Pick<Card, 'name' | 'purpose' | 'about' | 'who' | 'says' | 'truth' | 'facts' | 'buttons'> & {
+type Words = Pick<
+  Card,
+  'name' | 'person' | 'place' | 'page' | 'purpose' | 'about' | 'who' | 'says' | 'truth' | 'facts' | 'buttons'
+> & {
   topic?: string;
 };
 /** The words of the file, with the line that fits now. */
@@ -129,11 +130,6 @@ function told(
   return { about, who, truth, says: lineOf(text, key, moments), ...rest };
 }
 const walkerOf = (id: number) => game.town.state.walkers.find((w) => w.id === id);
-const nameOfWalker = (w: Walker) =>
-  w.job === 'round'
-    ? (ROUND_NAMES[game.town.bld(w.bld)?.kind ?? 'food'] ?? '')
-    : JOB_NAMES[isPorter(game.town, w) ? 'porter' : w.job];
-
 /** Undefined for something without a card. Then a right click does nothing there. "turn" counts the lines of this meeting. */
 function wordsOf(met: Met, turn: number): Words | undefined {
   const { town } = game;
@@ -233,28 +229,45 @@ function wordsOf(met: Met, turn: number): Words | undefined {
     }
   }
 }
-/** First he speaks himself. Then, if he drives or rows something, somebody else has a word about that. */
-function wordsOfPerson(id: number, turn: number): Words | undefined {
-  const { town } = game;
-  const w = walkerOf(id);
-  if (!w) return undefined;
-  const { about: usual, truth: known } = PEOPLE_CARDS[isPorter(town, w) ? 'porter' : w.job] ?? {};
-  const temple = godOf(town.bld(w.bld));
-  const about = w.job === 'stranger' && temple ? STRANGER_CARD[temple] : usual;
-  // All who go on a round share one card, and its fact is about the night watch.
-  const isOther = w.job === 'round' && town.bld(w.bld)?.kind !== 'watch';
-  const truth = isOther ? undefined : known;
-  const livesHere = w.job === 'resident' && town.bld(w.bld)?.live;
-  const second = w.beat !== undefined ? 'round' : livesHere ? 'home' : undefined;
-  const buttons: Words['buttons'] = second ? ['walk', second] : ['walk'];
-  if (w.trip?.stops.some((stop) => stop.winter !== undefined))
-    return told(WINTER_CARD, 'winter-grain', momentsNow(town), { name: nameOfWalker(w), buttons });
-  const rest = { name: nameOfWalker(w), about, truth, buttons };
-  const vehicle = isPorter(town, w) ? undefined : VEHICLES[w.job];
-  const other = turn % 2 ? vehicle && THING_CARDS[vehicle] : undefined;
-  return other && vehicle
-    ? { ...rest, who: other.who, says: lineOf(other, vehicle, momentsNow(town, momentOfVehicle(w))) }
-    : { ...rest, says: walkerSays(town, w) };
+function wordsOfPerson(id: number, turn: number, current?: string): Words | undefined {
+  const said = hear(id, turn, current);
+  if (!said) return;
+  const { w, person, thought } = said;
+  return {
+    name: person.name,
+    person,
+    says: thought.says,
+    truth: thought.fact,
+    place: thought.place,
+    page: thought.page,
+    buttons:
+      thought.subject === 'season' || thought.subject === 'work'
+        ? person.home !== undefined
+          ? ['home']
+          : w.beat !== undefined
+            ? ['round']
+            : []
+        : [],
+  };
+}
+
+function conversation({ person, name, says, truth, place, page, topic, buttons }: Card) {
+  if (!person) return '';
+  const show = game.town.bld(place) || (page && pageFor(page));
+  return html(
+    `<div aria-hidden="true">${faceSvg(person.face, name, 112)}</div>`,
+    `<div aria-live="polite" aria-atomic="true"><h1 id="card-name">${name} <span>· ${person.work}</span></h1>`,
+    `<blockquote id="card-quote">“${says}”</blockquote></div>`,
+    '<footer>',
+    truth && `<span>${truth}</span>`,
+    `<button class="flat" data-do="card-walk">${CARD_WORDS.walk}</button>`,
+    buttons.length
+      ? `<button data-do="card-${buttons[0]}">${BUTTONS[buttons[0]]}</button>`
+      : show && `<button data-do="card-show">${GUIDE_WORDS.show}</button>`,
+    '</footer>',
+    helpButton(topic),
+    `<button class="flat icon close" data-do="close-card" aria-label="${CLOSE}">${svg('close')}</button>`,
+  );
 }
 /** Lygdus has every second word. Between them the others of the house speak in turn. */
 function wordsOfHouse(b: Bld, turn: number): Words | undefined {
@@ -326,7 +339,7 @@ function meet(met: Met): boolean {
     spot = undefined;
   }
   refreshCard();
-  if (!wasOpen) $('card').focus({ preventScroll: true });
+  if (!wasOpen || met.is === 'person') $('card').focus({ preventScroll: true });
   return true;
 }
 /** A right click. On a place without a card it closes the one that is open. */
@@ -357,6 +370,7 @@ export function closeCard() {
   const box = $('card');
   blurInside(box);
   box.classList.remove('open');
+  $('speaker-mark').hidden = true;
   for (const name of WAITING) $(name).classList.remove('behind');
 }
 
@@ -368,23 +382,34 @@ export function refreshCard() {
     closeCard();
     return;
   }
-  const { met, name, purpose, about, who, says, truth, facts, turn } = card;
-  const isGone = met.is === 'person' && !walkerOf(met.id);
-  const buttons = isGone ? [] : card.buttons;
+  const box = $('card');
+  const talking = card.met.is === 'person';
+  box.classList.toggle('talking', talking);
+  if (!talking) $('speaker-mark').hidden = true;
+  if (card.met.is === 'person') {
+    // The street keeps moving. Do not spend a new line on a refresh while the old one is true.
+    const now = wordsOfPerson(card.met.id, card.turn, card.says);
+    if (!now) return closeCard();
+    Object.assign(card, now);
+    box.setAttribute('aria-describedby', 'card-quote');
+  } else box.removeAttribute('aria-describedby');
+  const { name, purpose, about, who, says, truth, facts, turn, buttons } = card;
   paint(
     $('card-words'),
-    html(
-      `<header><h1 id="card-name">${name}</h1>${purpose ? `<p><b>${purpose}</b></p>` : ''}${about ? `<p>${about}</p>` : ''}</header>`,
-      facts &&
-        `<dl>${facts.map(([row, value]) => `<div><dt>${row}</dt><dd>${value}</dd></div>`).join('')}</dl>`,
-      says &&
-        `<blockquote data-key="${turn} ${name}" aria-live="polite">${who ? `<small>${who}</small>` : ''}${says}</blockquote>`,
-      truth && `<p class="truth">${truth}</p>`,
-      buttons.length > 0 &&
-        `<footer>${buttons.map((one) => `<button data-do="card-${one}">${BUTTONS[one]}</button>`).join('')}</footer>`,
-      helpButton(card.topic),
-      `<button class="flat icon close" data-do="close-card" aria-label="${CLOSE}">${svg('close')}</button>`,
-    ),
+    talking
+      ? conversation(card)
+      : html(
+          `<header><h1 id="card-name">${name}</h1>${purpose ? `<p><b>${purpose}</b></p>` : ''}${about ? `<p>${about}</p>` : ''}</header>`,
+          facts &&
+            `<dl>${facts.map(([row, value]) => `<div><dt>${row}</dt><dd>${value}</dd></div>`).join('')}</dl>`,
+          says &&
+            `<blockquote data-key="${turn} ${name}" aria-live="polite">${who ? `<small>${who}</small>` : ''}${says}</blockquote>`,
+          truth && `<p class="truth">${truth}</p>`,
+          buttons.length > 0 &&
+            `<footer>${buttons.map((one) => `<button data-do="card-${one}">${BUTTONS[one]}</button>`).join('')}</footer>`,
+          helpButton(card.topic),
+          `<button class="flat icon close" data-do="close-card" aria-label="${CLOSE}">${svg('close')}</button>`,
+        ),
   );
   placeCard();
   const { classList } = $('card');
@@ -416,6 +441,14 @@ const shared = (a: Rect, b: Rect) =>
   Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
   Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
+function markSpeaker(thing: Rect) {
+  const pin = $('speaker-mark');
+  pin.hidden = false;
+  const x = Math.round((thing.left + thing.right) / 2);
+  const y = Math.round(thing.top - 4);
+  pin.style.translate = `${x}px ${y}px`;
+}
+
 function placeCard() {
   const { view, town } = game;
   const place = card && placeOf(view, town, card.met);
@@ -427,6 +460,32 @@ function placeCard() {
   const rectAt = ([left, top]: Point): Rect => ({ left, top, right: left + width, bottom: top + height });
   // The bar, the tools and the plans stay free: the next click is often there.
   const { top: roof, right: wall, bottom: floor } = freeRoom();
+  if (card?.person) {
+    const middle = (thing.left + thing.right) / 2;
+    const beside =
+      thing.right + GAP + width <= wall - EDGE
+        ? thing.right + GAP
+        : thing.left - GAP - width >= EDGE
+          ? thing.left - GAP - width
+          : undefined;
+    const left = Math.round(beside ?? Math.max(EDGE, Math.min(wall - width - EDGE, middle - width / 2)));
+    const bottom = floor - EDGE - height;
+    const above = Math.floor(thing.top - height - 32);
+    const below = Math.ceil(thing.bottom + GAP);
+    // Keep room for the bronze pin too. At double zoom a tall reply may need the edge of the map.
+    const top =
+      beside !== undefined
+        ? Math.round(Math.max(roof + EDGE, Math.min(bottom, (thing.top + thing.bottom - height) / 2)))
+        : below <= bottom || innerHeight - thing.bottom >= thing.top
+          ? Math.min(innerHeight - height, below)
+          : Math.max(0, above);
+    markSpeaker(thing);
+    const at = rectAt([left, top]);
+    box.style.translate = `${left}px ${top}px`;
+    $('card-tail').hidden = true;
+    hideBehind(at);
+    return;
+  }
   const isInside = ([, top]: Point) => top + height <= floor - EDGE;
   if (view.glide && spot) return;
   if (spot && isInside(spot) && !shared(rectAt(spot), thing)) {
@@ -497,6 +556,17 @@ function nearOf({ left, right }: Rect) {
 export function drawCard(now: number) {
   if (!card) return;
   const { view, town } = game;
+  if (card.person) {
+    const target = placeOf(view, town, card.met);
+    if (!target) {
+      $('speaker-mark').hidden = true;
+      return;
+    }
+    const rect = onScreen(view, target.rect);
+    markSpeaker(rect);
+    if (shared($('card').getBoundingClientRect(), { ...rect, top: rect.top - 26 })) placeCard();
+    return;
+  }
   const place = placeOf(view, town, card.met);
   if (!place) return;
   const { left, right, top, bottom } = onScreen(view, place.rect);
@@ -520,6 +590,11 @@ export function wireCard() {
     e.preventDefault();
     if (card && !(e.target as Element).closest('button')) meet(card.met);
   };
+  box.addEventListener('keydown', (event) => {
+    if (!card?.person || event.target !== box || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    if (!event.repeat) meet(card.met);
+  });
   box.addEventListener('click', goOn);
   box.addEventListener('contextmenu', goOn);
   document.addEventListener(
@@ -540,27 +615,41 @@ const goToPanel = (chosen: typeof game.view.chosen) => {
 };
 onAction({
   'close-card': closeCard,
+  'card-walk': () => {
+    if (card?.met.is !== 'person') return;
+    const { met, says, turn } = card;
+    closeCard();
+    walkWith(met.id, says, turn);
+  },
+  'card-show': () => {
+    const previous = card?.place;
+    const page = card?.page;
+    refreshCard();
+    if (previous !== card?.place || page !== card?.page) return;
+    if (page) {
+      closeCard();
+      openPage(page);
+      return;
+    }
+    const place = game.town.bld(previous);
+    if (!place) return;
+    closeCard();
+    showPlace(tileAt(game.town, place.x, place.y));
+  },
   'card-panel': () => {
     const met = card?.met;
     if (!met || met.is === 'thing') return;
     const { is, id } = met;
     goToPanel(is === 'building' ? { bld: id } : { [is]: id });
   },
+  'card-home': () => {
+    const home = card?.person?.home;
+    if (home !== undefined && game.town.bld(home)?.live) goToPanel({ bld: home });
+  },
   'card-round': () => {
     const met = card?.met;
     if (met?.is === 'person') goToPanel({ beat: walkerOf(met.id)?.beat });
     else if (met?.is === 'building') goToPanel({ beat: game.town.bld(met.id)?.beats[0] });
-  },
-  'card-home': () => {
-    const met = card?.met;
-    if (met?.is === 'person') goToPanel({ bld: walkerOf(met.id)?.bld });
-  },
-  'card-walk': () => {
-    const met = card?.met;
-    if (met?.is !== 'person') return;
-    const { says } = card!;
-    closeCard();
-    walkWith(met.id, says);
   },
 });
 

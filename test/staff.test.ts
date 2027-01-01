@@ -4,7 +4,7 @@ import { stockOf } from '../src/sim/goods';
 import { whyNot } from '../src/sim/ground';
 import { siteStage } from '../src/sim/sites';
 import { filledJobs, jobsOf, trouble } from '../src/sim/staff';
-import { atMost, watch } from './clock';
+import { quickEnough, watch } from './clock';
 import { finishSites, put, run, runFed, runMonths, settlers, valley, village } from './small-valley';
 import { elbow } from './towns';
 
@@ -78,5 +78,5 @@ test('speed: a year of a town with 60 homes', () => {
   const ms = start();
   console.log(`speed: ${homes} homes, one year ${Math.round(ms)} ms`);
   // The aim is 150 ms. A busy computer gets some room.
-  expect(ms).toBeLessThan(atMost(400));
+  quickEnough(ms, 400, 'a year');
 });

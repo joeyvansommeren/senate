@@ -61,6 +61,8 @@ export function holdWheel(tile: number): { words: string; isBad: boolean } {
   const plan = wheelAt(tile);
   hints.better = spots.filter((one) => one !== plan).flatMap(tilesOfPlan);
   if (!plan) {
+    const [x, y] = xyOf(town, tile);
+    hints.ghost = { kind: 'pump', x, y, bad: true };
     if (!town.listOf('farmhouses', ['farmhouse']).length) return { words: words.farm, isBad: true };
     return { words: spots.length ? words.begin : words.none, isBad: !spots.length };
   }

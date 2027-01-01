@@ -12,6 +12,7 @@ import { beautyOf } from '../sim/beauty';
 import { today } from '../sim/calendar';
 import { coinSaid, isCoinShort, speaksOfCoin } from '../sim/coin';
 import { districtAt } from '../sim/districts';
+import { stillHungry } from '../sim/doorShop';
 import { isDrySpring } from '../sim/drought';
 import { errandOf, fullPlace, isDry } from '../sim/errands';
 import { isHarvest } from '../sim/farms';
@@ -94,7 +95,7 @@ function merchantTopic(w: Walker): Voice {
 const NEW_ROOF = 6;
 /** The first thing on the mind of a family: hunger, smoke, what it lost, what keeps it small, what it wants next. */
 function atHome(t: Town, home: Bld): Voice {
-  if (home.hungry > 0) return 'hungry';
+  if (stillHungry(home)) return 'hungry';
   if (mournedAt(t, home.id)) return 'mourns';
   if (isSmokeNear(t, home)) return 'smellsSmoke';
   if (home.risen !== undefined && home.site) return 'lostRoof';
@@ -132,9 +133,21 @@ const openTemples = (t: Town) =>
   godTemples(t).map((b): [topic: Voice, isTrue: boolean] => [godOf(b)!, isOpenTemple(b)]);
 /** So many months after a fight people still speak of it. */
 const AFTER_FIGHT = 4;
-const bandIsOut = (t: Town) => !!warOf(t)?.bands.some(({ called }) => called);
+export const isBandOut = (t: Town) => !!warOf(t)?.bands.some(({ called }) => called);
 const hadFight = (t: Town) =>
   isArmed(t) && !!warOf(t)?.past.some(({ ours, month }) => ours && t.month() - month < AFTER_FIGHT);
+/** What is over in some weeks: people speak of it before they speak of their work. */
+export function streetNews(t: Town) {
+  const topics = [
+    ['afterRaid', hadFight(t)],
+    ['riverRises', riverNow(t) === 'rises'],
+    ['stormNear', isStormNear(t)],
+    ['storm', windNow(t) > 0],
+    ['snow', snowNow(t) > 0],
+  ] as const;
+  const show = showTopic(t);
+  return [...(show ? [show] : []), ...topics.flatMap(([topic, isTrue]) => (isTrue ? [topic] : []))];
+}
 /** What the whole street speaks about now, the news first. */
 function inTown(t: Town, home: Bld): Voice[] {
   const { month, season } = today(t);
@@ -143,8 +156,8 @@ function inTown(t: Town, home: Bld): Voice[] {
   const river = riverNow(t);
   const topics: [topic: Voice, isTrue: boolean][] = [
     ['harvest', isHarvest(month) && blds.some((b) => (b.crop?.grown ?? 0) > 0 && b.crop!.cut < 1)],
-    ['raidTold', !!raidOf(t) && !bandIsOut(t)],
-    ['bandOut', bandIsOut(t)],
+    ['raidTold', !!raidOf(t) && !isBandOut(t)],
+    ['bandOut', isBandOut(t)],
     ['afterRaid', hadFight(t)],
     ['coinShort', isCoinShort(t)],
     ['thinSilver', askMore(t) > 0],
@@ -178,10 +191,8 @@ function inTown(t: Town, home: Bld): Voice[] {
   return [...(show ? [show] : []), ...topics.filter(([, isTrue]) => isTrue).map(([topic]) => topic)];
 }
 
-/** How often somebody was asked. It chooses the topic, so that a street does not speak with one voice. */
-let asked = 0;
-/** What this person speaks about now. */
-export function topicOf(t: Town, w: Walker, turn = asked): Voice {
+/** What this person speaks about now. At home every second turn is about the home, and the others about his errand and the town. */
+export function topicOf(t: Town, w: Walker, turn = 0): Voice {
   const visitor = stopsFor(t, w);
   if (visitor) return visitor;
   const work = atWork(t, w);
@@ -257,8 +268,14 @@ export function homeSays(t: Town, home: Bld): string {
   return fill(topic, nextLine(topic, home.id), t, somebody);
 }
 
-export function walkerSays(t: Town, w: Walker): string {
-  const topic = topicOf(t, w);
-  asked++;
-  return fill(topic, nextLine(topic, w.id), t, w);
+/** So many topics of the town one person has. Each has others. */
+const TOPICS = 9;
+/** What his trade, his home and his street give this person to say, always the same as long as it is true. */
+export function quietLines(t: Town, w: Walker): string[] {
+  const turns = new Set([0, 1 + 2 * (Math.abs(w.id) % TOPICS)]);
+  const topics = new Set([...turns].map((turn) => topicOf(t, w, turn)));
+  // The number of people changes each day, and a sentence must not change while he says it.
+  return [...topics].flatMap((topic) =>
+    VOICES[topic].filter((line) => !line.includes('{people}')).map((line) => fill(topic, line, t, w)),
+  );
 }

@@ -7,9 +7,9 @@ import { BUILDINGS } from '../data/buildings';
 import { isOblong, sidesOf } from '../data/footprint';
 import { STREET_COST } from '../data/rules';
 import { TOUCH } from '../data/text/touch';
-import { priceAt, tileAt, xyOf } from '../sim/ground';
+import { priceAt, xyOf } from '../sim/ground';
 import type { Kind } from '../sim/types';
-import { LEVEL, type Point, project } from '../view/camera';
+import { groundAt, type Point, project } from '../view/camera';
 import { turnBuildingInHand } from './aim';
 import { turnBlockInHand } from './blockTool';
 import { $, html, onAction, paint, setHidden } from './dom';
@@ -113,6 +113,8 @@ function hold(at: Point) {
   game.hover = LOOK_AGAIN;
   hands.hover(at);
 }
+/** A shade waits for its second tap, and no finger is on the map. */
+export const holdsShade = () => !!held && !finger && !isPair;
 /** Nothing waits any more. */
 export function dropShade() {
   if (!held) return;
@@ -124,7 +126,7 @@ export function dropShade() {
 function boxOf({ x: left, y: top, ...b }: { x: number; y: number; kind?: Kind; front?: number }): Box {
   const { town, view } = game;
   const [wide, deep] = b.kind ? sidesOf({ kind: b.kind, front: b.front }) : [1, 1];
-  const up = town.map.height[tileAt(town, left, top)] * LEVEL;
+  const up = groundAt(town, left, top);
   const points = [
     [left, top],
     [left + wide, top],
@@ -397,6 +399,9 @@ function canBuild() {
   const { ghost, ghosts, design } = game.view.hints;
   // Of a block one home may stay out, and the rest is built: the card says which.
   if (game.tool === 'copy') return !!design && !design.bad;
+  const { squares } = game.view.marks;
+  // Over what grows there already nothing is free and nothing is wrong, and a tap would do nothing.
+  if ((squares.size || game.tool === 'field') && !game.view.marks.hasFreeSquare) return false;
   if (ghost) return !ghost.bad;
   if (ghosts?.length) return !ghosts.some(({ bad }) => bad);
   if (design) return !design.bad;
@@ -430,11 +435,11 @@ const overlap = (a: Box, b: Box) =>
 /** What the tool points at: the homes with a tick or a cross, and good land. */
 function markedBoxes(): Box[] {
   const { town, view } = game;
-  const { marks = [], loses = [], spares = [], better = [], faces = [] } = view.hints;
+  const { marks = [], loses = [], spares = [], better = [], faces = [], ways = [] } = view.hints;
   const homes = [...new Set([...marks, ...loses, ...spares])].flatMap((id) => town.bld(id) ?? []);
   return [
     ...homes.map(boxOf),
-    ...[...better, ...faces].map((tile) => {
+    ...[...better, ...faces, ...ways.flat()].map((tile) => {
       const [x, y] = xyOf(town, tile);
       return boxOf({ x, y });
     }),

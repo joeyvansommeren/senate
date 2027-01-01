@@ -33,10 +33,9 @@ import {
   settlers,
   valley,
 } from './small-valley';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney } from './switches';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 const tradersOf = (t: Town) => t.state.walkers.filter((w) => w.trip);
 const doneOf = (t: Town, partner: Partner) => t.state.freePlay!.trade.done[partner];
@@ -74,25 +73,28 @@ function untilVisit(t: Town, homes: Bld[]) {
   return trader;
 }
 
-test('a cart takes two loads, the dearest goods first, and pays when it leaves the map', () => {
-  const { t, homes, store } = market({ pottery: 30, wool: 100 });
-  t.setTrade('pisae', 'pottery', sell());
-  t.setTrade('pisae', 'wool', sell());
-  const trader = untilVisit(t, homes);
-  // Everything is promised as soon as he is on the map.
-  expect(doneOf(t, 'pisae').sold).toEqual({ pottery: 30, wool: 10 });
-  expect(goingFrom(t, store.id, 'pottery')).toBe(30);
-  while (trader.place !== undefined) run(t, 1);
-  expect([store.stock.pottery, store.stock.wool]).toEqual([0, 90]);
-  expect([trader.units, trader.carry]).toEqual([OX_CART, 'pottery']);
-  const { money } = t.state;
-  t.news = [];
-  while (tradersOf(t).length) run(t, 1);
-  const coins = (30 * GOOD_DEFS.pottery.sells! + 10 * GOOD_DEFS.wool.sells!) / LOAD;
-  expect(t.state.money - money).toBeCloseTo(coins);
-  expect(t.news.filter((n) => n.what === 'coin').length).toBe(1);
-  expect(flow(t, 'wool').used).toBe(10);
-});
+test(
+  'a cart takes two loads, the dearest goods first, and pays when it leaves the map',
+  inOldMoney(() => {
+    const { t, homes, store } = market({ pottery: 30, wool: 100 });
+    t.setTrade('pisae', 'pottery', sell());
+    t.setTrade('pisae', 'wool', sell());
+    const trader = untilVisit(t, homes);
+    // Everything is promised as soon as he is on the map.
+    expect(doneOf(t, 'pisae').sold).toEqual({ pottery: 30, wool: 10 });
+    expect(goingFrom(t, store.id, 'pottery')).toBe(30);
+    while (trader.place !== undefined) run(t, 1);
+    expect([store.stock.pottery, store.stock.wool]).toEqual([0, 90]);
+    expect([trader.units, trader.carry]).toEqual([OX_CART, 'pottery']);
+    const { money } = t.state;
+    t.news = [];
+    while (tradersOf(t).length) run(t, 1);
+    const coins = (30 * GOOD_DEFS.pottery.sells! + 10 * GOOD_DEFS.wool.sells!) / LOAD;
+    expect(t.state.money - money).toBeCloseTo(coins);
+    expect(t.news.filter((n) => n.what === 'coin').length).toBe(1);
+    expect(flow(t, 'wool').used).toBe(10);
+  }),
+);
 
 test('without an order nobody comes', () => {
   const { t, homes } = market({ pottery: 100 });
@@ -172,21 +174,24 @@ test('a visit that cannot go on frees its goods and its limit', () => {
   expect(books.check('pottery').there).toBe(books.check('pottery').should);
 });
 
-test('the town buys only what is under the line, and only what it can pay', () => {
-  const { t, homes, granary } = market({});
-  familyOf(t).stock.grain = 0;
-  t.setTrade('pisae', 'grain', buy(3));
-  runFed(t, homes, 4);
-  // Three loads and not more, although he could bring two each month.
-  expect(granary.stock.grain! + (familyOf(t).stock.grain ?? 0)).toBeGreaterThan(2.5 * LOAD);
-  expect(flow(t, 'grain').made).toBeLessThanOrEqual(4 * LOAD);
-  expect(rowOf(t, 'pisae', 'grain')).toMatchObject({ way: 'buy', price: 30, most: 36 * LOAD });
-  t.setTrade('pisae', 'grain', buy(10));
-  t.state.money = t.creditLimit + 20;
-  run(t, 1);
-  t.state.money = t.creditLimit + 1;
-  expect(rowOf(t, 'pisae', 'grain').why).toContain('coins');
-});
+test(
+  'the town buys only what is under the line, and only what it can pay',
+  inOldMoney(() => {
+    const { t, homes, granary } = market({});
+    familyOf(t).stock.grain = 0;
+    t.setTrade('pisae', 'grain', buy(3));
+    runFed(t, homes, 4);
+    // Three loads and not more, although he could bring two each month.
+    expect(granary.stock.grain! + (familyOf(t).stock.grain ?? 0)).toBeGreaterThan(2.5 * LOAD);
+    expect(flow(t, 'grain').made).toBeLessThanOrEqual(4 * LOAD);
+    expect(rowOf(t, 'pisae', 'grain')).toMatchObject({ way: 'buy', price: 30, most: 36 * LOAD });
+    t.setTrade('pisae', 'grain', buy(10));
+    t.state.money = t.creditLimit + 20;
+    run(t, 1);
+    t.state.money = t.creditLimit + 1;
+    expect(rowOf(t, 'pisae', 'grain').why).toContain('coins');
+  }),
+);
 
 test('what homes, workshops and works need is never sold', () => {
   const { t, homes, granary, store } = market({ wool: 50 });

@@ -1,5 +1,6 @@
 // The people who write letters in a scenario, and the three of the council: a head in profile, pressed into red clay like the lamps on the plate.
 import { RIVER_FACES } from './facesOfRivers';
+import { drawStreetFace } from './streetFaces';
 
 const CLAY = 'var(--roof-red)';
 const DARK = 'var(--fired)';
@@ -158,6 +159,6 @@ export const faceSvg = (face: string, name: string, size: number) =>
     '<defs><clipPath id="medal"><circle cx="60" cy="60" r="50"/></clipPath></defs>',
     `<circle cx="60" cy="60" r="58" fill="${CLAY}"/>`,
     `<circle cx="60" cy="60" r="54" fill="none" stroke="${RELIEF}" stroke-width="1.500" stroke-dasharray="1.500 3" opacity=".7"/>`,
-    `<g clip-path="url(#medal)">${FACES[face] ?? FACES.lender}</g>`,
+    `<g clip-path="url(#medal)">${FACES[face] ?? drawStreetFace(face) ?? FACES.lender}</g>`,
     '</svg>',
   ].join('');

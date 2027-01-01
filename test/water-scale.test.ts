@@ -7,7 +7,7 @@ import { countPeople } from '../src/sim/homes';
 import { newBuilding } from '../src/sim/town';
 import type { Field } from '../src/sim/types';
 import { bigTown } from './big-town';
-import { atMost, watch } from './clock';
+import { quickEnough, watch } from './clock';
 import { playWith } from './switches';
 
 playWith({ bigTown: true, water: true });
@@ -57,6 +57,6 @@ test('10,000 people, 192 tiles, 600 ditch tiles and 24 farms with all their crop
     return start();
   }).sort((a, b) => a - b);
   console.log('Water rules, ms per frame', { median: times[150], p99: times[297] });
-  expect(times[297]).toBeLessThan(atMost(frame));
+  quickEnough(times[297], frame, 'a frame');
   expect(countPeople(t)).toBeGreaterThan(9500);
 }, 20000);

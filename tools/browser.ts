@@ -17,8 +17,11 @@ export async function openBrowser() {
   const executablePath = shells.length ? `${cache}/${shells.at(-1)}` : undefined;
   if (executablePath && existsSync(executablePath))
     return chromium.launch({ executablePath, args: ['--use-angle=metal', ...args] });
-  return chromium.launch({ args }).catch((problem) => {
-    throw new Error('No hidden Chromium found. Run: bunx playwright install chromium-headless-shell', {
+  // Without a graphics card, as on a machine of GitHub, Chromium draws WebGL with the processor, and only if somebody allows it.
+  const drawn =
+    process.platform === 'linux' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [];
+  return chromium.launch({ args: [...drawn, ...args] }).catch((problem) => {
+    throw new Error('No hidden Chromium found. Run: bunx playwright-core install chromium-headless-shell', {
       cause: problem,
     });
   });

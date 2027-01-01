@@ -165,6 +165,12 @@ function plotsNow(v: View, t: Town): Map<number, Plot> {
   }
   const { sowing } = v.hints;
   for (const tile of sowing?.clears ?? []) plots.delete(tile);
+  for (const tile of v.hints.alone ?? []) {
+    const plot = plots.get(tile);
+    if (plot) plot.isAlone = true;
+  }
+  // A proposal leaves the real soil and its shadows in sight until the player sows.
+  drawSoil(v, t, plots);
   for (const [tile, crop] of sowing?.sown ?? [])
     plots.set(tile, {
       crop,
@@ -174,10 +180,6 @@ function plotsNow(v: View, t: Town): Map<number, Plot> {
       isNew: true,
       isAlone: false,
     });
-  for (const tile of v.hints.alone ?? []) {
-    const plot = plots.get(tile);
-    if (plot) plot.isAlone = true;
-  }
   return plots;
 }
 
@@ -208,7 +210,6 @@ export function drawFields(v: View, t: Town) {
 function renew(v: View, t: Town, flat: boolean) {
   const { shown } = v.fields;
   const plots = plotsNow(v, t);
-  drawSoil(v, t, plots);
   for (const [tile, one] of shown)
     if (!plots.has(tile)) {
       forget(one);
@@ -343,7 +344,7 @@ function drawPlants(v: View, t: Town, tile: number, plot: Plot, flat: boolean): 
     // Grey and darker than any crop: these wait for people.
     if (isAlone) plant.tint = ALONE;
     // A little clear, as everything that is not there yet.
-    if (isNew) plant.alpha = 0.9;
+    if (isNew) plant.alpha = 0.45;
   }
   return { plants, x: px, y: py, isVisible: true };
 }

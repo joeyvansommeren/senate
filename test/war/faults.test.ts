@@ -24,7 +24,7 @@ import type { Town } from '../../src/sim/town';
 import { mostLoads } from '../../src/sim/trade';
 import { addStop, payForLoad, planBuying } from '../../src/sim/traders';
 import type { Bld, TradeTrip, Walker } from '../../src/sim/types';
-import { beginLots, piecesThere, shopWaitsFor } from '../../src/sim/war/armoury';
+import { beginLots, piecesThere } from '../../src/sim/war/armoury';
 import { formBand } from '../../src/sim/war/bands';
 import { beginFight, fightOf, finishFight, readRaid } from '../../src/sim/war/battle';
 import { bandHands, mournedAt, restingHands, settingOf, training, warOf } from '../../src/sim/war/book';
@@ -472,7 +472,6 @@ test('12: a smith who waits buys no iron above the price that the player named',
     t.setTrade(seller, 'iron', { kind: 'buy', loads: 2, ...(wish && { when: wish }) });
     formBand(t, 'spearman');
     beginLots(t);
-    expect(shopWaitsFor(t, 'iron')).toBe(true);
     const price = priceNow(t, seller, 'iron', 'buy');
     expect(waitsForPrice(t, seller, 'iron', 'buy')).toBe(
       wish === 'best' && price > priceWanted(t, seller, 'iron', 'buy'),

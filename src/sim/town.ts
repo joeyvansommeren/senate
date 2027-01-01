@@ -37,7 +37,7 @@ import { partnersOf } from '../data/trade';
 import { ARMS_SHOPS } from '../data/war/pieces';
 import { WEATHER_AT } from '../data/weather';
 import { MONTH, SCHEDULE } from '../data/year';
-import { aqueductLine, outsideArches } from './aqueduct';
+import { aqueductLine } from './aqueduct';
 import { archStreet } from './arch';
 import { newBathGrant } from './bathStone';
 import { removePieceAt } from './beautyBuildings';
@@ -67,7 +67,7 @@ import { setStoneFirst } from './gold';
 import { stepGoods } from './goods';
 import { clearAgain, treesReturn } from './greatTrees';
 import { setWhen } from './greatWorks';
-import { canPave, doorsAt, doorsOf, placeProblem, priceAt, tilesOf, xyOf } from './ground';
+import { doorsAt, doorsOf, pavedOf, placeProblem, priceAt, tilesOf, xyOf } from './ground';
 import { isPress, shareGroves } from './groveLand';
 import { clearGrove, passPress, stepGroves } from './groves';
 import { comfortablePeople, stepHome } from './homes';
@@ -298,10 +298,7 @@ export class Town {
   // ---------- commands ----------
   /** Makes streets of the tiles where that is possible, as long as there is money. */
   pave(tiles: number[]): boolean {
-    const free = outsideArches(
-      this,
-      tiles.filter((tile) => canPave(this, tile)),
-    );
+    const free = pavedOf(this, tiles);
     if (!free.length) return false;
     this.act(() => {
       for (const tile of free) {

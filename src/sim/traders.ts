@@ -27,6 +27,7 @@ import { forgetPromises } from './promises';
 import { roomBehind } from './quay';
 import { countBought, keptBack, nextBought, rememberBought, takeBought, unitsOf } from './resale';
 import { countByBoat, countFoodSent } from './scenario';
+import { type FirstLoad, isSent, noteBehind, secondLoad } from './secondCart';
 import { isFromBefore } from './shoreSide';
 import { availableAt, has, isOpenStore, roomFor, spaceIn } from './stores';
 import { merchantComes } from './story/merchant';
@@ -46,7 +47,6 @@ import {
 } from './trade';
 import type { Bld, BoughtUnits, Good, Partner, Stock, TradeStop, TradeTrip, Walker } from './types';
 import { helpOwnShip, ownShipArrives, sailOut } from './voyages';
-import { shopWaitsFor } from './war/armoury';
 import { stopsAtBridge } from './war/quarrel';
 import { isShut } from './war/wallLine';
 import { wayToEdge, wayUnderSail } from './water';
@@ -70,7 +70,8 @@ function partnerComes(t: Town, partner: Partner) {
   spareTown(t);
   const visit = visitOf(t, partner);
   // The road is closed, or his place here is shut: no new cart. Who is in the town already goes home.
-  if (!visit) return;
+  // While the gates are shut nobody sets out by road.
+  if (!visit || (visit.by === 'land' && isShut(t))) return;
   const { by, post, ship } = visit;
   const isBoat = by === 'water';
   /** An empty boat never leaves, and then Portunus did nothing. */
@@ -78,7 +79,9 @@ function partnerComes(t: Town, partner: Partner) {
     if (isBoat && sailsForPortunus(t, partner)) markUsed(t, 'portunus');
   };
   if (ship) {
+    // She chooses first, at the end of her way, and only then his cart sets out: see ownShipArrives().
     if (sailOut(t, ship, post!, partner)) sails();
+    else sendSecond(t, { partner, stops: [] }, isBoat);
     return;
   }
   const trip: TradeTrip = { partner, year: today(t).year, stops: [], load: {} };
@@ -86,12 +89,35 @@ function partnerComes(t: Town, partner: Partner) {
   // The trip is on the map before it is planned, so that each stop is a promise for the next one.
   const trader = send(t, isBoat ? 'barge' : 'merchant', isBoat ? post!.id : 0, start, { trip, units: 0 });
   planBuying(t, trip, visit.room, post);
+  const bought = { partner, stops: [...trip.stops] };
   planSelling(t, trip, visit.room, post);
   if (!trip.stops.length || !goOn(t, trader)) removeTrader(t, trader);
   else {
     trader.wait = 0;
     sails();
   }
+  sendSecond(t, bought, isBoat);
+}
+/** One more load, straight to its store, after the first cart or boat has chosen: see secondCart.ts. */
+export function sendSecond(t: Town, first: FirstLoad, isBoat: boolean) {
+  noteBehind(t, first, isBoat);
+  const load = secondLoad(t, first, isBoat);
+  if (!load) return;
+  const { partner } = first;
+  const { good, units, place } = load;
+  const trip: TradeTrip = { partner, year: today(t).year, stops: [], load: {} };
+  const trader = send(t, 'merchant', 0, [t.map.gate], { trip, units: 0 });
+  const price = priceNow(t, partner, good, 'buy');
+  addStop(t, trip, {
+    ...{ place: place.id, good, units, way: 'in' },
+    ...(price !== priceOf(t, good, 'buy') && { price }),
+  });
+  if (!goOn(t, trader)) {
+    removeTrader(t, trader);
+    return;
+  }
+  trader.wait = 0;
+  isSent(t, partner, good);
 }
 /** A grain ship is too deep for the pier, and lies at anchor. Boats bring the sacks in. At a port from before plan 38 she stops
  * so many tiles before it, and only the picture shows her farther out. */
@@ -189,10 +215,7 @@ export function planBuying(t: Town, trip: TradeTrip, room: number, quay?: Bld) {
   // A town that buys all its grain would never see a bar of bronze. So one load has room for the work that waits for it.
   const waited = goodAtRest(t);
   if (waited && !waitsForPrice(t, trip.partner, waited, 'buy')) buy(waited, undefined, LOAD);
-  const goods = goodsToTrade(t, trip.partner, 'buy').reverse();
-  // Food comes first, but a smith who waits for his iron waits for the whole town. The price that the player named counts for him too.
-  const isAwaited = (good: Good) => shopWaitsFor(t, good);
-  for (const good of [...goods.filter(isAwaited), ...goods.filter((one) => !isAwaited(one))])
+  for (const good of goodsToTrade(t, trip.partner, 'buy').reverse())
     if (!waitsForPrice(t, trip.partner, good, 'buy')) buy(good);
 }
 

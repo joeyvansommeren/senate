@@ -84,7 +84,7 @@ import { showDistrict, wireDistricts } from './pageDistricts';
 import { prepareForecast } from './pageFood';
 import { takePhotos } from './photo';
 import { cleanSets, forgetTest } from './places';
-import { lookNow, mapMoved, wirePointer } from './pointer';
+import { lookNow, mapMoved, refreshHand, wirePointer } from './pointer';
 import { placeQuarryCard, refreshQuarryCard } from './quarryCard';
 import { isCardOwed, openRank, rememberRank, sawCard, showRank, townAtLastRank } from './rankCard';
 import { action, protectCanvas, watchProblems } from './recovery';
@@ -734,6 +734,7 @@ function playFrame(now: number) {
 }
 
 function draw(town: Town, now: number, speed: number) {
+  refreshHand();
   const stamp = [town.revision, game.marksRevision, Math.floor(town.state.tick / 60), town.state.map].join(
     '.',
   );

@@ -25,6 +25,7 @@ import {
 import { inside, tileAt, xyOf } from '../sim/ground';
 import type { MapPoint } from '../view/camera';
 import { elbow } from './aim';
+import { rectangle } from './brushNote';
 import { game } from './game';
 
 export const isDesign = (tool: string): tool is DesignTool => tool in DESIGNS;
@@ -94,6 +95,16 @@ export function planAt(tool: BeautyTool, from: MapPoint, to: number): Proposal |
   return tool === 'square'
     ? proposeSquare(town, ...corners, formOf(tool))
     : proposeGarden(town, ...corners, formOf(tool));
+}
+
+/** The plan skips occupied ground in a garden, even at the pointer itself. */
+export function leftOut(tool: BeautyTool, from: number, to: number, plan: Proposal) {
+  if (tool === 'garden' || tool === 'square') {
+    const corners = from === to ? around(to) : ([from, to] as const);
+    const used = new Set(plan.pieces.filter((p) => p.across === undefined).map((p) => p.tile));
+    return rectangle(...corners).filter((tile) => !used.has(tile));
+  }
+  if (!plan.pieces.length && !plan.roads.length) return elbow(from, straight(from, to));
 }
 
 /** A large piece slides so that it covers the tile under the pointer and stands on free ground. */

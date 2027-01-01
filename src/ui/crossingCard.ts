@@ -53,7 +53,7 @@ export function drawOverWater(drag: Drag, tile: number, tiles: number[]): string
       return better ? CROSSING_TIPS.better : CROSSING_TIPS.never;
     }
     // He is on his way, and the water is no mistake.
-    view.hints.streets = line.slice(0, line.indexOf(water.from) + 1);
+    view.hints.streets = line;
     return CROSSING_TIPS.goOn;
   }
   const { from, to, street } = water.over;
@@ -90,6 +90,7 @@ function showChoice() {
   hints.crossing = offer.line ? { kind: offer.kind, from, to, bad: !!offer.why } : undefined;
   // Nothing can stand here: then the line itself is red.
   hints.streets = offer.line ? street : [...street, from, ...waterBetween(from, to), to];
+  hints.refused = offer.line ? undefined : hints.streets;
   hints.better = offers.some(({ line }) => line) ? undefined : narrowNear(game.town, from, stepTo(from, to));
   const { buildingAt } = game.town;
   const doors = offer.closes.map((tile) => buildingAt[tile]).filter(Boolean);

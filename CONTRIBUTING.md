@@ -55,9 +55,9 @@ bun run check-page     # plays the built game in a hidden browser
 bun run check-small    # the same for the form on the website, when you touched src/boot, src/view/art.ts or the build
 ```
 
-A limit in a test counts the work of the processor on a quiet Mac, not the time on the wall: see `test/clock.ts`. A test of speed uses `watch()` from there, and `atMost()` for its limit in milliseconds: GitHub is slower and gets more. `bun tools/check-all.ts` runs everything and names each test that needs more than twice the work of the last check.
+A limit in a test counts the work of the processor on a quiet Mac, not the time on the wall: see `test/clock.ts`. A test of speed uses `watch()` from there, and `quickEnough()` for its limit in milliseconds: GitHub is slower and gets more. `bun tools/check-all.ts` runs everything and names each test that needs more than twice the work of the last check.
 
-The page check needs a browser once: `bunx playwright install chromium-headless-shell`.
+The page check needs a browser once: `bunx playwright-core install chromium-headless-shell`. On Linux add `--with-deps`. `bun run check-page --small` plays the small part that GitHub plays too.
 
 In the pull request say:
 

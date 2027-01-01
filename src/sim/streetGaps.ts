@@ -1,7 +1,7 @@
 import { TIPS } from '../data/text';
 import { outsideArches } from './aqueduct';
 import { streetStep } from './crossingLine';
-import { canPave, neighbours, streetReason } from './ground';
+import { canPave, neighbours, pavedOf, streetReason } from './ground';
 import type { Town } from './town';
 
 // Only propose a short walk round a gap. A long street across town would hide the player's own line.
@@ -28,13 +28,12 @@ function detour(t: Town, from: number, to: number, blocked: Set<number>) {
 }
 
 export function streetGaps(t: Town, tiles: number[]) {
-  const free = outsideArches(
-    t,
-    tiles.filter((i) => canPave(t, i)),
-  );
+  const free = pavedOf(t, tiles);
   const usable = new Set(free);
   const gaps = new Set(tiles.filter((tile) => !t.state.roads[tile] && !usable.has(tile)));
   const around = new Set<number>();
+  /** Each way round, with the good tile before it and the one after it. */
+  const ways: number[][] = [];
   let last: number | undefined;
   let reason = '';
   for (const tile of tiles) {
@@ -51,6 +50,7 @@ export function streetGaps(t: Town, tiles: number[]) {
       // One high tile can have no approach on either side. Keep the last reachable tile.
       if (!path.length) continue;
       for (const step of path) around.add(step);
+      ways.push([last, ...path, tile]);
     }
     last = tile;
   }
@@ -58,5 +58,5 @@ export function streetGaps(t: Town, tiles: number[]) {
   const route = [...around].filter((i) => !usable.has(i) && !t.state.roads[i]);
   const all = free.concat(route);
   const better = outsideArches(t, all).length === all.length ? route : [];
-  return { free, gaps: [...gaps], better, reason };
+  return { free, gaps: [...gaps], better, ways, reason };
 }

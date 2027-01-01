@@ -36,8 +36,8 @@ export function holdTheatre(tile: number) {
   const now = [x, y, town.revision, Math.floor(town.state.money)].join();
   if (now !== asked) plan = proposeTheatre(town, x, y);
   asked = now;
+  hints.ghost = { kind: 'theatre', x, y, bad: !plan || !!plan.problem || plan.short > 0 };
   if (!plan) return;
-  hints.ghost = { kind: 'theatre', x, y, bad: !!plan.problem };
   hints.streets = plan.street.length ? plan.street : undefined;
   if (!plan.problem) {
     // A home that wishes and hears has the tick: the wish says more.

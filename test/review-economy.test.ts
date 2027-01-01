@@ -23,10 +23,9 @@ import { mostLoads } from '../src/sim/trade';
 import type { Bld, Good, Kind, Partner, State, StoreOrder } from '../src/sim/types';
 import { BANK, coast, live as coastLive, ready as coastReady } from './small-coast';
 import { familyOf, inTown, MAIN, put, run, settlers, valley } from './small-valley';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney } from './switches';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 /** A town with people who always have food. Its buildings are ready at once. */
 function market(count = 10) {
@@ -114,24 +113,30 @@ test('2: a trader belongs to free play, and the merchant to the episodes', () =>
   expect(reload(story, ({ walkers }) => Object.assign(walkers.find(isTrader)!, { trip }))).toEqual(DAMAGED);
 });
 
-test('14: the totals of the year hold at least what traders carry and are promised now', () => {
-  const t = tradingTown();
-  const doneIn = ({ freePlay }: State) => freePlay!.trade.done.pisae;
-  expect(reload(t, (state) => delete doneIn(state).sold.pottery)).toEqual(DAMAGED);
-  expect(reload(t, (state) => Object.assign(doneIn(state).sold, { pottery: 20 }))).toEqual(DAMAGED);
-  // Over a limit, in a wrong year, or on both sides of the trade.
-  const most = mostLoads(t, 'pisae', 'pottery', 'sell') + BEDS.loads;
-  expect(reload(t, (state) => Object.assign(doneIn(state).sold, { pottery: most * LOAD + 1 }))).toEqual(
-    DAMAGED,
-  );
-  expect(reload(t, ({ freePlay }) => Object.assign(freePlay!.trade, { year: 12 }))).toEqual(DAMAGED);
-  const both = { pisae: { fish: { kind: 'buy', loads: 2 } }, cortona: { fish: { kind: 'sell', loads: 0 } } };
-  expect(reload(t, ({ freePlay }) => Object.assign(freePlay!.trade.orders, both))).toEqual(DAMAGED);
-  // Also when the pottery lies on the cart already.
-  while (t.state.walkers.find((w) => w.trip)!.place !== undefined) run(t, 1);
-  expect(reload(t).town).not.toBeNull();
-  expect(reload(t, (state) => delete doneIn(state).sold.pottery)).toEqual(DAMAGED);
-});
+test(
+  '14: the totals of the year hold at least what traders carry and are promised now',
+  inOldMoney(() => {
+    const t = tradingTown();
+    const doneIn = ({ freePlay }: State) => freePlay!.trade.done.pisae;
+    expect(reload(t, (state) => delete doneIn(state).sold.pottery)).toEqual(DAMAGED);
+    expect(reload(t, (state) => Object.assign(doneIn(state).sold, { pottery: 20 }))).toEqual(DAMAGED);
+    // Over a limit, in a wrong year, or on both sides of the trade.
+    const most = mostLoads(t, 'pisae', 'pottery', 'sell') + BEDS.loads;
+    expect(reload(t, (state) => Object.assign(doneIn(state).sold, { pottery: most * LOAD + 1 }))).toEqual(
+      DAMAGED,
+    );
+    expect(reload(t, ({ freePlay }) => Object.assign(freePlay!.trade, { year: 12 }))).toEqual(DAMAGED);
+    const both = {
+      pisae: { fish: { kind: 'buy', loads: 2 } },
+      cortona: { fish: { kind: 'sell', loads: 0 } },
+    };
+    expect(reload(t, ({ freePlay }) => Object.assign(freePlay!.trade.orders, both))).toEqual(DAMAGED);
+    // Also when the pottery lies on the cart already.
+    while (t.state.walkers.find((w) => w.trip)!.place !== undefined) run(t, 1);
+    expect(reload(t).town).not.toBeNull();
+    expect(reload(t, (state) => delete doneIn(state).sold.pottery)).toEqual(DAMAGED);
+  }),
+);
 
 test('a save of the first of January opens, while the old year is not closed yet', () => {
   const { town } = reload(tradingTown());
@@ -142,20 +147,23 @@ test('a save of the first of January opens, while the old year is not closed yet
 });
 
 // ---------- 3 and 4: what may leave the town ----------
-test('3: two kinds of food together never eat into the reserve', () => {
-  const { t, ready, live, sell, done } = market();
-  const granary = ready('granary', 12, 17);
-  familyOf(t).stock = {};
-  granary.stock = { pork: 20, fish: 30 };
-  // Three fish that spoil would come out of the reserve.
-  delete t.state.freePlay!.shore;
-  sell('pork', 0, 'cortona');
-  sell('fish', 0, 'cortona');
-  const need = countFloors(t) * FOOD_KEPT_MONTHS;
-  live(MONTH);
-  expect(foodUnits(t)).toBe(need);
-  expect(done('cortona').sold).toEqual({ pork: 20 });
-});
+test(
+  '3: two kinds of food together never eat into the reserve',
+  inOldMoney(() => {
+    const { t, ready, live, sell, done } = market();
+    const granary = ready('granary', 12, 17);
+    familyOf(t).stock = {};
+    granary.stock = { pork: 20, fish: 30 };
+    // Three fish that spoil would come out of the reserve.
+    delete t.state.freePlay!.shore;
+    sell('pork', 0, 'cortona');
+    sell('fish', 0, 'cortona');
+    const need = countFloors(t) * FOOD_KEPT_MONTHS;
+    live(MONTH);
+    expect(foodUnits(t)).toBe(need);
+    expect(done('cortona').sold).toEqual({ pork: 20 });
+  }),
+);
 
 test('4: a barge leaves what a great work or a higher line needs, and the quay gives it back', () => {
   for (const why of ['temple', 'line']) {

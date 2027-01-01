@@ -165,9 +165,15 @@ test('a file of a stranger never breaks the reader, whatever stands in it', () =
 });
 
 // ---------- a free town that hides ----------
-test('the town of a saga has the rules of a free town, and its own years', () => {
+test('the town of a saga has the rules of a free town but for the second cart, and its own years', () => {
   const t = first();
-  expect(t.rules).toBe(MODES.freePlay);
+  for (const rule of Object.keys(MODES.freePlay) as (keyof typeof MODES.freePlay)[])
+    expect([rule, t.rules[rule]]).toEqual([rule, rule === 'secondCart' ? false : MODES.freePlay[rule]]);
+  // When the story is over and he keeps the town, it is as every other one.
+  const kept = first();
+  sagaOf(kept)!.book.state = 'won';
+  expect(keepTown(kept)).toBe(true);
+  expect(kept.rules).toBe(MODES.freePlay);
   expect(today(t)).toMatchObject({ month: 3, year: -27, shown: 3 });
   expect(goals(t).map(({ id }) => id)).toEqual(['bakery', 'people', 'pots']);
   expect(guide(t)).toMatchObject({ tool: 'bakery' });

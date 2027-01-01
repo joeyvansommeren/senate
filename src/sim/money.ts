@@ -27,9 +27,10 @@ import { closeGold, goldAhead } from './gold';
 import { foodMonths, isKiln, stockOf } from './goods';
 import { isPress, pressYear } from './groves';
 import { countFloors } from './homes';
-import { stepLoans } from './lenders';
+import { loansAhead, stepLoans } from './lenders';
 import { forgiveMonth } from './levelRules';
 import { balanceAhead } from './outlook';
+import { paymentsAhead } from './payments';
 import { paysLender } from './scenario';
 import { askMore, stepCopper, wageNow } from './silver';
 import { filledJobs, jobsOf, trouble, winterHelpers } from './staff';
@@ -106,6 +107,14 @@ export function closeMonth(t: Town) {
   stepTaxes(t);
   closeBids(t);
   turnCoins(t);
+}
+
+/** Coins that the first of the next month takes, and the days of the year that cost something until the end of it. */
+export function billsAhead(t: Town): number {
+  const taxes = t.state.blds.reduce((sum, b) => sum + monthlyTax(t, b), 0);
+  const month = taxes - monthlyCosts(t) + loansAhead(t, 1)[0];
+  const days = paymentsAhead(t, 2).reduce((sum, { coins }) => sum + Math.max(0, -coins), 0);
+  return Math.max(0, -month) + days;
 }
 
 /** Under this debt the game is lost, in the episodes and in free play. The panels then offer the save of 1 January. */

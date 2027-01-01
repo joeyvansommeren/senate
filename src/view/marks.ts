@@ -6,7 +6,7 @@ import { BUILDINGS } from '../data/buildings';
 import { ELITE_SIGNS } from '../data/elite';
 import { type Size, sidesOf } from '../data/footprint';
 import { isGreat } from '../data/greatWorks';
-import { COLOURS } from '../data/look';
+import { COLOURS, IN_HAND_ALPHA } from '../data/look';
 import { BUILDABLE } from '../data/terrain';
 import { BUILDING_NAMES, CARTS_OVER, GOOD_ICONS, NO_CARTS_OVER, SIGNS } from '../data/text';
 import { CART_END } from '../data/text/foodRoad';
@@ -73,7 +73,7 @@ import {
   TILE_Y,
 } from './camera';
 import { ghostOf } from './crossings';
-import { spanOf } from './decks';
+import { rampSide, spanOf } from './decks';
 import { ghostOfDitch } from './ditchGhost';
 import { wallUnder } from './ground';
 import { emptyHall } from './halls';
@@ -83,6 +83,7 @@ import { isStuck, spriteName } from './pictures';
 import { drawPlan } from './pieces';
 import { askedNow, bestQuality, isFlat, safetySign, showsRounds, wantedBy, wantsQuiet } from './plans';
 import { drawSafety } from './safetyMap';
+import { buildingsInHand, crossGroups, LARGE_AREA, type Square, squaresOf } from './squares';
 import type { Ghost, Hints, Sowing, View } from './view';
 import { groupWishes, placeWishes, type Sign, type Wishes } from './wishes';
 
@@ -101,6 +102,8 @@ export interface MarksPicture {
   labels: string;
   /** Parts of the plan "Beauty" that stand on hills. */
   hills: Graphics[];
+  squares: Map<number, Square>;
+  hasFreeSquare: boolean;
   wishes: Wishes;
 }
 export const newMarksPicture = (): MarksPicture => ({
@@ -108,6 +111,8 @@ export const newMarksPicture = (): MarksPicture => ({
   signs: '',
   labels: '',
   hills: [],
+  squares: new Map(),
+  hasFreeSquare: false,
   wishes: { targets: new Map() },
 });
 
@@ -121,11 +126,13 @@ interface Label {
 export function drawMarks(v: View, t: Town, stamp: string): boolean {
   fitSigns(v);
   placeWishes(v);
+  const isInHand = !!v.proposed || Object.keys(v.hints).some((hint) => hint !== 'over');
   const key = [
     stamp,
     v.turn,
     v.lens,
-    v.world.scale.x === 0.5,
+    // The rims of the squares stay as fine at each zoom. Everything else needs to know only if the map is small.
+    isInHand ? v.world.scale.x : v.world.scale.x === 0.5,
     v.hints.over,
     v.coastTool,
     v.siteTool && [v.siteTool, Math.round(v.world.x / 40), Math.round(v.world.y / 20), v.world.scale.x],
@@ -168,6 +175,7 @@ export function drawMarks(v: View, t: Town, stamp: string): boolean {
   if (v.coastTool) drawCoast(v, t, v.coastTool);
   if (v.siteTool === 'landing') drawFishGrounds(v, t);
   drawHintsAbove(v, t);
+  drawSquares(v, t);
   drawSprings(v, t, labels);
   drawGains(v, t, labels);
   drawFaces(v, t);
@@ -204,7 +212,7 @@ function drawHintsBelow(v: View, t: Town) {
 }
 
 /** The land of the farmhouses, with a soft edge that is brighter around the house at work. */
-function drawSowing(v: View, t: Town, { reach, others, free, refused, plant }: Sowing) {
+function drawSowing(v: View, t: Town, { reach, others, free, plant }: Sowing) {
   const { lines } = v.layers;
   for (const [tiles, power] of [
     [others, 0.5],
@@ -219,7 +227,6 @@ function drawSowing(v: View, t: Town, { reach, others, free, refused, plant }: S
   const isGood = (tile: number) =>
     plant ? plantGround(t, tile) === GROVE.soil.hill : soilOf(t, tile) === 'good';
   for (const tile of free) drawSprout(v, t, tile, isGood(tile));
-  for (const tile of refused) markTile(v, lines, t, tile, COLOURS.bad, 0.4);
 }
 /** Lines over each other, from wide and faint to narrow. */
 const SOFT_EDGE = [
@@ -277,7 +284,7 @@ function drawHintsAbove(v: View, t: Town) {
   // Below everything, so that it never covers a tick.
   if (hints.rock) drawRock(v, t, hints.rock);
   if (hints.better) drawGround(v, t, hints.better);
-  if (hints.paving) drawGround(v, t, hints.paving);
+  for (const way of hints.ways ?? []) drawWayRound(v, t, way);
   if (v.wayIn) drawRoute(v, t, v.wayIn, { colour: COLOURS.bad, width: 6, lane: 0, dashed: true, open: true });
   if (hints.round) {
     const colour = hints.roundBad ? COLOURS.ink : COLOURS.good;
@@ -285,9 +292,6 @@ function drawHintsAbove(v: View, t: Town) {
   }
   for (const [i, round] of (hints.rounds ?? []).entries())
     drawRoute(v, t, round, { colour: COLOURS.good, width: 7, lane: i });
-  const isProposed = v.lens === 'busy' && v.proposed && v.proposed.bld === v.chosen.bld;
-  const streets = hints.streets ?? (isProposed ? v.proposed!.tiles : undefined);
-  if (streets) drawNewStreets(v, t, streets);
   if (hints.remove !== undefined && hints.remove >= 0) {
     const b = t.bld(t.buildingAt[hints.remove]);
     const p = pieceAt(t, hints.remove);
@@ -307,9 +311,8 @@ function drawHintsAbove(v: View, t: Town) {
   for (const ghost of hints.ghosts ?? []) drawGhost(v, t, ghost);
   for (const walk of hints.walks ?? [])
     drawRoute(v, t, walk, { colour: COLOURS.good, width: 5, lane: 0, dashed: true });
-  for (const tile of hints.closes ?? []) markTile(v, top, t, tile, COLOURS.bad, 0.55);
-  for (const tile of hints.wallPlan?.tiles ?? []) markTile(v, top, t, tile, COLOURS.light, 0.62, 0.94);
-  for (const tile of hints.wallPlan?.bad ?? []) markTile(v, top, t, tile, COLOURS.bad, 0.6, 0.94);
+  if (hints.ghost?.kind !== 'aqueduct' && !hints.footprint)
+    for (const tile of hints.closes ?? []) markTile(v, top, t, tile, COLOURS.bad, 0.55);
   if (hints.crossing) drawCrossingGhost(v, t, hints.crossing);
   if (hints.design) drawDesign(v, t, hints.design);
   for (const site of hints.lacks ?? []) drawLack(v, t, site);
@@ -319,11 +322,11 @@ function drawHintsAbove(v: View, t: Town) {
 
 /** A garden or a line in the hand, with its own pictures on the ground that it takes. */
 function drawDesign(v: View, t: Town, design: NonNullable<View['hints']['design']>) {
-  const { pieces, roads, bad } = design;
-  if (roads.length) drawNewStreets(v, t, roads);
-  const { lines } = v.layers;
-  for (const p of pieces) markPiece(v, lines, t, p, bad ? COLOURS.bad : COLOURS.good, 0.45);
+  const { pieces, bad } = design;
+  const { ghost } = v.layers;
+  const first = ghost.children.length;
   drawPlan(v, t, design, bad);
+  for (let i = first; i < ghost.children.length; i++) ghost.children[i].alpha = IN_HAND_ALPHA;
   drawWallEnds(v, t, pieces, bad);
 }
 /** A dot where a new wall begins and where it ends, also at the entrance of a courtyard. */
@@ -375,6 +378,29 @@ function drawGround(v: View, t: Town, tiles: number[]) {
   top.stroke({ width: 3, color: COLOURS.white, cap: 'round' });
 }
 
+/** Dots on each tile of a way, and how large they are on the screen. The dark ring keeps them in sight on snow. */
+const DOTS = { each: 4, ring: 3, size: 1.9 };
+/** A way that the street could take instead. It is only said and not built, so it has no ground of its own. */
+function drawWayRound(v: View, t: Town, way: number[]) {
+  const { top } = v.layers;
+  const dots: Point[] = [];
+  for (let i = 0; i + 1 < way.length; i++) {
+    const [[ax, ay], [bx, by]] = [xyOf(t, way[i]), xyOf(t, way[i + 1])];
+    for (let n = 0; n < DOTS.each; n++) {
+      const part = (n + 0.5) / DOTS.each;
+      const [x, y] = [ax + 0.5 + (bx - ax) * part, ay + 0.5 + (by - ay) * part];
+      dots.push(project(v, t, x, y, surfaceAt(t, x, y)));
+    }
+  }
+  for (const [size, color, alpha] of [
+    [DOTS.ring, COLOURS.ink, 0.45],
+    [DOTS.size, COLOURS.light, 1],
+  ]) {
+    for (const [x, y] of dots) top.circle(x, y, size / v.world.scale.x);
+    top.fill({ color, alpha });
+  }
+}
+
 /** Stone in the land. What the yard reaches glows, with a line round it, below everything that stands there. */
 function drawRock(v: View, t: Town, { near, far }: NonNullable<Hints['rock']>) {
   const { lines } = v.layers;
@@ -412,48 +438,130 @@ function drawFishGrounds(v: View, t: Town) {
 function drawCrossingGhost(v: View, t: Town, plan: NonNullable<Hints['crossing']>) {
   const picture = ghostOf(v, t, plan);
   if (!picture) return;
-  picture.alpha = plan.bad ? 0.55 : 0.85;
+  picture.alpha = IN_HAND_ALPHA;
   if (plan.bad) picture.tint = COLOURS.badTint;
   v.layers.ghost.addChild(picture);
 }
 
-/** The new street as it will lie on the hills, before anything is paid: where it climbs, arrows point up. Where the land
- * is too steep, a red cross stands between the two tiles. */
-function drawNewStreets(v: View, t: Town, tiles: number[]) {
+/** One fill below the picture and one fine rim above it. Batch by colour, even for a whole field. */
+function drawSquares(v: View, t: Town) {
+  const {
+    hints,
+    layers: { top, ghost },
+  } = v;
+  const proposed = v.lens === 'busy' && v.proposed?.bld === v.chosen.bld ? v.proposed?.tiles : undefined;
+  const streets = hints.streets ?? proposed;
+  const squares = squaresOf(t, streets === hints.streets ? hints : { ...hints, streets });
+  v.marks.squares = squares;
+  v.marks.hasFreeSquare = false;
+  if (!squares.size) return;
+  const roads = streets ?? hints.design?.roads ?? [];
+  // Only a new slope needs a survey of the whole town.
+  let shape = shapeOf(t);
+  if (roads.some((tile) => shape.isUneven[tile] && canPave(t, tile))) {
+    const planned = Uint8Array.from(t.state.roads);
+    for (const tile of roads) if (canPave(t, tile)) planned[tile] = 1;
+    shape = findShape(t, planned);
+  }
+  const rim = ghost.addChild(new Graphics({ label: 'square edges' }));
+  const width = 1.4 / v.world.scale.x;
+  const buildings = buildingsInHand(t, hints);
+  const large = squares.size > LARGE_AREA;
+  const centres = new Map<number, Point>();
+  const inner: [Point, Point][] = [];
+  // The top layer lies below the pictures. Only the perimeter and warning signs go above them.
+  for (const state of ['free', 'part', 'blocked'] as const) {
+    const edge = state === 'free' ? COLOURS.buildEdge : COLOURS.blockedEdge;
+    const color = state === 'free' ? COLOURS.build : state === 'part' ? edge : COLOURS.blocked;
+    let any = false;
+    let outline = false;
+    for (const [tile, shown] of squares) {
+      if (shown !== state) continue;
+      const owner = buildings.get(tile);
+      const joined = large || owner || hints.design || hints.footprint;
+      const corners = cornersOf(v, t, tile, joined ? 1 : 0.94, shape, true);
+      top.poly(corners.flat());
+      any = true;
+      if (state === 'blocked')
+        centres.set(tile, [(corners[0][0] + corners[2][0]) / 2, (corners[0][1] + corners[2][1]) / 2]);
+      if (!joined) {
+        rim.poly(corners.flat());
+        outline = true;
+        continue;
+      }
+      const [x, y] = xyOf(t, tile);
+      for (const [i, [dx, dy]] of CORNER_SIDES.entries()) {
+        const other = tileAt(t, x + dx, y + dy);
+        const next = inside(t, x + dx, y + dy) && squares.has(other);
+        const a = corners[i],
+          b = corners[(i + 1) % 4];
+        if (next && owner && buildings.get(other) === owner) continue;
+        if (next && squares.get(other) === state) {
+          if (tile > other) continue;
+          if (!owner && !buildings.has(other)) {
+            inner.push([a, b]);
+            continue;
+          }
+        } else if (next && state !== 'blocked') continue;
+        rim.moveTo(...a).lineTo(...b);
+        outline = true;
+      }
+    }
+    if (!any) continue;
+    if (state === 'free') v.marks.hasFreeSquare = true;
+    top.fill({ color, alpha: state === 'part' ? 0.13 : 0.32 });
+    if (outline) rim.stroke({ color: edge, width, alpha: state === 'part' ? 0.64 : 0.95 });
+  }
+  if (inner.length) {
+    for (const [a, b] of inner) top.moveTo(...a).lineTo(...b);
+    top.stroke({ color: COLOURS.light, width: 1 / v.world.scale.x, alpha: large ? 0.2 : 0.55 });
+  }
+  const crosses: Point[] = crossGroups(t, hints, squares).map((group) => {
+    let x = 0,
+      y = 0;
+    for (const tile of group) {
+      const centre = centres.get(tile)!;
+      x += centre[0];
+      y += centre[1];
+    }
+    return [x / group.length, y / group.length];
+  });
+  // A break between two otherwise usable streets belongs on the join.
+  if (roads.length && !hints.crossing)
+    for (const i of cliffsOn(t, roads)) {
+      if (squares.get(roads[i - 1]) !== 'free' || squares.get(roads[i]) !== 'free') continue;
+      const [ax, ay] = middleOf(v, t, roads[i - 1]);
+      const [bx, by] = middleOf(v, t, roads[i]);
+      crosses.push([(ax + bx) / 2, (ay + by) / 2]);
+    }
+  // Light and dark strokes keep the cross legible over a roof, water and snow.
+  if (crosses.length)
+    for (const [color, weight] of [
+      [COLOURS.ink, 2.8],
+      [COLOURS.light, 1.3],
+    ]) {
+      for (const [x, y] of crosses)
+        rim
+          .moveTo(x - 5, y - 5)
+          .lineTo(x + 5, y + 5)
+          .moveTo(x + 5, y - 5)
+          .lineTo(x - 5, y + 5);
+      rim.stroke({ color, width: weight / v.world.scale.x });
+    }
+  if (roads.length) drawStreetArrows(v, t, roads, shape);
+}
+
+/** The direction of a climb. */
+function drawStreetArrows(v: View, t: Town, tiles: number[], shape: ReturnType<typeof shapeOf>) {
   const { top } = v.layers;
-  const roads = Uint8Array.from(t.state.roads);
-  const good = tiles.filter((tile) => canPave(t, tile));
-  for (const tile of good) roads[tile] = 1;
-  const shape = findShape(t, roads);
   /** A point of a tile in the picture. u and w go from -0.5 to 0.5. */
   const at = (tile: number, u: number, w: number, lift = 0): Point => {
     const [x, y] = xyOf(t, tile);
-    const up = roads[tile] ? streetAt(shape, tile, u, w) : t.map.height[tile];
+    const up = streetAt(shape, tile, u, w);
     return project(v, t, x + 0.5 + u, y + 0.5 + w, up * LEVEL + lift);
   };
   for (const tile of tiles) {
-    // A street that is there already is a good place to begin and to end, not a mistake.
-    if (t.state.roads[tile]) continue;
-    const isGood = !v.hints.gaps?.includes(tile) && canPave(t, tile);
-    const half = 0.46;
-    const corners = [
-      at(tile, -half, -half),
-      at(tile, half, -half),
-      at(tile, half, half),
-      at(tile, -half, half),
-    ];
-    top.poly(corners.flat()).fill({ color: isGood ? COLOURS.newStreet : COLOURS.bad, alpha: 0.85 });
-    if (!isGood) {
-      const [x, y] = at(tile, 0, 0);
-      top
-        .moveTo(x - 7, y - 7)
-        .lineTo(x + 7, y + 7)
-        .moveTo(x + 7, y - 7)
-        .lineTo(x - 7, y + 7)
-        .stroke({ width: 4, color: COLOURS.white, cap: 'round' });
-      continue;
-    }
-    if (!shape.climbs[tile]) continue;
+    if (!shape.climbs[tile] || t.state.roads[tile] || v.marks.squares.get(tile) !== 'free') continue;
     const slope = (a: Point, b: Point) => streetAt(shape, tile, ...a) - streetAt(shape, tile, ...b);
     const [alongX, alongY] = [slope([0.4, 0], [-0.4, 0]), slope([0, 0.4], [0, -0.4])];
     const isX = Math.abs(alongX) > Math.abs(alongY);
@@ -465,20 +573,13 @@ function drawNewStreets(v: View, t: Town, tiles: number[]) {
         .moveTo(...place(far * way, -0.22))
         .lineTo(...place((far + 0.16) * way, 0))
         .lineTo(...place(far * way, 0.22));
-    top.stroke({ width: 3, color: COLOURS.ink, alpha: 0.75, join: 'round', cap: 'round' });
-  }
-  for (const i of cliffsOn(t, tiles)) {
-    const [ax, ay] = middleOf(v, t, tiles[i - 1]);
-    const [bx, by] = middleOf(v, t, tiles[i]);
-    const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
-    top
-      .circle(x, y, 11)
-      .fill(COLOURS.bad)
-      .moveTo(x - 4, y - 4)
-      .lineTo(x + 4, y + 4)
-      .moveTo(x + 4, y - 4)
-      .lineTo(x - 4, y + 4)
-      .stroke({ width: 3, color: COLOURS.white });
+    top.stroke({
+      width: 1.4 / v.world.scale.x,
+      color: COLOURS.ink,
+      alpha: 0.75,
+      join: 'round',
+      cap: 'round',
+    });
   }
 }
 
@@ -522,8 +623,8 @@ function drawLowGround(v: View, t: Town) {
 }
 /** The ditch itself, half clear, on the land that it waters. A marsh that dries has the colour of dry ground, and short lines
  * over it, so that the colour alone does not say it. */
-function drawNewDitch(v: View, t: Town, { line, planks, wet, marsh, bad }: NonNullable<Hints['ditch']>) {
-  const { lines, top } = v.layers;
+function drawNewDitch(v: View, t: Town, { line, wet, marsh }: NonNullable<Hints['ditch']>) {
+  const { lines } = v.layers;
   const dries = new Set(marsh);
   drawWet(
     v,
@@ -536,9 +637,7 @@ function drawNewDitch(v: View, t: Town, { line, planks, wet, marsh, bad }: NonNu
     lines.moveTo(x - 9, y + 4).lineTo(x + 9, y - 4);
   }
   lines.stroke({ width: 2, color: COLOURS.cartStreet, alpha: 0.8 });
-  if (bad) for (const tile of line.tiles) markTile(v, top, t, tile, COLOURS.bad, 0.55);
   v.layers.ghost.addChild(ghostOfDitch(v, t, line));
-  for (const tile of planks) markTile(v, top, t, tile, COLOURS.newStreet, 1, 0.72);
 }
 /** What each field would gain, above it. */
 function drawGains(v: View, t: Town, labels: Label[]) {
@@ -733,22 +832,23 @@ function drawSpare(v: View, t: Town, id: number) {
     .stroke({ width: 3, color: COLOURS.white });
 }
 
-/** The building that you hold: its ground, its picture, and a cross if it cannot stand here. */
+/** Only the picture. The ground and the crosses come from drawSquares. */
 function drawGhost(v: View, t: Town, ghost: Ghost) {
   const { line } = v.hints;
   if (ghost.kind === 'aqueduct' && line) {
     // The whole way of the water, before anybody pays.
     const whole = ghostOfAqueduct(v, t, { line, x: ghost.x, y: ghost.y });
-    whole.alpha = 0.85;
+    whole.alpha = IN_HAND_ALPHA;
     v.layers.ghost.addChild(whole);
     return;
   }
-  const [x, y] = footOf(v, t, ghost);
-  v.layers.lines
-    .poly(outline(groundNow(v, ghost), [x, y]))
-    .fill({ color: ghost.bad ? COLOURS.bad : COLOURS.good, alpha: 0.55 });
+  const [wide, deep] = sidesOf(ghost);
+  const fits = inside(t, ghost.x, ghost.y) && inside(t, ghost.x + wide - 1, ghost.y + deep - 1);
+  const [x, y] = fits
+    ? footOf(v, t, ghost)
+    : project(v, t, ghost.x + wide / 2, ghost.y + deep / 2, groundAt(t, ghost.x, ghost.y));
   const wall = ghost.bad ? undefined : wallUnder(v, t, ghost);
-  if (wall) v.layers.ghost.addChild(wall);
+  if (wall) v.layers.ghost.addChild(wall).alpha = IN_HAND_ALPHA;
   const name = spriteName(v, t, {
     kind: ghost.kind,
     x: ghost.x,
@@ -758,17 +858,9 @@ function drawGhost(v: View, t: Town, ghost: Ghost) {
   });
   const picture = emptyHall(name) ?? sprite(name);
   picture.position.set(x, y);
-  picture.alpha = ghost.bad ? 0.55 : 0.9;
+  picture.alpha = IN_HAND_ALPHA;
   v.layers.ghost.addChild(picture);
-  if (!ghost.bad) return;
-  picture.tint = COLOURS.badTint;
-  const cross = new Graphics()
-    .moveTo(x - 12, y - 12)
-    .lineTo(x + 12, y + 12)
-    .moveTo(x - 12, y + 12)
-    .lineTo(x + 12, y - 12)
-    .stroke({ width: 5, color: COLOURS.bad });
-  v.layers.ghost.addChild(cross);
+  if (ghost.bad) picture.tint = COLOURS.badTint;
 }
 
 // ---------- rounds and errands ----------
@@ -1139,17 +1231,29 @@ const CORNER_SIDES = [
   [-1, 0],
 ];
 /** The corners of a tile in the picture. A street that climbs has them at different heights. */
-export function cornersOf(v: View, t: Town, tile: number, size = 1): Point[] {
-  const shape = shapeOf(t);
+export function cornersOf(
+  v: View,
+  t: Town,
+  tile: number,
+  size = 1,
+  shape = shapeOf(t),
+  onDeck = false,
+): Point[] {
   const [x, y] = xyOf(t, tile);
   const half = size / 2;
+  const bridge = onDeck && crossingAt(t, tile)?.crossing;
   return [
     [-half, -half],
     [half, -half],
     [half, half],
     [-half, half],
   ].map(([a, b]) => {
-    const level = shape.climbs[tile] ? streetAt(shape, tile, a, b) : t.map.height[tile];
+    const level =
+      bridge && bridge.kind !== 'ferry'
+        ? rampSide(t, tile, 2 * a, 2 * b)
+        : shape.climbs[tile]
+          ? streetAt(shape, tile, a, b)
+          : t.map.height[tile];
     return project(v, t, x + 0.5 + a, y + 0.5 + b, level * LEVEL);
   });
 }

@@ -27,11 +27,10 @@ import { Town } from '../src/sim/town';
 import { loadsWith, mostExports, saleLimit, tradeRows } from '../src/sim/trade';
 import type { Bld, Kind, MapDef } from '../src/sim/types';
 import { stagesOf, stepWorks, waterSupply } from '../src/sim/works';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney, playWith } from './switches';
 import { elbow } from './towns';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 playWith({ bigTown: true });
 
@@ -283,31 +282,34 @@ test('who drinks first: a quarter less for fountains, half for baths, or nothing
   expect(used('gardens')).toBe(1);
 });
 
-test('beds bring more merchants to the shelves, weights bring farmers in winter, and neither stacks up by a second bed', () => {
-  const hallsWith = (...answers: string[]) => {
-    const { t, homes } = town();
-    for (const h of homes) h.floors = 3;
-    for (const [i, answer] of answers.entries()) ready(t, put(t, 'marketHall', 14 + 6 * i, 25), 4, answer);
-    t.setTrade('pisae', 'grain', { kind: 'buy', loads: 20 });
-    shareWorkers(t);
-    const most = (good: string) =>
-      tradeRows(t).find((row) => row.partner === 'pisae' && row.good === good)!.most;
-    return {
-      exports: mostExports(t),
-      pottery: most('pottery'),
-      autumn: markets(t, 10).length,
-      winter: markets(t, 2).length,
-      spring: markets(t, 5).length,
+test(
+  'beds bring more merchants to the shelves, weights bring farmers in winter, and neither stacks up by a second bed',
+  inOldMoney(() => {
+    const hallsWith = (...answers: string[]) => {
+      const { t, homes } = town();
+      for (const h of homes) h.floors = 3;
+      for (const [i, answer] of answers.entries()) ready(t, put(t, 'marketHall', 14 + 6 * i, 25), 4, answer);
+      t.setTrade('pisae', 'grain', { kind: 'buy', loads: 20 });
+      shareWorkers(t);
+      const most = (good: string) =>
+        tradeRows(t).find((row) => row.partner === 'pisae' && row.good === good)!.most;
+      return {
+        exports: mostExports(t),
+        pottery: most('pottery'),
+        autumn: markets(t, 10).length,
+        winter: markets(t, 2).length,
+        spring: markets(t, 5).length,
+      };
     };
-  };
-  const [beds, weights, both] = [hallsWith('beds'), hallsWith('weights'), hallsWith('beds', 'beds')];
-  expect(beds.pottery - weights.pottery).toBe(BEDS.loads * LOAD);
-  expect(beds.exports - weights.exports).toBe(4 * BEDS.loads);
-  expect(both.pottery).toBe(beds.pottery);
-  expect([beds.autumn, beds.winter, beds.spring]).toEqual([1, 0, 0]);
-  expect([weights.autumn, weights.winter, weights.spring]).toEqual([1, 1, 0]);
-  expect(MARKET_DAY.stage).toBe(2);
-});
+    const [beds, weights, both] = [hallsWith('beds'), hallsWith('weights'), hallsWith('beds', 'beds')];
+    expect(beds.pottery - weights.pottery).toBe(BEDS.loads * LOAD);
+    expect(beds.exports - weights.exports).toBe(4 * BEDS.loads);
+    expect(both.pottery).toBe(beds.pottery);
+    expect([beds.autumn, beds.winter, beds.spring]).toEqual([1, 0, 0]);
+    expect([weights.autumn, weights.winter, weights.spring]).toEqual([1, 1, 0]);
+    expect(MARKET_DAY.stage).toBe(2);
+  }),
+);
 
 test('undo of the second channel keeps who drinks first, and the town can be saved', () => {
   const { t } = town();
@@ -408,23 +410,26 @@ test('Copy follows the hall sellers, including new streets and the stage at whic
   expect(preview.get('food')?.has(0)).toBe(true);
   expect(saveTown(t)).toBe(before);
 });
-test('the cloth offer starts at six with beds, even during a previous bonus', () => {
-  const { t, homes } = town();
-  for (const h of homes) h.floors = 3;
-  ready(t, put(t, 'marketHall', 14, 25), 4, 'beds');
-  shareWorkers(t);
-  t.state.freePlay!.order = {
-    state: 'asked',
-    good: 'cloth',
-    partner: 'pisae',
-    sent: 0,
-    units: 40,
-    due: t.month() + 9,
-    thanks: { partner: 'pisae', good: 'cloth' },
-  };
-  expect(saleLimit(t, 'pisae', 'cloth')).toBe(6);
-  expect(loadsWith(t, 'pisae', 'cloth', 'sell')).toBe(8);
-});
+test(
+  'the cloth offer starts at six with beds, even during a previous bonus',
+  inOldMoney(() => {
+    const { t, homes } = town();
+    for (const h of homes) h.floors = 3;
+    ready(t, put(t, 'marketHall', 14, 25), 4, 'beds');
+    shareWorkers(t);
+    t.state.freePlay!.order = {
+      state: 'asked',
+      good: 'cloth',
+      partner: 'pisae',
+      sent: 0,
+      units: 40,
+      due: t.month() + 9,
+      thanks: { partner: 'pisae', good: 'cloth' },
+    };
+    expect(saleLimit(t, 'pisae', 'cloth')).toBe(6);
+    expect(loadsWith(t, 'pisae', 'cloth', 'sell')).toBe(8);
+  }),
+);
 
 test('the altar and platform must be within walking distance even if families keep their shrine', () => {
   const { t, homes } = town();

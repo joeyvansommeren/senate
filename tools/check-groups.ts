@@ -71,10 +71,26 @@ export interface Timing {
   seconds: number;
 }
 
-/** What a file is worth that failed in its group and was tried again by itself. Only a test of speed may fail once: a core can be busy. The
- * others count work and no time, so what is good alone and bad together is a fault of the file before it. */
-export const afterRetry = (isSpeed: boolean, passedAlone: boolean) =>
-  passedAlone ? (isSpeed ? 'good' : 'together') : 'bad';
+/** What a file is worth that failed in its group and was tried again by itself. Only a measurement of speed may fail once: a core can be busy.
+ * All else counts work and no time, so what is good alone and bad together is a fault of the file before it. */
+export const afterRetry = (wasSlow: boolean, passedAlone: boolean) =>
+  passedAlone ? (wasSlow ? 'good' : 'together') : 'bad';
+/** The files of which every failed test only was too slow: see quickEnough and the limits in test/clock.ts. */
+export function onlySlow(log: string): Set<string> {
+  const all = new Map<string, boolean>();
+  let file = '';
+  let errors: string[] = [];
+  for (const line of log.split('\n')) {
+    if (/^test\/.*\.test\.ts:$/.test(line)) file = line.slice(0, -1);
+    if (/^\w*error: /i.test(line)) errors.push(line);
+    if (/^\((?:pass|fail)\) /.test(line)) {
+      const isSlow = errors.length > 0 && errors.every((one) => one.startsWith('error: Too slow: '));
+      if (line.startsWith('(fail) ')) all.set(file, isSlow && (all.get(file) ?? true));
+      errors = [];
+    }
+  }
+  return new Set([...all].filter(([, isSlow]) => isSlow).map(([name]) => name));
+}
 
 /** How many groups may run at once. Each of them wants a core of its own, and so does all else that runs on this Mac. */
 export const workersAt = (load: number, cores: number) => (load < cores ? 3 : load < 2 * cores ? 2 : 1);

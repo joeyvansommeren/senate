@@ -69,6 +69,8 @@ export function proposeBlock(t: Town, block: Block, at: number, turns = 0) {
     return null;
   const move = turnBlock(t, block, at, turns);
   const skipped = block.skipped.slice();
+  // The card names each missing crop once, but the drawing needs every missing tile.
+  const refused: number[] = [];
   function skip(what: string, why: string, tile: number, kind?: Kind) {
     skipped.push({ what, why, tile, ...(kind && { kind }) });
   }
@@ -84,6 +86,7 @@ export function proposeBlock(t: Town, block: Block, at: number, turns = 0) {
   }
   const roads = new Set(outsideArches(t, candidates));
   for (const tile of candidates) if (!roads.has(tile)) skip(BLOCK.street, PLACE_PROBLEMS.taken, tile);
+  for (const { tile } of skipped) if (tile !== undefined && tile >= 0) refused.push(tile);
   const buildings: Site[] = [];
   /** Of the drawing: where each building stands now, if it fits. */
   const placed: (Site | undefined)[] = [];
@@ -130,8 +133,10 @@ export function proposeBlock(t: Town, block: Block, at: number, turns = 0) {
     const tile = move(p.tile, PIECES[p.kind].size);
     const site = { kind: p.kind, tile, across: p.across === undefined ? undefined : move(p.across) };
     const problem = sitesFor(t, [site], roads);
-    if (problem) skip(PIECE_NAMES[p.kind], problem, tile);
-    else {
+    if (problem) {
+      skip(PIECE_NAMES[p.kind], problem, tile);
+      if (tile >= 0) refused.push(...pieceTiles(t, site).filter((one) => one >= 0));
+    } else {
       pieces.push(site);
       if (PIECES[p.kind].water) {
         const position = xyOf(t, tile);
@@ -151,10 +156,16 @@ export function proposeBlock(t: Town, block: Block, at: number, turns = 0) {
   const fields: { tile: number; crop: FieldCrop }[] = [];
   const poor = new Map<FieldCrop, number>();
   for (const { tile: old, crop, farm } of block.fields) {
-    if (!placed[farm]) continue;
     const tile = move(old);
+    if (!placed[farm]) {
+      if (tile >= 0) refused.push(tile);
+      continue;
+    }
     if (tile >= 0 && !covered.has(tile) && canSow(t, crop, tile)) fields.push({ tile, crop });
-    else if (!poor.has(crop)) poor.set(crop, tile);
+    else {
+      if (tile >= 0) refused.push(tile);
+      if (!poor.has(crop)) poor.set(crop, tile);
+    }
   }
   for (const [crop, tile] of poor) skip(CROP_NAMES[crop], BLOCK.crop, tile);
   const rounds: number[][] = [];
@@ -207,6 +218,7 @@ export function proposeBlock(t: Town, block: Block, at: number, turns = 0) {
     buildings,
     rounds,
     fields,
+    refused,
     skipped,
     cost,
     homes,

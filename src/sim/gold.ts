@@ -14,7 +14,7 @@ import { MONTH, SCHEDULE } from '../data/year';
 import { today } from './calendar';
 import { groundOf } from './clearing';
 import { isCoinRecord, note } from './coins';
-import { hasNeighbours } from './ferryRoads';
+import { hasGateRoad, hasNeighbours } from './ferryRoads';
 import type { Wait } from './goods';
 import { neighbours, tilesIn } from './ground';
 import { fisheryAt } from './landing';
@@ -81,7 +81,7 @@ export interface GoldMonth {
   /** People at the hut, for the part of the month that is left. */
   hands: number;
 }
-/** The next months at the hut, this one first. In its season the hands of today go on. Before it the town can hope for all of them. */
+/** The next months at the hut, this one first. In its season the hands of today go on. For the next one the town can hope for all of them. */
 export function goldAhead(t: Town, count: number): GoldMonth[] {
   const gold = hasGold(t) ? goldOf(t) : undefined;
   const list = Array.from({ length: count }, (): GoldMonth => ({ coins: 0, hands: 0 }));
@@ -90,16 +90,20 @@ export function goldAhead(t: Town, count: number): GoldMonth[] {
   if (list.length) list[0].coins = (gold.dust ?? 0) * worth;
   const hut = washerOf(t);
   const stretch = hut && stretchOf(t, hut);
-  if (!hut || stretch === undefined || hut.site || hut.paused || !hasNeighbours(t, hut)) return list;
+  if (!hut || stretch === undefined || hut.site || hut.paused) return list;
+  // The same two questions as for the hands of each month: see shareWorkers.
+  if (!hasGateRoad(t, hut) || !hasNeighbours(t, hut)) return list;
   const full = banksOfGold(t.map)[stretch].sand;
   const now = today(t).month;
-  const hands = isGoldSeason(now) ? (hut.helpers ?? 0) : GOLD.hands;
+  let hands = isGoldSeason(now) ? (hut.helpers ?? 0) : GOLD.hands;
   let sand = sandIn(t, stretch);
   let goesOn = gold.last !== undefined && t.month() - gold.last <= 1;
   for (const [i, one] of list.entries()) {
     const month = ((now - 1 + i) % 12) + 1;
     // The flood comes on the day on which he pays.
     if (month === 3 && (i || t.state.tick % MONTH < SCHEDULE.taxes)) sand = Math.min(full, sand + GOLD.flood);
+    // Who rests today may come back in the next winter: the flood lays new sand down.
+    if (!isGoldSeason(month)) hands = GOLD.hands;
     goesOn = isGoldSeason(month) && sand >= (goesOn ? GOLD.ends : GOLD.begins);
     if (!goesOn) continue;
     const part = i ? 1 : 1 - (t.state.tick % MONTH) / MONTH;

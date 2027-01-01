@@ -5,8 +5,12 @@ import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { EPISODE_LIST } from '../src/data/episodes';
 import { SCENARIOS } from '../src/data/scenarios';
 import { type FileList, keepFiles, siteToKeep } from '../tools/keepFiles';
+import { SHARE } from '../tools/share-picture';
 
-const [base = './', address = 'https://www.joeyvansommeren.com/senate/'] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
+/** Where the page really is: for search engines, and for the picture of a shared link. When joeyvansommeren.com/senate leads here, this is the
+ * one line to change. */
+const ADDRESS = 'https://senate-seven.vercel.app/senate';
+const [base = './', address = ADDRESS] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const onSite = base !== './';
 // On the website the files lie in the folder of that name, so that one set of links works everywhere.
 const out = `dist/web${onSite ? base.replace(/\/$/, '') : ''}`;
@@ -54,6 +58,8 @@ const letter = `<b>${safe(writer.name)}, ${safe(writer.who)}</b><p>${safe(says)}
 const words: Record<string, string> = {
   base,
   address,
+  shareWidth: String(SHARE.width),
+  shareHeight: String(SHARE.height),
   // A page from the disk may not fetch a file beside it. There the complete game plays.
   play: onSite ? 'play' : 'offline.html',
   offline: onSite ? 'offline' : 'offline.html',
@@ -72,7 +78,7 @@ const words: Record<string, string> = {
     name: 'Senate',
     url: address,
     description: 'A free Roman city-builder in pixel art. Play it in your browser or keep a copy.',
-    image: `${address}media/june.webp`,
+    image: `${address}/media/share.jpg`,
     genre: 'City-building game',
     gamePlatform: 'Web browser',
     playMode: 'SinglePlayer',
@@ -102,4 +108,16 @@ if (left) console.warn(`${left} older files had no room. Pages that are open for
 for (const [file, bytes] of old) await Bun.write(`${out}/files/${file}`, bytes);
 await Bun.write(`${out}/files.json`, JSON.stringify(list));
 await Bun.write(`${out}/index.html`, page);
+// Whoever gets the link sees this picture, and nobody here would notice that it is gone.
+const shared = /property="og:image" content="([^"]+)"/.exec(page)?.[1] ?? '';
+const picture = Bun.file(out + shared.slice(address.length));
+if (!shared.startsWith(`${address}/`) || !(await picture.exists()))
+  throw Error(`The picture of a shared link does not exist: ${shared || 'none'}`);
+// The page tells its size, and a chat refuses a large file. In a JPEG the part FFC0 or FFC2 holds the height and the width.
+const bytes = Buffer.from(await picture.arrayBuffer());
+let part = 2;
+while (part < bytes.length && ![0xc0, 0xc2].includes(bytes[part + 1])) part += 2 + bytes.readUInt16BE(part + 2);
+const [height, width] = [bytes.readUInt16BE(part + 5), bytes.readUInt16BE(part + 7)];
+if (width !== SHARE.width || height !== SHARE.height || bytes.length >= SHARE.most)
+  throw Error(`The picture of a shared link is ${width} x ${height} and ${bytes.length} bytes. Run: bun tools/share-picture.ts`);
 console.log('page', Math.round(page.length / 1024), 'KB,', stories.length, 'stories,', files.length, 'files and', old.size, 'of older releases');

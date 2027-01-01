@@ -8,7 +8,7 @@ import { ALL_GOODS, isBlock, LOAD } from '../src/data/goods';
 import { GREAT, GREAT_ARCH } from '../src/data/greatWorks';
 import { FREE_MAPS, VALLEY } from '../src/data/maps';
 import { DUES_OF, GUESTS, PORT } from '../src/data/posts';
-import { partnersOf } from '../src/data/trade';
+import { OX_CART, partnersOf } from '../src/data/trade';
 import { isWare, WARE_TRADE, WARES } from '../src/data/wares';
 import { MONTH } from '../src/data/year';
 import { roadToll } from '../src/sim/arch';
@@ -74,10 +74,11 @@ function* circlesOn(t: Town) {
       for (const to of all)
         if (trades(from, good, 'sells') && trades(to, good, 'buys')) yield { good, from, to };
 }
-type Way = { into: Bld; out: Bld; own?: true };
+/** "isCart": a block comes on the ox cart of its own, straight to the store. */
+type Way = { into: Bld; out: Bld; own?: true; isCart?: true };
 /** Two loads come in over the first place and leave over the second, as on any day: each visit is planned, promised, loaded and paid. Gives
  * what the town has more than before. */
-function goesRound(t: Town, good: Good, from: Partner, to: Partner, { into, out, own }: Way) {
+function goesRound(t: Town, good: Good, from: Partner, to: Partner, { into, out, own, isCart }: Way) {
   const book = t.state.freePlay!;
   const { trade: ledger, market } = book;
   const most = isBlock(good) ? LOAD : 2 * LOAD;
@@ -105,11 +106,14 @@ function goesRound(t: Town, good: Good, from: Partner, to: Partner, { into, out,
   const before = t.state.money;
   expect(t.setTrade(from, good, { kind: 'buy', loads: 40 }), good).toBe('');
   const brings = visit(from);
-  planBuying(t, brings.trip!, most, into);
+  if (isCart) planBuying(t, brings.trip!, OX_CART);
+  else planBuying(t, brings.trip!, most, into);
   expect(unitsPlanned(brings), `${good} from ${from}`).toBe(most);
   // Our own ship is home again: she unloads, and saves the carriage.
   if (own) ownShipArrives(t, Object.assign(brings, { left: 1 }));
-  else for (const stop of [...brings.trip!.stops]) trade(t, brings.trip!, stop, into);
+  else
+    for (const stop of [...brings.trip!.stops])
+      trade(t, brings.trip!, stop, isCart ? t.bld(stop.place)! : into);
   const { bought } = ledger;
   const { money } = t.state;
   clear();
@@ -135,6 +139,7 @@ test('no load of any good earns on its way from one partner to another, by road,
   const ports = new Set<string>();
   const extras = new Set<string>();
   let asked = 0;
+  const carts = new Set<string>();
   for (const map of FREE_MAPS) {
     const { t, store, inn, port, stands } = richTown(map);
     const whole = (kind: 'lighthouse' | 'amphitheatre', answer: string): Bld =>
@@ -175,7 +180,7 @@ test('no load of any good earns on its way from one partner to another, by road,
           { into: port, out: port, own: true },
           // No inn has a crane, so a block goes over the port in this test.
           ...(isBlock(good)
-            ? []
+            ? [{ into: store, out: port, isCart: true as const }]
             : [
                 { into: inn, out: inn },
                 { into: inn, out: port },
@@ -183,6 +188,7 @@ test('no load of any good earns on its way from one partner to another, by road,
               ]),
         ];
         for (const way of ways) {
+          if (way.isCart) carts.add(`${map.key} ${good}`);
           const coins = goesRound(t, good, from, to, way);
           if (coins > 1e-9) found.add(`${map.key}: ${good} from ${from} to ${to}, ${coins.toFixed(2)} coins`);
         }
@@ -192,6 +198,8 @@ test('no load of any good earns on its way from one partner to another, by road,
   expect(asked).toBeGreaterThan(30 * 12);
   expect([...ports].sort()).toEqual(['port', 'wharf']);
   expect([...found]).toEqual([]);
+  // The cart with a block was asked too.
+  expect(carts.size).toBeGreaterThan(0);
 });
 
 /** A partner comes by road, plans as on any day, takes what he planned, and pays at the gate. Gives what the town had of it. */

@@ -66,6 +66,8 @@ export function roomPlan(t: Town, isIn: (b: Bld) => boolean) {
   };
   const places = (good: Good) => placesFor(t, good).filter(isIn);
   return {
+    /** In this one place. */
+    roomIn: (b: Bld, good: Good) => (isIn(b) ? roomIn(b, good) : 0),
     room: (good: Good) => places(good).reduce((sum, b) => sum + roomIn(b, good), 0),
     /** Gives the units that find no place. */
     take(good: Good, units: number) {

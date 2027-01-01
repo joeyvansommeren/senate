@@ -130,9 +130,9 @@ export function holdGrove(plant: Plant, tile: number, from?: number, isErasing =
   const preview = previewGrove(town, plant, tiles);
   const fresh = preview.tiles.filter(({ lack, same }) => !lack && !same);
   const isFull = preview.tiles.some(({ lack }) => lack === 'hands');
-  const refused = preview.tiles
-    .filter(({ lack, tile: one }) => lack === 'hands' || lack === 'money' || (lack && one === tile))
-    .map((one) => one.tile);
+  const refused = preview.tiles.length
+    ? preview.tiles.filter((one) => one.lack && !one.same).map((one) => one.tile)
+    : tiles;
   const press = pressAt(tile, plant, preview);
   view.hints.sowing = sowingOf(plant, press, { planted: fresh.map((one) => one.tile), refused });
   if (!fresh.length) {

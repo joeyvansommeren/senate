@@ -16,7 +16,7 @@ import { STEP_RULES } from '../src/sim/story/steps';
 import { Town } from '../src/sim/town';
 import type { Bld, Good, Job, Kind, Walker } from '../src/sim/types';
 import { ICONS } from '../src/ui/icons';
-import { topicOf, walkerSays } from '../src/ui/speech';
+import { quietLines, topicOf } from '../src/ui/speech';
 import { elbow } from './towns';
 
 const countWords = (line: string) => line.split(/\s+/).length;
@@ -76,7 +76,7 @@ const walker = (b: Bld, job: Job, more: Partial<Walker> = {}): Walker => ({
   ...more,
 });
 
-test('nobody says the same twice in a row, and each token is filled in', () => {
+test('nobody has the same sentence twice, and each token is filled in', () => {
   const { t, home, well, shop } = street();
   const people: Walker[] = [
     walker(home, 'resident', { place: well.id }),
@@ -86,13 +86,10 @@ test('nobody says the same twice in a row, and each token is filled in', () => {
     walker(shop, 'merchant', { carry: 'pottery', units: 0, place: shop.id }),
   ];
   for (const w of people) {
-    let before = '';
-    for (let i = 0; i < 40; i++) {
-      const said = walkerSays(t, w);
-      expect(said).not.toBe(before);
-      expect(said).not.toMatch(/[{}]|undefined/);
-      before = said;
-    }
+    const said = quietLines(t, w);
+    expect(said.length).toBeGreaterThan(4);
+    expect(new Set(said).size).toBe(said.length);
+    for (const line of said) expect(line).not.toMatch(/[{}]|undefined/);
   }
 });
 
@@ -138,6 +135,7 @@ test('what they say is true for this moment', () => {
   expect(others).not.toContain('harvest');
   expect(on(walker(home, 'resident', { stays: 400 }))).toBe('feast');
   home.hungry = 1;
+  home.got.food = 0;
   for (let turn = 0; turn < 8; turn++) expect(on(resident, turn)).toBe('hungry');
 });
 

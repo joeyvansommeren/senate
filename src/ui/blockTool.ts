@@ -93,7 +93,10 @@ function cornerFor(tile: number) {
 function lookPlan(tile: number) {
   const { town, view } = game;
   plan = proposeBlock(town, block!, cornerFor(tile), turns);
-  if (!plan) return;
+  if (!plan) {
+    view.hints.refused = [tile];
+    return;
+  }
   const { pieces, roads, problem, buildings, skipped, rounds, lost, dry, hungry } = plan;
   view.hints.design = { pieces, roads, bad: !!problem };
   const isOnMap = (one: { tile?: number }) => one.tile !== undefined && one.tile >= 0;
@@ -115,7 +118,15 @@ function lookPlan(tile: number) {
     : undefined;
   view.hints.ghosts = [...buildings.map((site) => ({ ...site, bad: !!problem })), ...ghosts];
   view.hints.walks = rounds;
-  view.hints.closes = out.flatMap(({ kind, tile }) => (kind ? [] : [tile!]));
+  view.hints.refused = plan.refused;
+  if (
+    !view.hints.ghosts.length &&
+    !pieces.length &&
+    !roads.length &&
+    !plan.fields.length &&
+    !view.hints.refused.length
+  )
+    view.hints.refused = [tile];
   view.hints.lacks = [...new Set<Site>([...lost, ...dry, ...hungry])];
   paintCard();
 }

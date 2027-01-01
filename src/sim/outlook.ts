@@ -72,6 +72,7 @@ import { marketOf, priceNow, priceOfNext, shelfAfter, shelfNow, waitsForPrice } 
 import { stoneAhead } from './quarry';
 import { countBought, keptBack, takeBought, unitsOf } from './resale';
 import { isSeasonal, seasonAhead } from './seasons';
+import { byWait, coinsForFood, leastOf, maySendSecond, stillBehind } from './secondCart';
 import { countsFish, hutOf, isFullBed, monthPart } from './shore';
 import { askMore, runAhead } from './silver';
 import { countWorkers, filledJobs, isLent, planStaff, trouble } from './staff';
@@ -94,6 +95,7 @@ import { coinsForLoad, plainNamed, priceNamed } from './traders';
 import { shiftAhead, shiftPay } from './trust';
 import type { Bld, BoughtLoads, Good, Partner, Stock, TownOrder } from './types';
 import { keepsAtBridge } from './war/quarrel';
+import { isShut } from './war/wallLine';
 import { templeStage, templeStageCalled } from './works';
 
 const YEAR = 12;
@@ -123,6 +125,8 @@ export interface ExpectedTrip {
   units: number;
   /** For the order of the year, outside the limits. */
   forOrder?: true;
+  /** On his second cart, also when he comes by boat. */
+  isSecond?: true;
   /** Months from now in which the cart or the barge comes: 0 = in this month. When it is through is in arrivals.ts. */
   after: number;
 }
@@ -577,20 +581,23 @@ function forecast(
     buy: goodsToTrade(t, partner, 'buy').reverse(),
     sell: goodsToTrade(t, partner, 'sell'),
   }));
+  const behind = structuredClone(t.state.freePlay?.trade.behind ?? {});
   const visit = (orders: (typeof visits)[number], after: number) => {
     const { partner } = orders;
     const how = visitOf(t, partner, after);
-    if (!how) return;
+    if (!how || (!after && how.by === 'land' && isShut(t))) return;
     /** Coins that a load leaves at the place where he stops, and those that our own ship saves. */
     const isBoat = how.by === 'water';
     const dues = duesAt(t, how.post) + (how.ship ? CARRIAGE : 0) + (isBoat ? 0 : roadToll(t));
     const now = t.month() + after;
-    const countDues = (units: number) => {
-      if (isBoat) outlook.byQuay += units;
-      const coins = (units * dues) / LOAD;
+    /** "isToStore": by road and past the post, as a block and the second cart go. */
+    const countDues = (units: number, isToStore = false) => {
+      if (isBoat && !isToStore) outlook.byQuay += units;
+      const coins = (units * (isToStore ? roadToll(t) : dues)) / LOAD;
       outlook.coins += coins;
       purse += coins;
     };
+    const monthsOfFood = () => food() / Math.max(1, floors);
     for (const way of ['buy', 'sell'] as const) {
       let free = how.room;
       /** All but what the player keeps: what homes and workshops need. */
@@ -638,7 +645,7 @@ function forecast(
       const lineOf = (good: Good) => tradeOrder(t, partner, good).loads * LOAD + outside[good];
       const leftOf = (good: Good) => limits.left(partner, good, way) - (traded[`${partner} ${good}`] ?? 0);
       const waits = (good: Good, asked: number) =>
-        waitsForPrice(t, partner, good, way, asked, food() / Math.max(1, floors));
+        waitsForPrice(t, partner, good, way, asked, monthsOfFood());
       const marble = prices.get('marble');
       // A boat keeps a place for the one block that it can bring.
       const isBlockDue =
@@ -658,9 +665,77 @@ function forecast(
         const isCarried = isBoat ? good === 'marble' : free >= OX_CART;
         return isCarried && !hasBlock ? Math.min(LOAD, free) : 0;
       };
+      const came = new Set<Good>();
+      /** It is here, or gone: in the stores, the chest and the books. */
+      const book = (good: Good, units: number, asked: number, isToStore: boolean, isSecond = false) => {
+        const key = `${partner} ${good}`;
+        traded[key] = (traded[key] ?? 0) + units;
+        // He names his prices before he promises anything.
+        const resold = way === 'sell' ? takeBought(bought, good, units, now) : [];
+        const less = resold.length
+          ? keptBack(resold, asked - shelves.price(partner, good, way, now, true))
+          : 0;
+        shelves.move(partner, good, way, now, units);
+        if (way === 'sell' && !JARS.includes(good)) limits.exports -= units;
+        const sign = way === 'buy' ? 1 : -1;
+        stock[good] += sign * units;
+        const paid = (units * asked) / LOAD;
+        const moved = way === 'buy' ? paid : (less - paid) * keepsAtBridge(t, now);
+        outlook.coins -= moved;
+        purse -= moved;
+        countDues(units - unitsOf(resold), isToStore);
+        const toll = isToStore ? roadToll(t) : dues;
+        if (way === 'buy') countBought(bought, good, { month: now, units, coins: (units * toll) / LOAD });
+        outlook.trips.push({ partner, good, units, after, ...(isSecond && { isSecond }) });
+      };
+      /** As secondLoad() in secondCart.ts. */
+      const sendSecond = () => {
+        const waiting = byWait(orders.buy, behind[partner] ?? {});
+        if (!waiting.length || !maySendSecond(t, partner, now)) return;
+        const lacks = (one: Partner, good: Good) =>
+          tradeOrder(t, one, good).loads * LOAD + outside[good] - stock[good];
+        const left = (one: Partner, good: Good) =>
+          limits.left(one, good, 'buy') - (traded[`${one} ${good}`] ?? 0);
+        const isWaiting = (one: Partner, good: Good) =>
+          waitsForPrice(t, one, good, 'buy', shelves.price(one, good, 'buy', now), monthsOfFood());
+        const isAhead = (one: Partner) => PARTNER_DEFS[one].comes > PARTNER_DEFS[partner].comes;
+        const price = (one: Partner, good: Good, at: number) =>
+          priceNow(t, one, good, 'buy', at, shelves.units(one, good, 'buy', now));
+        const due = days.reduce(
+          (sum, { at, coins }) => sum + (Math.floor(at / MONTH) - now === 1 ? Math.max(0, -coins) : 0),
+          Math.max(0, -income - (loans[after] ?? 0)),
+        );
+        const day = { month: now, tick: PARTNER_DEFS[partner].comes };
+        const keeps =
+          due +
+          coinsForFood(t, day, isAhead, {
+            lacks,
+            left,
+            room: roomToBuy,
+            price,
+            waits: isWaiting,
+          });
+        for (const good of waiting) {
+          if (isBlock(good) && (hasBlock || (isBoat && good === 'marble'))) continue;
+          if (isWaiting(partner, good)) continue;
+          const asked = prices.get(good)!;
+          const pays = Math.floor((Math.max(0, purse - keeps) * LOAD) / asked);
+          const units = Math.min(LOAD, lacks(partner, good), left(partner, good), roomToBuy(good), pays);
+          if (units < leastOf(good)) continue;
+          if (isBlock(good)) hasBlock = true;
+          book(good, units, asked, true, true);
+          delete behind[partner]![good];
+          return;
+        }
+      };
+      const noteLeft = () => {
+        const isShort = (good: Good) => Math.min(lineOf(good) - stock[good], leftOf(good)) >= leastOf(good);
+        behind[partner] = stillBehind(behind[partner] ?? {}, orders.buy, now, {
+          ...{ isLoaded: (good) => came.has(good), isShort, isFull: came.size > 0, isBoat },
+        });
+      };
       for (const { good, fixed, most = Number.POSITIVE_INFINITY } of goods) {
         const isBox = IN_A_BOX.includes(good);
-        const key = `${partner} ${good}`;
         const line = lineOf(good);
         const asked = fixed ? CONTRACT.price : prices.get(good)!;
         if (!fixed && waits(good, asked)) continue;
@@ -679,26 +754,15 @@ function forecast(
           0,
           Math.min(isBox ? Infinity : roomFor(good, fixed), most, wish, leftOf(good)),
         );
-        if (units < (isBlock(good) ? LOAD : SMALLEST_TRIP)) continue;
+        if (units < leastOf(good)) continue;
         if (!isBox) free -= isBoat && way === 'buy' ? units : exportSpace(good, units);
         if (way === 'buy' && isBlock(good)) hasBlock = true;
-        traded[key] = (traded[key] ?? 0) + units;
-        // He names his prices before he promises anything.
-        const resold = way === 'sell' ? takeBought(bought, good, units, now) : [];
-        const less = resold.length
-          ? keptBack(resold, asked - shelves.price(partner, good, way, now, true))
-          : 0;
-        shelves.move(partner, good, way, now, units);
-        if (way === 'sell' && !JARS.includes(good)) limits.exports -= units;
-        const sign = way === 'buy' ? 1 : -1;
-        stock[good] += sign * units;
-        const moved = way === 'buy' ? units * price : (less - units * price) * keepsAtBridge(t, now);
-        outlook.coins -= moved;
-        purse -= moved;
-        countDues(units - unitsOf(resold));
-        if (way === 'buy') countBought(bought, good, { month: now, units, coins: (units * dues) / LOAD });
-        outlook.trips.push({ partner, good, units, after });
+        came.add(good);
+        book(good, units, asked, way === 'buy' && isBlock(good) && !isBoat);
       }
+      if (way === 'sell' || !t.rules.secondCart) continue;
+      noteLeft();
+      sendSecond();
     }
   };
 

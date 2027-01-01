@@ -4,7 +4,7 @@ import { buildCrossing, crossingOffers } from '../src/sim/crossings';
 import { countPeople } from '../src/sim/homes';
 import { Town } from '../src/sim/town';
 import { bigTown } from './big-town';
-import { atMost, watch } from './clock';
+import { costOf, quickEnough, watch } from './clock';
 
 test('offers and changes on a 192 by 192 map with 10,000 people', () => {
   const big = bigTown(192, 10000)!;
@@ -13,41 +13,36 @@ test('offers and changes on a 192 by 192 map with 10,000 people', () => {
   const from = t.map.terrain.indexOf(TERRAIN.water, t.map.gate) - 1,
     to = from + 7;
   t.pave([from - 1, from]);
-  const offers: number[] = [],
-    adding: number[] = [],
-    removing: number[] = [];
-  // One practice drag, then alternate the three choices on the same banks.
-  for (const kind of [
-    'ferry',
-    'timberLow',
-    'timberHigh',
-    'ferry',
-    'timberLow',
-    'timberHigh',
-    'ferry',
+  // The three choices on the same banks. Undo brings the town back, so each round begins with the same one.
+  const costs = costOf(() => {
+    const offer: number[] = [];
+    const add: number[] = [];
+    const remove: number[] = [];
+    for (const kind of ['ferry', 'timberLow', 'timberHigh'] as const) {
+      const asks = watch();
+      const choices = crossingOffers(t, from, to);
+      offer.push(asks());
+      const builds = watch();
+      const c = buildCrossing(t, from, to, kind);
+      add.push(builds());
+      const removes = watch();
+      const removed = t.remove(from + 1);
+      remove.push(removes());
+      expect(choices).toHaveLength(4);
+      expect(c).not.toBeNull();
+      expect(removed).toBe(true);
+      t.undo();
+      t.undo();
+    }
+    return { offer, add, remove };
+  });
+  for (const [what, limit] of [
+    ['offer', 1.3],
+    ['add', 42],
+    ['remove', 26],
   ] as const) {
-    const asks = watch();
-    const choices = crossingOffers(t, from, to);
-    offers.push(asks());
-    const builds = watch();
-    const c = buildCrossing(t, from, to, kind);
-    adding.push(builds());
-    const removes = watch();
-    const removed = t.remove(from + 1);
-    removing.push(removes());
-    expect(choices).toHaveLength(4);
-    expect(c).not.toBeNull();
-    expect(removed).toBe(true);
-    t.undo();
-    t.undo();
-  }
-  for (const [what, times, limit] of [
-    ['offer', offers, 5],
-    ['add', adding, 50],
-    ['remove', removing, 50],
-  ] as const) {
-    const measured = times.slice(1).sort((a, b) => a - b);
+    const measured = costs[what].sort((a, b) => a - b);
     console.log(what, 'ms', measured.map((ms) => ms.toFixed(2)).join(' '));
-    expect(measured.at(-1)!).toBeLessThanOrEqual(atMost(limit));
+    quickEnough(measured.at(-1)!, limit, what);
   }
 });

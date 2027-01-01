@@ -2,7 +2,7 @@
 id: the-rivers
 name: The rivers gave their word
 line: A light at the mouth of a river that will not stay.
-minutes: 75 to 105
+minutes: 50 to 70
 episodes: 6
 home: { map: river-mouth, family: Naevius }
 page: >-

@@ -44,6 +44,7 @@ export const PANEL_ACTIONS: string[] = [
   'card-round',
   'card-home',
   'card-walk',
+  'card-show',
   'council',
   'call-council',
   // Each street has its own data-ask and data-place on these same two actions.

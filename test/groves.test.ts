@@ -45,10 +45,9 @@ import { newBuilding, Town } from '../src/sim/town';
 import { exportsLeft, leftThisYear, mostExports, mostLoads } from '../src/sim/trade';
 import type { Bld, Good, MapDef } from '../src/sim/types';
 import { wayAlong } from '../src/sim/ways';
-import { during, OLD_MONEY, playWith } from './switches';
+import { during, inOldMoney, playWith } from './switches';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 playWith({ water: true, fields: true, vines: true });
 
@@ -227,19 +226,22 @@ test('a full yard stops the harvest, and nobody is paid for it', () => {
   expect(pressHands(t, b)).toBe(BUILDINGS.olivePress.jobs);
 });
 
-test('jars have places of their own: a town that sold all it may sell still sells its wine', () => {
-  const { t } = pressTown('winePress');
-  const { done } = t.state.freePlay!.trade;
-  const partner = partnersOf(t.map).find((one) => mostLoads(t, one, 'wine', 'sell'))!;
-  t.state.freePlay!.trade.year = today(t).year;
-  done[partner].sold = { pottery: mostExports(t) * LOAD };
-  expect(exportsLeft(t)).toBe(0);
-  expect(leftThisYear(t, partner, 'sell', 'pottery')).toBe(0);
-  expect(leftThisYear(t, partner, 'sell', 'wine')).toBe(2 * LOAD);
-  done[partner].sold.wine = 2 * LOAD;
-  expect(leftThisYear(t, partner, 'sell', 'wine')).toBe(0);
-  expect(exportsLeft(t)).toBe(0);
-});
+test(
+  'jars have places of their own: a town that sold all it may sell still sells its wine',
+  inOldMoney(() => {
+    const { t } = pressTown('winePress');
+    const { done } = t.state.freePlay!.trade;
+    const partner = partnersOf(t.map).find((one) => mostLoads(t, one, 'wine', 'sell'))!;
+    t.state.freePlay!.trade.year = today(t).year;
+    done[partner].sold = { pottery: mostExports(t) * LOAD };
+    expect(exportsLeft(t)).toBe(0);
+    expect(leftThisYear(t, partner, 'sell', 'pottery')).toBe(0);
+    expect(leftThisYear(t, partner, 'sell', 'wine')).toBe(2 * LOAD);
+    done[partner].sold.wine = 2 * LOAD;
+    expect(leftThisYear(t, partner, 'sell', 'wine')).toBe(0);
+    expect(exportsLeft(t)).toBe(0);
+  }),
+);
 
 test('a plant without its press waits for another one', () => {
   const { t, b } = pressTown('winePress');

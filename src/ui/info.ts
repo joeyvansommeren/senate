@@ -23,8 +23,9 @@ import { forgetOrder } from './orders';
 import { pumpHtml } from './pumpPanel';
 import { roundHtml } from './round';
 import { slipHtml } from './slip';
-import { tentsSay, walkerSays } from './speech';
+import { tentsSay } from './speech';
 import { chosenPiece, pieceHtml } from './surroundings';
+import { hear } from './talk';
 import { forgetTheatre, theatreHtml } from './theatre';
 import { closeDrawer, nameOf } from './tools';
 import { beginTour, tourHtml } from './troubles';
@@ -37,6 +38,8 @@ import { forgetRefusal, workplaceHtml } from './workplace';
 let quote = '';
 /** The id of the one who said it. */
 let speaker = 0;
+/** Which line of his meeting it was. */
+let turn = 0;
 const isThere = () => game.town.state.walkers.some((w) => w.id === speaker);
 function walkAlong() {
   if (isThere()) {
@@ -50,9 +53,10 @@ function walkAlong() {
 }
 
 /** From the card of somebody: his sentence stays in the panel, with the button that ends the walk. */
-export function walkWith(walker: number, says: string) {
+export function walkWith(walker: number, says: string, line = 0) {
   showInfo(says);
   speaker = walker;
+  turn = line;
   walkAlong();
 }
 
@@ -69,7 +73,7 @@ export function chooseAt(screenX: number, screenY: number) {
       return;
     }
     view.chosen = { walker: walker.id, bld: walker.bld, beat: walker.beat };
-    showInfo(walkerSays(town, walker));
+    showInfo(hear(walker.id, 0)?.thought.says);
     speaker = walker.id;
     refreshInfo();
     return;
@@ -101,6 +105,7 @@ const beatOn = (tile: number) => game.town.state.beats.find((beat) => beat.tiles
 export function showInfo(says = '', tour: Parameters<typeof beginTour>[0] = null) {
   quote = says;
   speaker = 0;
+  turn = 0;
   game.view.follow = undefined;
   game.view.proposed = undefined;
   beginTour(tour);
@@ -157,6 +162,8 @@ export function refreshInfo() {
   const box = $('info');
   setHidden(box, !b && !beat && !crossing && !wall && !piece && !ruin && !ditch && !quote);
   if (box.hidden) return;
+  // When the trouble is over while he is still here, he says what is true now.
+  if (speaker && quote) quote = hear(speaker, turn, quote)?.thought.says ?? quote;
   const person = quote && town.state.walkers.find((w) => w.id === (view.chosen.walker ?? speaker));
   const topic = person
     ? walkerTopic(person)

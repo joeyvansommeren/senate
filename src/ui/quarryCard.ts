@@ -62,6 +62,9 @@ export function holdQuarry(tile: number): string {
   const all = isPit ? fieldsNow(town).flatMap(({ tiles }) => tiles) : [];
   if (isPit) hints.rock = { near: [], far: all };
   const yard = yardNear(town, tile);
+  const [x0, y0] = xyOf(town, tile);
+  const half = Math.floor(BUILDINGS.quarry.size / 2);
+  hints.ghost = { kind: 'quarry', x: Math.max(0, x0 - half), y: Math.max(0, y0 - half), bad: true };
   if (!yard) {
     dropQuarry();
     // Farther away the button at the edge of the screen says where the rock is.
@@ -75,7 +78,7 @@ export function holdQuarry(tile: number): string {
   if (!plan) return words.none;
   const { x, y, street, dusty, noisy, stone } = plan;
   if (isPit) hints.rock = { near: stone, far: all.filter((one) => !stone.includes(one)) };
-  hints.ghost = { kind: 'quarry', x, y, bad: !!plan.problem };
+  hints.ghost = { kind: 'quarry', x, y, bad: !!plan.problem || plan.short > 0 };
   hints.streets = street.length ? street : undefined;
   hints.loses = [...new Set([...dusty, ...noisy])];
   paintCard(plan);

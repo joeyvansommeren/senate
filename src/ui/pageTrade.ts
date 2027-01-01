@@ -13,9 +13,12 @@ import {
   WORKPLACE,
 } from '../data/text';
 import { BARGAIN } from '../data/text/contracts';
+import { DELIVERED } from '../data/text/trade';
 import { JARS, MOST_IN_ORDER } from '../data/trade';
 import { currentDeal } from '../sim/contracts';
+import { deliveriesOf } from '../sim/deliveries';
 import { isWinterBreak } from '../sim/levelRules';
+import { nextLoadOf } from '../sim/nextLoad';
 import { bedsAdd, mostExports, nextExportStep, ownGoods, priceOf, tradeRows } from '../sim/trade';
 import type { Good, Partner, TradeRow } from '../sim/types';
 import { ask } from './ask';
@@ -24,6 +27,7 @@ import { commands, game } from './game';
 import { svg } from './icons';
 import { placeRow } from './ledger';
 import { priceMark, priceStrip, priceWish } from './priceStrip';
+import { waitWords } from './supply';
 import { goodPicture } from './workshop';
 
 /** The good whose row is open. */
@@ -91,7 +95,7 @@ function goodRows(good: Good, rows: TradeRow[], lasts: string) {
     cell(lasts, lasts === '–'),
     cell(
       first
-        ? `${TRADE[first.way](first.order.loads)}${bestMark(on.filter(isOn))}`
+        ? `${TRADE[first.way](first.order.loads)}${bestMark(on.filter(isOn))}${waitMark(on.filter(isOn))}`
         : winter
           ? BARGAIN.winter
           : '–',
@@ -114,6 +118,30 @@ function goodRows(good: Good, rows: TradeRow[], lasts: string) {
   );
 }
 
+/** Why an order waits, and when its next load moves. */
+function waitText({ partner, good }: TradeRow) {
+  const next = nextLoadOf(game.town, partner, good);
+  return next ? waitWords(next) : '';
+}
+const waitHtml = (row: TradeRow) =>
+  nextLoadOf(game.town, row.partner, row.good)?.why
+    ? `<p class="waits">${svg('wait', 16)}${waitText(row)}</p>`
+    : `<p class="dim">${waitText(row)}</p>`;
+/** On the closed row: this order waits for something that the player may want to know. Another partner may still carry it. */
+function waitMark(on: TradeRow[]) {
+  const all = on.map((row) => ({ row, next: nextLoadOf(game.town, row.partner, row.good) }));
+  if (!all.length || all.some(({ next }) => !next?.why || next.isHere || next.isContent)) return '';
+  const text = waitText(all[0].row);
+  return `<i class="price-mark" role="img" aria-label="${text}" title="${text}">${svg('wait', 14)}</i>`;
+}
+/** In a story: does all that it wants leave before its last day? */
+const deliveryHtml = (good: Good) =>
+  deliveriesOf(game.town, good)
+    .map(({ text, of, inTime, late, month }) => {
+      const says = `${text}. ${DELIVERED(inTime, of, late, month)}`;
+      return late ? `<p class="waits">${svg('wait', 16)}${says}</p>` : `<p class="dim">${says}</p>`;
+    })
+    .join('');
 /** What would let a partner buy more. No scenario has an order of the year. */
 function moreHtml(good: Good, rows: TradeRow[]) {
   const { town } = game;
@@ -138,15 +166,15 @@ function detail(good: Good, rows: TradeRow[], place: number | undefined) {
     ...rows.map((row, i) =>
       html(
         `<label><span>${TRADE[row.way === 'sell' ? 'sellTo' : 'buyFrom'](PARTNER_NAMES[row.partner])}</span><span class="dim price">${LEDGER.price(row.price)}${row.resold?.less ? TRADE.less(row.resold.less) : ''}${priceMark(row.price, priceOf(game.town, row.good, row.way))}</span><span class="dim">${ofLimit(row.done, row.most)}</span><input type="checkbox" role="switch" data-change="trade" data-good="${good}" data-partner="${row.partner}"${isOn(row) ? ' checked' : winter && row.way === 'sell' ? ' disabled' : ''}></label>`,
-        // The same reason for two partners is said once, below the last one.
+        // The same words for two partners are said once, below the last one.
         isOn(row) &&
-          row.why &&
-          !rows.slice(i + 1).some((later) => isOn(later) && later.why === row.why) &&
-          `<p class="waits">${svg('wait', 16)}${row.why}</p>`,
+          !rows.slice(i + 1).some((later) => isOn(later) && waitText(later) === waitText(row)) &&
+          waitHtml(row),
         priceStrip(row),
       ),
     ),
     resold && `<p class="dim">${TRADE.resold(resold.units)}</p>`,
+    rows.some((row) => row.way === 'sell') && deliveryHtml(good),
     `<p class="dim">${TRADE.counted}</p>`,
     rows.some((row) => row.way === 'sell') && moreHtml(good, rows),
     first &&

@@ -1,5 +1,15 @@
 import { expect, test } from 'bun:test';
-import { afterRetry, failures, groups, slower, timings, withWork, workersAt } from '../tools/check-groups';
+import {
+  afterRetry,
+  failures,
+  groups,
+  onlySlow,
+  slower,
+  timings,
+  withWork,
+  workersAt,
+} from '../tools/check-groups';
+import { quickEnough } from './clock';
 
 test('the three workers take the longest batches first and run every file exactly once', () => {
   const ordinary = Array.from({ length: 24 }, (_, i) => `test/${i}.test.ts`);
@@ -66,7 +76,33 @@ test('a test that became slower is named, whatever the wall said', () => {
 test('a file that fails only behind another one is no good file', () => {
   expect(afterRetry(false, true)).toBe('together');
   expect(afterRetry(false, false)).toBe('bad');
-  // A core that had something else to do is no fault of a test of speed.
+  // A core that had something else to do is no fault of a measurement.
   expect(afterRetry(true, true)).toBe('good');
   expect(afterRetry(true, false)).toBe('bad');
+});
+
+test('only a file whose failures were all too slow gets another chance', () => {
+  const log = [
+    'test/fire-speed.test.ts:',
+    '(pass) another one [1.00ms]',
+    'error: Too slow: this took 1.37 ms, and its limit is 1.00 ms.',
+    '(fail) fire takes under a millisecond [390.46ms]',
+    '',
+    // This file measures too, and here its save is wrong.
+    'test/pit.test.ts:',
+    'error: Too slow: 31.0 s of work for the processor, and its limit is 2 times 15 s.',
+    '(fail) a pit in a large town [31000.00ms]',
+    'error: expect(received).toBe(expected)',
+    '(fail) a save of a pit [3.00ms]',
+    'test/gone.test.ts:',
+    'TypeError: undefined is not an object',
+    '(fail) a town [1.00ms]',
+    '(fail) one without a word [1.00ms]',
+  ].join('\n');
+  expect([...onlySlow(log)]).toEqual(['test/fire-speed.test.ts']);
+});
+test('a measurement says the word that the check looks for', () => {
+  expect(() => quickEnough(5, 1e-9)).toThrow(/^Too slow: /);
+  expect(() => quickEnough(Number.NaN, 1)).toThrow(/^Too slow: /);
+  quickEnough(1, 2);
 });

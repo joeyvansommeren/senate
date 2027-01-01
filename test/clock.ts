@@ -50,8 +50,64 @@ export function watch() {
 }
 /** A machine of GitHub is slower still, and check.yml gives more. */
 const SLOW_CORES = Number(process.env.TEST_LIMITS_TIMES ?? 2);
-/** A limit in milliseconds for a test that compares a time itself. Strict on a Mac, and wider on a machine of GitHub, which is slower. */
-export const atMost = (ms: number) => ms * Number(process.env.TEST_LIMITS_TIMES ?? 1);
+/** For a test that measures a time itself. Strict on a Mac, and wider on a machine of GitHub, which is slower. It fails with the same word as
+ * a limit of a whole test, because only such a failure may be tried again: see onlySlow in tools/check-groups.ts. */
+export function quickEnough(ms: number, most: number, what = 'this') {
+  const limit = most * Number(process.env.TEST_LIMITS_TIMES ?? 1);
+  if (!(ms <= limit))
+    throw new Error(`Too slow: ${what} took ${ms.toFixed(3)} ms, and its limit is ${limit.toFixed(3)} ms.`);
+}
+/** A fixed piece of work, of the kind that the rules do: objects, lists and a table. It never changes, so its time says how fast the core is. */
+const pieces = Array.from({ length: 6000 }, (_, id) => ({
+  id,
+  x: (id * 7) % 192,
+  y: (id * 13) % 192,
+  heat: 0,
+}));
+const table = new Map(pieces.map((piece) => [piece.id, piece]));
+function fixedWork() {
+  let sum = 0;
+  for (const piece of pieces) {
+    const other = table.get((piece.id * 31) % pieces.length)!;
+    piece.heat = (piece.heat + Math.abs(piece.x - other.x) + Math.abs(piece.y - other.y)) % 100;
+    if (piece.heat > 50) sum += other.id;
+  }
+  return sum;
+}
+/** Milliseconds of that work on a quiet Mac. */
+const FIXED = 0.1;
+/** What small parts of the game cost, whatever else the computer does. A single time says how busy it is: a core can be taken away or be one
+ * of the slow ones. So the same play runs several times, each from the same state, and of each part only the fastest time counts. Then the
+ * fixed work, done between the rounds, says how fast the cores were. Gives milliseconds of a quiet Mac. Measured with a load of 18 to 36, and
+ * on the slow cores alone, no number was twice its usual one. So a limit between two and three times that one finds code that became slower. */
+export function costOf<Name extends string>(
+  play: () => Record<Name, number[]>,
+  rounds = 9,
+): Record<Name, number[]> {
+  let fixed = Number.POSITIVE_INFINITY;
+  let best: Record<Name, number[]> | undefined;
+  const pace = () => {
+    for (let i = 0; i < 60; i++) {
+      const spent = watch();
+      fixedWork();
+      fixed = Math.min(fixed, spent());
+    }
+  };
+  for (let round = 0; round < rounds; round++) {
+    pace();
+    const times = play();
+    best ??= times;
+    for (const name of Object.keys(times) as Name[]) {
+      if (times[name].length !== best[name].length)
+        throw new Error(`Round ${round + 1} did other work: ${name}`);
+      best[name] = best[name].map((ms, i) => Math.min(ms, times[name][i]));
+    }
+  }
+  pace();
+  for (const name of Object.keys(best!) as Name[])
+    best![name] = best![name].map((ms) => (ms * FIXED) / fixed);
+  return best!;
+}
 /** For a test without a limit of its own. */
 const USUAL = 15_000;
 const HANGS = 30 * 60_000;

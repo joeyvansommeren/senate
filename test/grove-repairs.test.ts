@@ -262,10 +262,11 @@ test('8. a shop with only wine, or with only oil, sends its hawker', () => {
 }, 30000);
 
 test('9. the look ahead knows the jars that will be opened and pressed, and the coins for them', () => {
-  // A cart that comes a month later may name another price. This one counts the jars.
-  const back = setRules(OLD_MONEY);
-  for (const map of FREE_MAPS)
+  // A cart that comes a month later may name another price. So the old money counts the jars, and with that of today a promise may be a
+  // twentieth too high.
+  for (const [map, money] of [...FREE_MAPS.map((one) => [one, OLD_MONEY] as const), [VALLEY, {}] as const])
     for (const kind of KINDS) {
+      const back = setRules(money);
       const { t, b } = pressTown(kind, map, 6);
       const good = GOOD_OF[kind];
       near(t, 'store', (x, y) => Math.hypot(x - b.x, y - b.y) < 12);
@@ -290,10 +291,11 @@ test('9. the look ahead knows the jars that will be opened and pressed, and the 
       // It never promises more than what comes. What is left over is less than a cart that is worth the way.
       const smallest = (SMALLEST_TRIP * GOOD_DEFS[good].sells!) / LOAD;
       const says = `${map.key} ${kind}: ${plain.coins} and ${earned}`;
-      expect(plain.coins, says).toBeLessThanOrEqual(earned + 0.01);
-      expect(earned - plain.coins, says).toBeLessThanOrEqual(smallest);
+      const swing = money === OLD_MONEY ? 0.01 : earned / 20;
+      expect(plain.coins, says).toBeLessThanOrEqual(earned + swing);
+      expect(earned - plain.coins, says).toBeLessThanOrEqual(smallest + swing);
+      back();
     }
-  back();
 }, 120000);
 
 test('a ditch through the vines counts them as lost, and digs', () => {

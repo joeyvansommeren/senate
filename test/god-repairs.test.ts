@@ -26,7 +26,7 @@ import { TownLaw } from './law';
 import { buildPress } from './players/vines';
 import { BANK, MAIN as COAST_STREET, coast, ready } from './small-coast';
 import { MAIN, runTo } from './small-valley';
-import { during, OLD_MONEY, playWith } from './switches';
+import { playWith } from './switches';
 
 playWith({ gods: true });
 
@@ -146,12 +146,10 @@ test('a load over the limit of the year, or a better price for it, spends the of
   const { t } = offeredTown(400);
   // All that he buys without the help of Mercury.
   const usual = (saleLimit(t, 'cortona', 'pottery') - OFFERING.sales.each) * LOAD;
-  during(OLD_MONEY, () => {
-    expect(visit(t, usual)).toBe(usual);
-    expect(isSpent(t)).toBe(false);
-    expect(visit(t, LOAD)).toBe(LOAD);
-    expect(isSpent(t)).toBe(true);
-  });
+  expect(visit(t, usual)).toBe(usual);
+  expect(isSpent(t)).toBe(false);
+  expect(visit(t, LOAD)).toBe(LOAD);
+  expect(isSpent(t)).toBe(true);
   const { t: other } = offeredTown(400);
   visit(other, 2 * LOAD);
   expect(isSpent(other)).toBe(false);

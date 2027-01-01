@@ -21,6 +21,21 @@ jobs:
       - run: bun run build
       # The website quotes stories and measures the files. When that fails, the site would keep the old game without a word.
       - run: bun web/build.ts /senate/
+  # Opens the game itself. The whole page check needs a graphics card and much longer, so this is its small part: see SMALL in
+  # tools/check-page.ts. The machine has no graphics card, so Chromium draws with the processor, and each wait may be longer.
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # The browser that belongs to the version in package.json. "bunx playwright" would bring the newest one.
+      - run: bunx playwright-core install --with-deps --only-shell chromium
+      - run: bun run build
+      - env:
+          TEST_LIMITS_TIMES: 4
+        run: bun tools/check-page.ts --small --at-once=2
   # All tests in one process take longer than 45 minutes on a machine of GitHub, so ten machines share them.
   tests:
     runs-on: ubuntu-latest

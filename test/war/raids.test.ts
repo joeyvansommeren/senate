@@ -228,7 +228,7 @@ describe('the first word is early enough', () => {
         ).toBe(true);
     }
   });
-  test('iron for a smith who waits comes on the first cart, also when grain fills each cart', () => {
+  test('iron for a smith who waits comes on the second cart, when grain fills each first one', () => {
     const { t } = warTown();
     const store = t.state.blds.find(({ kind }) => kind === 'store')!;
     delete store.stock.iron;

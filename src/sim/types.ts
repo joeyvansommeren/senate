@@ -502,6 +502,8 @@ export interface Trade {
   done: Record<Partner, { sold: Stock; bought: Stock }>;
   /** What came in and was not sold again, the oldest first. Absent until the first purchase: see resale.ts. */
   bought?: BoughtLoads;
+  /** Goods that found no room on the last cart of a partner, and the month since the start in which that began: see secondCart.ts. */
+  behind?: Partial<Record<Partner, Partial<Record<Good, number>>>>;
   /** Orders as they were before the player changed them in this month. Other towns go by these for a while. */
   before?: (TradeOrder & { partner: Partner; good: Good; month: number })[];
 }

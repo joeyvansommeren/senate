@@ -196,7 +196,7 @@ export function settleWar(state: State, map: MapDef) {
   if (!isObject(free) || (free as { war?: unknown }).war === undefined) return;
   const book = (free as unknown as { war: WarBook }).war;
   const blds = Array.isArray(state.blds) ? state.blds : [];
-  if (free.scenario || !isObject(book) || !SETTINGS.includes(book.setting)) {
+  if (free.scenario || free.saga || !isObject(book) || !SETTINGS.includes(book.setting)) {
     delete (free as { war?: unknown }).war;
     for (const b of blds) if (isObject(b)) delete b.lot;
     return;

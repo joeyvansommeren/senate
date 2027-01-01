@@ -59,6 +59,7 @@ import { commands, game } from './game';
 import { godHtml } from './gods';
 import type { ToolName } from './groups';
 import { mark, svg } from './icons';
+import { supplyHtml } from './supply';
 import { nameOf } from './toolNames';
 import { answerNow, answerRow, questionHtml, stageMark } from './work';
 import { cartsHtml, pauseButton, progress } from './workplace';
@@ -186,7 +187,11 @@ function restHtml(b: Bld) {
                   : rest.why === 'coins'
                     ? `<button class="main" data-do="page" data-page="money">${svg('coin')}${ACTIONS.show}</button>`
                     : '';
-  return html(`<p class="cause">${restSays(b, rest)}.</p>`, button);
+  return html(
+    `<p class="cause">${restSays(b, rest)}.</p>`,
+    rest.good && supplyHtml([[rest.good, (rest.loads ?? 1) * LOAD]]),
+    button,
+  );
 }
 
 function rows(b: Bld, stage: GreatStage) {

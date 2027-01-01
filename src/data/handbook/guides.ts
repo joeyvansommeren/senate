@@ -549,7 +549,7 @@ export function guides(r: Rules): Page[] {
     `At [rank-${RANKS[COUNCIL.rank - 1].id}|${RANK_CARDS[RANKS[COUNCIL.rank - 1].id].roman}], the council meets to ask for work. Look at the street each member speaks for.`,
     {
       paragraphs: [
-        'They look for work each year. They wait for a quiet day and a job the town can afford. With a full chest they can return after three months.',
+        'They look for work each year. They wait for a quiet day and for something the town can afford. With a full chest they can return after three months.',
         ...(r.twoStreets
           ? [
               'Two streets can ask once for the same shaded square. More people live in one, and the other has something more to gain. The bold number shows where each is ahead.',

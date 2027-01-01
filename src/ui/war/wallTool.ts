@@ -4,7 +4,8 @@ import { box as boxLog } from '../../blackbox/box';
 import { WALL_PANEL, WALL_WORDS } from '../../data/text/war';
 import { xyOf } from '../../sim/ground';
 import type { Good, WallTool } from '../../sim/types';
-import { buildWalls, planGate, planTower, planWall, type WallPlan } from '../../sim/war/walls';
+import { buildWalls, planGate, planTower, planWall, type WallPlan, wallProblem } from '../../sim/war/walls';
+import { onMap } from '../../view/squares';
 import { elbow, firstWay } from '../aim';
 import { game } from '../game';
 import { play } from '../sound';
@@ -26,7 +27,13 @@ export function lookWall(tile: number): { words: string; isBad: boolean } {
   const { town, view, tool, drag } = game;
   const plan = planAt(tile);
   view.hints.under = tile;
-  view.hints.wallPlan = { tiles: plan.parts.flatMap(({ tiles }) => tiles), bad: plan.bad };
+  const tiles = plan.parts.flatMap((part) => part.tiles);
+  const why = plan.why || (plan.parts.length ? wallProblem(town, plan) : '');
+  // Coins and a siege have no tile to blame.
+  const bad = why && !plan.bad.length ? tiles : plan.bad;
+  view.hints.footprint = { tiles, bad };
+  if (!tiles.length && !bad.length)
+    view.hints.refused = tool === 'townTower' ? onMap(town, ...xyOf(town, tile), 2) : [tile];
   if (plan.why) {
     // A street under a line that has not begun is a good place for a gate.
     const isStart =
@@ -34,7 +41,7 @@ export function lookWall(tile: number): { words: string; isBad: boolean } {
     return { words: isStart ? '' : plan.why, isBad: !isStart };
   }
   if (!plan.parts.length) return { words: '', isBad: false };
-  if (town.state.money - plan.coins < town.creditLimit) return { words: WALL_WORDS.money, isBad: true };
+  if (why) return { words: why, isBad: true };
   const goods = Object.entries(plan.goods) as [Good, number][];
   return { words: WALL_PANEL.price(plan.coins, goods), isBad: false };
 }
@@ -45,7 +52,7 @@ export function buildAt(tile: number): string {
   if (!plan.why && !plan.parts.length) return '';
   const why = boxLog.change(() => buildWalls(town, plan));
   if (why) return why;
-  view.hints.wallPlan = undefined;
+  view.hints.footprint = undefined;
   play('place');
   return '';
 }

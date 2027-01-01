@@ -25,10 +25,9 @@ import { lackingGoods, stepWorks } from '../src/sim/works';
 import { aqueductTown } from './aqueduct-town';
 import { openBank, quietStreet } from './players/stone';
 import { MAIN, put, run, runFed, SMALL, settlers } from './small-valley';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney, playWith } from './switches';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 playWith({ stone: true, pit: false, bigTown: true, beauty: true });
 
@@ -181,25 +180,28 @@ test('fitted paving quiets just the doors on its route and saves four ticks for 
   expect(flow(t, 'stone').used).toBe(0);
 });
 
-test('Cortona buys by choice within ordinary export places, and the same stone cannot be paved', () => {
-  const { t, store, at } = hillside();
-  expect(loadsWith(t, 'cortona', 'stone', 'sell')).toBe(4);
-  expect(t.setTrade('pisae', 'stone', { kind: 'sell', loads: 0 })).not.toBe('');
-  expect(tradeRows(t).find((r) => r.good === 'stone' && r.way === 'sell')).toMatchObject({
-    price: 39,
-    partner: 'cortona',
-  });
-  store.stock.stone = LOAD;
-  t.setTrade('cortona', 'stone', { kind: 'sell', loads: 0 });
-  store.stock.stone = LOAD / 2;
-  expect(tradeRows(t).find((r) => r.good === 'stone' && r.way === 'sell')!.why).not.toBe('');
-  store.stock.stone = LOAD;
-  run(t, 423);
-  expect(pavingOffer(t, [at(15)])?.canPay).toBe(false);
-  expect(t.state.freePlay!.trade.done.cortona.sold.stone).toBe(LOAD);
-  run(t, 400);
-  expect(flow(t, 'stone').used).toBe(LOAD);
-});
+test(
+  'Cortona buys by choice within ordinary export places, and the same stone cannot be paved',
+  inOldMoney(() => {
+    const { t, store, at } = hillside();
+    expect(loadsWith(t, 'cortona', 'stone', 'sell')).toBe(4);
+    expect(t.setTrade('pisae', 'stone', { kind: 'sell', loads: 0 })).not.toBe('');
+    expect(tradeRows(t).find((r) => r.good === 'stone' && r.way === 'sell')).toMatchObject({
+      price: 39,
+      partner: 'cortona',
+    });
+    store.stock.stone = LOAD;
+    t.setTrade('cortona', 'stone', { kind: 'sell', loads: 0 });
+    store.stock.stone = LOAD / 2;
+    expect(tradeRows(t).find((r) => r.good === 'stone' && r.way === 'sell')!.why).not.toBe('');
+    store.stock.stone = LOAD;
+    run(t, 423);
+    expect(pavingOffer(t, [at(15)])?.canPay).toBe(false);
+    expect(t.state.freePlay!.trade.done.cortona.sold.stone).toBe(LOAD);
+    run(t, 400);
+    expect(flow(t, 'stone').used).toBe(LOAD);
+  }),
+);
 
 test('stone replaces only the timber piers, brings a quarter more water, and survives the first pipe choice', () => {
   const { t, b } = aqueductTown({});

@@ -7,7 +7,17 @@ import { MONTH } from '../src/data/year';
 import { springOffers, springsOf } from '../src/sim/aqueduct';
 import { today } from '../src/sim/calendar';
 import { coinTotal, note } from '../src/sim/coins';
-import { goldHands, goldWait, goldYear, isBrown, landingsBelow, stretchOf, washerOf } from '../src/sim/gold';
+import { hasGateRoad, hasNeighbours } from '../src/sim/ferryRoads';
+import {
+  goldAhead,
+  goldHands,
+  goldWait,
+  goldYear,
+  isBrown,
+  landingsBelow,
+  stretchOf,
+  washerOf,
+} from '../src/sim/gold';
 import { doorsOf, gapTo, placeProblem, tileAt, tilesIn } from '../src/sim/ground';
 import { landYear } from '../src/sim/land';
 import { shareFish } from '../src/sim/landing';
@@ -356,4 +366,41 @@ test('the top bar and the look ahead know what a hut brings in a year, in each s
     expect(Math.abs(said - came), `month ${month}: said ${said}, came ${came}`).toBeLessThan(15);
     expect(Math.abs(purse - came), `month ${month}: purse ${purse}, came ${came}`).toBeLessThan(15);
   }
+});
+
+// The review of Codex on mended2, 1 and 2.
+test('the look ahead promises no gold of a hut that nobody from the gate can reach', () => {
+  const t = townWith();
+  // Before the season, when it hopes for all hands.
+  until(t, 10);
+  const hut = hutAt(t, 0);
+  t.rebuild();
+  expect(goldAhead(t, 12).some(({ coins }) => coins > 0)).toBe(true);
+  // The homes still have a street to it, and the way to the gate is gone.
+  const near = t.map.start.filter((tile) => tile !== t.map.gate && t.state.roads[tile]);
+  for (const tile of near.filter(
+    (one) => Math.abs(one - t.map.gate) <= 1 || Math.abs(one - t.map.gate) === 128,
+  ))
+    t.state.roads[tile] = 0;
+  t.rebuild(true);
+  expect([hasNeighbours(t, hut), hasGateRoad(t, hut)]).toEqual([true, false]);
+  shareWorkers(t);
+  expect(hut.helpers ?? 0).toBe(0);
+  expect(goldAhead(t, 12).every(({ coins, hands }) => !coins && !hands)).toBe(true);
+});
+test('washers who rest in February come back after the flood, and the look ahead knows it', () => {
+  const t = townWith();
+  const hut = hutAt(t, 0);
+  until(t, 2);
+  t.state.freePlay!.gold = { sand: { 0: 122 } };
+  t.rebuild();
+  for (let i = 0; i < 3; i++) t.step();
+  shareWorkers(t);
+  expect(hut.helpers ?? 0).toBe(0);
+  const said = goldAhead(t, 12).reduce((sum, { coins }) => sum + coins, 0);
+  const before = coinTotal(t, 'gold');
+  for (let i = 0; i < 12 * MONTH; i++) t.step();
+  const came = (t.state.coins?.gold ?? []).reduce((sum, coins) => sum + coins, 0) - before;
+  expect(came).toBeGreaterThan(20);
+  expect(Math.abs(said - came), `said ${said}, came ${came}`).toBeLessThan(5);
 });

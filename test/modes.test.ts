@@ -17,10 +17,9 @@ import { tools } from '../src/sim/story';
 import { Town } from '../src/sim/town';
 import { tradeRows } from '../src/sim/trade';
 import type { State } from '../src/sim/types';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney } from './switches';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 const freeTown = () => new Town(VALLEY);
 
@@ -82,36 +81,39 @@ test('every building with workers is in one group', () => {
   for (const kind of STAFF_ORDER) expect(all).toContain(kind);
 });
 
-test('the player gives orders in free play, and nowhere else', () => {
-  const t = freeTown();
-  t.setTrade('pisae', 'pottery', { kind: 'sell', loads: 2 });
-  // Pisae does not sell pottery, and nobody trades bread.
-  t.setTrade('pisae', 'pottery', { kind: 'buy', loads: 9 });
-  t.setTrade('pisae', 'bread', { kind: 'sell', loads: 1 });
-  const rows = tradeRows(t);
-  expect(rows.find((row) => row.partner === 'pisae' && row.good === 'pottery')).toMatchObject({
-    way: 'sell',
-    order: { kind: 'sell', loads: 2 },
-    price: 70,
-    most: 4 * LOAD,
-  });
-  expect(rows.some((row) => row.good === 'bread')).toBe(false);
+test(
+  'the player gives orders in free play, and nowhere else',
+  inOldMoney(() => {
+    const t = freeTown();
+    t.setTrade('pisae', 'pottery', { kind: 'sell', loads: 2 });
+    // Pisae does not sell pottery, and nobody trades bread.
+    t.setTrade('pisae', 'pottery', { kind: 'buy', loads: 9 });
+    t.setTrade('pisae', 'bread', { kind: 'sell', loads: 1 });
+    const rows = tradeRows(t);
+    expect(rows.find((row) => row.partner === 'pisae' && row.good === 'pottery')).toMatchObject({
+      way: 'sell',
+      order: { kind: 'sell', loads: 2 },
+      price: 70,
+      most: 4 * LOAD,
+    });
+    expect(rows.some((row) => row.good === 'bread')).toBe(false);
 
-  t.setStaffOrder(['services', 'food', 'stores', 'works', 'workshops']);
-  t.setStaffOrder(['services', 'services', 'stores', 'works', 'workshops']);
-  expect(staffRows(t).map(({ group }) => group)).toEqual([
-    'services',
-    'food',
-    'stores',
-    'works',
-    'workshops',
-  ]);
+    t.setStaffOrder(['services', 'food', 'stores', 'works', 'workshops']);
+    t.setStaffOrder(['services', 'services', 'stores', 'works', 'workshops']);
+    expect(staffRows(t).map(({ group }) => group)).toEqual([
+      'services',
+      'food',
+      'stores',
+      'works',
+      'workshops',
+    ]);
 
-  const story = new Town(ARRETIUM);
-  story.setTrade('pisae', 'pottery', { kind: 'sell', loads: 2 });
-  story.setStaffOrder(['services', 'food', 'stores', 'works', 'workshops']);
-  expect([tradeRows(story), staffRows(story)]).toEqual([[], []]);
-});
+    const story = new Town(ARRETIUM);
+    story.setTrade('pisae', 'pottery', { kind: 'sell', loads: 2 });
+    story.setStaffOrder(['services', 'food', 'stores', 'works', 'workshops']);
+    expect([tradeRows(story), staffRows(story)]).toEqual([[], []]);
+  }),
+);
 
 test('a store keeps the orders that it takes', () => {
   const t = freeTown();

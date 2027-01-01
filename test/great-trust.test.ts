@@ -177,6 +177,8 @@ test('each great work, saved and opened at any moment, is the same town for the 
   const seen = new Set<string>();
   for (const [i, kind] of GREAT_WORKS.entries())
     for (const seed of [11 + i, 71 + i]) for (const one of play(kind, seed)) seen.add(one);
+  // None of them stood still in the frost since each order has its turn on a cart. This one does.
+  for (const one of play('greatBronze', 131)) seen.add(one);
   for (const kind of GREAT_WORKS)
     for (const [i] of GREAT[kind].stages.entries()) expect(seen).toContain(`${kind} ${i + 1}`);
   for (const one of MOMENTS) expect(seen).toContain(one);

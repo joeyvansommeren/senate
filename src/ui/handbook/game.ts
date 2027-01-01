@@ -9,7 +9,7 @@ import { showInfo, walkWith } from '../info';
 import { closeLedger } from '../ledger';
 import { showBuilding, showPlace } from '../look';
 import { closeScreen, isOpen, showScreen } from '../screens';
-import { walkerSays } from '../speech';
+import { hear } from '../talk';
 import { closeDrawer } from '../tools';
 import { readBook } from './reader';
 import { bookRules } from './rules';
@@ -79,7 +79,7 @@ function showFor(id: string) {
       toMap();
       view.chosen = {};
       showPlace(walker.path[Math.min(walker.i, walker.path.length - 1)]);
-      walkWith(walker.id, walkerSays(town, walker));
+      walkWith(walker.id, hear(walker.id, 0)!.thought.says);
     };
   const pieces = piecesOf(town).filter((p) => `o-${p.kind}` === id);
   const bridges = crossingsOf(town).filter((c) => `x-${c.kind}` === id);

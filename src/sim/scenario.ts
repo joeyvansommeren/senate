@@ -172,6 +172,7 @@ export function rulesOfScenario(id: string): ModeRules {
     shore: false,
     iron: false,
     evenSmoke: false,
+    secondCart: false,
     coast: false,
     goods: stone ? [...GOODS, 'stone'] : GOODS,
     partners: Object.fromEntries(

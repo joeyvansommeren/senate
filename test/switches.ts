@@ -22,6 +22,7 @@ type Switches = Partial<
     | 'iron'
     | 'coast'
     | 'evenSmoke'
+    | 'secondCart'
     | 'favours'
     | 'gold'
     | 'handsome'
@@ -85,5 +86,7 @@ export function during<T>(rules: Switches, play: () => T): T {
     back();
   }
 }
+/** For a test that counts coins or loads by hand: it plays with the prices and limits from before 2027. All else plays with those of today. */
+export const inOldMoney = (play: () => void) => () => during(OLD_MONEY, play);
 /** For a test about the farm that new towns do not have any more: it plays a town that began before the farmhouses. */
 export const inOldTown = (play: () => void) => () => during({ fields: false }, play);

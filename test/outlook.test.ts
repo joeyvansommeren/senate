@@ -7,11 +7,10 @@ import { foodUnits } from '../src/sim/goods';
 import { monthlyBalance } from '../src/sim/money';
 import { yearAhead } from '../src/sim/outlook';
 import type { Town } from '../src/sim/town';
+import { loadsWith } from '../src/sim/trade';
 import { familyOf, put, run, runMonths, runTo, settlers, valley, village } from './small-valley';
-import { OLD_MONEY, playWith } from './switches';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 function tradingVillage(quay = false) {
   const t = village('freePlay');
@@ -42,7 +41,8 @@ test('the page says what still reaches the gate in this year', () => {
   const t = tradingVillage();
   runTo(t, 2);
   runMonths(t, 12);
-  const limit = 4 * LOAD;
+  // So many loads Cortona takes in a year, with the prices of today.
+  const limit = loadsWith(t, 'cortona', 'pottery', 'sell') * LOAD;
   const promise = inTime(t, 'cortona', 'pottery', limit);
   const byJune = inTime(t, 'cortona', 'pottery', limit, 6);
   expect(promise.inTime + promise.late).toBe(limit);

@@ -142,6 +142,27 @@ function isBought(book: unknown, tick: number): book is BoughtLoads | undefined 
   );
 }
 
+/** Goods that wait for the second cart of who sells them, since a month that has been. */
+function areBehind(state: State, map: MapDef) {
+  const behind: unknown = state.freePlay?.trade.behind;
+  if (behind === undefined) return true;
+  const rules = rulesOf(state);
+  return (
+    rules.secondCart &&
+    isFields(behind) &&
+    (Object.entries(behind) as [Partner, unknown][]).every(
+      ([partner, goods]) =>
+        partnersOf(map).includes(partner) &&
+        isFields(goods) &&
+        Object.entries(goods).every(
+          ([good, month]) =>
+            rules.goods.includes(good as Good) &&
+            mostLoads({ rules }, partner, good as Good, 'buy') > 0 &&
+            isWhole(month, 0, Math.floor(state.tick / MONTH)),
+        ),
+    )
+  );
+}
 const WISHES: unknown[] = ['usual', 'best'];
 /** Each book, and the question if it can be true. A town that plays a scenario has none. */
 const BOOKS: Partial<Record<keyof FreePlay, (state: State, map: MapDef) => boolean>> = {
@@ -161,6 +182,8 @@ export function settleMoney(state: State, map: MapDef) {
         delete order.when;
   // A wrong list of what it bought falls away too, and then it bought nothing.
   if (book.trade && !isBought(book.trade.bought, state.tick)) delete book.trade.bought;
+  // And a list of goods that wait and cannot be: then nobody waited.
+  if (book.trade && !areBehind(state, map)) delete book.trade.behind;
   for (const [key, isRight] of Object.entries(BOOKS) as [keyof FreePlay, (s: State, m: MapDef) => boolean][])
     if (book[key] !== undefined && (state.mode !== 'freePlay' || book.scenario || !isRight(state, map)))
       delete (book as unknown as Record<string, unknown>)[key];
@@ -187,6 +210,7 @@ function areTripsPaid(state: State): boolean {
 }
 export const wholeMoney = (state: State, map: MapDef): boolean =>
   isBought(state.freePlay?.trade.bought, state.tick) &&
+  areBehind(state, map) &&
   areTripsPaid(state) &&
   (Object.entries(BOOKS) as [keyof FreePlay, (s: State, m: MapDef) => boolean][]).every(
     ([key, isRight]) =>

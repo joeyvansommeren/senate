@@ -21,6 +21,7 @@ import {
   goesUnderOne,
   isAlongArches,
   newTowerReaches,
+  outsideArches,
   waterFor,
   waterLandOn,
 } from './aqueduct';
@@ -269,6 +270,13 @@ export function canPave(t: Town, tile: number) {
   return (!piece || overStreet(piece.kind)) && goesUnderOne(t, tile);
 }
 
+/** What a street on these tiles would really lay, if the coins last. The preview asks the same. */
+export const pavedOf = (t: Town, tiles: number[]) =>
+  outsideArches(
+    t,
+    tiles.filter((tile) => canPave(t, tile)),
+  );
+
 /** The places in a line of tiles where the next tile lies more than one level higher or lower: no street goes on there. */
 export const cliffsOn = (t: Town, tiles: number[]) =>
   tiles.flatMap((tile, i) => (i && !streetStep(t, tiles[i - 1], tile) ? [i] : []));
@@ -432,6 +440,18 @@ const drySoil = (kind: Kind): readonly number[] =>
           ? [...BUILDABLE, TERRAIN.farmland]
           : BUILDABLE;
 
+/** The same obstacles for a whole building and for each tile in its preview. */
+export function occupied(t: Town, tile: number, below?: number[], streets?: ReadonlySet<number>) {
+  return !!(
+    t.buildingAt[tile] ||
+    (t.state.roads[tile] && !below?.includes(tile)) ||
+    streets?.has(tile) ||
+    pieceAt(t, tile) ||
+    dug(t, tile) ||
+    isField(t, tile)
+  );
+}
+
 /** The first reason why this building cannot stand here. Undefined means that the place is good. */
 export function placeProblem(
   t: Town,
@@ -501,19 +521,7 @@ export function placeProblem(
   const below = kind === 'greatArch' ? streetBelow(t, { x, y, front }) : undefined;
   if (kind === 'greatArch' && !below) return 'overStreet';
   if (below && isAtGate(t, tiles)) return 'atGate';
-  if (
-    tiles.some(
-      (tile) =>
-        t.buildingAt[tile] ||
-        (t.state.roads[tile] && !below?.includes(tile)) ||
-        streets?.has(tile) ||
-        pieceAt(t, tile) ||
-        dug(t, tile) ||
-        isField(t, tile),
-    ) ||
-    crossesWall(t, tiles)
-  )
-    return 'taken';
+  if (tiles.some((tile) => occupied(t, tile, below, streets)) || crossesWall(t, tiles)) return 'taken';
   const wet = waterLandOn(t, tiles);
   if (wet) return wet;
   const ground = groundNow(t, kind);

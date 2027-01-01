@@ -8,10 +8,9 @@ import { mostKept, spaceIn } from '../src/sim/stores';
 import { newTrade, priceOf } from '../src/sim/trade';
 import type { Good } from '../src/sim/types';
 import { BANK, coast, live, MAIN, ready } from './small-coast';
-import { OLD_MONEY, playWith } from './switches';
+import { inOldMoney } from './switches';
 
 // It counts coins to the last one, at prices and taxes that stand still.
-playWith(OLD_MONEY);
 
 test('each cargo a barge can trade has room on the quay', () => {
   const missing = new Set<Good>();
@@ -36,28 +35,34 @@ function harbour(lake: boolean) {
   return { t, store, granary, quay };
 }
 
-test('Clavenna brings beans and wood by boat and the town pays once', () => {
-  const { t, store, granary, quay } = harbour(true);
-  for (const good of ['beans', 'wood'] as const)
-    expect(t.setTrade('clavenna', good, { kind: 'buy', loads: 2 })).toBe('');
-  for (let i = 0; i < 2 * MONTH; i++) live(t);
-  expect([granary.stock.beans, store.stock.wood]).toEqual([2 * LOAD, 2 * LOAD]);
-  expect([quay.stock.beans, quay.stock.wood]).toEqual([0, 0]);
-  expect(coinTotal(t, 'bought')).toBeCloseTo(-2 * (priceOf(t, 'beans', 'buy') + priceOf(t, 'wood', 'buy')));
-});
+test(
+  'Clavenna brings beans and wood by boat and the town pays once',
+  inOldMoney(() => {
+    const { t, store, granary, quay } = harbour(true);
+    for (const good of ['beans', 'wood'] as const)
+      expect(t.setTrade('clavenna', good, { kind: 'buy', loads: 2 })).toBe('');
+    for (let i = 0; i < 2 * MONTH; i++) live(t);
+    expect([granary.stock.beans, store.stock.wood]).toEqual([2 * LOAD, 2 * LOAD]);
+    expect([quay.stock.beans, quay.stock.wood]).toEqual([0, 0]);
+    expect(coinTotal(t, 'bought')).toBeCloseTo(-2 * (priceOf(t, 'beans', 'buy') + priceOf(t, 'wood', 'buy')));
+  }),
+);
 
 for (const [partner, good] of [
   ['clavenna', 'pork'],
   ['pisae', 'beans'],
 ] as const)
-  test(`${partner} collects ${good} from the quay and pays at the edge`, () => {
-    const { t, granary } = harbour(partner === 'clavenna');
-    granary.stock[good] = 2 * LOAD;
-    expect(t.setTrade(partner, good, { kind: 'sell', loads: 0 })).toBe('');
-    for (let i = 0; i < 3 * MONTH; i++) live(t);
-    expect(t.state.freePlay!.trade.done[partner].sold[good]).toBe(2 * LOAD);
-    expect(coinTotal(t, 'sold')).toBeCloseTo(2 * priceOf(t, good, 'sell'));
-  });
+  test(
+    `${partner} collects ${good} from the quay and pays at the edge`,
+    inOldMoney(() => {
+      const { t, granary } = harbour(partner === 'clavenna');
+      granary.stock[good] = 2 * LOAD;
+      expect(t.setTrade(partner, good, { kind: 'sell', loads: 0 })).toBe('');
+      for (let i = 0; i < 3 * MONTH; i++) live(t);
+      expect(t.state.freePlay!.trade.done[partner].sold[good]).toBe(2 * LOAD);
+      expect(coinTotal(t, 'sold')).toBeCloseTo(2 * priceOf(t, good, 'sell'));
+    }),
+  );
 
 test('a quay from before the boatman keeps its old shelves', () => {
   const { t, quay } = harbour(true);

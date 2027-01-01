@@ -54,6 +54,7 @@ import type {
   TradeRow,
   TradeTrip,
 } from './types';
+import { isShut as gatesShut } from './war/wallLine';
 
 const forEach = <T>(partners: Partner[], one: () => T) =>
   Object.fromEntries(partners.map((partner) => [partner, one()])) as Record<Partner, T>;
@@ -137,6 +138,7 @@ export function forgetOrders(state: Pick<State, 'blds' | 'freePlay'>, goods: Goo
   };
   const { trade } = state.freePlay ?? {};
   drop(trade?.bought);
+  for (const goods of Object.values(trade?.behind ?? {})) drop(goods);
   for (const orders of Object.values(trade?.orders ?? {})) drop(orders);
   if (Array.isArray(trade?.before)) {
     trade.before = trade.before.filter((one) => !ALL_GOODS.includes(one?.good) || goods.includes(one.good));
@@ -168,6 +170,7 @@ export function setTrade(t: Town, partner: Partner, good: Good, { kind, loads, w
   const most = Math.min(MOST_IN_ORDER, Math.max(0, Math.round(loads)));
   const waits = when && kind !== 'none' && marketOf(t) ? { when } : {};
   freePlay.trade.orders[partner][good] = { kind, loads: most, ...waits };
+  if (kind !== 'buy') delete freePlay.trade.behind?.[partner]?.[good];
   return '';
 }
 /** The goods with this order, the dearest first: a cart has room for only some of them. What the town sells goes by the price
@@ -337,14 +340,15 @@ export const mayLeaveForOrder = (t: Town, good: Good, quay?: Bld) => {
 };
 /** Units that a "Buy when under" order still wants. What is on its way here counts as here, and what no street reaches
  * does not. If they find a place is another question. */
-export function underOrder(t: Town, partner: Partner, good: Good): number {
-  const { kind, loads } = tradeOrder(t, partner, good);
-  if (kind !== 'buy') return 0;
+export const underOrder = (t: Town, partner: Partner, good: Good) =>
+  tradeOrder(t, partner, good).kind === 'buy' ? Math.max(0, lacksOf(t, partner, good)) : 0;
+/** The same, and below zero if the town has more than it asked for. */
+export function lacksOf(t: Town, partner: Partner, good: Good): number {
   const there = openPlaces(t, [t.map.gate], good).reduce(
     (sum, b) => sum + has(b, good) + comingTo(t, b.id, good),
     onQuays(t, good),
   );
-  return Math.max(0, loads * LOAD - there);
+  return tradeOrder(t, partner, good).loads * LOAD - there;
 }
 /** Units that the coins of now pay for, after any earlier stops in the forecast. */
 export const canPay = (t: Town, good: Good, price = priceOf(t, good, 'buy'), spent = 0) =>
@@ -410,6 +414,10 @@ export const hasOrder = (t: Town, good: Good, way: Way) =>
 /** The same without those whose road is closed: for whoever gives advice. */
 export const openRows = (t: Town) => tradeRows(t).filter((row) => !row.isShut);
 
+/** The gates are shut, and he comes by road. A boat comes all the same, but not with a stone. */
+const isBarred = (t: Town, partner: Partner, good: Good, way: Way) =>
+  gatesShut(t) &&
+  (visitOf(t, partner)?.by !== 'water' || (way === 'buy' && isBlock(good) && good !== 'marble'));
 /** Half a load is the least that is worth a trip. */
 function whyNoTrade(t: Town, partner: Partner, good: Good): string {
   const { kind, loads } = tradeOrder(t, partner, good);
@@ -424,17 +432,20 @@ function whyNoTrade(t: Town, partner: Partner, good: Good): string {
     return TRADE_WAITS.year;
   const open = openPlaces(t, [t.map.gate], good);
   if (!open.length && placesFor(t, good).some(isOpenStore)) return TRADE_WAITS.street;
+  if (isBarred(t, partner, good, kind)) return TRADE_WAITS.gates;
   if (waitsForPrice(t, partner, good, kind)) {
     const room = Math.floor(open.reduce((sum, b) => sum + roomFor(t, b, good), 0) / LOAD);
     return TRADE_WAITS.price(priceWanted(t, partner, good, kind), kind === 'sell' ? room : undefined);
   }
   if (kind === 'sell') {
     if (!JARS.includes(good) && exportsLeft(t) < least) return TRADE_WAITS.exports(mostExports(t));
-    const quay = visitOf(t, partner)?.post ?? (PARTNER_DEFS[partner].hasBarge ? waterPost(t) : undefined);
-    if (mayLeave(t, partner, good, quay) >= least)
-      return isBlock(good) && !open.some((b) => availableAt(t, b, good) >= LOAD)
-        ? (good === 'marble' ? MARBLE : STONE).block
-        : '';
+    // In the winter he comes by road, and passes the quay.
+    const visit = visitOf(t, partner);
+    const quay = visit ? visit.post : PARTNER_DEFS[partner].hasBarge ? waterPost(t) : undefined;
+    if (mayLeave(t, partner, good, quay) >= least) {
+      if (quay || open.some((b) => availableAt(t, b, good) >= least)) return '';
+      return isBlock(good) ? (good === 'marble' ? MARBLE : STONE).block : TRADE_WAITS.spread;
+    }
     if (heldForOrder(t, good)) return TRADE_WAITS.order;
     return keptAtHome(t, good) > loads * LOAD && withinReach(t, [t.map.gate], good) >= least
       ? TRADE_WAITS.needed

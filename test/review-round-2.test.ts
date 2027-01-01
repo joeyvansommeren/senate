@@ -20,7 +20,7 @@ import { ICONS } from '../src/ui/icons';
 import { makeMusic } from '../src/ui/music';
 import type { Phrase } from '../src/ui/musicWriter';
 import { seeded } from '../src/ui/soundDsp';
-import { topicOf, walkerSays } from '../src/ui/speech';
+import { quietLines, topicOf } from '../src/ui/speech';
 import { welcomeSays } from '../src/ui/welcome';
 import { newCarts, shownCart, stepCartGaps } from '../src/view/carts';
 import { isAtWater } from '../src/view/guests';
@@ -150,7 +150,7 @@ test('13: people name the place that is full, and who comes from a shrine has no
     return lines.length;
   };
   expect(topicOf(t, w, 0)).toBe('full');
-  const said = Array.from({ length: 24 }, () => walkerSays(t, w));
+  const said = quietLines(t, w);
   expect(said.some((line) => /well/.test(line))).toBe(true);
   expect(said.filter((line) => /[Rr]oom|Too many/.test(line) && /shrine/.test(line))).toEqual([]);
   Object.assign(w, { i: 1, left: 1, place: undefined });
@@ -274,10 +274,8 @@ test('20: each sentence about a good is right for beans and for bread', () => {
   ];
   for (const more of who) {
     const w = { id: 5, bld: 99, i: 0, t: 0, wait: 0, path: [904], carry: 'beans', ...more } as Walker;
-    for (let i = 0; i < 12; i++)
-      expect(walkerSays(t, w)).not.toMatch(
-        /\b(is|this|was) beans|beans (is|was|goes)|beans[^.]*\. It\b.*\bcame/i,
-      );
+    for (const line of quietLines(t, w))
+      expect(line).not.toMatch(/\b(is|this|was) beans|beans (is|was|goes)|beans[^.]*\. It\b.*\bcame/i);
   }
 });
 
