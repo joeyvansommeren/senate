@@ -1,10 +1,12 @@
 // The page "Goods and trade": what do we keep, sell and buy?
+
 import { EPISODES } from '../data/episodes';
 import { LOAD, ROOM } from '../data/goods';
 import { GOOD_NAMES, LEDGER, loadCount, loadsOf, months, WAITING } from '../data/text';
 import { coinsOf } from '../sim/coins';
 import { countPeople } from '../sim/homes';
 import type { Good } from '../sim/types';
+import { asideSection, gateLine } from './asideGoods';
 import { ask } from './ask';
 import { goodsSay } from './conclusions';
 import { html, onAction } from './dom';
@@ -42,7 +44,7 @@ export function goodsPage(): PageHtml {
   return {
     says: goodsSay({ missing: missing.map((good) => GOOD_NAMES[good]), sold, any: goods.length > 0 }),
     body: town.state.freePlay
-      ? html(newsSection(), tradeTable(goods, lastsOf))
+      ? html(asideSection(), gateLine(), newsSection(), tradeTable(goods, lastsOf))
       : html(goods.length > 0 && goodsTable(goods), town.state.story && merchantHtml()),
   };
 }

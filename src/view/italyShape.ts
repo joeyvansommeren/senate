@@ -587,10 +587,10 @@ export const BOARDS: Record<string, Point> = {
 };
 /** One name at a time, in the clear sky above the towns. */
 export const CAPTION: Point = [670, 200];
-/** Four abreast. At Pisae the fifth fits between the open sheet and the board, beside the town. */
+/** Four abreast. At Pisae the fifth fits between the open sheet and the board, beside the town, and the sixth on its other side. */
 export function letterPlace(board: Point, i: number): Point {
   const [x, y] = board;
-  if (board === BOARDS['river-mouth'] && i === 4) return [x - 8, y - 62];
+  if (board === BOARDS['river-mouth'] && i >= 4) return [x - 8 - (i - 4) * 48, y - 62];
   return [x + 30 + i * 48, y];
 }
 export const STORY: { board: Point; plates: Point[] } = {

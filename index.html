@@ -187,7 +187,8 @@ kbd{font:inherit;font-weight:400;color:var(--dim)}
 #guide button small{font-weight:400;color:var(--dim)}
 #guide{position:fixed;left:0;bottom:var(--foot);width:var(--left);max-height:calc(100% - var(--beam) - var(--foot));padding:8px 14px 12px;display:flex;flex-direction:column;box-shadow:var(--lift)}
 /* The text scrolls behind a soft edge. The answers below it stay. */
-#guide .told{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:9px;margin:0 -14px;padding:0 14px 12px;mask:linear-gradient(#000 calc(100% - 14px),transparent)}
+#guide .told{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:9px;margin:0 -14px;padding:0 14px 6px}
+#guide.scrolls .told{padding-bottom:12px;mask:linear-gradient(#000 calc(100% - 14px),transparent)}
 #guide footer{flex:none;display:grid;gap:6px}
 #guide footer .buttons{gap:6px}
 #guide footer button{padding-inline:10px}
@@ -215,6 +216,7 @@ kbd{font:inherit;font-weight:400;color:var(--dim)}
 .marks small{white-space:nowrap;line-height:inherit;padding-top:1px}
 .marks li.first span{font-weight:700}
 .marks li.lost span{color:var(--dim)}
+.marks li.gone span{color:var(--dim);text-decoration:line-through}
 .mark{width:18px;height:18px;margin-top:1px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--cut)}
 .mark.done{background:var(--ink);border-color:var(--ink);color:var(--light)}
 .mark.lost{border-color:var(--roof-red);color:var(--roof-red)}
@@ -646,6 +648,8 @@ body:has(:is(#screen-cards,#screen-letter,#screen-council)[open]) :is(#plans,#le
 .council-stone small{margin-left:12px;font-weight:400;font-size:11px}
 .maps h2 small{font-weight:400;color:var(--dim);margin-left:8px;display:inline-flex;align-items:center;gap:4px;vertical-align:bottom}
 #screen-ruin .marks{margin:-8px 0 24px}
+#screen-ruin button:has(small){flex-direction:column;align-items:flex-start;gap:0;padding-block:6px}
+#screen-ruin button small{font-weight:400;color:var(--dim)}
 #screen-fresh,#screen-ruin,#screen-recovery{width:420px}
 :is(#screen-fresh,#screen-ruin,#screen-recovery) p{margin:8px 0 24px;font-size:17px}
 
@@ -665,6 +669,7 @@ body:has(:is(#screen-cards,#screen-letter,#screen-council)[open]) :is(#plans,#le
 #screen-disk .file .buttons{margin-top:0;flex-shrink:0;max-width:50%;justify-content:flex-end}
 #screen-fresh p[role=status]{margin:12px 0 0}
 #screen-fresh .buttons~.buttons{margin-top:12px}
+.aside .marks{margin:8px 0 12px}
 #screen-settings .aside{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:20px;font-size:16px}
 #screen-settings .aside button{flex:none}
 #screen-settings .built{margin-top:16px;font-size:14px}
@@ -972,6 +977,51 @@ body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#
 #screen-end aside>svg{max-width:100%;height:auto}
 #screen-end blockquote{width:100%;border-top:1px solid var(--line);padding-top:16px;line-height:1.35}
 #screen-end blockquote small{display:block;margin-top:4px}
+.sign>*{zoom:2;image-rendering:pixelated}
+/* An aim of one's own: three cards, each with its goals. */
+#screen-aims{width:min(980px,calc(100vw - 48px));padding:28px 32px 24px}
+#screen-aims header{display:block}
+#screen-aims header p{margin-top:6px;font-size:17px;line-height:1.35;color:var(--dim)}
+#screen-aims .aims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0}
+#screen-aims .aims>li{display:grid;grid-template-rows:auto auto auto 1fr auto;gap:10px;padding:20px 18px 18px;background:var(--soft);border:1px solid var(--line);border-radius:2px}
+#screen-aims .aims h2{font-size:21px;line-height:1.2}
+#screen-aims .aims p{font-size:15px;line-height:1.4}
+#screen-aims .asks{align-content:start;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px;font-size:14px;line-height:1.3}
+#screen-aims .asks small{display:block;color:var(--dim)}
+#screen-aims .asks .done small{text-decoration:none}
+#screen-aims footer{display:flex;gap:8px;justify-content:flex-end}
+#screen-aims footer [data-do=aim-others]{margin-right:auto}
+@media(max-width:800px){#screen-aims .aims{grid-template-columns:minmax(0,1fr)}}
+#guide .count{display:block;font-size:14px}
+#guide .fold small i{font-style:normal;white-space:nowrap}
+#guide .goals:not(.rank) .fold:has(span){grid-template-columns:minmax(0,1fr) auto;gap:0 8px;padding-block:3px}
+#guide .goals:not(.rank) .fold:has(span) small{grid-area:2/1/3/3;white-space:normal}
+#guide .goals:not(.rank) .fold:has(span) svg{grid-area:1/2}
+#guide .do{flex:none;border:0;padding:0 0 8px}
+#guide.tight .goals:not(.rank) .fold{min-height:26px;padding-block:0}
+#guide.tight .goals:not(.rank) .marks li{column-gap:4px;font-size:14px}
+#guide.tight .goals:not(.rank) .marks li>small{font-size:13px;padding:0}
+#guide footer button[data-do=take] small{min-width:min-content}
+/* Too little room: see fit() in src/ui/guide.ts. */
+#guide .writer p{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+#guide.tight .goals:not(.rank) :is(.fold,.marks li) span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#guide .goals.line:not(.rank) .fold:has(span){grid-template-columns:minmax(50%,max-content) minmax(0,1fr) auto;column-gap:5px}
+#guide .goals.line:not(.rank) .fold:has(span) small{white-space:nowrap;text-align:right;overflow:hidden;text-overflow:ellipsis}
+#guide .goals.line:not(.rank) .fold:has(span) :is(small,svg){grid-area:auto}
+#guide .goals.line:not(.rank) .fold small i{display:none}
+#guide .goals.line:not(.rank) .marks li{grid-template-columns:18px minmax(0,1fr) auto}
+#guide .goals.line:not(.rank) .marks li>small{grid-column:auto}
+#guide.mute .told .writer{display:none}
+/* He opened the list himself: the other lines wait until he folds it. */
+#guide.only .goals:has(.marks)~.goals{display:none}
+#ledger .aside{margin-bottom:20px}
+#ledger .aside td button{width:auto;min-height:32px;padding:2px 12px;margin-left:6px;white-space:nowrap}
+#ledger .aside thead th:not(:first-child),#ledger .aside td{text-align:right}
+#ledger .aim .buttons{margin:12px 0 8px}
+/* One lamp for each good month of a goal that has to last. */
+.marks .months{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.months i{width:9px;height:9px;border:1px solid var(--dim);border-radius:50%}
+.months i.lit{background:var(--ink);border-color:var(--ink)}
 .report h1 small{font-size:20px;font-weight:400;margin-left:6px}
 .report{display:grid;gap:18px;align-content:space-between}
 .report h1{font-size:34px;margin-bottom:6px}
@@ -1000,21 +1050,16 @@ body.fights :is(#desk,#drawer,#info,#guide,#notice,#plans,#legend,#card,#small,#
   #guide .marks{font-size:14px;gap:4px}
   #guide .marks li{gap:1px 5px;grid-template-columns:18px 1fr}
   #guide .marks li>small{grid-column:2;padding:0}
-  #guide .goals:not(.rank) .fold:has(span){grid-template-columns:1fr auto}
-  #guide .goals:not(.rank) .fold:has(span) small{grid-area:2/1}
-  #guide .goals:not(.rank) .fold:has(span) svg{grid-area:1/2/3/3}
   #guide .marks small{font-size:13px;white-space:normal}
   #guide .writer{font-size:15px;line-height:1.24;gap:6px;padding-top:6px}
   #guide .rank .fold small{font-size:13px}
   #guide .rank~.writer{font-size:14px;line-height:1.22}
-  /* Below the list of the next rank there is little room, so what to do stands before why. */
-  #guide .rank~.writer .task{order:-1}
   #guide .terms{font-size:14.5px;line-height:1.2;gap:4px}
   #guide footer .buttons{gap:4px}
   #guide footer button{min-height:32px;font-size:14px;gap:4px;padding-inline:6px}
   #guide footer button[data-do=offer]{width:100%;justify-content:start}
   #guide footer button[data-do=offer] small{margin-left:auto}
-  #guide footer .buttons:has([data-do=take]) button{padding-inline:3px}
+  #guide footer .buttons:has([data-do=take]) button{padding-inline:5px}
   #info.left{left:0}
   #hud:has(#info.left:not([hidden])) #notice{left:var(--info-width)}
 }

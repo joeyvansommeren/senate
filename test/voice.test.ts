@@ -4,6 +4,7 @@ import { BUILDINGS, STAFF_GROUPS } from '../src/data/buildings';
 import { buildingTicks, CROSSINGS, type CrossingKind } from '../src/data/crossings';
 import { canBurn } from '../src/data/fire';
 import { BRINGS } from '../src/data/making';
+import { SAGAS } from '../src/data/sagas';
 import { BOOKS } from '../src/data/scenarios';
 import * as words from '../src/data/text';
 import {
@@ -282,6 +283,22 @@ test('brief, distinct lines across all cards, walkers, stories and letters', () 
     });
   }
   sentences(BOOKS, 'scenarios', line);
+  // Its own line stands in every episode again, and the last case of a text is the text itself.
+  const cases = <T>(list: T[] | undefined) => list?.slice(0, -1);
+  const saga = ({ episodes, ...words }: (typeof SAGAS)[number]) => ({
+    ...words,
+    episodes: episodes.map(({ line: _, episode: { scar, cards, ...episode }, ...one }) => ({
+      ...one,
+      moments: one.moments.map((moment) => ({ ...moment, cases: cases(moment.cases) })),
+      won: { ...one.won, thanks: { ...one.won.thanks, cases: cases(one.won.thanks.cases) } },
+      episode: {
+        ...episode,
+        scar: { ...scar, cases: cases(scar?.cases) },
+        cards: Object.values(cards).map(cases),
+      },
+    })),
+  });
+  sentences(SAGAS.map(saga), 'sagas', line);
   for (const [id, rank] of Object.entries(words.RANK_CARDS)) line(rank.say('{town}'), `rank.${id}`, 25);
 
   // The other notices need a town's numbers. The beam line already stands in BEAM_NAMES.

@@ -27,6 +27,9 @@ const BOOKS: Record<Book, 'first' | 'later'> = {
   ...{ wares: 'later', posts: 'later', pedlar: 'later', ships: 'later', bids: 'later' },
   // The player opens it when he chooses raids or wars. On the first day he may do so too.
   ...{ annals: 'later', scenario: 'later', war: 'later' },
+  // An aim is a choice of the player. A saga opens the other three with its own town, and no free town ever gets them.
+  ...{ aim: 'later', counts: 'later', saga: 'later', years: 'later', atGate: 'later', wasSaga: 'later' },
+  ...{ boats: 'later' },
 };
 const FIRST_BOOKS = (Object.keys(BOOKS) as Book[]).filter((book) => BOOKS[book] === 'first');
 

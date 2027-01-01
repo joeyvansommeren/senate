@@ -55,7 +55,8 @@ for (const file of FILES) {
 export const BOOKS = [...all.values()];
 export const SCENARIOS = BOOKS.filter((def) => !def.after);
 /** The original five stories and The mark keep their old counts. */
-export const hasLocalGoals = (def: ScenarioDef) => !!def.features || def.cartTo !== undefined;
+export const hasLocalGoals = (def: ScenarioDef) =>
+  !!def.features || def.cartTo !== undefined || !!def.episode;
 export const hasScenario = (id: string) => all.has(id);
 /** Also used while reading a save, before the book itself has been checked. */
 export const scenarioHas = (id: string, feature: ScenarioFeature) =>

@@ -1,14 +1,18 @@
 import { episodeAfter } from '../data/episodes';
+import { isEpisode } from '../data/sagas/form';
 import type { ScenarioDef } from '../data/scenarios/form';
 import { coins, dateName, END, MONTH_NAMES, SCENARIO_END } from '../data/text';
-import { bookOf, playOf, scenarioReport } from '../sim/scenario';
+import { buildEpisode } from '../sim/saga';
+import { beganIn, bookOf, playOf, scenarioReport } from '../sim/scenario';
 import { buildScenario } from '../sim/scenarioTown';
 import type { Town } from '../sim/town';
+import { dateOfMonth } from './dates';
 import { asText, html } from './dom';
 import { game } from './game';
 import { mark } from './icons';
 import { takePhotos } from './photo';
 import { plateSvg } from './plate';
+import { episodeAhead, freeButton, stillToCome } from './sagas';
 import { readBest, writeBest, writePlate } from './saves';
 import { showScreen } from './screens';
 
@@ -29,7 +33,11 @@ const numbersOf = (town: Town) =>
 /** The first day of the scenario that this town plays. */
 export function firstTownOf(town: Town) {
   const play = playOf(town);
-  return play ? buildScenario(play.def).town : null;
+  if (!play) return null;
+  const { episode } = play.def;
+  // A later episode began in a town that the player built, and nobody kept a picture of it.
+  if (isEpisode(play.def)) return episode?.number === 1 ? buildEpisode(play.def).town : null;
+  return buildScenario(play.def).town;
 }
 export function showWon(town: Town, first: Town | null) {
   const play = playOf(town);
@@ -67,14 +75,14 @@ function wonHtml() {
   const play = playOf(town);
   const report = scenarioReport(town);
   if (!play || !report || !photos) return '';
-  const next = play.def.after && episodeAfter(play.def.after + 1);
+  const next = (play.def.after && episodeAfter(play.def.after + 1)) || episodeAhead(town);
+  const wet = stillToCome(town);
   const lamps = lampsOf(town);
   const state = (lit: boolean) => (lit ? 'done' : 'open');
   const photo = (src: string, words: string) =>
     `<figure><img src="${src}" alt=""><figcaption>${words}</figcaption></figure>`;
   const hasBest = Object.keys(before).length > 0;
-  const at = play.def.start.month - 1 + (play.book.result?.months ?? 0);
-  const end = dateName(MONTH_NAMES[at % 12], play.def.start.year + Math.floor(at / 12));
+  const end = dateOfMonth(town, beganIn(town) + (play.book.result?.months ?? 0));
   return html(
     '<aside>',
     plateSvg(
@@ -91,7 +99,8 @@ function wonHtml() {
         `<tr><th scope="row">${SCENARIO_END[id]}</th><td>${coins(value)}</td>${hasBest ? `<td class="none">${coins(before[id] ?? value)}</td>` : ''}</tr>`,
     ),
     '</tbody></table></div>',
-    `<footer><button data-do="stay">${END.stay}</button>`,
+    `<footer>${wet && `<p>${wet}</p>`}<button data-do="stay">${END.stay}</button>`,
+    freeButton(town),
     next
       ? `<button class="main" data-do="next-episode">${END.next(next.name)}</button>`
       : `<button class="main" data-do="to-title">${END.toTitle}</button>`,

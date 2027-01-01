@@ -1,8 +1,9 @@
 // The temples of the gods in the panels: the page in the tool drawer, the note in the hand, the parts of the panel below the
 // stages, and the line in the ledger.
+
 import { GOD_IDS, type God, godOf, isGod, OFFERING, OPEN, templeHas } from '../data/gods';
 import { LOAD } from '../data/goods';
-import { dateName, GOOD_ICONS, GOOD_NAMES, loadsOf, MONTH_NAMES, WORK } from '../data/text';
+import { GOOD_ICONS, GOOD_NAMES, loadsOf, MONTH_NAMES, WORK } from '../data/text';
 import {
   FAVOUR_LINES_OF_GODS,
   feastDay,
@@ -19,8 +20,8 @@ import {
   WORTH_GOODS,
   WORTH_WORDS,
 } from '../data/text/gods';
-import { annalDate } from '../sim/annals';
 import { godPlaces, godShare, godTemples, isOpenTemple, isWelcome, likesPlace, worthOf } from '../sim/gods';
+import { isHidden } from '../sim/hidden';
 import {
   favourNow,
   giveOffering,
@@ -29,8 +30,10 @@ import {
   offeringNow,
   offeringProblem,
 } from '../sim/offerings';
+import { feastSays } from '../sim/sagaAdvice';
 import type { Bld } from '../sim/types';
 import { pictureOf } from '../view/art';
+import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
 import { mark, svg } from './icons';
@@ -113,10 +116,7 @@ export function godNotes(god: God, x: number, y: number): string {
 }
 
 // ---------- the panel ----------
-const monthName = (since: number) => {
-  const { month, year } = annalDate(since);
-  return dateName(MONTH_NAMES[month - 1], year);
-};
+const monthName = (since: number) => dateOfMonth(game.town, since);
 /** Below the stages: the power as soon as there is a roof, and the offering when the doors are open. */
 export function godHtml(b: Bld): string {
   const god = godOf(b);
@@ -165,9 +165,10 @@ function offeringHtml(b: Bld, god: God) {
     isLast &&
       `<blockquote><small>${GOD_PANEL.priest}</small>${priest}</blockquote><blockquote><small>${GOD_PANEL.doubter}</small>${doubter}</blockquote>`,
     rests
-      ? `<p class="dim">${isOwn && favour!.until !== nextOffering(town) ? `${GOD_PANEL.until(monthName(favour!.until))} ` : ''}${GOD_PANEL.again(monthName(nextOffering(town)))}</p>`
+      ? `<p class="dim">${feastSays(town, god) && `${feastSays(town, god)} `}${isOwn && favour!.until !== nextOffering(town) ? `${GOD_PANEL.until(monthName(favour!.until))} ` : ''}${GOD_PANEL.again(monthName(nextOffering(town)))}</p>`
       : html(
           `<dl>${row('coin', WORK.coins, String(OFFERING.coins), town.state.money >= OFFERING.coins)}${price.join('')}</dl>`,
+          feastSays(town, god) && `<p class="warn">${feastSays(town, god)}</p>`,
           problem && `<p class="dim">${problem}</p>`,
           `<button class="main" data-do="give-offering" data-id="${b.id}"${problem ? ' disabled' : ''}>${GOD_PANEL.give}</button>`,
         ),
@@ -178,6 +179,7 @@ function offeringHtml(b: Bld, god: God) {
 // ---------- the ledger ----------
 /** "Gods: Ceres, Vulcan, 1 place free". Empty as long as there is nothing to say. */
 export function godsLine(): string {
+  if (isHidden(game.town, 'gods')) return '';
   if (!hasGodsPage()) return '';
   const { town } = game;
   const temples = godTemples(town);

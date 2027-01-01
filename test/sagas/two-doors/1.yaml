@@ -1,0 +1,93 @@
+number: 1
+name: The other door
+map: arretium-open
+starts: March 4 CE
+ends: December 4 CE
+coins: 1600
+stock: { grain: 26, pottery: 4, clay: 2, wood: 4 }
+hides: [gods, domus, works, council, favours, news, visits, orders, flood, storm, theatre, port, ships]
+closed: [quarry]
+partners: { pisae: { away: March 4 CE to May 4 CE } }
+
+town:
+  - street 3,24 to 31,24
+  - street 13,24 to 13,29
+  - street 13,29 to 31,29
+  - street 31,24 to 31,35
+  - street 5,19 to 5,24
+  - street 12,15 to 12,24
+  - home 15,22 Plain 2
+  - home 17,22 Plain 2
+  - home 19,22 Plain 2
+  - home 19,25 Plain 2
+  - home 21,25 Plain 2
+  - home 23,25 Plain 2
+  - well 16,25
+  - well 26,25
+  - food 32,30
+  - store 9,25
+  - granary 28,32
+  - claypit 6,18
+  - forester 12,13
+  - kiln 2,25
+
+cards:
+  - March 4 CE. You are Aulus Rasinius. Six families live on your street, and one of them is your sister’s.
+  - Tertia wants a bakery. She says that she cannot make bowls all day and then eat porridge from them.
+
+goals:
+  - { id: bakery, main: true, once: true, text: Bakeries in the town, bakeries: 1 }
+  - { id: people, main: true, text: "People in the town:", at least: { people: 120 } }
+  - { id: pots, text: "Loads of pots in twelve months:", once: true, made in a year: { pottery: 2 } }
+
+turn:
+  when: { after: leaves + 0 months }
+  gone: [bakery]
+  new:
+    - id: aside
+      main: true
+      once: true
+      text: "Set aside for Tertia:"
+      set aside: { food: 3, pottery: 1 }
+      easier: { if: { goal done: bakery }, set aside: { food: 2, pottery: 1 } }
+
+guide:
+  - say: The porridge is good. I only say that it is the same one.
+    task: Place a Bakery near the granary.
+    tool: bakery
+    until: { at least: { bakeries: 1 } }
+  - say: There are {people} of us and {aside} loads by the gate. Both numbers are small.
+    task: Set goods aside for Tertia.
+    until: { at least: { goods aside: 4 } }
+
+moments:
+  - id: leaves
+    when: { date: July 4 CE }
+    from: tertia
+    says: I have rented two rooms in the next valley. They have an oven. Give me bowls and food for the first month, and I will not ask again until spring.
+  - id: key
+    when: { date: November 4 CE }
+    from: tertia
+    says: The cart stands at the gate. Do I give you my key, or do I keep it?
+    answers:
+      - id: keeps
+        button: Keep the key
+        then: She has tied it round her neck. It is a large key.
+      - id: gives
+        button: Give it to me
+        does: { pottery: -1, families: 1 }
+        then: A family from the hill has her rooms now. They have asked about the second door.
+
+won:
+  title: The cart is full
+  say: "{aside} loads went through the gate. Tertia sat on the last one and did not look back, so I waved for both of us."
+  you:
+    - when: { chosen: key/keeps }
+      say: She took the key with her. The door is shut, and it is still hers.
+    - when: {}
+      say: The second door has a new name on it.
+  thanks: { who: Maro, line: She told me which holes to avoid. She was right about all of them. }
+lost:
+  title: The cart waits
+  say: "{aside} of 4 loads stand at the gate, and there are {people} of us. I count again on {lastDay}."
+scar: { says: Tertia left with an empty cart and somebody else’s oven. }

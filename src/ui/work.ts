@@ -24,6 +24,7 @@ import {
 import { POWER_LINES } from '../data/text/gods';
 import { GREAT_QUESTIONS } from '../data/text/greatWorks';
 import { POST_WORDS, WHARF_WORDS } from '../data/text/posts';
+import { SAGA_WORDS } from '../data/text/sagas';
 import type { StageDef } from '../data/works';
 import { MONTH } from '../data/year';
 import { firstPipeSaves, pierOffers, waterAt } from '../sim/aqueduct';
@@ -32,6 +33,7 @@ import { doorsOf } from '../sim/ground';
 import { withinReach } from '../sim/places';
 import { isOpenPost } from '../sim/posts';
 import { hasRock } from '../sim/quarryPlan';
+import { isGoalGone } from '../sim/scenario';
 import { isFromBefore, isWharf } from '../sim/shoreSide';
 import { countWorkers, filledJobs } from '../sim/staff';
 import type { Bld, Work } from '../sim/types';
@@ -305,6 +307,7 @@ function startButton(b: Bld, stage: StageDef) {
   const isOpen = !!stage.asks && !stage.asks.includes(answer);
   const why = refused || (isPoor ? WORK.tooPoor : '');
   return html(
+    isGoalGone(game.town, b) && `<p class="warn">${SAGA_WORDS.goalGone}</p>`,
     why && `<p class="warn">${why}</p>`,
     `<button class="main" data-do="start-stage" data-id="${b.id}"${isPoor || isOpen ? ' disabled' : ''}>${isOpen ? LARGE_PANEL.choose : WORK.start}</button>`,
   );

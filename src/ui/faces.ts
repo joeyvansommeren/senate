@@ -1,15 +1,21 @@
 // The people who write letters in a scenario, and the three of the council: a head in profile, pressed into red clay like the lamps on the plate.
+import { RIVER_FACES } from './facesOfRivers';
+
 const CLAY = 'var(--roof-red)';
 const DARK = 'var(--fired)';
 const RELIEF = 'var(--bronze)';
 
-interface Head {
+export interface Head {
   /** The outline from the neck over the back of the head to the chin. */
   head: string;
   /** Hair or cloth over it. */
   hair: string;
   /** Lines: eye, ear, mouth, what makes this one a person. */
   lines: string;
+  /** What is stuck in the hair: it is as pale as the face, or nobody would see it on the clay. */
+  thing?: string;
+  /** Turned, moved or made smaller. */
+  place?: string;
 }
 
 const LENDER: Head = {
@@ -118,8 +124,8 @@ const RUTILUS: Head = {
     'M68 50C74 46 81 47 85 51M72 56C75 58 79 58 81 56M52 60C47 56 43 62 46 67C49 71 53 70 53 66M77 80C80 81 83 81 85 80M81 71C78 73 76 76 76 79M58 84C62 90 67 94 72 95M44 34C54 27 66 25 76 28M36 46C44 37 56 33 68 34M33 60C35 53 39 47 45 43M32 76C35 71 36 67 36 62M33 88C37 85 39 81 40 76M80 90C82 89 84 89 85 90',
 };
 
-const drawn = ({ head, hair, lines }: Head, extra = '') =>
-  `<g${extra}><path d="${head}" fill="${RELIEF}" stroke="${DARK}" stroke-width="1.500"/><path d="${hair}" fill="${DARK}" opacity=".72"/><path d="${lines}" fill="none" stroke="${DARK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+const drawn = ({ head, hair, lines, thing, place }: Head, extra = place ? ` transform="${place}"` : '') =>
+  `<g${extra}><path d="${head}" fill="${RELIEF}" stroke="${DARK}" stroke-width="1.500"/><path d="${hair}" fill="${DARK}" opacity=".72"/>${thing ? `<path d="${thing}" fill="${RELIEF}" stroke="${DARK}" stroke-width="1.500"/>` : ''}<path d="${lines}" fill="none" stroke="${DARK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 
 const FACES: Record<string, string> = {
   lender: drawn(LENDER),
@@ -137,6 +143,7 @@ const FACES: Record<string, string> = {
   ofella: drawn(OFELLA),
   neria: drawn(NERIA),
   rutilus: drawn(RUTILUS),
+  ...Object.fromEntries(Object.entries(RIVER_FACES).map(([name, one]) => [name, drawn(one)])),
   // Three who are one: nobody ever saw them apart.
   brothers: [-17, -2, 13]
     .map((x) => drawn(LENDER, ` transform="translate(${x + 8} 12) scale(.86)"`))
@@ -147,7 +154,7 @@ const FACES: Record<string, string> = {
 /** "name" is for a screen reader. */
 export const faceSvg = (face: string, name: string, size: number) =>
   [
-    `<svg class="face" viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${name}">`,
+    `<svg class="face" viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${name.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`)}">`,
     '<defs><clipPath id="medal"><circle cx="60" cy="60" r="50"/></clipPath></defs>',
     `<circle cx="60" cy="60" r="58" fill="${CLAY}"/>`,
     `<circle cx="60" cy="60" r="54" fill="none" stroke="${RELIEF}" stroke-width="1.500" stroke-dasharray="1.500 3" opacity=".7"/>`,

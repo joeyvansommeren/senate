@@ -227,7 +227,7 @@ function piecePanel(kind: PieceKind) {
 }
 
 function letterText(moment: MomentDef) {
-  const lines = [moment.says];
+  const lines = moment.cases?.map(({ say }) => say) ?? [moment.says];
   if (moment.carried) lines.push(moment.carried.temple, moment.carried.counted, moment.carried.says);
   for (const choice of moment.choices) {
     lines.push(`  ${choice.button}`);

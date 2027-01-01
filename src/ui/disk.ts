@@ -11,14 +11,15 @@ import { commands, game, storage } from './game';
 import { isPainted } from './late';
 import { sayNow, waitingNotices } from './notices';
 import { isAway, takeOver } from './oneWindow';
-import { asides, deleteTown, exchange, hasRoom, readStoredTown, showTown } from './places';
-import { hasTail, isAt, isMain, PLACES_OF_TOWNS, savesOf } from './saveNames';
+import { asides, deleteTown, exchange, hasRoom, notWith, readStoredTown, showTown } from './places';
+import { hasTail, isAt, isMain, PLACES_OF_TOWNS } from './saveNames';
 import {
   addMarks,
   allMarks,
   fileStatus,
   findSave,
   hiddenTowns,
+  isEmptyAt,
   type MainSave,
   mainSaveOf,
   newPlace,
@@ -156,15 +157,9 @@ function rowOf(town: FileTown): Row | undefined {
   // A file in which somebody changed the names shows a town that does not open.
   const found = read.town && isAt(name, read.town) ? read.town : null;
   const { january, rank, end, pictures } = DISK.parts;
-  const without = savesOf(name)
-    .slice(1)
-    .filter((one) => {
-      const text = textOf(one);
-      if (!text) return false;
-      const { town } = readStoredTown(text);
-      return !town || !isAt(one, town);
-    })
-    .map((one) => (one.startsWith('january') ? january : one.startsWith('rank') ? rank : end));
+  const without = notWith(name, town.saves).map((one) =>
+    one.startsWith('january') ? january : one.startsWith('rank') ? rank : end,
+  );
   if (town.lacksPictures) without.push(pictures);
   return { town, name, found, problem: read.town ? 'damaged' : read.problem, without };
 }
@@ -212,7 +207,9 @@ function asideHtml() {
 const mapOfSave = (name: MainSave) =>
   name.startsWith('free-') ? plainName(name).slice('free-'.length) : undefined;
 const statusOf = ({ name, town, isHidden, found }: Row) =>
-  !isHidden && found && fileStatus(name, town.saves.find((one) => one.name === plainName(name))!.text);
+  !isHidden &&
+  found &&
+  fileStatus(name, town.saves.find((one) => one.name === plainName(name))!.text, town.saves);
 const missing = () => rows.filter((row) => !row.aside && statusOf(row) === 'missing');
 
 function diskHtml() {
@@ -298,7 +295,7 @@ async function openOne(row: Row): Promise<void> {
     const held = await takeOver();
     if (!page.isConnected) return;
     if (!held) return say(NOT_SAVED.stays);
-    if (saveThere(name) !== there) return openOne(row);
+    if (saveThere(name) !== there || (!there && !isEmptyAt(name))) return openOne(row);
     // All of this comes again when its pictures are here. Nothing is written before that.
     if (
       !isPainted(
@@ -310,7 +307,7 @@ async function openOne(row: Row): Promise<void> {
     return goInto(row, page);
   };
   // Among the towns of free play there is always room for one more.
-  if (!there || row.isHidden || (mapOfSave(name) && !row.aside)) return goIn();
+  if (isEmptyAt(name) || row.isHidden || (mapOfSave(name) && !row.aside)) return goIn();
   const { town } = findSave(name);
   const loses = row.aside ? DISK.swaps : DISK.loses;
   askLoss(

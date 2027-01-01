@@ -10,6 +10,7 @@ import { isCoinShort } from './coin';
 import { elitesOf, houseTax, liveLevel } from './elite';
 import { taxGift } from './gods';
 import { doorsOf, pathBetween } from './ground';
+import { isHidden } from './hidden';
 import { countPeople, missingNeeds } from './homes';
 import { send } from './people';
 import { paysLender } from './scenario';
@@ -25,6 +26,11 @@ export const newTaxes = (): Taxes => ({
 /** Only a town that began with these rates has them. */
 export const taxesOf = (t: Town): Taxes | undefined => (t.rules.taxes ? t.state.freePlay?.taxes : undefined);
 
+/** Are the rates on the page? An episode can hide them, but never one that somebody pays today: families leave because of it. */
+export const showsTaxes = (t: Town) => {
+  const taxes = taxesOf(t);
+  return !!taxes && (!isHidden(t, 'taxes') || Object.values(taxes.rate).some((rate) => rate !== 'usual'));
+};
 /** Which rate a home pays. The houses of rich families are the great ones: their usual tax stands in data/elite.ts. */
 export const taxClassOf = ({ q, house }: Pick<Bld, 'q' | 'house'>): TaxClass =>
   house ? 'great' : q >= BEST_QUALITY ? 'good' : 'small';

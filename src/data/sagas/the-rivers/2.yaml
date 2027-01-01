@@ -1,0 +1,172 @@
+number: 2
+name: The water moves the door
+town: home
+starts: March 6 CE
+ends: March 8 CE
+at least: { coins: 1500, people: 120 }
+opens: [port, inn, salt, news, orders]
+closed: [quarry]
+
+cards:
+  - March 6 CE. Rome is hungry and counts its bread. Ships from Africa want any harbour. They look at us, and then at our water.
+  - There was a deep channel before your door. Now there is sand, with a heron on it. Each November the rivers bring more.
+  - Build a port at the sea, up to its warehouse. I count on {lastDay}. Nicon knows where it is deep. He brings ships in, and he is not free.
+
+goals:
+  - { id: port, main: true, once: true, text: A warehouse, port stages: 2 }
+  - { id: people, main: true, text: People, at least: { people: 300 } }
+  - { id: salt, once: true, text: Salt in a year, made in a year: { salt: 4 } }
+  - { id: clear, text: The channel is ours, chosen: channel/ours }
+
+guide:
+  - say: The heron stands where the barge used to turn. It has not moved all morning.
+    task: Place a Port at the sea.
+    tool: port
+    until: { at least: { port stages: 1 } }
+  - say: The pier goes out further than I can throw. Under the last plank it is green.
+    task: Click the Port. Start its warehouse.
+    until: { at least: { port stages: 2 } }
+  - say: On the flat sand the sun makes salt for nothing. Somebody still has to rake it.
+    task: Place Salt pans on the sand.
+    tool: pans
+    until: { at least: { salt pans: 1 } }
+  - say: "There are {people} of us. The port wants carriers, and they want roofs."
+    task: Place more House plots and check their needs.
+    tool: plot
+    until: { at least: { people: 300 } }
+
+moments:
+  - id: stone
+    when: { date: March 6 CE }
+    from: saturius
+    says: >-
+      A pier stands on stone, and your own rock turns back into sand. I have two loads from Luna on my quay.
+      80 coins, and my men bring them to your gate. If you find another stone, I would like to see it.
+    answers:
+      - id: luna
+        button: Two loads for 80 coins
+        does: { stone: 2, coins: -80 }
+        then: Two blocks came down the road. The ox looked at us as if we had asked him for a favour. We had.
+      - id: own
+        button: We buy it ourselves
+        then: Saturius said that Pisae has stone too, sometimes, when nobody else wants the cart.
+
+  - id: fee
+    when: { date: July 6 CE, at least: { port stages: 1 } }
+    from: nicon
+    says: >-
+      You pay the house of Saturius for each ship that I bring in.
+      Some harbours put 2 coins in the pilot’s own hand. I may keep those.
+      A year of ships is 40. I save to be free. By a new law, who is freed before thirty is mostly no full citizen. I am {niconAge}.
+    answers:
+      - id: hand
+        button: 40 in his own hand
+        does: { coins: -40 }
+        then: Nicon counted it twice, and then once more aloud, so that I would hear the sum too.
+      - id: house
+        button: Pay only the house
+        then: Nicon said that he had only asked what the rule was here. Then he went to look at the wind.
+
+  - id: tale
+    when: { date: July 6 CE }
+    says: People here once blocked both rivers, for fear of a flood. The rivers promised to stay in their beds. I asked who heard it.
+
+  - id: sand
+    when: { date: November 6 CE }
+    from: nicon
+    says: >-
+      Your daughter showed me a lead. The sand in it is white, with broken shell. It lies in one place, on the north side of the bar, four arms deep.
+      Whoever let it down was two hundred steps from your door. He could not see it.
+      Shall I tell your children that?
+    answers:
+      - id: both
+        button: Tell them both
+        then: Nicon told them by the water. Marcus asked about the wind. Naevia asked how long two hundred steps are, and then she walked it.
+      - id: me
+        button: I will tell them
+        then: You told them after supper. I know because there was light in your window until the oil was gone.
+
+  - id: channel
+    when: { date: March 7 CE }
+    from: saturius
+    says: >-
+      Sand does not stop for a widow. My men can clear the channel before your door, this September and the next one.
+      I take 60 coins each time. You need not even come and look. It is easier than digging. Ask anybody who has dug.
+    answers:
+      - id: ours
+        button: We clear it ourselves
+        then: In September we stand in the river with baskets. I wrote it on the wall already, so that nobody has plans.
+      - id: his
+        button: Let his men clear it
+        then: Two men came with a raft and a stool. One will dig. The other one counts.
+
+  - id: dug
+    when: { date: September 7 CE, chosen: channel/ours }
+    says: We stood in the river with baskets. The baskets cost 15 coins. Somebody found a sandal, and later the other one.
+    does: { coins: -15 }
+  - id: dugForUs
+    when: { date: September 7 CE, chosen: channel/his }
+    says: The men of Saturius have cleared the channel. Their bill is 60 coins. The man on the stool had written it in spring.
+    does: { coins: -60 }
+
+  # The second September. If this episode lasts until then, the next one does not ask again.
+  - id: dugAgain
+    when: { after: dug + 12 months }
+    remember: bill/second
+    says: The river again, and the same baskets. 15 coins for new handles. This year nobody found anything, and some people were sad.
+    does: { coins: -15 }
+  - id: dugForUsAgain
+    when: { after: dugForUs + 12 months }
+    remember: bill/second
+    says: The channel is clear. Saturius has sent his second bill of 60 coins, and a second stool.
+    does: { coins: -60 }
+
+  - id: sandNews
+    when: { date: December 6 CE }
+    says: The rivers brought their sand. In summer Nicon’s pole was as tall as I am. Now it is as tall as Naevia.
+
+  - id: basket
+    when: { date: July 7 CE }
+    from: himilco
+    says: >-
+      I lie outside your bar with grain for Rome, and too much of it. It is getting dark. I will not feel my way in.
+      If somebody burns a load of wood on the sand, I come in and sell you 6 loads for 100 coins. If not, I go on to Luna.
+    answers:
+      - id: fire
+        button: Burn the wood
+        does: { wood: -1, coins: -100, food: 6 }
+        then: You held the torch yourself. Himilco says that he has come in by worse light. He did not say where.
+      - id: luna
+        button: Let him go on
+        then: We saw his lamp for a long time. It was very small, and it was going the other way.
+
+won:
+  title: A roof over the sea
+  say: The warehouse stands on posts. When it is empty you can hear the water under it. It has not been empty often.
+  you:
+    - when: { chosen: [fee/hand, basket/fire] }
+      say: The pilot has 40 coins of his own, and a captain from Utica asks for him by name.
+    - when: { chosen: basket/fire }
+      say: There is a black ring on the sand where your fire was. Boats steer by it at noon.
+    - when: { chosen: channel/his }
+      say: The channel is clear, and so is the price. The man on the stool has asked for a roof.
+    - when: { chosen: channel/ours }
+      say: We clear the channel with our own hands. In September everybody here knows what the river thinks of us.
+    - when: {}
+      say: The heron has moved to the roof. From there it can see the sand and us.
+  thanks:
+    who: Himilco, ship’s master
+    line:
+      - when: { chosen: basket/fire }
+        say: Most harbours are a wall with a crowd behind it. Yours is a woman and a question. I have marked it.
+      - say: I saw your roof from outside the bar, and went on. Next time I look for a woman with a torch.
+lost:
+  title: The heron stays
+  say: "{people} of 300 people, and the port has finished {portStages} of 2 stages. I count again on {lastDay}. The sand does not wait for that."
+scar:
+  says:
+    - when: { at least: { port stages: 2 } }
+      say: The warehouse stands, and it stands half empty. Saturius keeps his oars in it, for now.
+    - when: { at least: { port stages: 1 } }
+      say: There is a pier and no roof. Saturius has left a rope on it, as one leaves a hat on a chair.
+    - say: We have no port. Ships look at us in the morning, and in the evening they lie at Luna.

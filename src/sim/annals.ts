@@ -195,7 +195,8 @@ const HAPPENED: Record<AnnalLine, (f: YearFacts) => boolean> = {
   storm: ({ t }) => t.month() - (t.state.freePlay?.storm?.last ?? Number.NEGATIVE_INFINITY) < 12,
   snow: ({ t, painted }) => !!t.state.freePlay?.snow && painted('snow'),
 
-  rome: ({ year }) => year.year in ROME_LINES,
+  // A saga lives in other years than those of these lines.
+  rome: ({ t, year }) => !t.state.freePlay?.years && year.year in ROME_LINES,
   quietWell: () => true,
   quietRoof: () => true,
   quietRain: () => true,

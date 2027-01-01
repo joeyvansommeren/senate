@@ -1,6 +1,7 @@
 // A town as text, and back. A text from a browser may be old or damaged, so nothing in it is taken on trust.
 
 import { mapOf } from '../data/maps';
+import { settleAim } from './aim';
 import { bathGrantDue, newBathGrant } from './bathStone';
 import { bronzeNote, readBronzeNote } from './bronze';
 import { mapOfTown } from './clearing';
@@ -9,6 +10,7 @@ import { fireOldTown } from './fire';
 import { giveSurplus, renewBills } from './greatBills';
 import { foldGrowth, growthFolded } from './guideFold';
 import { rankOldTown } from './rank';
+import { settleSaga } from './saga';
 import { dropLateLetter } from './scenario';
 import { goals, guide, report, tools } from './story';
 import { Town } from './town';
@@ -64,6 +66,8 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     const map = mapOf(state?.map);
     dropFalseElite(state);
     const lostWalk = dropFalsePatron(state);
+    settleAim(state);
+    settleSaga(state);
     settleGroves(state, map);
     settleVisits(state, map);
     settleContracts(state, map);

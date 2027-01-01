@@ -10,6 +10,7 @@ import { roadToll } from './arch';
 import { today } from './calendar';
 import { note } from './coins';
 import { grainReceived, winterFor } from './contracts';
+import { countPaid } from './counts';
 import { isOnRaft, streetStillOpen } from './crossingTraffic';
 import { bargeDocks, spareTown } from './events';
 import { add, countMade, countUsed } from './goods';
@@ -405,7 +406,10 @@ export function payForLoad(t: Town, w: Walker) {
   const { load, ordered } = w.trip!;
   const { trade } = t.state.freePlay!;
   const units = loadOf(load);
-  if (units) trade.paid = paidUnits(t) + units;
+  if (units) {
+    trade.paid = paidUnits(t) + units;
+    countPaid(t, w.trip!.partner, units);
+  }
   const coins = coinsForLoad(t, w.trip!);
   // The order was loaded first, and what was bought goes first.
   const less = ordered && keptBack(nextBought(w.trip!.resold, ordered.good, ordered.units, 0), 0);

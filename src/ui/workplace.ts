@@ -13,14 +13,12 @@ import {
   CARTS,
   DEBT_WORDS,
   DEED_LINES,
-  dateName,
   FIRE_PANEL,
   GOOD_ICONS,
   GOOD_NAMES,
   inSentence,
   LARGE_PANEL,
   loadCount,
-  MONTH_NAMES,
   WAITING,
   WORKPLACE,
 } from '../data/text';
@@ -60,6 +58,7 @@ import type { Bld, Good } from '../sim/types';
 import { ask } from './ask';
 import { clerksHtml } from './clerks';
 import { isMintCold, mintHtml, partNow } from './coinPictures';
+import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
 import { moveButton } from './elite';
 import { farmHtml, growsOn } from './farmPanel';
@@ -378,10 +377,7 @@ export function debtHtml() {
       `<p>${DEED_LINES.debt.line}</p></section>`,
     );
   if (!debt) return '';
-  const now = today(town);
-  // Months from now to the day of the debt.
-  const at = now.month - 1 + debt.due - town.month();
-  const date = dateName(MONTH_NAMES[((at % 12) + 12) % 12], now.year + Math.floor(at / 12));
+  const date = dateOfMonth(town, debt.due);
   const poor = town.state.money < debt.coins;
   return html(
     `<section class="debt"><div><strong>${DEBT_WORDS.name}</strong><span class="dim">${DEBT_WORDS.due(date)}</span></div>`,

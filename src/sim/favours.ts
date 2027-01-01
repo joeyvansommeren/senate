@@ -25,6 +25,7 @@ import { hasGold } from './gold';
 import { foodMonths } from './goods';
 import { tileAt } from './ground';
 import { homesOf } from './hawkers';
+import { isHidden, othersAsked } from './hidden';
 import { countFloors, countPeople } from './homes';
 import { levelRules } from './levelRules';
 import { FOODS } from './meals';
@@ -236,6 +237,7 @@ function mayAsk(t: Town, { past }: FavourBook) {
   const { fire, council, bench } = t.state.freePlay!;
   const rest = rankOf(t) >= COUNCIL.rank ? FAVOURS.restWithCouncil : FAVOURS.rest;
   return (
+    !isHidden(t, 'favours') &&
     month >= FAVOURS.notBefore &&
     now >= FAVOURS.window[0] &&
     now <= FAVOURS.window[1] &&
@@ -269,6 +271,7 @@ export function askNow(t: Town, book: FavourBook) {
     const terms = RULES[id].find(t);
     if (!terms) continue;
     book.now = { id, state: 'asked', asked: t.month(), ...terms };
+    othersAsked(t);
     say(t, 'asked', FAVOUR_LINES[id].asked(book.now, monthOfYear(terms.due)), book.now);
     t.revision++;
     return;

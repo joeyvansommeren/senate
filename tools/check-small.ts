@@ -10,9 +10,15 @@ import sprites from '../art/out/sprites.json';
 import { GREAT } from '../src/data/greatWorks';
 import { handbook } from '../src/data/handbook';
 import { WORKS } from '../src/data/works';
-import type { Town } from '../src/sim/town';
+import { MONTH } from '../src/data/year';
+import { placeProblem, xyOf } from '../src/sim/ground';
+import { goOn } from '../src/sim/saga';
+import { saveTown } from '../src/sim/save';
+import { bookOf } from '../src/sim/scenario';
+import { Town } from '../src/sim/town';
 import type { Kind } from '../src/sim/types';
 import type { View } from '../src/view/view';
+import { playRivers, RIVER_ROADS } from '../test/players/rivers';
 import { openBrowser } from './browser';
 import { FIRST_VISIT, weigh } from './pageSize';
 
@@ -100,6 +106,30 @@ const server = Bun.serve({
     return new Response(bytes, { headers });
   },
 });
+/** The third episode of the first saga on its first day, with a temple beside the homes, and the same town a month later: lost, and the
+ * temple is gone. */
+function sagaSaves() {
+  const texts = { start: '', lost: '' };
+  playRivers(RIVER_ROADS[0]!, 0, 3, (t) => {
+    const saga = t.state.freePlay!.saga!;
+    if (!saga.book.id.endsWith('/2') || texts.lost || !t.listOf('port', ['port']).some((b) => b.work?.done))
+      return;
+    Object.assign(saga.book, { state: 'lost', letter: null, result: { months: t.month() - saga.began } });
+    const next = goOn(new Town(t.map, structuredClone(t.state)), { withScar: true })!;
+    Object.assign(saga.book, { state: 'open', result: null });
+    for (let tile = 0; !next.listOf('portunus', ['portunus']).length && tile < t.map.size ** 2; tile++)
+      if (!placeProblem(next, 'portunus', ...xyOf(next, tile))) next.place('portunus', ...xyOf(next, tile));
+    for (const b of next.listOf('portunus', ['portunus'])) b.site = 0;
+    texts.start = saveTown(next, { town: 'mine', revision: 1, waiting: [] });
+    while (next.state.freePlay!.card >= 0) next.nextCard();
+    next.state.blds = next.state.blds.filter((b) => b.kind !== 'portunus');
+    next.rebuild();
+    for (let i = 0; i < MONTH; i++) next.step();
+    Object.assign(bookOf(next)!, { state: 'lost', letter: null, result: { months: 1 } });
+    texts.lost = saveTown(next, { town: 'mine', revision: 2, waiting: [] });
+  });
+  return texts;
+}
 const SITE = `http://127.0.0.1:${server.port}/senate/`;
 const askedThemes = () => [...new Set(asked.map(({ file }) => themeOf.get(file)!))].sort();
 const askedBytes = () => asked.reduce((sum, { bytes }) => sum + bytes, packedPage);
@@ -1167,6 +1197,71 @@ const checks: Record<string, () => Promise<void>> = {
     await page.waitForTimeout(300);
     equal(await saves(page), before, 'after Back');
   },
+  'saves 7: a saga waits for the pictures of its first day, and no door changes a save before they are here':
+    async () => {
+      const MAIN = 'scenario-saga-the-rivers';
+      const { lost, start } = sagaSaves();
+      const context = await newVisitor();
+      await context.addInitScript(
+        (texts) => {
+          if (localStorage.getItem('senate-filled')) return;
+          localStorage.setItem('senate-filled', '1');
+          for (const [name, text] of Object.entries(texts)) localStorage.setItem(name, text);
+        },
+        {
+          [`senate-save-${MAIN}`]: lost,
+          [`senate-save-start-${MAIN}`]: start,
+          'senate-last-save': MAIN,
+        },
+      );
+      const now = (page: Page) =>
+        page.evaluate(() => {
+          const { saga, ruined } = game.town.state.freePlay!;
+          return saga ? `${saga.book.id} ${saga.book.state}` : ruined ? 'ruined' : 'free';
+        });
+      for (const [way, goal] of [
+        ['restart-episode', 'the-rivers/3 open'],
+        ['play-free', 'free'],
+      ]) {
+        // The temple stood there on the first day, and is gone now. Its pictures are still on the website.
+        faults.set('gods', { fault: 'held', times: 999 });
+        const page = await open(context);
+        await press(page, 'continue');
+        await page.waitForFunction(() => {
+          step();
+          return document.getElementById('screen-ruin') && !game.waitsForArt();
+        });
+        const before = await saves(page);
+        await press(page, way!);
+        if (way === 'restart-episode') {
+          await page.waitForSelector('#screen-fresh');
+          await press(page, 'lose-town');
+          await page.waitForSelector('#screen-late');
+          await page.waitForTimeout(1000);
+          equal(await saves(page), before, `${way}: while it waits`);
+          equal(await now(page), 'the-rivers/3 lost');
+        }
+        release();
+        await page.waitForFunction(
+          (words) => {
+            step();
+            if (document.getElementById('screen-fresh')) act('lose-town');
+            const { saga } = game.town.state.freePlay!;
+            return (saga ? `${saga.book.id} ${saga.book.state}` : 'free') === words;
+          },
+          goal,
+          { timeout: 20_000 },
+        );
+        await page.waitForFunction(() => !game.waitsForArt());
+        deepEqual(await leftOut(page), [], `${way}: every picture is here`);
+        // The next way begins at the same loss.
+        await page.evaluate((text) => {
+          window.addEventListener('pagehide', (e) => e.stopImmediatePropagation(), true);
+          localStorage.setItem('senate-save-scenario-saga-the-rivers', text);
+        }, lost);
+        await page.close();
+      }
+    },
   'another town gives the memory back, and the first one comes back as it was': async () => {
     const page = await open(await newVisitor(), 'offline');
     const restedCard = async () => {

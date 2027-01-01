@@ -3,6 +3,7 @@
 // loads of a good, as many as the town bought in the last twelve months, go at the plain price, less the coins that came in with them and one for loading them twice.
 import { LOAD } from '../data/goods';
 import { PRICES } from '../data/prices';
+import { noteBought } from './counts';
 import type { Town } from './town';
 import type { BoughtLoads, BoughtUnits, Good } from './types';
 
@@ -24,12 +25,15 @@ export function countBought(book: BoughtLoads, good: Good, { month, units, coins
   book[good] = list.sort((a, b) => a.month - b.month);
 }
 /** The same for the town itself, in this month or in an earlier one. */
-export function rememberBought(t: Town, good: Good, units: number, coins = 0, month = t.month()) {
+export function rememberBought(t: Town, good: Good, units: number, coins = 0, earlier?: number) {
+  const month = earlier ?? t.month();
   const { trade } = t.state.freePlay!;
   trade.bought ??= {};
   const still = trade.bought[good]?.filter(isStill(t.month()));
   if (still) trade.bought[good] = still;
   countBought(trade.bought, good, { month, units, coins });
+  // What a failed trip brings back was counted when it was bought.
+  if (earlier === undefined) noteBought(t, good, units);
 }
 export const unitsOf = (lots: BoughtUnits[]) => lots.reduce((sum, { units }) => sum + units, 0);
 export const coinsIn = (lots: BoughtUnits[]) => lots.reduce((sum, { coins }) => sum + coins, 0);

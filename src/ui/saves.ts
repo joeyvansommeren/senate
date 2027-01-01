@@ -4,6 +4,7 @@
 // revision that it does not know leaves the save alone.
 import { box } from '../blackbox/box';
 import { FREE_MAPS } from '../data/maps';
+import { hasScenario, scenarioOf } from '../data/scenarios';
 import { namesFrom } from '../sim/names';
 import { loadTown, readStamp, type SaveProblem, saveTown } from '../sim/save';
 import type { Town } from '../sim/town';
@@ -22,6 +23,7 @@ import {
   putTown,
   townsOn,
 } from './places';
+import { cardOf, isSameEpisode, isSameTale } from './saveCard';
 import {
   endSave,
   freeSave,
@@ -43,7 +45,15 @@ import {
   townOf,
 } from './saveNames';
 
-export { endSave, freeSave, type MainSave, plainName, type SaveName, scenarioSave } from './saveNames';
+export {
+  endSave,
+  freeSave,
+  type MainSave,
+  plainName,
+  type SaveName,
+  scenarioSave,
+  startOf,
+} from './saveNames';
 
 /** The text that lies in this place. Null if there is none. */
 const textAt = (name: SaveName) => storage.get(keyOf(storage, name));
@@ -81,27 +91,37 @@ export function numbersOf(name: MainSave): string[] {
   const id = readStamp(saveThere(name))?.town;
   return id ? [id, ...originsOf(storage, id)] : [];
 }
+/** Does nothing lie here? If the browser refuses the read, nobody knows, and then this is no empty place. */
+export function isEmptyAt(name: SaveName): boolean {
+  const set = storage.look(`place-${townOf(name)}`);
+  return set !== undefined && storage.look(set ? `set-${set}-${name}` : `save-${name}`) === null;
+}
 /** The same town at the same moment, whatever the number of its save is. */
 const stateOf = (text: string) => text.slice(text.indexOf('"state":'));
-/** Whether this save, another day of this game, or neither lies in this browser. */
-export function fileStatus(name: MainSave, text: string) {
+/** Whether this save, another day of this game, or neither lies in this browser. A file may have more than the browser: a January or a first
+ * day that is missing here. Then it is worth opening, although the town itself is the same. */
+export function fileStatus(name: MainSave, text: string, file: readonly SaveText[] = []) {
+  const hasAll = (place: MainSave) =>
+    savesOf(place).every((one) => {
+      const other = one === place ? text : file.find((save) => save.name === plainName(one))?.text;
+      return !other || stateOf(textAt(one) ?? '') === stateOf(other);
+    });
   if (!name.startsWith('free-')) {
-    const there = saveThere(name);
-    if (!there) return 'missing';
-    return stateOf(there) === stateOf(text) ? 'here' : 'known';
+    if (!saveThere(name)) return isEmptyAt(name) ? 'missing' : 'known';
+    return hasAll(name) ? 'here' : 'known';
   }
   // A copy shares its founding day and, until someone plays it, its entire state. Only its number is different.
-  const id = readStamp(text)?.town;
-  const start = !id ? JSON.parse(text).state.freePlay?.start : undefined;
+  const card = cardOf(text);
   let known = false;
   for (const one of townsOn(storage, plainName(name).slice('free-'.length))) {
-    if (id && !numbersOf(one).includes(id)) continue;
-    const there = saveThere(one);
-    if (stateOf(there) === stateOf(text)) {
-      if (!hiddenOn(storage, one)) return 'here';
+    const there = cardOf(saveThere(one));
+    const isIt = card?.game
+      ? numbersOf(one).includes(card.game)
+      : card?.start !== undefined && there?.start === card.start;
+    if (stateOf(saveThere(one)) === stateOf(text) && (isIt || !card?.game)) {
+      if (!hiddenOn(storage, one) && hasAll(one)) return 'here';
       known = true;
-    } else if (id || (start !== undefined && loadTown(there).town?.state.freePlay?.start === start))
-      known = true;
+    } else if (isIt) known = true;
   }
   return known ? 'known' : 'missing';
 }
@@ -118,8 +138,12 @@ const allTowns = (): MainSave[] =>
   );
 /** Where a new town on this map goes. It never meets another one: the first has the name of the place, and each further one a
  * tail that nobody has. The tails stand in the order in which the towns came. */
-export const newPlace = (mapKey: string): MainSave =>
-  saveThere(freeSave(mapKey)) ? furtherSave(mapKey, newId()) : freeSave(mapKey);
+export function newPlace(mapKey: string): MainSave {
+  const first = freeSave(mapKey);
+  // The browser may refuse the read. That is no empty place, and a further one is never wrong.
+  const isEmpty = storage.look(`place-${first}`) === null && storage.look(`save-${first}`) === null;
+  return isEmpty ? first : furtherSave(mapKey, newId());
+}
 export function lastSave(): MainSave {
   const all = allTowns();
   const last = all.find((name) => name === storage.get(LAST));
@@ -150,10 +174,12 @@ export const rankSaveOf = (town: Town): RankSave => rankOfSave(mainSaveOf(town))
 /** The text in each place that opened in this window, or that it wrote. */
 const opened = new Map<SaveName, string>();
 
-const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 /** The text of the save that lies there now. Empty if there is none. */
 export const saveThere = (name: MainSave = 'game') => textAt(name) ?? '';
+/** The same for every save of a town: its January, or the first day of its episode. */
+export const textThere = (name: SaveName) => textAt(name) ?? '';
 
 export function findSave(name: SaveName): Found {
   const start = performance.now();
@@ -187,17 +213,31 @@ function readAt(name: SaveName): Found {
   return found;
 }
 export const readSave = (name: SaveName) => findSave(name).town;
-/** The last 1 January of this town, if the town itself is damaged, and the damaged text "over" which it would go. Only when both have the
- * same number: the January of an older game can lie beside a new one. And only an earlier day: after he opened a town that was put aside,
- * a later January may still be there. */
-export function wayBack(name: MainSave): { town: Town; over: string } | null {
+export interface WayBack {
+  town: Town;
+  /** The damaged text over which it would go. */
+  over: string;
+  /** The episode of a saga in which that month lies, and if it is one before the last. */
+  episode?: string;
+  isOlder: boolean;
+}
+/** The last 1 January of this town, if the town itself is damaged. Only of the same game and the same saga or story, and only an earlier
+ * day: after he opened a town that was put aside, a later January may still be there. Where only an older episode is left, it says so. */
+export function wayBack(name: MainSave): WayBack | null {
   const over = saveThere(name);
   const january = textAt(januaryOf(name)) ?? '';
-  const [stamp, then] = [readStamp(over), readStamp(january)];
-  if (!stamp?.town || then?.town !== stamp.town || then.revision > stamp.revision) return null;
+  const [damaged, then] = [cardOf(over), cardOf(january)];
+  if (!damaged?.game || !then) return null;
+  // Without the name of its map only its place says on which land it stood. January must be at home there: see readSave().
+  const last = { ...damaged, map: damaged.map || then.map };
+  if (then.game !== last.game || then.revision > last.revision) return null;
+  if (!isSameTale(last, then)) return null;
   const town = readSave(januaryOf(name));
-  const tick: unknown = JSON.parse(over).state?.tick;
-  return town && !(typeof tick === 'number' && town.state.tick > tick) ? { town, over } : null;
+  // What is damaged may be the story itself. Then the rules took it out of the town, and it is no way back into it.
+  if (!town || town.state.freePlay?.saga?.book.id !== then.episode) return null;
+  if (last.tick !== undefined && town.state.tick > last.tick) return null;
+  const episode = then.episode && hasScenario(then.episode) ? scenarioOf(then.episode).name : undefined;
+  return { town, over, ...(episode && { episode }), isOlder: !isSameEpisode(last, then) };
 }
 
 // ---------- which town may write ----------
@@ -265,10 +305,19 @@ export function ownsSave(town: Town) {
   // An empty place belongs to a new town, never to an old window left open after Delete.
   return saveThere(name) === papersOf(town).replaces && !hiddenOn(storage, name);
 }
+/** He removed or deleted this town in another window. Nothing is left here that could go on. */
+export function isGone(town: Town) {
+  const name = mainSaveOf(town);
+  return !!papersOf(town).replaces && (isEmptyAt(name) || !!hiddenOn(storage, name));
+}
+/** Somebody else wrote here since then, or removed it. A window that only looks on is another thing: it can still take the town over. */
+export const isOvertaken = (town: Town) =>
+  saveThere(mainSaveOf(town)) !== papersOf(town).replaces || isGone(town);
 /** The only place that decides if a save may be written or replaced. The two other saves belong to the game: only the
  * town that owns the game writes them, and never over a later moment of itself. */
 function mayWrite(name: SaveName, town: Town) {
-  if (!ownsSave(town) || townOf(name) !== mainSaveOf(town)) return false;
+  // No town lies where another one belongs, whoever asked for it.
+  if (!ownsSave(town) || townOf(name) !== mainSaveOf(town) || !isAt(name, town)) return false;
   if (isMain(name)) return name === mainSaveOf(town);
   const { story } = town.state;
   if (name.startsWith('end-') && !(story?.ended && name === endSave(story.episode))) return false;

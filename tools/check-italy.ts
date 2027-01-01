@@ -1,6 +1,7 @@
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { FREE_MAPS } from '../src/data/maps';
+import { SAGAS } from '../src/data/sagas';
 import { SCENARIOS } from '../src/data/scenarios';
 import { MONTH } from '../src/data/year';
 import { saveTown } from '../src/sim/save';
@@ -41,7 +42,7 @@ export async function fullItaly(page: Page) {
   await page.click('#screen-title [data-do=places]');
   const land = page.locator('#screen-places');
   await land.locator('.town img').nth(11).waitFor({ timeout: 30000 });
-  equal(await land.locator('.letter').count(), SCENARIOS.length);
+  equal(await land.locator('.letter').count(), SCENARIOS.length + SAGAS.length);
   for (const { key } of FREE_MAPS) {
     const site = land.locator(`.site[data-key="${key}"]`);
     equal(await site.locator('.town').count(), 3);

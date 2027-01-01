@@ -27,10 +27,11 @@ import { RANKS } from '../data/rank';
 import { GOD_NEWS, GOD_PLACE, WANTS_WORDS } from '../data/text/gods';
 import { RANK_CARDS } from '../data/text/rank';
 import { DAY } from '../data/theatre';
-import { SCHEDULE } from '../data/year';
+import { MONTH, SCHEDULE } from '../data/year';
 import { beautyBeside, beautyOf, isPleasant } from './beauty';
 import { today } from './calendar';
 import { coinTotal } from './coins';
+import { countFeast } from './counts';
 import { add, countMade, flow } from './goods';
 import { doorsAt, doorsOf, inside, stepsAround, tileAt, treesNear, wallGap } from './ground';
 import { monthlyTax } from './money';
@@ -299,6 +300,7 @@ function feast(t: Town, b: Bld, tickOfMonth: number) {
   const now = today(t);
   if (now.month !== month || tickOfMonth < tickOfDay(day) || b.god!.feast === now.year) return;
   b.god!.feast = now.year;
+  countFeast(t, god);
   // In August the days lie close together, and nobody can stand at two temples. So each feast has its own homes.
   const others = godTemples(t).filter((o) => isOpenTemple(o) && GODS[godOf(o)!].feast.month === month);
   holdFeast(t, b, { of: others.length, at: others.indexOf(b) });
@@ -318,6 +320,10 @@ export function stepGods(t: Town, tickOfMonth: number) {
   }
 }
 
+/** In a saga a count can hang on the feast. So who opens the doors some days before it has his feast on its own day too. A free town keeps
+ * its rule: there the day of the opening is the feast of that year. */
+const isBeforeFeast = (t: Town, god: God) =>
+  !!t.state.freePlay?.saga && t.state.tick % MONTH < tickOfDay(GODS[god].feast.day);
 /** A stage of the great temple is ready. With its last one the god moves: the people carry his figure through the streets, and his old
  * house becomes an altar. */
 export function greatTempleStageDone(t: Town, b: Bld) {
@@ -326,7 +332,7 @@ export function greatTempleStageDone(t: Town, b: Bld) {
   if (!templeHas(b, 'open')) return;
   b.god!.opened = t.month();
   const { month, year } = today(t);
-  if (GODS[god].feast.month === month) b.god!.feast = year;
+  if (GODS[god].feast.month === month && !isBeforeFeast(t, god)) b.god!.feast = year;
   const old = housesOf(t).find((one) => one.kind === god);
   if (old) t.leaveAltar(old);
   // A house that the player pulled down before this day stays away too.
@@ -344,7 +350,7 @@ export function godStageDone(t: Town, b: Bld) {
   if (done !== OPEN) return;
   const { month, year } = today(t);
   // The day of the opening is the feast of this month.
-  if (GODS[b.kind as God].feast.month === month) b.god!.feast = year;
+  if (GODS[b.kind as God].feast.month === month && !isBeforeFeast(t, b.kind as God)) b.god!.feast = year;
   holdFeast(t, b);
   sendStranger(t, b);
   say(t, b, `open-${b.kind}`, GOD_NEWS.open[b.kind as God]);

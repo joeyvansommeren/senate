@@ -1,0 +1,57 @@
+number: 2
+name: Somebody knocks
+town: home
+starts: March 7 CE
+ends: March 8 CE
+at least: { coins: 400, people: 60, bakeries: 1 }
+opens: [gods, council]
+
+return:
+  - at: gate
+    say: The cart of Maro has a new wheel. It is the same cart.
+  - at: kiln
+    say: Somebody has written a price on your kiln, in chalk.
+
+cards:
+  - March 7 CE. It is spring, and for two years nobody has used the second door.
+  - Tertia writes that she will come at the end of summer. She wants to see pots and a full shop.
+
+goals:
+  - {
+      id: stays,
+      main: true,
+      held: 6 months,
+      text: "Months with 60 people or more:",
+      at least: { people: 60 },
+    }
+  - { id: left, text: "Coins left over in twelve months:", once: true, left over in a year: 900 }
+  - { id: meals, text: "Hungry months, never more than:", never more than: { hungry months: 2 } }
+
+guide:
+  - say: We are {people}. I have begun to count the dog.
+    task: Keep the homes fed.
+    until: { at least: { people: 400 } }
+
+moments:
+  - id: own
+    when: { date: July 7 CE, chosen: key/keeps }
+    from: tertia
+    says: I still have the key. I am on the road, and I bring bread.
+    does: { food: 1 }
+  - id: other
+    when: { date: July 7 CE, chosen: key/gives }
+    from: tertia
+    says: I have no key, so I will knock. Please be at home.
+
+won:
+  title: The second door
+  say: She came in by it. We are {people}, and nobody had to get up.
+  you:
+    - when: { chosen: key/keeps }
+      say: The key still fits.
+    - when: {}
+      say: She knocked twice, and then she laughed.
+  thanks: { who: Tertia, line: You still hang the cups on the wrong side. }
+lost:
+  title: Nobody opened
+  say: There are {people} of us. I count again on {lastDay}.

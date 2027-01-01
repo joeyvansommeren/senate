@@ -22,6 +22,7 @@ import {
   WORKS_FOR,
 } from '../data/greatWorks';
 import { RANKS } from '../data/rank';
+import { scenarioOf } from '../data/scenarios';
 import { GREAT_NEWS, GREAT_WORDS } from '../data/text/greatWorks';
 import { RANK_CARDS } from '../data/text/rank';
 import { GOOD_NAMES, PLACE_PROBLEMS, STAGE_PROBLEMS } from '../data/text/rules';
@@ -273,10 +274,16 @@ export function nextPlace(t: Town): { nth: number; people: number } | undefined 
   const others = GREAT_WORKS.filter((kind) => GREAT[kind].maps.includes(t.map.key)).length;
   return people === undefined || nth >= others ? undefined : { nth: nth + 1, people };
 }
+/** An episode of a saga can ask for another number: its town did not grow as a free one. */
+const peopleInStory = (t: Town, kind: Great) => {
+  const id = t.state.freePlay?.saga?.book.id;
+  return id === undefined ? undefined : scenarioOf(id).episode?.asks[kind];
+};
 /** People that the town needs before the next stage. A work that has begun is never too large for its town. */
 export const peopleFor = (t: Town, b: Pick<Bld, 'kind' | 'work'>) =>
   isStaked(b) && isGreat(b.kind)
-    ? Math.max(GREAT[b.kind].people, WORKS_FOR[begun(t)] ?? Number.POSITIVE_INFINITY)
+    ? (peopleInStory(t, b.kind) ??
+      Math.max(GREAT[b.kind].people, WORKS_FOR[begun(t)] ?? Number.POSITIVE_INFINITY))
     : 0;
 /** Why the next stage cannot begin now. An empty text if it can. */
 export function whyNotBegin(t: Town, b: Bld, answer?: string): string {

@@ -4,7 +4,7 @@
 import { PACKED_PICTURE_ERROR } from '../boot/pageParts';
 import { EPISODE_LIST, episodeOf } from '../data/episodes';
 import { FREE_MAPS } from '../data/maps';
-import { BOOKS, SCENARIOS, scenarioOf } from '../data/scenarios';
+import { BOOKS } from '../data/scenarios';
 import {
   DISK,
   EPISODE_INVITATIONS,
@@ -14,7 +14,6 @@ import {
   NOT_SAVED,
   PLACES,
   SAVE_PROBLEMS,
-  SCENARIO_INVITATIONS,
   SCENARIO_TITLE,
   TITLE,
 } from '../data/text';
@@ -51,6 +50,7 @@ import { takeOver } from './oneWindow';
 import { painted } from './paint';
 import { pictureFrom } from './pictureWorker';
 import { plateSvg } from './plate';
+import { isSagaLetter, LETTERS, letterWords } from './sagas';
 import {
   endSave,
   type Found,
@@ -102,6 +102,7 @@ function lookAtAll() {
     'game',
     ...[...towns.values()].flat(),
     ...BOOKS.map(({ id }) => scenarioSave(id)),
+    ...LETTERS.map(({ id }) => scenarioSave(id)),
   ];
   found = new Map(names.map((name) => [name, lookOnce(name)]));
   isFirst = !usedPlaces().length;
@@ -299,7 +300,7 @@ function siteHtml(key: string) {
       `<button class="on-land room" data-key="room" data-do="place" data-place="${key}" aria-label="${short}. ${PLACES.room}" ${placed(spots[0])}>${stakes(wide, deep)}${isFirst ? '' : painted('stake')}</button>`,
     `<button class="board${all.length > 1 ? ' many' : ''}" data-key="board" data-do="place" data-place="${key}" aria-expanded="${isPlace(key)}" ${placed(board)}><b>${name}</b><small>${name === short ? '' : `${short}. `}${about}</small></button>`,
     '</div>',
-    ...SCENARIOS.filter(({ map }) => map === key).map(({ id, name: title }, i) => {
+    ...LETTERS.filter(({ map }) => map === key).map(({ id, name: title }, i) => {
       const state = stateOf(id);
       const { town } = at(scenarioSave(id));
       const says = state === 'open' ? `${PLACES.letter.open}. ${dateOf(town!)}` : PLACES.letter[state];
@@ -327,7 +328,9 @@ type LetterState = 'sealed' | 'open' | 'won';
 function stateOf(id: string): LetterState {
   const { town } = at(scenarioSave(id));
   if (town && bookOf(town)?.state === 'open') return 'open';
-  return readPlate(id)?.[0] ? 'won' : 'sealed';
+  if (readPlate(letterWords(id).plate)?.[0]) return 'won';
+  // Between two episodes of a saga it is still open.
+  return town && isSagaLetter(id) ? 'open' : 'sealed';
 }
 /** Two tablets tied with a thread and a seal, open like a book, or with a wreath: the form says it, and not only the colour. */
 const TABLETS: Record<LetterState, string> = { sealed: 'letterClosed', open: 'letterOpen', won: 'letterWon' };
@@ -542,13 +545,13 @@ onAction({
   'all-towns': ({ dataset }) => choose({ place: dataset.map! }),
 });
 function letterHtml(id: string) {
-  const def = scenarioOf(id);
+  const def = letterWords(id);
   const isFree = !def.after || open.includes(def.after + 1);
-  const invitation = SCENARIO_INVITATIONS[id];
   const now = at(scenarioSave(id));
   const { town } = now;
-  const isOver = !!town && bookOf(town)?.state !== 'open';
-  const plate = readPlate(def.after ? def.after + 1 : id);
+  // The town of a saga goes on through its door, also after a count.
+  const isOver = !!town && !isSagaLetter(id) && bookOf(town)?.state !== 'open';
+  const plate = readPlate(def.plate);
   const data = `data-scenario="${id}"`;
   const again = plate?.[0]
     ? SCENARIO_TITLE.replay
@@ -559,9 +562,10 @@ function letterHtml(id: string) {
     `<h2>${asText(def.name)}</h2>`,
     def.after && `<p class="dim">${isFree ? episodeWords(def.after + 1).when : TITLE.locked(def.after)}</p>`,
     plate?.[0] && `<p class="won">${mark('done')}${SCENARIO_TITLE.won}</p>`,
-    `<p>${asText(invitation?.line ?? def.line)}</p>`,
-    `<p>${asText(invitation?.paragraph ?? def.cards[0])}</p>`,
+    `<p>${asText(def.line)}</p>`,
+    `<p>${asText(def.paragraph)}</p>`,
     town ? nowHtml(now) : `<p class="dim">${SCENARIO_TITLE.minutes(def.minutes)}</p>`,
+    def.here && `<p class="dim">${def.here}</p>`,
     problemHtml(now),
     plate && plateSvg(plate, 88),
     '<div class="buttons">',

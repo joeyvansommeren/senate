@@ -12,6 +12,7 @@ import { treeChanged } from './beauty';
 import { piecesOf } from './beautyLayout';
 import { note } from './coins';
 import { countMade } from './goods';
+import { isHidden } from './hidden';
 import { giveBack } from './places';
 import type { Town } from './town';
 import { isGrown, oaksOfPigs } from './trees';
@@ -97,6 +98,7 @@ export function stepStorm(t: Town, tickOfMonth: number) {
   if (!book) return;
   const month = t.month();
   if (tickOfMonth === WEATHER_AT) {
+    if (isHidden(t, 'storm')) return;
     if (month % 12 !== STORM.month || month < STORM.after || weatherIn(t, yearOfTown(t)) !== 'storm') return;
     t.state.freePlay!.storm = { last: month };
   } else if (tickOfMonth === ENDS_AT && book.last === month) {

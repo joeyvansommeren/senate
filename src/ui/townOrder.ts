@@ -101,7 +101,7 @@ export function orderLine(): string {
   return html(
     `<section class="goals" data-key="order-${order.state}"><button class="fold" data-do="page" data-page="goods">`,
     `<span>${isTaken ? TOWN_ORDER.short(order) : TOWN_ORDER.asks(order)}</span>`,
-    isTaken && `<small>${progress(order)}<br>${monthsLeft(order)}</small>`,
+    isTaken && `<small>${progress(order)}<i> · ${monthsLeft(order)}</i></small>`,
     `${svg('next', 16)}</button></section>`,
   );
 }

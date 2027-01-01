@@ -6,17 +6,14 @@ import { FIRE } from '../data/fire';
 import {
   ACTIONS,
   BUILDING_NAMES,
-  dateName,
   FAMILY_HOUSE,
   FIRE_PANEL,
   loads,
-  MONTH_NAMES,
   QUALITY_NAMES,
   RUIN,
   TIPS,
 } from '../data/text';
 import type { Proposal } from '../sim/beautyPlans';
-import { today } from '../sim/calendar';
 import { fireDetails, firePrices, fireStage, hasRoof, helpInTime, roofsSaved, watchSite } from '../sim/fire';
 import { doorsOf } from '../sim/ground';
 import {
@@ -32,6 +29,7 @@ import {
 import { isUnneeded } from '../sim/staff';
 import type { Town } from '../sim/town';
 import type { Bld, Ruin } from '../sim/types';
+import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
 import { svg } from './icons';
@@ -126,11 +124,7 @@ export function chosenRuin() {
 }
 const nameOfRuin = ({ kind }: Ruin) => (kind === 'plot' ? 'home' : BUILDING_NAMES[kind]);
 /** The month in which the roof came down. */
-function dateOfRuin(t: Town, { month }: Ruin) {
-  const now = today(t);
-  const at = now.month - 1 - (t.month() - month);
-  return dateName(MONTH_NAMES[((at % 12) + 12) % 12], now.year + Math.floor(at / 12));
-}
+const dateOfRuin = (t: Town, { month }: Ruin) => dateOfMonth(t, month);
 function stood(t: Town, r: Ruin) {
   const family = familyOf(r);
   const home = family === undefined ? RUIN.home(QUALITY_NAMES[r.q]) : FAMILY_HOUSE(familyName(family));

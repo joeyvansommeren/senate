@@ -16,6 +16,7 @@ import { offersElite } from '../elite';
 import { hasFields } from '../fieldLand';
 import { hasGold } from '../gold';
 import { greatTools } from '../greatWorks';
+import { isToolHidden } from '../hidden';
 import { countPeople } from '../homes';
 import { hasOre } from '../ironworks';
 import { MEASURES } from '../measures';
@@ -40,6 +41,10 @@ export const FREE_PLAY_TOOLS: readonly ToolName[] = [
 ];
 const BEAUTY_TOOLS: ToolName[] = [...(Object.keys(DESIGNS) as DesignTool[]), ...FIRST_PIECES, ...MORE_PIECES];
 export function freePlayTools(t: Town): ToolName[] {
+  const all = allFreeTools(t);
+  return t.state.freePlay?.saga ? all.filter((tool) => !isToolHidden(t, tool)) : all;
+}
+function allFreeTools(t: Town): ToolName[] {
   const extra: ToolName[] = LARGE_KINDS.filter((kind) => canOffer(t, kind));
   if (t.rules.gods) extra.push(...GOD_IDS);
   if (isArmed(t)) extra.push(...WAR_KINDS, 'townFence', 'townWall', 'townGate', 'townTower');

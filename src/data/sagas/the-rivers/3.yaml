@@ -1,0 +1,176 @@
+number: 3
+name: One of us has to go
+town: home
+starts: March 8 CE
+ends: December 9 CE
+at least: { coins: 1500, port stages: 2 }
+opens: [gods, council, favours]
+closed: [quarry]
+# Four years have passed since the first letter.
+faces: { naevia: naeviaYoung, marcus: marcus18 }
+
+cards:
+  - - when: { at least: { port stages: 2 } }
+      say: March 8 CE. The port has a roof and no wall. In October the sea walked through the warehouse. It took the door.
+    - when: { at least: { port stages: 1 } }
+      say: March 8 CE. The port has a pier and no wall. In October the sea walked over it. It took two planks and my door.
+    - say: March 8 CE. We have no port yet. In October the sea came up to look at the houses. It took my door.
+  - A wall in the sea wants 8 loads of hard stone. Our own rock turns back into sand. Saturius sells stone from Luna.
+  - Portunus keeps the keys of harbours. Build his temple, and give him 2 loads of grain before 17 August, 9 CE. I count 400 people on {lastDay}.
+
+goals:
+  - { id: wall, main: true, once: true, text: A wall at sea, port stages: 5 }
+  - { id: feast, main: true, once: true, text: Feast of Portunus, feast: portunus }
+  - { id: people, main: true, text: People, at least: { people: 400 } }
+  - { id: meals, text: Hunger, never more than: { hungry months: 1 } }
+
+turn:
+  when: { after: noStone + 0 months }
+  gone: [wall]
+  new:
+    - id: aside
+      main: true
+      once: true
+      text: "On board, 6 food, 2 pottery, 1 wood:"
+      set aside: { food: 6, pottery: 2, wood: 1 }
+
+guide:
+  - say: The door came back last week. It had been as far as the next village.
+    task: Place the Temple of Portunus near the quay.
+    tool: portunus
+    until: { at least: { portunus stages: 1 } }
+  - say: The god gets a roof before the sea gets a wall. I have heard no complaints from him.
+    task: Finish the temple before 17 August.
+    until: { at least: { portunus stages: 4 } }
+  - say: He wants his grain before his day, and not on it. In that he is like the rest of us.
+    task: Click his temple. Give 2 loads of grain before 17 August.
+    until: { goal done: feast }
+  - say: "{people} names. The new families ask which of us has seen a flood. We all look at the sign writer."
+    task: Place more House plots. Then look at what the new homes lack.
+    tool: plot
+    until: { at least: { people: 400 } }
+  - say: The boat for the new place lies by the water. She is a good boat. Nine loads, then she sits as deep as she likes.
+    task: Open Goods and trade. Choose what goes on board.
+    until: { goal done: aside }
+
+moments:
+  - id: ladder
+    when: { date: June 8 CE }
+    from: naevia
+    says: >-
+      The sign writer says that his hand shakes above the door, and that I cannot reach. Both are true. A ladder is 15 coins.
+      I know all his letters. I know which one he makes wrong, too. Shall I tell him?
+    answers:
+      - id: ladder
+        button: Buy the ladder
+        does: { coins: -15 }
+        then: I make the R wrong. Forty years. The ladder is very good.
+      - id: later
+        button: Wait for next year
+        then: She stood on a jar instead. I held the jar. It is the R, she says.
+
+  - id: fever
+    when: { date: November 8 CE }
+    from: nicon
+    says:
+      - when: { chosen: basket/fire }
+        say: >-
+          Himilco’s ship left somebody behind. His name is Abdes, he is twenty, and he has a fever. He asks for his mother. I know the words.
+          He can lie in the shed by the water, away from everybody. Or in a house, with a healer for 20 coins. I have him at your door.
+      - say: >-
+          A ship left us somebody. His name is Abdes, he is twenty, and he has a fever. He asks for his mother. I know the words.
+          He can lie in the shed by the water, away from everybody. Or in a house, with a healer for 20 coins. I have him at your door.
+    answers:
+      - id: house
+        button: Bring him in
+        does: { coins: -20 }
+        then: He slept in Marcus’s bed for eleven days. Then he ate for four. He has mended your roof without being asked.
+      - id: warehouse
+        button: The shed is dry
+        then: Nicon sat with him at night. Abdes lived. He left on the first ship, and he looked at each of our doors.
+
+  - id: noStone
+    when: { date: March 9 CE }
+    from: saturius
+    says:
+      - when: { at least: { port stages: 5 } }
+        say: >-
+          Your wall stands. I hear that the sea goes round the end of it. Another piece wants 8 loads more. Pisae has taken all that I had, for the gate of the princes.
+          There will be no stone this year, and I think not the next. Somebody who needs stone should live beside it.
+      - say: >-
+          Your 8 loads stood on my quay. Then Pisae wanted them for the gate of the princes, and who am I?
+          There will be no stone this year, and I think not the next. Somebody who needs stone should live beside it.
+
+  - id: dug
+    when: { date: September 8 CE, chosen: channel/ours, not chosen: bill/second }
+    year of: 2
+    says: We cleared the channel again. 15 coins for baskets. This year nobody found anything, and some people were sad.
+    old news: We cleared the channel again in September, when the chest was empty. Somebody lent us 15 coins for baskets, and has come for them.
+    does: { coins: -15 }
+  - id: dugForUs
+    when: { date: September 8 CE, chosen: channel/his, not chosen: bill/second }
+    year of: 2
+    says: The channel is clear. Saturius has sent his bill of 60 coins, and a second stool.
+    old news: Saturius cleared the channel in September, when our chest was empty. He kept his bill of 60 coins until today. He calls that friendship.
+    does: { coins: -60 }
+
+  - id: where
+    when: { date: July 9 CE }
+    from: marcus
+    says: >-
+      I have walked to both. At Faesulae the rock is hard, and so is the man who owns it.
+      In the valley of Arretium a woman has oaks as thick as our door. Boxes of oak full of rubble stand in the sea as well.
+      I can go to one of them. I am {marcusAge}.
+    answers:
+      - id: hill
+        button: Go to the hill
+        then: Marcus has drawn the road on the table. It goes up. He has drawn that too.
+      - id: valley
+        button: Go to the valley
+        then: Marcus came home with an acorn. He has put it where you keep the lamp.
+
+  - id: legions
+    when: { date: October 9 CE }
+    says: Three legions are gone in the woods beyond the Rhine. I know one man’s name. I have left the rest of this wall empty.
+    old news: Only now I know the name of one man from the three legions that were lost beyond the Rhine. I have left the rest of this wall empty.
+
+  - id: families
+    when: { date: November 9 CE }
+    from: marcus
+    says: >-
+      Four families want to come with me. Two of the men can row. I said that I would ask you first.
+      I have packed and unpacked three times. Naevia wrote a list. At the end of it she wrote: the list.
+    answers:
+      - id: four
+        button: All four may go
+        does: { families: -4 }
+        then: Four doors are closed. I have painted no sign on them. They have asked us to air the beds.
+      - id: two
+        button: Two may go
+        does: { families: -2 }
+        then: The two who stay help to load. They do it very quickly.
+      - id: none
+        button: Nobody goes with you
+        then: Marcus said that the boat was small anyway. She is not.
+
+won:
+  title: The boat is full
+  say: The boat lies deep. Marcus stood in her and asked if he had forgotten anything. Nobody could say it, so we said no.
+  you:
+    - when: { chosen: families/four }
+      say: Four families went with him. From the landing we could hear them long after we could not see them.
+    - when: { chosen: sea/goes }
+      say: He rowed the first part himself. You counted the strokes, as his father did.
+    - when: {}
+      say: You gave him the good rope. He said that it was too much. You were already on the stairs.
+  thanks:
+    who: Marcus Naevius, on the last day
+    line: I will send the stone or the oak. And I will write. Naevia has shown me how long a letter has to be.
+lost:
+  title: The boat waits
+  say: "Set aside, {aside} of 9 loads. People, {people} of 400. Portunus has his own opinion. I count again on {lastDay}."
+scar:
+  says:
+    - when: { at least: { goods aside: 9 } }
+      say: The boat was full and the street was not. Marcus went anyway. He said that somebody had to begin.
+    - say: Marcus left with half a boat and borrowed the rest from Saturius.

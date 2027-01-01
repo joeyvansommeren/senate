@@ -11,6 +11,7 @@ import { scenarioOf } from '../data/scenarios';
 import { BUILDING_NAMES, DISK, GOOD_ICONS, GOOD_NAMES, MONTH_NAMES, NOT_SAVED } from '../data/text';
 import * as cards from '../data/text/cards';
 import { MONTH, TICK_MS } from '../data/year';
+import { aimOwed, sawAim } from '../sim/aim';
 import { today } from '../sim/calendar';
 import { prepareCoast } from '../sim/coast';
 import { beginFreePlay } from '../sim/freePlay';
@@ -18,7 +19,9 @@ import { tileAt, xyOf } from '../sim/ground';
 import { countPeople } from '../sim/homes';
 import { watchSuppers } from '../sim/lastSupper';
 import { whyLeft } from '../sim/leaving';
+import { goOn, keepTown, lookAtGate } from '../sim/saga';
 import { loadTown, saveTown } from '../sim/save';
+import { bookOf } from '../sim/scenario';
 import { Town } from '../sim/town';
 import type { Bld, Names, News } from '../sim/types';
 import { chooseWar } from '../sim/war/setting';
@@ -44,6 +47,7 @@ import { ask, episodeWords } from './ask';
 import { refreshBar, setSpeed } from './bar';
 import { placeBlockCard, refreshBlockCard } from './blockTool';
 import { closeCard, drawCard, hasCard, isNoticeBehind, refreshCard, wireCard } from './card';
+import { forgetChoice, hasOwnWork } from './choices';
 import { placeCrossingCard, refreshCrossingCard } from './crossingCard';
 import { roomFor } from './disk';
 import { placeDitchCard } from './ditchTool';
@@ -75,6 +79,7 @@ import {
   wireNotices,
 } from './notices';
 import { hasLocks, hold, isAway, letGo, lookAround, onlyHere, takeOver, watchWindows } from './oneWindow';
+import { showAimDone } from './ownAim';
 import { showDistrict, wireDistricts } from './pageDistricts';
 import { prepareForecast } from './pageFood';
 import { takePhotos } from './photo';
@@ -83,6 +88,7 @@ import { lookNow, mapMoved, wirePointer } from './pointer';
 import { placeQuarryCard, refreshQuarryCard } from './quarryCard';
 import { isCardOwed, openRank, rememberRank, sawCard, showRank, townAtLastRank } from './rankCard';
 import { action, protectCanvas, watchProblems } from './recovery';
+import { episodeAhead, firstDayOf, isSagaLetter, letterOfTown, letterWords } from './sagas';
 import {
   claimSave,
   endSave,
@@ -98,6 +104,7 @@ import {
   leaveAside,
   type MainSave,
   mainSaveOf,
+  newId,
   newPlace,
   ownsSave,
   passSave,
@@ -107,6 +114,7 @@ import {
   saveThere,
   savingProblem,
   scenarioSave,
+  startOf,
   staysThere,
   textOf,
   waitingIn,
@@ -151,6 +159,7 @@ import { makeVillage, VILLAGE_MIDDLE } from './village';
 import { fightWaits, watchFight } from './war/battle';
 import { warChosen } from './war/choice';
 import { forgetDefence } from './war/defence';
+import { isStillThere, januaryWay, startWay, type Way } from './waysBack';
 import { welcomeSays } from './welcome';
 import { askWhich } from './which';
 import { dressWorkshop } from './workshop';
@@ -196,7 +205,9 @@ function endCalm() {
 /** The episode whose end was shown last. The browser may not remember it, so this page does. */
 let reported = '';
 /** The town to go back to when the kiln closes. */
-let january: Town | null = null;
+let january: Way | null = null;
+/** The first day of this episode, for the same page. */
+let start: Way | null = null;
 /** Its text, as long as that must still be saved. A later month never takes the place of that day. */
 let owed: string | undefined;
 
@@ -319,14 +330,25 @@ function write(name: SaveName) {
   // The news of a small goal may still wait for the next picture, and the player may leave before it.
   lightLamps();
   const isSaved = writeSave(name, game.town, waitingNotices());
-  if (isSaved && name === mainSaveOf(game.town)) playsNow(mainSaveOf(game.town));
+  if (isSaved && name === mainSaveOf(game.town)) {
+    playsNow(mainSaveOf(game.town));
+    forgetChoice(game.town);
+  }
   return isSaved;
 }
 
 /** The first moment of an episode: a save to go back to. */
 function beginEpisode() {
+  const saga = game.town.state.freePlay?.saga;
+  if (saga)
+    box.change(() => {
+      saga.mark = newId();
+    });
   owed = textNow();
-  saveBoth();
+  const isSafe = saveBoth();
+  // Only after the town itself is safe. Else its old save would stand beside a first day that is not its own. In a browser without room
+  // the loss offers the first day of the whole saga.
+  if (saga && isSafe) write(startOf(mainSaveOf(game.town)));
   refreshCards();
 }
 
@@ -354,7 +376,7 @@ function newFreePlay(mapKey: string, level: Level = 'roman', names?: Names, name
 }
 /** The first day of a scenario. It takes the place of the town that played it before. */
 const townOfScenario = (id: string, from?: Departure) =>
-  firstDay(scenarioOf(id), { ...from, readSave, isSameGame });
+  isSagaLetter(id) ? firstDayOf(id) : firstDay(scenarioOf(id), { ...from, readSave, isSameGame });
 function newScenario(id: string, from?: Departure) {
   const town = townOfScenario(id, from);
   claimSave(town);
@@ -366,11 +388,76 @@ function newScenario(id: string, from?: Departure) {
 const askScenario = (id: string, from?: Departure) =>
   askFresh(
     () => townToLose(scenarioSave(id)),
-    scenarioOf(id).name,
+    letterWords(id).name,
     () => townOfScenario(id, from),
     () => newScenario(id, from),
     scenarioSave(id),
   );
+/** The page of the loss goes. If it still has something to say, it comes back and says what lies in the browser now. */
+function askOnceMore() {
+  closeScreen('ruin');
+  closeScreen('end');
+  save();
+  refresh();
+}
+/** What leads away from a last page. Another window may have gone on with this town while it was open. Then nothing happens here. */
+const fromHere = (go: () => void, button: HTMLElement) =>
+  onlyHere(() => (ownsSave(game.town) ? go() : askOnceMore()), button);
+/** After a loss: the first day of this episode again, in the same town. */
+function askEpisodeAgain() {
+  const { town: now } = game;
+  const way = start;
+  const name = mainSaveOf(now);
+  const begin = () => {
+    if (!way || !isStillThere(way, now)) return askOnceMore();
+    passSave(now, way.town);
+    hold();
+    enter(way.town);
+    setSpeed(1);
+    beginEpisode();
+  };
+  if (!way || !isStillThere(way, now)) return askOnceMore();
+  askFresh(
+    () => townToLose(name),
+    way.name,
+    () => way.town,
+    begin,
+    name,
+  );
+}
+/** Through the door to the next episode of a saga. A copy of the town goes, so that nothing has happened to the one on the screen before
+ * the other one is ready. */
+function goThroughDoor() {
+  const { town } = game;
+  const copy = loadTown(saveTown(town)).town;
+  const next = copy && goOn(copy, { withScar: true });
+  if (!next) {
+    const ahead = episodeAhead(town);
+    const why = ahead && lookAtGate(town, ahead).says[0];
+    return why ? sayNow(why) : undefined;
+  }
+  if (!isPainted(next, goThroughDoor)) return;
+  passSave(town, next);
+  enter(next);
+  setSpeed(1);
+  beginEpisode();
+}
+/** A copy of the town of a saga, with all its parts open and a place of its own. The one of the saga stays where it is. */
+function playFree() {
+  const { town } = game;
+  const copy = loadTown(saveTown(town)).town;
+  if (!copy || !keepTown(copy) || !isPainted(copy, playFree)) return;
+  const begin = () => {
+    claimSave(copy, newPlace(copy.map.key));
+    hold();
+    enter(copy);
+    setSpeed(1);
+    beginEpisode();
+    rememberRank(copy);
+  };
+  if (save()) begin();
+  else askLeave(begin);
+}
 /** Founds a town beside those that stand on this land already. */
 function foundTown(mapKey: string) {
   const land = () => {
@@ -430,7 +517,7 @@ function goOnIn(town: Town) {
   // stays as it is until the next one.
   const before = findSave(januarySaveOf(town));
   const isBroken = !before.town && before.problem !== 'missing';
-  if (!isBroken && !findJanuary(before.town)) owed = textNow();
+  if (!isBroken && !januaryWay(town)) owed = textNow();
   openRank(town);
   setSpeed(1);
   // What the sign writer still has to tell about a roof he does not say twice.
@@ -461,8 +548,7 @@ async function playHere() {
     hold();
   };
   if (!isPainted(latest, playHere)) return waits();
-  // Time also passes for who only looks. What he built here, or a month and more, is not a thing to decide for him.
-  if (!town.canUndo && town.month() === monthOf(openedAt)) {
+  if (!hasOwnWork(town, monthOf(openedAt))) {
     playsNow(name);
     return goOnIn(latest);
   }
@@ -578,7 +664,9 @@ const save = () => isTitle() || game.town.isTest || write(mainSaveOf(game.town))
  * month. If it has no room at all, both saves of an older game stay as they are. */
 function saveBoth() {
   const { town } = game;
-  if (save() && owed && writeSave(januarySaveOf(town), town, [], owed)) owed = undefined;
+  const isSafe = save();
+  if (isSafe && owed && writeSave(januarySaveOf(town), town, [], owed)) owed = undefined;
+  return isSafe;
 }
 function saveEachMonth() {
   const { town } = game;
@@ -591,13 +679,6 @@ function saveEachMonth() {
   // Early enough, while there is still room for a few more towns.
   if (today(town).month === 1 && roomFor() === 'nearly') sayNow(DISK.nearlyFull);
 }
-/** Back to 1 January, if that save is of this town and this episode. */
-function findJanuary(found = readSave(januarySaveOf(game.town))) {
-  const { town } = game;
-  const isOurs = found && isSameGame(found, town) && found.state.story?.episode === town.state.story?.episode;
-  return isOurs ? found : null;
-}
-
 // ---------- the loop ----------
 let last = performance.now();
 let panelsAt = 0;
@@ -782,8 +863,9 @@ function refreshPanels(now: number) {
     if (!isOpen('ruin')) {
       closeAllScreens();
       closeLedger();
-      january = findJanuary();
-      showRuin(january);
+      january = januaryWay(game.town);
+      start = startWay(game.town);
+      showRuin(january, start);
     }
     return;
   }
@@ -804,6 +886,7 @@ function refreshPanels(now: number) {
   }
   watchEnd(now);
   watchRank(now);
+  watchAim(now);
 }
 
 /** A calm look at the whole town, and then this, with the town of before if its photo can be taken. */
@@ -840,10 +923,24 @@ function watchRank(now: number) {
   });
 }
 
+/** What people shall say of this town is true now. */
+function watchAim(now: number) {
+  const { town } = game;
+  if (calmFrom || !aimOwed(town) || isOpen() || isLedgerOpen() || game.drag || game.tool !== 'hand') return;
+  // The save of the last card holds the town of the day on which he chose.
+  const last = townAtLastRank(town);
+  calmDown(now, last, (before) => {
+    showAimDone(town, last, takePhotos(before, town));
+    box.change(() => sawAim(town));
+    rememberRank(town);
+    save();
+  });
+}
+
 /** A scenario was won: the same look, and its own page. True if this town plays one. */
 function watchScenario(now: number): boolean {
   const { town } = game;
-  const book = town.state.freePlay?.scenario;
+  const book = bookOf(town);
   if (!book) return false;
   if (book.state !== 'won' || book.reported) return true;
   // Older saves used one place for the last ending across all games.
@@ -892,8 +989,8 @@ function resumeStory() {
 
 function askNewGame() {
   const { town } = game;
-  const scenario = town.state.freePlay?.scenario;
-  if (!isTitle() && scenario) askScenario(scenario.id);
+  const letter = letterOfTown(town);
+  if (!isTitle() && letter) askScenario(letter);
   else if (!isTitle() && town.state.freePlay) leaveForNew();
   else
     askFresh(
@@ -907,8 +1004,8 @@ function askNewGame() {
 }
 function askAfterRuin() {
   const { town } = game;
-  const scenario = town.state.freePlay?.scenario;
-  if (scenario) askScenario(scenario.id);
+  const letter = letterOfTown(town);
+  if (letter) askScenario(letter);
   else if (town.state.freePlay) leaveForNew();
   else askFresh(townToLose, episodeWords(1).name, storyTown, newGame);
 }
@@ -924,23 +1021,26 @@ onAction({
   },
   'go-on-scenario': (button) => goOnWith(scenarioSave(button.dataset.scenario!)),
   'begin-scenario': (button) => onlyHere(() => askScenario(button.dataset.scenario!), button),
+  'play-free': (button) => fromHere(playFree, button),
   'free-play': (button) => goOnWith(button.dataset.save as MainSave),
   'free-fresh': (button) => onlyHere(() => foundTown(button.dataset.map!), button),
-  'fresh-after-ruin': (button) => onlyHere(askAfterRuin, button),
+  'restart-episode': (button) => fromHere(askEpisodeAgain, button),
+  'fresh-after-ruin': (button) => fromHere(askAfterRuin, button),
   'to-title': () => {
     closeScreen('settings');
     if (save()) toTitle();
     else askLeave(toTitle);
   },
   'to-january': function goBack() {
-    const town = january;
+    if (!january || !isStillThere(january, game.town)) return askOnceMore();
+    const { town } = january;
     const before = saveThere(mainSaveOf(game.town));
     const again = () => {
       if (saveThere(mainSaveOf(game.town)) === before) goBack();
       // Another window played on. The page of the ruin comes once more and says what is there.
       else closeScreen('ruin');
     };
-    if (!town || !isPainted(town, again)) return;
+    if (!isPainted(town, again)) return;
     passSave(game.town, town);
     // He may have given it another name since then.
     const names = game.town.state.freePlay?.names;
@@ -953,8 +1053,9 @@ onAction({
     rememberRank(town);
   },
   'play-here': playHere,
-  'next-episode': function goOn() {
+  'next-episode': function goOn(button) {
     const { story, freePlay } = game.town.state;
+    if (freePlay?.saga) return fromHere(goThroughDoor, button);
     const book = freePlay?.scenario;
     const after = book?.state === 'won' && scenarioOf(book.id).after;
     const episode = story?.episode ?? (after && after + 1);
@@ -969,7 +1070,13 @@ onAction({
       else askLeave(travel);
       return;
     }
-    if (!isPainted(() => ahead(next.number, game.town), goOn)) return;
+    if (
+      !isPainted(
+        () => ahead(next.number, game.town),
+        () => goOn(button),
+      )
+    )
+      return;
     const begin = () => goOnInto(next.number, game.town);
     if (write(endSave(episode))) begin();
     else askNoReplay(begin);
@@ -1009,6 +1116,7 @@ Object.assign(commands, {
     mapMoved();
   },
   goToStart,
+  toTitle: () => toTitle(),
   /** After a town came from the disk: disk.ts waits for its pictures before it writes anything. */
   openPlace: (name: MainSave) => {
     const town = readSave(name);

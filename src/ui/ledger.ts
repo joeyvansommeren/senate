@@ -69,7 +69,8 @@ const PAGES: Page[] = [
     name: 'goods',
     key: 'g',
     // The last store can go while an order still needs an answer or a receipt.
-    exists: () => !game.town.isTest && (hasShelves() || !!orderOfYear(game.town)),
+    exists: () =>
+      !game.town.isTest && (hasShelves() || !!orderOfYear(game.town) || !!game.town.state.freePlay?.atGate),
     html: goodsPage,
   },
   { name: 'money', key: 'm', exists: () => !game.town.isTest, html: moneyPage },

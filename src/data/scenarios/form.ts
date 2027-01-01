@@ -1,7 +1,9 @@
 // The shape of a scenario after its plain file was read: see read.ts, and docs/guide/write-a-story.md for writers. It is
 // a town with the rules of free play, and beside it goals, a loan, letters with a choice, and an end.
-import type { Partner, PlaceName, Stock, ToolName } from '../../sim/types';
+import type { Good, Partner, PlaceName, Stock, ToolName } from '../../sim/types';
+import type { CountName } from '../counts';
 import type { GoalDef, PlayDef, SceneMeasure } from '../episodes/script';
+import type { Cases, EpisodeDef } from '../sagas/form';
 import type { SUPPER_COUNTS } from '../supper';
 import type { PartnerDef } from '../trade';
 
@@ -55,7 +57,9 @@ export type BookMeasure =
   | 'foresters'
   | 'quays'
   | 'housePlots';
-export type ScenarioMeasure = SceneMeasure | BookMeasure;
+/** Only in an episode of a saga: loads that were set aside, of one good, of any food, or of all. */
+export type AsideMeasure = `aside:${Good | 'food' | 'all'}`;
+export type ScenarioMeasure = SceneMeasure | BookMeasure | CountName | AsideMeasure;
 
 /** All of it must be true. Months count from the first day. */
 export interface When {
@@ -71,6 +75,9 @@ export interface When {
   /** "offer/pay": this answer was given to that letter. */
   chosen?: string[];
   notChosen?: string[];
+  /** Only in a saga: this goal is done, or its day has passed without it. */
+  goalDone?: string;
+  goalLost?: string;
 }
 
 /** What an answer changes. A number below zero takes away. */
@@ -80,7 +87,7 @@ export interface Does {
   debt?: number;
   /** Loads of grain that come into the granaries, or of any food that leaves them. What leaves counts as sent. */
   food?: number;
-  /** So many families move into empty plots. */
+  /** So many families move into empty plots. In a saga a minus sends so many away. */
   families?: number;
   /** The street of the lender belongs to the town again. */
   freesStreet?: boolean;
@@ -88,7 +95,15 @@ export interface Does {
   lender?: string;
   /** The last month of the scenario from now on, if it is earlier than the present one. */
   ends?: number;
+  /** Only in a saga: loads of any good. A minus takes them from the stores. */
+  goods?: Stock;
+  /** Only in a saga: so many fishing boats, one for each landing. Until there is a landing they wait. */
+  boat?: number;
 }
+
+/** Does the player give something away with this answer? */
+export const takesSomething = ({ coins = 0, food = 0, families = 0, goods = {} }: Does) =>
+  coins < 0 || food < 0 || families < 0 || Object.values(goods).some((loads) => loads < 0);
 
 export interface ChoiceDef {
   id: string;
@@ -104,12 +119,20 @@ export interface MomentDef {
   /** The person who speaks. Without one the sign writer paints it on the wall. */
   from?: string;
   says: string;
+  /** Only in a saga: what it says depends on the town. */
+  cases?: Cases;
+  /** Only in a saga: it happened in history and keeps its day when the saga is late. Who begins after that day hears these words. */
+  oldNews?: string;
+  /** Its date belongs to the calendar of that earlier episode, for example a second bill. */
+  yearOf?: number;
   /** A letter from the previous town. Without its count, the ordinary words and gift stand. */
   carried?: { temple: string; counted: string; says: string; food: number };
   choices: ChoiceDef[];
   /** The same letter comes again after so many months, until the first answer is given. */
   again?: number;
   does: Does;
+  /** Only in a saga: it is remembered like an answer, "himilco/came". */
+  remember?: string;
 }
 
 export interface PersonDef {
@@ -118,6 +141,8 @@ export interface PersonDef {
   who: string;
   /** Which of the faces in src/ui/faces.ts. */
   face: string;
+  /** Only in a saga, as the rules count the years. A text says "{marcusAge}", and it grows with him. */
+  born?: number;
 }
 
 export interface LoanDef {
@@ -140,6 +165,19 @@ export interface ScenarioGoal extends GoalDef<string, ScenarioMeasure> {
   chosen?: string;
   /** It is kept as long as the measure is not higher than "of", and lost at once when it is. */
   atMost?: boolean;
+  // ---------- only in a saga ----------
+  /** One of these answers is enough. "chosen" is the first of them. */
+  anyOf?: string[];
+  /** Done once is done. Without it a main goal has to be true on the last day. */
+  once?: true;
+  /** It must be so on the first day of this many months. */
+  months?: number;
+  /** Several things under one goal: "measure" is the first of them, and "of" is the sum. */
+  parts?: { measure: ScenarioMeasure; of: number }[];
+  /** The last month for it, if that is before the end. */
+  before?: number;
+  /** A smaller wish for who had already done something when the turn came. */
+  easier?: { when: When; measure: ScenarioMeasure; of: number; parts?: ScenarioGoal['parts'] };
 }
 
 export interface GuideDef {
@@ -194,7 +232,9 @@ export interface ScenarioDef extends PlayDef {
     say: string;
     /** What this player did: the first line whose condition is true. */
     you: { when: When; say: string }[];
-    thanks: { who: string; line: string };
+    thanks: { who: string; line: string; cases?: Cases };
   };
   lost: { title: string; say: string };
+  /** What an episode of a saga has more. */
+  episode?: EpisodeDef;
 }

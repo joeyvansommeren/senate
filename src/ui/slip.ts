@@ -1,23 +1,15 @@
 // The panel of the shipyard: what grows on the stocks, the hulls that one can order, and all ships of the town.
 
 import { HULL_KINDS, HULLS, type HullKind } from '../data/hulls';
-import {
-  BUILDING_NAMES,
-  dateName,
-  GOOD_ICONS,
-  GOOD_NAMES,
-  loadCount,
-  loadsOf,
-  MONTH_NAMES,
-} from '../data/text';
+import { BUILDING_NAMES, GOOD_ICONS, GOOD_NAMES, loadCount, loadsOf } from '../data/text';
 import { SHIP_GIVES, SHIP_NAMES, STEP_NAMES, SHIP_WORDS as words } from '../data/text/ships';
 import { MONTH } from '../data/year';
-import { annalDate } from '../sim/annals';
 import { isOnStocks, isSound, leaks, shipsOf, soundUntil } from '../sim/ships';
 import { hullProblem, orderHull, stepsOf } from '../sim/slip';
 import type { Bld, Good, Ship, Stock } from '../sim/types';
 import { isAway, isSafeAtSea, setOctober } from '../sim/voyages';
 import { isSeenAtHome } from '../view/moorings';
+import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
 import { mark, svg } from './icons';
@@ -84,10 +76,7 @@ function orderHtml(b: Bld) {
   return `<section><h2>${words.build}</h2>${buttons.join('')}</section>`;
 }
 
-const monthName = (since: number) => {
-  const { month, year } = annalDate(since);
-  return dateName(MONTH_NAMES[month - 1], year);
-};
+const monthName = (since: number) => dateOfMonth(game.town, since);
 function stateOfShip(ship: Ship) {
   const { town } = game;
   if (isAway(town, ship)) return words.away;

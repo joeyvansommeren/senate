@@ -3,6 +3,7 @@
 // leaves the town of before or the new one, and never half of each. What lay there under "save-" is not touched.
 import { box } from '../blackbox/box';
 import { loadTown, readStamp } from '../sim/save';
+import { cardOf, isOneGame } from './saveCard';
 import {
   freeSave,
   hasTail,
@@ -172,14 +173,18 @@ export function putTown(
     // In a file no town has a tail, and here it may get one.
     const text = saves.find((one) => one.name === plainName(name))?.text;
     const read = text ? readStoredTown(text) : undefined;
-    return text && read?.town && isAt(name, read.town) ? [{ name, text, was: read.stamp.town }] : [];
+    return text && read?.town && isAt(name, read.town) ? [{ name, text, card: cardOf(text)! }] : [];
   });
   if (list[0]?.name !== place) return false;
-  const { was } = list[0];
+  const { card: first } = list[0];
+  const was = first.game;
   const before = store.get(PLACE + place);
   const isThere = list.every((one) => {
     // January or the end of an episode may be of another game. They keep the number of that one.
-    const text = one.was === was ? JSON.stringify({ ...JSON.parse(one.text), town: id }) : one.text;
+    const text =
+      one.name === place || isOneGame(first, one.card)
+        ? JSON.stringify({ ...JSON.parse(one.text), town: id })
+        : one.text;
     const key = `${SET}${id}-${one.name}`;
     return store.set(key, text) && store.get(key) === text && !!readStoredTown(text).town;
   });
@@ -192,6 +197,19 @@ export function putTown(
   }
   dropSet(store, id);
   return false;
+}
+/** The saves in this file that do not come with its town: they do not open, or nothing proves that they are of the same game. */
+export function notWith(place: MainSave, saves: { name: string; text: string }[]): SaveName[] {
+  const textOf = (name: SaveName) => saves.find((one) => one.name === plainName(name))?.text;
+  const first = cardOf(textOf(place) ?? '');
+  return savesOf(place)
+    .slice(1)
+    .filter((name) => {
+      const text = textOf(name);
+      if (!text) return false;
+      const { town } = readStoredTown(text);
+      return !town || !isAt(name, town) || !first || !isOneGame(first, cardOf(text)!);
+    });
 }
 function dropSet(store: Store, id: string) {
   store.remove(FROM + id);

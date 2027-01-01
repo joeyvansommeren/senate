@@ -1,11 +1,14 @@
 // A year of the annals as a picture file: the town, one line and three numbers on papyrus. It is made in the page and
 // goes to the downloads of the player, and nowhere else.
+
 import { LOAD } from '../data/goods';
 import { ANNALS, number, yearName } from '../data/text';
 import { annalWords } from '../sim/annals';
+import { shownYear } from '../sim/calendar';
 import { mapWords } from '../sim/freePlay';
 import type { Town } from '../sim/town';
 import type { AnnalYear } from '../sim/types';
+import { nameOfYear } from './dates';
 import { download } from './dom';
 
 /** Margin around the picture. */
@@ -85,7 +88,7 @@ export async function drawPostcard(town: Town, one: AnnalYear, picture: Blob): P
   }
   y = canvas.height - 62;
   pen.font = `700 ${SMALL}px ${font}`;
-  const place = `${mapWords(town).name}, ${yearName(one.year)}`;
+  const place = `${mapWords(town).name}, ${nameOfYear(town, one.year)}`;
   pen.fillStyle = colour('roof-red');
   pen.fillText(place, left, y);
   pen.font = `${SMALL}px ${font}`;
@@ -102,5 +105,5 @@ export async function drawPostcard(town: Town, one: AnnalYear, picture: Blob): P
 export async function savePostcard(town: Town, one: AnnalYear, picture: Blob) {
   const file = await drawPostcard(town, one, picture);
   if (!file) return;
-  download(file, fileNameOf(town.map.key, one.year));
+  download(file, fileNameOf(town.map.key, shownYear(town, one.year)));
 }

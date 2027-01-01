@@ -39,6 +39,7 @@ import { homeTitle } from './home';
 import { mark, svg } from './icons';
 import { type PageHtml, placeRow } from './ledger';
 import { foodNow } from './numbers';
+import { aimSection } from './ownAim';
 import { wordsOfRank } from './rankCard';
 import { afterRankHtml, isStepOpen, whyHtml } from './rankWhy';
 import { hasTool } from './tools';
@@ -72,6 +73,7 @@ export function townPage(): PageHtml {
       worksTable(),
       waterTable(),
       rankTable(),
+      aimSection(),
       town.state.freePlay && !town.state.freePlay.scenario && deedsLink(),
     ),
   };

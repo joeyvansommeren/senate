@@ -1,20 +1,20 @@
 // In the panel of a great work: which good is late and from where it comes, and twice the hands for half the time.
-import { dateName, GOOD_NAMES, inSentence, loadCount, loadsOf, MANY_HANDS, MONTH_NAMES } from '../data/text';
-import { today } from '../sim/calendar';
+
+import { GOOD_NAMES, inSentence, loadCount, loadsOf, MANY_HANDS, MONTH_NAMES } from '../data/text';
+import { dateAt } from '../sim/calendar';
 import { monthsLeft as monthsToGo } from '../sim/greatWorks';
 import { type Late, lateGoods, secondCrewAt } from '../sim/manyHands';
 import type { Bld } from '../sim/types';
 import { lackingGoods } from '../sim/works';
+import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
 import { svg } from './icons';
 
 /** "May", or "May 24 BCE" if that was more than a year ago. */
 function whenName(month: number) {
-  const now = today(game.town);
-  const at = now.month - 1 - (game.town.month() - month);
-  const name = MONTH_NAMES[((at % 12) + 12) % 12];
-  return game.town.month() - month < 12 ? name : dateName(name, now.year + Math.floor(at / 12));
+  const { town } = game;
+  return town.month() - month < 12 ? MONTH_NAMES[dateAt(town, month).month - 1] : dateOfMonth(town, month);
 }
 function lateSays({ coming, goesTo, isNowhere, came }: Late) {
   const { onWay, goes, nowhere, last } = MANY_HANDS;

@@ -13,7 +13,7 @@ import { add, countMade, foodMonths } from './goods';
 import { doorsOf, pathBetween } from './ground';
 import { send } from './people';
 import { storeWithRoom, type Trip, usualPartner } from './places';
-import { setLetterAside } from './scenario';
+import { bookOf, setLetterAside } from './scenario';
 import { showDay } from './shows';
 import { planStaff, type StaffPlan } from './staff';
 import { has, roomFor } from './stores';
@@ -167,7 +167,8 @@ function keyOf(t: Town) {
   const { fieldEvery, fieldAt } = SCHEDULE;
   const cuts = isCut(t, today(t).month) ? Math.floor(((t.state.tick % MONTH) - fieldAt) / fieldEvery) : 0;
   // An answer changes what the town has and what it owes.
-  const answers = t.state.freePlay?.scenario?.answers;
+  const story = bookOf(t);
+  const answers = story && [story.answers, Object.keys(story.told)];
   return [t.month(), cuts, t.revision, harvest, buyBelow, keepPottery, answers].join();
 }
 export const isForecastNew = (t: Town) => t.isTest || known.get(t)?.key === keyOf(t);
@@ -226,9 +227,13 @@ function* lookAhead(copy: Town): Generator<void, Forecast> {
       if (story) story.card = -1;
       if (freePlay) freePlay.card = -1;
       setLetterAside(copy);
+      const { tick } = copy.state;
       copy.step();
+      // A town that waits for the next episode of its saga stands still, and nobody knows more today.
+      if (copy.state.tick === tick) break;
       if (copy.state.tick % SMALL_STEP === 0) yield;
     }
+    if (copy.month() === month) break;
     month = copy.month();
     if (order && month <= order.due) sentInTime = (story?.delivered ?? before) - before;
   }

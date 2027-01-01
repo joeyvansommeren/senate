@@ -31,7 +31,7 @@ A scenario is one plain text file. You need no code. An AI agent can write it fr
 
 - Spaces before a line say what belongs together. Copy them from the example.
 - A text that has `: ` in it stands between quotes: `"Months left: 6"`.
-- Dates look like `March 27 BCE`. Places are two numbers, `x,y`, from the upper left corner of the map.
+- Dates look like `March 27 BCE` or `March 4 CE`. There is no year 0: after December 1 BCE comes January 1 CE. Places are two numbers, `x,y`, from the upper left corner of the map.
 - A name has at most 6 words, a card 40, a line on the wall 45, a letter 55, an answer button 5 and its result 30.
 - Numbers of the moment stand in braces: `{coins}` `{people}` `{debt}` `{paid}` `{sent}` `{foodMonths}` `{monthsLeft}`.
 
@@ -121,3 +121,63 @@ moments:
 - `does`: `coins`, `loan`, `food` (loads), `families`, `street: free`, `ends` (an earlier last day; such a letter needs an `until` before it, for another letter can hold it up for four months). A minus takes away. The button shows what it costs, and is off when the town cannot pay. So one answer must cost nothing.
 - `again after: 12 months` brings the letter back until the first answer is given.
 - `then` is what the sign writer says about the answer.
+
+# Write a saga
+
+A saga is a folder: `saga.yaml` with the page and the people, and one file for each episode, `1.yaml`, `2.yaml`, or `4-hill.yaml` and `4-valley.yaml` for two roads. The shortest example is [two doors](../../test/sagas/two-doors/saga.yaml). Its town is a free town with all rules. An episode only hides what it does not need yet.
+
+1. `bun tools/saga.ts check <folder>` says what is wrong, with file and line. Below that stands what is right and has to wait for the game.
+2. `bun tools/saga.ts read <folder>` prints the whole story, once for each road. Read it aloud.
+3. `bun tools/saga.ts play <folder> 8` plays it from 8 starts, with a careful player and with one who does nothing.
+
+**`saga.yaml`:** `id`, `name`, `line`, `minutes`, `home: { map, family }`, `page` (40 words), `people`, `remembers` (the letters whose answers a later episode may ask for), `warns` if the story takes something large away, and `debt`: one sentence of who pays what the town owes at the door of the next episode, and what he wants for it. `{coins}` is what the town then has.
+
+**An episode** is a story as above, with these lines more. `id`, `line`, `minutes`, `people`, `loan`, `features`, `counts` and `fire` are not in it.
+
+| Line | What stands there |
+|---|---|
+| `number` | Its place. Two files with the same number need `when: { chosen: where/hill }` |
+| `town` | `home` for the town that the player has, or a list for a new one. Every episode begins in March |
+| `at least` | What a town at home should have: `{ coins: 600, people: 120, port stages: 2 }`. Coins are added. Too few people bring a year more. A missing building becomes the first task |
+| `room for` | `[camp]`: without a free place for it the door stays shut, and the game says why |
+| `hides`, `opens` | Parts that wait, and parts that appear: gods, domus, taxes, lenders, silver, port, inn, salt, ships, iron, theatre, vines, quarry, works, orders, council, favours, news, visits, flood, storm. What is hidden stays hidden until an episode opens it |
+| `closed` | Buildings that only this episode does not have |
+| `partners` | `{ pisae: { away: March 4 CE to May 4 CE } }` |
+| `asks` | `{ circus: { people: 450 } }`: a smaller town may begin a great work |
+| `stock` | `what was set aside`, in a new town |
+| `return` | Up to three lines on the wall, each with a place: `{ at: port, say: … }` |
+| `turn` | `when`, one goal that is `gone`, and one `new` one. Not in the first or last three months |
+| `scar` | `says`: one sentence for who goes on after a loss |
+
+**Goals** of an episode count one thing each: `at least`, `never more than`, `chosen` (one answer, or a list of which one is enough), `made in a year: { fish: 10 }`, `set aside: { food: 6, pottery: 2 }`, `great work: { circus: 5 }`, `feast: portunus`, `partners this year: 3`, `left over in a year: 600`, `great domus: 2`, `people in Decent homes: 300`, `port stages: 2`, or buildings by their name, `bakeries: 2`.
+
+- `once: true`: done is done. Without it a main goal must be true on the last day. If all main goals are `once` or `held`, the episode ends as soon as they are done.
+- `held: 12 months`: it must be so on the first day of that many months. A bad month takes no good one away.
+- `before: November 14 CE`: a day of its own. If it passes, the story goes on, and a letter can ask for `goal lost: fire`.
+- `easier: { if: { goal done: light }, set aside: { wood: 2 } }`: less, for who had already done something when the turn came.
+
+**Letters** can also give and take goods, `does: { wood: -1, food: 6 }`. `remember: himilco/came` writes a fact down as if it were an answer. `goal done` and `goal lost` stand beside `chosen` in `when`.
+
+**A missed count** comes again after one year, and one small goal is gone. The second miss is a loss. The next episode then begins a year later than its file says, and every “8 CE” in its texts becomes “9 CE”. So write years with “CE”.
+
+The same words under `lost` are for both misses. A sentence with `{lastDay}` stands only after the first one.
+
+**A saga can go online before it is whole.** Write `episodes: 6` in `saga.yaml`. Its letter then says how many are here.
+
+**What depends on the town.** A card, a letter, the last thanks or a scar may be a list of cases. The first one that is true is read, and the last one has no `when`:
+
+```yaml
+scar:
+  says:
+    - when: { at least: { port stages: 2 } }
+      say: The warehouse stands, and it stands half empty.
+    - say: We have no port.
+```
+
+Never write of a building that the player may not have built, and never of an answer that he may not have given. A letter about a building waits for it: `when: { date: July 6 CE, at least: { port stages: 1 } }`. `test/saga-player.test.ts` has a list of such words, and tries every mix of answers.
+
+**Days and ages.** `{lastDay}` is the day of the count, also after a year more. Give a person `born: 10 BCE`, and `{marcusAge}` grows with him. A moment from real history gets a second text, `old news`. It keeps its day when the saga is late, and who begins after that day hears the second text. A bill that was promised in an earlier episode gets `year of: 2` as well. Then it keeps the year of that episode.
+
+**Two roads** part at one letter. Each of its answers leads to just one file.
+
+**Goods never vanish.** What a letter gives for nothing, and what the boat brings, waits at the gate until a store has room. An answer that costs something is off as long as there is no room.

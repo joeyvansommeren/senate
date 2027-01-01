@@ -1,21 +1,19 @@
 // The question stays with the family's second entry and follows the newest page until it has an answer.
+
 import { BENCH_RETURN } from '../data/annals';
-import { dateName, MONTH_NAMES } from '../data/text';
 import { PLATE } from '../data/text/plate';
 import { annalDate } from '../sim/annals';
 import { pieceAt } from '../sim/beautyLayout';
 import { answerBench, benchSites, hasDoor, siteKey } from '../sim/bench';
 import { pictureOf } from '../view/art';
+import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
 import { svg } from './icons';
 import { showPlace } from './look';
 import { sayNow } from './notices';
 
-const dateOf = (at: number) => {
-  const { month, year } = annalDate(at);
-  return dateName(MONTH_NAMES[month - 1], year);
-};
+const dateOf = (at: number) => dateOfMonth(game.town, at);
 
 export function plateEntry(year: number, latest: boolean) {
   const { town } = game;

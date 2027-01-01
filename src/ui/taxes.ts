@@ -1,5 +1,6 @@
 // The taxes on the page "Money": a rate for each kind of home, what a heavy one brings and from when it is felt, and what the homes
 // could pay if they had what they miss.
+
 import { RATES, TAX_CLASSES, TAXES } from '../data/taxes';
 import { ACTIONS } from '../data/text';
 import { TAX_CLASS_NAMES, TAX_WORDS as words } from '../data/text/money';
@@ -13,6 +14,7 @@ import {
   possibleTax,
   ratesNow,
   setRate,
+  showsTaxes,
   taxesOf,
   usualTax,
 } from '../sim/taxes';
@@ -80,7 +82,7 @@ function clerksWanted(): string {
 /** Empty in a town whose taxes stand still. */
 export function taxesHtml(): string {
   const { town } = game;
-  if (!taxesOf(town)) return '';
+  if (!showsTaxes(town)) return '';
   const classes = TAX_CLASSES.map(classHtml).join('');
   if (!classes) return '';
   const possible = possibleTax(town);

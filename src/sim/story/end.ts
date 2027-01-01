@@ -101,6 +101,8 @@ function isAbandoned({ t, homes, money }: Scene) {
 
 /** Too deep in debt, or empty and without credit: true if the clock must stop now. */
 export function checkRuin(f: Scene, book: { ruined: boolean }) {
+  // In the winter between two episodes the player is not here, and somebody else looks after the chest.
+  if (f.t.state.freePlay?.saga?.between) return false;
   const isEmpty = isAbandoned(f);
   if ((f.money >= RUIN && !isEmpty) || staysOpen(f.t, isEmpty)) return false;
   book.ruined = true;

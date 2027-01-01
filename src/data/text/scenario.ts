@@ -1,5 +1,7 @@
 // Words of the panels that every scenario shares. The words of one scenario stand in its own file.
+import type { Good } from '../../sim/types';
 import { number, plural } from './format';
+import { GOOD_NAMES } from './rules';
 import { loadsOf } from './ui';
 
 // The people, loads and next count belong to the day of the notice.
@@ -94,6 +96,7 @@ export const LETTER = {
   coins: (n: number) => `${number(Math.abs(n))} coins`,
   loan: (n: number) => `loan ${number(Math.abs(n))} less`,
   food: (n: number) => `${loadsOf(Math.abs(n))} of food`,
+  goods: (n: number, good: Good) => `${loadsOf(n)} of ${GOOD_NAMES[good].toLowerCase()}`,
   families: (n: number) =>
     `${n} ${plural(n, 'family', 'families')}. They need ${n} ${plural(n, 'plot', 'plots')}.`,
 };

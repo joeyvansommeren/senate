@@ -1,5 +1,6 @@
 // A favour that somebody asks of the town: the question on the panel of the sign writer, one line while the town works for
 // it, and all of it on the page "Town".
+
 import { FAVOUR, FAVOUR_WORDS } from '../data/text/favours';
 import { annalDate } from '../sim/annals';
 import {
@@ -10,6 +11,7 @@ import {
   favourProgress,
   favourTaken,
 } from '../sim/favours';
+import { isHidden } from '../sim/hidden';
 import { levelRules } from '../sim/levelRules';
 import type { Favour } from '../sim/types';
 import { html, onAction } from './dom';
@@ -74,12 +76,13 @@ export function favourLine(): string {
   return html(
     `<section class="goals" data-key="favour-${favour.state}"><button class="fold"${page ? ` data-do="page" data-page="${page}"` : ' disabled'}>`,
     `<span>${isTaken ? short : FAVOUR.asks(favour.id)}</span>`,
-    isTaken && `<small>${so}<br>${monthsLeft(favour)}</small>`,
+    isTaken && `<small>${so}<i> · ${monthsLeft(favour)}</i></small>`,
     `${svg('next', 16)}</button></section>`,
   );
 }
 /** On the page "Town". */
 export function favourSection(): string {
+  if (isHidden(game.town, 'favours')) return '';
   const { town } = game;
   const favour = favourNow(town);
   if (!favour || favourIsWaiting(town)) return '';

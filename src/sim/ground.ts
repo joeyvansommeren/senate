@@ -41,6 +41,7 @@ import { drinksBelow, hasGold, stretchOf, washerOf } from './gold';
 import { carriesOnSlope } from './greatGround';
 import { treesStayAt } from './greatTrees';
 import { mayStake } from './greatWorks';
+import { isToolHidden } from './hidden';
 import { hasOre, oreProblem, rockTiles } from './ironworks';
 import { landProblem } from './land';
 import { landingsCutOff } from './landing';
@@ -441,6 +442,7 @@ export function placeProblem(
   streets?: ReadonlySet<number>,
   front = 0,
 ): PlaceProblem | undefined {
+  if (isToolHidden(t, kind)) return 'closed';
   if (kind === 'patron') {
     if (!landRequest(t)) return 'closed';
     if (eliteCount(t) >= ELITE.most) return 'limit';
@@ -639,6 +641,9 @@ export function whyNot(t: Town, kind: Kind, x: number, y: number, front = 0): st
   const problem = placeProblem(t, kind, x, y, undefined, undefined, front);
   if (!problem) return '';
   const size = sizeOf({ kind, front });
+  // Sand lies between the sea and the land, so almost every place has a wrong corner. The missing street is the other half of it.
+  if (problem === 'terrain' && kind === 'pans')
+    return doorsAt(t, x, y, size).length ? PLACE_PROBLEMS.sand : PLACE_PROBLEMS.sandAndStreet;
   if (problem === 'terrain')
     return wrongGround(
       t,

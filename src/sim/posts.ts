@@ -32,6 +32,7 @@ import { isRoadShut } from './events';
 import { quayDues } from './gods';
 import { tileAt } from './ground';
 import { bargeSails } from './harbour';
+import { staysAway } from './hidden';
 import { sailsByLight } from './lighthouse';
 import { crewsAt } from './ships';
 import { isFromBefore, isWharf } from './shoreSide';
@@ -83,6 +84,7 @@ export const hasBreakwater = (t: Town) => doneOf(placeOf(t, 'port')) >= PORT.wal
 export const isGuest = (partner: Partner): partner is GuestPartner => !!PARTNER_DEFS[partner].guest;
 const monthAfter = (t: Town, after: number) => ((today(t).month - 1 + after) % 12) + 1;
 function sailsIn(t: Town, partner: Partner, after: number) {
+  if (staysAway(t, partner, t.month() + after)) return false;
   const vessel = PARTNER_DEFS[partner].vessel ?? 'barge';
   if (vessel === 'barge') return bargeSails(t, after);
   const month = monthAfter(t, after);

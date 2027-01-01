@@ -191,6 +191,8 @@ export const GROUND_REASON: Record<number, string> = {
 export const PLACE_PROBLEMS = {
   unlinked: 'These streets do not meet',
   field: 'Needs farmland under every corner',
+  sand: 'Needs sand under every corner',
+  sandAndStreet: 'Needs sand under every corner, and a street beside it',
   rockFace: 'Quarry rock must stay here',
   fixed: 'This must stay here',
   nothing: 'Nothing here to remove',

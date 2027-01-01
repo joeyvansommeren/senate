@@ -14,8 +14,9 @@ export const warOf = (t: Town): WarBook | undefined => (t.rules.war ? t.state.fr
 export const settingOf = (t: Town): WarSetting => warOf(t)?.setting ?? 'peace';
 /** Raids may come here. The tools, the page and the talk ask this. */
 export const isArmed = (t: Town) => settingOf(t) !== 'peace';
-/** The player may choose: an open town, and no scenario. */
-export const mayChooseWar = (t: Town) => t.rules.war && !!t.state.freePlay && !t.state.freePlay.scenario;
+/** The player may choose: an open town, and no scenario. A saga lives in peace until an episode can say something else. */
+export const mayChooseWar = (t: Town) =>
+  t.rules.war && !!t.state.freePlay && !t.state.freePlay.scenario && !t.state.freePlay.saga;
 
 export const newWarBook = (setting: WarSetting, since = 0): WarBook => ({
   setting,

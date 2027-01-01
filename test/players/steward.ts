@@ -230,6 +230,20 @@ export class Steward {
     if (kind === 'goods') return this.layout.goods.some((spot) => this.put(kind, spot));
     return this.seek(kind);
   }
+  /** One piece more for these homes, as for his own best street. */
+  beautify = (homes: Bld[]) => this.makeFine(homes);
+  /** Another life of the same player: his plans and his notes, with a town of its own. */
+  copy(): Steward {
+    const { t, trade, ways, layout } = this;
+    const copy = new Steward(t.map, trade, { ...ways });
+    for (const [name, value] of Object.entries(this))
+      if (!['t', 'layout', 'trade', 'ways'].includes(name) && typeof value !== 'function')
+        Object.assign(copy, { [name]: structuredClone(value) });
+    return Object.assign(copy, {
+      t: new Town(t.map, structuredClone(t.state)),
+      layout: structuredClone(layout),
+    });
+  }
   private keep([x0, y0, x1, y1]: Area) {
     const { t } = this;
     for (let y = y0 - 2; y <= y1 + 2; y++)

@@ -3,15 +3,18 @@
 
 import { EPISODES } from '../data/episodes';
 import { GUIDE_WORDS, MONTH_NAMES, RANK_CARDS, RANK_PAGE, SHORT_GOALS, WALL } from '../data/text';
+import { AIM_PAGE } from '../data/text/aims';
+import { SAGA_WORDS } from '../data/text/sagas';
 import { GOAL_DETAILS } from '../data/text/story';
 import { BARGE_MONTHS } from '../data/trade';
+import { aimGoals, aimNow, aimWords } from '../sim/aim';
 import { today } from '../sim/calendar';
 import { favourAsked, favourIsWaiting } from '../sim/favours';
 import { foldGrowth, growthFolded } from '../sim/guideFold';
 import { countPeople } from '../sim/homes';
 import { nextRank } from '../sim/rank';
 import { openSteps } from '../sim/rankActs';
-import { bookOf, playOf } from '../sim/scenario';
+import { beganIn, bookOf, countDay, playOf } from '../sim/scenario';
 import { orderOfYear } from '../sim/townOrder';
 import type { Goal } from '../sim/types';
 import { ask } from './ask';
@@ -40,7 +43,9 @@ export function beginGoals() {
   const { story, freePlay } = game.town.state;
   isOpen = false;
   reading = '';
-  const isNew = story ? game.town.month() === story.began : !!freePlay?.scenario && !game.town.month();
+  const isNew = story
+    ? game.town.month() === story.began
+    : !!(freePlay?.scenario ?? freePlay?.saga) && game.town.month() === beganIn(game.town);
   look = isNew ? FIRST_LOOK : 0;
   known = '';
 }
@@ -64,7 +69,7 @@ function dueOf({ id, main }: Goal): number | undefined {
   const { town } = game;
   const { story } = town.state;
   const book = bookOf(town);
-  if (book) return main ? book.ends - town.month() : undefined;
+  if (book) return main ? book.ends - (town.month() - beganIn(town)) : undefined;
   if (!story) return undefined;
   const { goals, counts } = EPISODES[story.episode];
   const until = goals.find((goal) => goal.id === id)?.until;
@@ -80,8 +85,12 @@ export const showsAct = () => !growthFolded(game.town) && !isAsked();
 /** What the next rank asks, once the first steps are over. Empty at the top. */
 export function rankHtml(growth: boolean): string {
   const { town } = game;
+  // A story has goals of its own. The ledger still shows the rank.
+  if (town.state.freePlay?.saga) return '';
   const next = town.state.freePlay?.corner && nextRank(town);
   if (!next) {
+    const aim = aimHtml();
+    if (aim) return aim;
     const folded = growthFolded(town);
     if (!growth && !folded) return '';
     return `<section class="goals rank"><button class="fold" data-do="fold-rank" aria-expanded="${!folded}"><span>${RANK_PAGE.growth}</span>${svg(folded ? 'down' : 'up', 16)}</button></section>`;
@@ -111,13 +120,36 @@ export function rankHtml(growth: boolean): string {
   );
 }
 
+/** After the last rank: the aim that the player chose. It folds like the rank. */
+function aimHtml(): string {
+  const { town } = game;
+  const aim = aimNow(town);
+  if (!aim) return '';
+  const { name } = aimWords(aim.id);
+  const goals = aimGoals(town);
+  const isFolded = !showsAct();
+  const open = goals.filter(({ state }) => state === 'open');
+  const [first] = open;
+  return html(
+    `<section class="goals rank" data-key="aim"><button class="fold" data-do="fold-rank" aria-expanded="${!isFolded}"${isAsked() ? ' disabled' : ''}>`,
+    isFolded
+      ? `<span>${name}</span><small>${first ? GUIDE_WORDS.countOf(goals.length - open.length, goals.length) : ''}</small>`
+      : `<h2>${name}</h2><small>${AIM_PAGE.now}</small>`,
+    `${isAsked() ? '' : svg(isFolded ? 'down' : 'up', 16)}</button>`,
+    !isFolded && `<ul class="marks">${goalRows(goals)}</ul>`,
+    '</section>',
+  );
+}
+
 export function goalsHtml(goals: Goal[]) {
   const states = goals.map(({ id, state }) => `${id}-${state}`).join();
   if (known && known !== states) look = CHANGE_LOOK;
   known = states;
   const isWide = isOpen || look > 0;
   // A ceiling is nothing to work for, so it never stands in the folded line.
-  const nearest = nearestGoal(goals.filter((g) => !g.atMost).map((goal) => ({ ...goal, due: dueOf(goal) })));
+  const nearest = nearestGoal(
+    goals.filter((g) => !g.atMost && !g.gone).map((goal) => ({ ...goal, due: dueOf(goal) })),
+  );
   const done = goals.filter(({ state }) => state === 'done').length;
   const line = isWide
     ? `<h2>${GUIDE_WORDS.goals}</h2>`
@@ -125,8 +157,9 @@ export function goalsHtml(goals: Goal[]) {
       ? shortLine(nearest)
       : `<h2>${GUIDE_WORDS.goals}</h2><small>${GUIDE_WORDS.countOf(done, goals.length)}</small>`;
   return html(
-    `<section class="goals"><button class="fold" data-do="goals" data-nearest="${!isWide && nearest ? nearest.id : ''}" aria-expanded="${isWide}">${line}${svg(isWide ? 'up' : 'down', 16)}</button>`,
+    `<section class="goals"><button class="fold" data-do="goals" data-nearest="${!isWide && nearest ? asText(nearest.id) : ''}" aria-expanded="${isWide}">${line}${svg(isWide ? 'up' : 'down', 16)}</button>`,
     isWide && `<ul class="marks">${goalRows(goals)}</ul>`,
+    isWide && untilDay() && `<small class="count">${untilDay()}</small>`,
     isWide &&
       `<button class="link" data-do="wall" aria-keyshortcuts="d" title="${WALL.title} (D)">${WALL.title} <kbd>D</kbd></button>`,
     '</section>',
@@ -153,15 +186,22 @@ const isCounted = ({ id }: Goal) => {
   return !!story && !story.ended && id in COUNTED;
 };
 const goalRow = (goal: Goal) =>
-  `<li class="${isCounted(goal) ? 'open' : goal.state}${goal.main ? ' first' : ''}" data-key="${goal.id}">${cellsOf(goal)}</li>`;
+  `<li class="${isCounted(goal) ? 'open' : goal.state}${goal.main ? ' first' : ''}${goal.gone ? ' gone' : ''}" data-key="${asText(goal.id)}">${cellsOf(goal)}</li>`;
 
 /** The folded list. */
+/** "Until 1 March 8 CE", in the episode of a saga. */
+const untilDay = () =>
+  game.town.state.freePlay?.saga && bookOf(game.town)?.state === 'open'
+    ? SAGA_WORDS.counted(countDay(game.town))
+    : '';
 function shortLine(goal: Goal) {
   const { id, text, of } = goal;
   const now = isCounted(goal) ? COUNTED[id]() : goal.now;
-  const count = of > 1 && GUIDE_WORDS.countOf(now, of);
+  // "2 of 5" stays on one line, and so does the day behind it.
+  const count = of > 1 && GUIDE_WORDS.countOf(now, of).replaceAll(' ', '\u00a0');
   const label = game.town.state.story ? (SHORT_GOALS[id] ?? text) : text;
-  return `<span>${label}</span><small>${count ? (now >= of ? `<b>${count}</b>` : count) : ''}</small>`;
+  const day = count ? untilDay().replace(/^U/, 'u') : untilDay();
+  return `<span>${asText(label)}</span><small>${count ? (now >= of ? `<b>${count}</b>` : count) : ''}${day && `${count ? '<i>\u00a0·</i> ' : ''}<i>${day}</i>`}</small>`;
 }
 /** One notch for each month of sailing. In winter the river is empty. */
 function sailingMonths(goal: Goal) {
@@ -177,9 +217,21 @@ function sailingMonths(goal: Goal) {
   return `<small>${MONTH_NAMES[first - 1]} to ${MONTH_NAMES[last - 1]}<br><svg width="${x(last) + 7}" height="16" aria-hidden="true"><path stroke="currentColor" d="${notches.join('')}"/><path fill="currentColor" d="${boat}"/></svg></small>`;
 }
 
+/** A goal that has to last: how it stands today, and one lamp for each good month. */
+function heldCells({ text, now, of, state }: Goal, today: NonNullable<Goal['held']>) {
+  const lamps = Array.from({ length: of }, (_, i) => `<i${i < now ? ' class="lit"' : ''}></i>`).join('');
+  return html(
+    `${mark(state)}<span>${asText(text)}`,
+    state === 'open' && `<small>${AIM_PAGE.today(today.now, today.of)}</small>`,
+    `<span class="months" role="img" aria-label="${AIM_PAGE.goodMonths(now, of)}">${lamps}</span></span>`,
+    `<small>${state === 'open' ? AIM_PAGE.goodMonths(now, of) : ''}</small>`,
+  );
+}
+
 /** The mark, the words and the number. */
 function cellsOf(goal: Goal) {
-  const { text, now, of, state, expected } = goal;
+  const { text, now, of, state, expected, held } = goal;
+  if (held) return heldCells(goal, held);
   if (isCounted(goal)) {
     const counted = COUNTED[goal.id]();
     const count = GUIDE_WORDS.countOf(counted, of);
@@ -187,7 +239,7 @@ function cellsOf(goal: Goal) {
     // Bold means that it is enough, so far as anybody knows now.
     const isEnough = Math.min(counted, later ?? counted) >= of;
     return html(
-      `${mark('open')}<span>${text}`,
+      `${mark('open')}<span>${asText(text)}`,
       later !== undefined && `<small>${GUIDE_WORDS.expected(later)}</small>`,
       `</span><small>${isEnough ? `<b>${count}</b>` : count}</small>`,
     );
@@ -211,9 +263,9 @@ function cellsOf(goal: Goal) {
       .filter((n) => n.key.startsWith(id) && n.key !== id)
       .at(-1);
     const detail = open ? `<p>${GOAL_DETAILS[id]}${message ? ` ${asText(message.text)}` : ''}</p>` : '';
-    return `${mark(state)}<div><button class="read-goal" data-do="read-goal" data-goal="${id}" aria-expanded="${open}">${text}</button>${detail}</div><small>${count}</small>`;
+    return `${mark(state)}<div><button class="read-goal" data-do="read-goal" data-goal="${id}" aria-expanded="${open}">${asText(text)}</button>${detail}</div><small>${count}</small>`;
   }
-  return `${mark(state)}<span>${text}${sailingMonths(goal)}</span><small>${count}</small>`;
+  return `${mark(state)}<span>${asText(text)}${sailingMonths(goal)}</span><small>${count}</small>`;
 }
 
 export function wireGoals() {

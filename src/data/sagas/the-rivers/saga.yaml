@@ -1,0 +1,18 @@
+# The first saga. The plan with all seven files: docs/plan/41-the-first-saga.md. The last three episodes wait for steps 8 to 10.
+id: the-rivers
+name: The rivers gave their word
+line: A light at the mouth of a river that will not stay.
+minutes: 75 to 105
+episodes: 6
+home: { map: river-mouth, family: Naevius }
+page: >-
+  Two rivers meet at Pisae and go down to the sea. An old story says that they once promised to stay in their beds.
+  Arria lives at the mouth. Her husband’s boat came back without him.
+people:
+  marcus: { name: Marcus Naevius, who: your son, face: marcus, born: 10 BCE }
+  naevia: { name: Naevia, who: your daughter, face: naevia, born: 6 BCE }
+  nicon: { name: Nicon, who: brings ships in, face: nicon, born: 20 BCE }
+  saturius: { name: Saturius, who: owns ships at Pisae, face: saturius }
+  himilco: { name: Himilco, who: ship’s master from Utica, face: himilco }
+debt: Saturius paid what we owed, and lent enough to make it {coins} coins. He wants no interest. He wants his name on our wall, a little higher than yours.
+remembers: [boat, sea, fee, channel, bill, basket, where, families]

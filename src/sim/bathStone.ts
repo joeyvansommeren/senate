@@ -4,6 +4,7 @@ import { BUILDINGS } from '../data/buildings';
 import { LOAD } from '../data/goods';
 import { BATH_STONE } from '../data/stone';
 import { STREET_WORDS } from '../data/text/goodStreet';
+import { noteBought } from './counts';
 import { add, countMade, stockOf } from './goods';
 import { openPlaces } from './places';
 import { roomFor } from './stores';
@@ -46,6 +47,8 @@ export function bringBathStone(t: Town) {
     left -= give;
   }
   countMade(t, 'stone', BATH_STONE.loads * LOAD);
+  // Rome cut it, and not this town.
+  noteBought(t, 'stone', BATH_STONE.loads * LOAD);
   book.seen.push(BATH_STONE.receipt);
   addNotice(t, book, 'news', BATH_STONE.receipt, STREET_WORDS.gift);
 }

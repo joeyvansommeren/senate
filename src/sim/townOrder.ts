@@ -16,6 +16,7 @@ import { contractLine, renewOrder, settleContract } from './contracts';
 import { buysElsewhere, canBearLoss, isRoadShut, newsOf, stepNews } from './events';
 import { lastBurnt } from './fire';
 import { flow, onTheWay, stockOf } from './goods';
+import { isHidden, mayOthersAsk, othersAsked } from './hidden';
 import { countFloors, countPeople } from './homes';
 import { OTHER_FOOD } from './meals';
 import { yearAhead } from './outlook';
@@ -402,9 +403,11 @@ function settleOrder(t: Town) {
 }
 function askOrder(t: Town): TownOrder | undefined {
   if (t.month() < ORDERS.notBefore || takenOrder(t)) return undefined;
+  if (isHidden(t, 'orders') || !mayOthersAsk(t)) return undefined;
   const next = nextOrder(t);
   if (!next) return undefined;
   t.state.freePlay!.order = next;
+  othersAsked(t);
   t.revision++;
   say(t, next, 'asked');
   return next;

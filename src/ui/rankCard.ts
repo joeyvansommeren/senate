@@ -18,15 +18,15 @@ export const wordsOfRank = (rank: number): RankWords => (rank ? RANK_CARDS[RANKS
 
 /** The town as it is now becomes the picture "before" of the next card. */
 export function rememberRank(town: Town) {
-  // A scenario has goals of its own, and no rank.
-  if (!town.state.freePlay || town.state.freePlay.scenario) return;
+  // A scenario has goals of its own, and no rank. So has a saga, until its town goes free.
+  if (!town.state.freePlay || town.state.freePlay.scenario || town.state.freePlay.saga) return;
   boxLog.change(() => sawRank(town));
   writeSave(rankSaveOf(town), town, []);
 }
 /** A saved town opens. One from before the save remembered what the player saw asks the picture. If there is none either,
  * the town has its rank already, and there is nothing to celebrate. */
 export function openRank(town: Town) {
-  if (town.state.freePlay?.scenario) return;
+  if (town.state.freePlay?.scenario || town.state.freePlay?.saga) return;
   if (town.state.freePlay?.rankSeen === undefined) {
     const last = readSave(rankSaveOf(town));
     if (last && isOfGame(last, town)) boxLog.change(() => sawRank(town, rankOf(last)));
@@ -34,7 +34,8 @@ export function openRank(town: Town) {
   }
 }
 const seenRank = (town: Town) => town.state.freePlay?.rankSeen ?? rankOf(town);
-export const isCardOwed = (town: Town) => rankOf(town) > seenRank(town);
+/** In a saga the card waits until the story is over. */
+export const isCardOwed = (town: Town) => !town.state.freePlay?.saga && rankOf(town) > seenRank(town);
 /** The town at its last rank, or the land on its first day. */
 export function townAtLastRank(town: Town): Town {
   const last = readSave(rankSaveOf(town));

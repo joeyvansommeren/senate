@@ -1,6 +1,8 @@
 // The page "Money": where does it go?
+
 import { COIN_NAMES, coins, LOAN, MONEY_PAGE, signed } from '../data/text';
 import { coinsOf } from '../sim/coins';
+import { isHidden } from '../sim/hidden';
 
 import { moneySays } from './conclusions';
 import { html } from './dom';
@@ -20,7 +22,7 @@ export function moneyPage(): PageHtml {
     body: html(
       taxesHtml(),
       record.length > 0 && coinTable(record, total),
-      loansHtml(),
+      !isHidden(town, 'lenders') && loansHtml(),
       town.state.story ? debtHtml() : loanHtml(),
     ),
   };

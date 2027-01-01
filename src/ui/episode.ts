@@ -11,23 +11,29 @@ import {
   FREE_TITLE,
   GUIDE_WORDS,
   MONTH_NAMES,
+  NOT_SAVED,
+  PLAY_HERE,
   SCENARIO_END,
   TITLE,
   WALL,
 } from '../data/text';
+import { SAGA_WORDS } from '../data/text/sagas';
 import { today } from '../sim/calendar';
 import { mapWords } from '../sim/freePlay';
+import { scarSays } from '../sim/saga';
+import { isTooLate, monthsToCount } from '../sim/stillTime';
 import type { EpisodeReport } from '../sim/story';
-import type { Town } from '../sim/town';
 import { ask, episodeWords } from './ask';
 import { asText, html, onAction } from './dom';
 import { commands, game } from './game';
 import { mark } from './icons';
 import { plateSvg } from './plate';
-import { readBest, writeBest, writePlate } from './saves';
+import { episodeAhead, freeButton } from './sagas';
+import { isGone, isOvertaken, ownsSave, readBest, writeBest, writePlate } from './saves';
 import { lightScenarioLamps, nameOfScenario } from './scenarios';
 import { closeScreen, isOpen, showScreen } from './screens';
 import { dateOf } from './title';
+import type { Way } from './waysBack';
 
 // ---------- the opening cards ----------
 /** Opens the cards when the story has one, and closes them when all are read. */
@@ -62,8 +68,8 @@ function cardHtml() {
     (_, i) => `<i${i + 1 === card.number ? ' class="now"' : ''}></i>`,
   );
   return html(
-    `<header><h1>${name}</h1><small>${when}</small></header>`,
-    `<p data-key="${card.number}">${card.text}</p>`,
+    `<header><h1>${asText(name)}</h1><small>${when}</small></header>`,
+    `<p data-key="${card.number}">${asText(card.text)}</p>`,
     `<footer><span class="dots" role="img" aria-label="${card.number} / ${card.of}">${card.of > 1 ? dots.join('') : ''}</span>`,
     `<button class="main" data-do="next-card">${card.number === card.of ? CARD_BUTTONS.begin : CARD_BUTTONS.next}</button></footer>`,
   );
@@ -140,12 +146,27 @@ function endHtml() {
 }
 
 // ---------- the kiln is closed ----------
-let january: Town | null = null;
+/** Each of them was read, and is what its button says: see waysBack.ts. */
+let january: Way | null = null;
+let start: Way | null = null;
 
-export function showRuin(save: Town | null) {
-  january = save;
-  showScreen({ id: 'ruin', label: ask.ruin(game.town)?.title ?? '', html: ruinHtml, stopsClock: true });
+export function showRuin(back: Way | null, first: Way | null) {
+  january = back;
+  start = first;
+  showScreen({
+    id: 'ruin',
+    label: ask.ruin(game.town)?.title ?? '',
+    html: ruinHtml,
+    escape: leaveLoss,
+    stopsClock: true,
+  });
 }
+/** The way out. This is the only page that closes the game and has no "Keep building", so nobody may be stuck on it: as soon as this
+ * window cannot save the town, whatever the reason, there is nothing to lose here and the title is open. */
+const mayLeave = () => !ownsSave(game.town);
+const leaveLoss = () => mayLeave() && commands.toTitle();
+const leaveButton = (isOnly = false) =>
+  mayLeave() && `<button${isOnly ? ' class="main"' : ''} data-do="leave-loss">${END.toTitle}</button>`;
 /** Every main goal with its number. A cross stands only at what fell short, so that the reason is plain. */
 const lostGoalsHtml = () =>
   nameOfScenario(game.town) &&
@@ -161,18 +182,45 @@ const lostGoalsHtml = () =>
 function ruinHtml() {
   const words = ask.ruin(game.town);
   if (!words) return '';
-  const date = january && today(january);
+  if (isGone(game.town))
+    return html(
+      `<h1>${asText(words.title)}</h1><p class="warn">${NOT_SAVED.removed}</p>`,
+      `<div class="buttons">${leaveButton(true) || ''}</div>`,
+    );
+  // Another window went on with this town. Nothing leads back from here, and this page covers the notice that says so.
+  if (isOvertaken(game.town))
+    return html(
+      `<h1>${asText(words.title)}</h1><p class="warn">${NOT_SAVED.older}</p>`,
+      `<div class="buttons"><button class="main" data-do="play-here">${PLAY_HERE}</button>${leaveButton() || ''}</div>`,
+    );
+  const date = january && today(january.town);
+  // The red button is the way from which he can still win.
+  const isLate = !!january && !!start && isTooLate(january.town);
+  const againButton =
+    start &&
+    `<button${january && !isLate ? '' : ' class="main"'} data-do="restart-episode">${SAGA_WORDS.again(asText(start.name))}</button>`;
+  const ahead = episodeAhead(game.town);
+  const scar = scarSays(game.town);
   return html(
     `<h1>${asText(words.title)}</h1><p>${asText(words.say)}</p>`,
     lostGoalsHtml(),
+    scar && ahead && `<p>${asText(scar)}</p>`,
     '<div class="buttons">',
+    isLate && againButton,
     january &&
-      `<button class="main" data-do="to-january">${date?.month === 1 ? words.button : backTo(MONTH_NAMES[(date?.month ?? 1) - 1])}</button>`,
-    `<button${january ? '' : ' class="main"'} data-do="fresh-after-ruin">${nameOfScenario(game.town) ? SCENARIO_END.restart : game.town.state.freePlay ? FREE_TITLE.fresh : TITLE.fresh}</button></div>`,
+      `<button${isLate ? '' : ' class="main"'} data-do="to-january">${date?.month === 1 ? words.button : backTo(MONTH_NAMES[(date?.month ?? 1) - 1])}${isLate ? `<small>${SAGA_WORDS.leaves(Math.floor(monthsToCount(january.town)))}</small>` : ''}</button>`,
+    ahead && `<button data-do="next-episode">${END.next(asText(ahead.name))}</button>`,
+    freeButton(game.town),
+    start
+      ? !isLate && againButton
+      : `<button${january ? '' : ' class="main"'} data-do="fresh-after-ruin">${game.town.state.freePlay?.saga ? SAGA_WORDS.fromStart : nameOfScenario(game.town) ? SCENARIO_END.restart : game.town.state.freePlay ? FREE_TITLE.fresh : TITLE.fresh}</button>`,
+    leaveButton(),
+    '</div>',
   );
 }
 
 onAction({
   'next-card': next,
   stay: () => closeScreen('end'),
+  'leave-loss': leaveLoss,
 });

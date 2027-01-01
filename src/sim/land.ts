@@ -12,7 +12,7 @@ import { GOLD_WORDS } from '../data/text/gold';
 import { IRON_WORDS } from '../data/text/iron';
 import { STONE } from '../data/text/stone';
 import { SCHEDULE } from '../data/year';
-import { today } from './calendar';
+import { dateAt, today } from './calendar';
 import { walkingLength } from './crossingLine';
 import { drainMonth } from './ditches';
 import { shareWorked } from './effort';
@@ -360,9 +360,8 @@ function woodWaits(t: Town, hut: Bld) {
   if (treeless === null) return '';
   if (treeless === 'none') return LAND.noTrees;
   if (treeless === 'pigs') return LAND.treesOfPigs;
-  const { month, year } = today(t);
-  const later = month - 1 + treeless;
-  return LAND.youngTrees((later % 12) + 1, year + Math.floor(later / 12));
+  const { month, year } = dateAt(t, t.month() + treeless);
+  return LAND.youngTrees(month, year);
 }
 
 /** How the year of this building goes, in one sentence. Empty for all others. */

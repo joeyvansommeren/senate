@@ -22,13 +22,14 @@ import { BARGE_MONTHS, NO_TRADE, PARTNER_DEFS, partnersOf } from '../data/trade'
 import { WOLF } from '../data/visits';
 import { MONTH } from '../data/year';
 import { granaryForBrewer, hasBrewed } from './brewer';
-import { today } from './calendar';
+import { shownYear, today } from './calendar';
 import { isDrySpring } from './drought';
 import { lastBurnt, warningOf } from './fire';
 import { isRiverUp } from './flood';
 import { foodMonths } from './goods';
 import { tileAt } from './ground';
 import { bargeSails } from './harbour';
+import { isHidden, staysAway } from './hidden';
 import { isWinterRoad } from './levelRules';
 import { type Outlook, yearAhead } from './outlook';
 import { isGuest, visitOf } from './posts';
@@ -103,6 +104,7 @@ export function changesIn(t: Town, month: number): { change: Change; event: Town
 }
 /** No ox cart of this partner comes in this month. */
 export const isRoadShut = (t: Town, partner: Partner, month = t.month()) =>
+  staysAway(t, partner, month) ||
   isWinterRoad(t, monthOfYear(month)) ||
   changesIn(t, month).some(
     ({ change, event }) => 'closes' in change && change.closes === 'road' && event.partner === partner,
@@ -422,7 +424,7 @@ function yearlyEvent(t: Town, book: NewsBook, id: EventId, after: number): TownE
   if ((whoSells || whoBuys) && !partnerOf(t, id)) return;
   const month = monthOfYear(at);
   const cycle = FREE_PLAY_START.year + Math.floor((FREE_PLAY_START.month - 1 + at) / YEAR);
-  if (month < window[0] || month > window[1] || (year !== undefined && year !== cycle)) return;
+  if (month < window[0] || month > window[1] || (year !== undefined && year !== shownYear(t, cycle))) return;
   const last = book.events[id];
   // That of the year before may still last.
   if (last && (last.cycle === cycle || last.state === 'said' || (once && last.state === 'over'))) return;
@@ -503,6 +505,7 @@ export function stepNews(t: Town, order: OrderRules) {
   for (const one of known(book)) finish(t, book, one, order);
   let hasNews = order.renew?.(t) ?? false;
   for (const id of EVENT_IDS) {
+    if (isHidden(t, partOf(id))) continue;
     const planned = yearlyEvent(t, book, id, 0);
     if (planned) book.events[id] = planned;
     drawSmell(t, book, id);
@@ -563,8 +566,12 @@ export const isNewsTrue = (t: Town, key: string) =>
     return key === (one.event.state === 'said' ? now : `${now}-ends`);
   });
 
+/** An episode of a saga may hide it: see hidden.ts. */
+const partOf = (id: EventId) => (id === 'order' ? 'orders' : EVENTS[id].isVisit ? 'visits' : 'news');
 function begin(t: Town, book: NewsBook, one: Known, order?: OrderRules): boolean {
   const { id, key, event } = one;
+  // It may have been drawn before this episode began.
+  if (isHidden(t, partOf(id))) return false;
   // A barge or a smoking roof can bring a visitor between the monthly draws.
   if (EVENTS[id].isVisit && (isRiverUp(t) || isStormNear(t) || windNow(t))) return false;
   // From here on its months are those of today.

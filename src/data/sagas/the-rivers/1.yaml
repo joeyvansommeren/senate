@@ -1,0 +1,174 @@
+number: 1
+name: The boat came home
+map: river-mouth
+starts: March 4 CE
+ends: November 5 CE
+coins: 2400
+stock: { grain: 12, wood: 2 }
+hides:
+  [
+    gods,
+    domus,
+    port,
+    inn,
+    salt,
+    ships,
+    iron,
+    works,
+    lighthouse,
+    lenders,
+    silver,
+    flood,
+    storm,
+    theatre,
+    council,
+    favours,
+    visits,
+    news,
+    orders,
+  ]
+closed: [quarry]
+partners: { pisae: { away: March 4 CE to May 4 CE } }
+
+town:
+  - street 39,33 to 62,33
+  - street 56,31 to 56,32
+  - home 52,31 Plain 1
+  - home 54,31 Plain 1
+  - home 49,34 Plain 1
+  - home 47,34 Plain 1
+  - home 45,31 Plain 1
+  - home 43,31 Plain 1
+  - well 51,34
+  - store 54,34
+
+cards:
+  - You are Arria. In October your husband’s boat came home on the swell. She was tied to nothing, and Titus was not in her.
+  - I paint the signs here. His lead lay in the boat, with sand in the grease. Your daughter asked me not to wipe it.
+  - Six families live by the gate. They need a street and a landing. I count 200 people on 1 November, 5 CE.
+
+goals:
+  - { id: fish, main: true, once: true, text: Fish in a year, made in a year: { fish: 10 } }
+  - { id: people, main: true, text: People, at least: { people in Plain homes: 200 } }
+  - { id: meals, text: Hunger, never more than: { hungry months: 1 } }
+  - { id: stone, text: A name for Titus, chosen: altar/titus }
+
+guide:
+  - say: The gate is at one end and the water at the other. Between them are six doors and a dog.
+    task: Draw a street from the homes to the river.
+    tool: street
+    until: { at least: { streets to water: 1 } }
+  - say: Two men here can row. The others say that they can, which is how it starts.
+    task: Place a Landing where the water has fish.
+    tool: landing
+    until: { at least: { landings: 1 } }
+  - say: The boats came home full, and the landing is a small place. Fish wants a roof. I would like one as well.
+    task: Place a Granary near the homes.
+    tool: granary
+    until: { at least: { granaries: 1 } }
+  - say: Fish does not walk to a door. Somebody has to carry it past all of them and shout.
+    task: Place a Food shop near the homes.
+    tool: food
+    until: { at least: { food shops: 1 } }
+  - say: Pisae has a sea of its own. Cortona has a lake, and says that our fish tastes of something.
+    task: Open Goods and trade. Sell fish to Cortona.
+    until: { at least: { fish sent: 1 } }
+  - say: "I wrote {plainPeople} on the wall. Next to it I drew a second boat."
+    task: Place more House plots with water and food.
+    tool: plot
+    until: { at least: { people in Plain homes: 200 } }
+
+moments:
+  # The news reached Pisae on 2 April. See section 9.
+  - id: shut
+    when: { date: April 4 CE }
+    says: Pisae has closed its baths, temples and shops. Gaius Caesar, grandson of the emperor, is dead at 23. Until the burial nobody there buys or sells.
+  - id: open
+    when: { date: June 4 CE }
+    says: The shops in Pisae are open. I saw a man buy three cups and carry them home as if they were asleep.
+
+  - id: boat
+    when: { date: July 4 CE }
+    from: saturius
+    says: >-
+      I am sorry about Titus. He was the only man at the mouth who told me the truth about the water.
+      A boat that nobody rows dries out. I give 120 coins for her today. In a year she will be worth the nails.
+    answers:
+      - id: kept
+        button: We keep the boat
+        does: { boat: 1 }
+        then: Marcus turned her over and filled her with water, so that the planks close. He is {marcusAge}. Somebody must have shown him.
+      - id: sold
+        button: Take 120 coins
+        does: { coins: 120 }
+        then: Two men rowed her to Pisae. She is a good boat. She went easily with them.
+
+  - id: lead
+    when: { date: November 4 CE }
+    from: naevia
+    says: >-
+      I write this because you cook when I talk. Papa let the lead down and it touched the ground.
+      The sand is still in the grease. So he knew how deep it was. Did he not know where?
+      Can I keep it, or must it hang at the door?
+    answers:
+      - id: door
+        button: Hang it at the door
+        then: It hangs beside your door. People touch it when they come in. Nobody has wiped it.
+      - id: hers
+        button: Keep it, and ask
+        then: Naevia carries it in a bag. She has asked eleven people about the sand. Ten of them said that it was sand.
+
+  - id: altar
+    when: { date: March 5 CE }
+    from: saturius
+    says: >-
+      Each August Pisae kills a black ox and a black sheep for young Lucius, who is dead. Each village gives 40 coins. I collect, because somebody must.
+      I see that there is no stone for Titus. The same mason works for 40. I did not say that you should choose.
+    answers:
+      - id: princes
+        button: Pay for the ox
+        does: { coins: -40 }
+        then: Our name is on the list of villages. It stands between two others that I had never heard of.
+      - id: titus
+        button: A stone for Titus
+        does: { coins: -40 }
+        then: The stone has his name and no grave. I painted the letters red, as one does. You asked for one line less.
+      - id: neither
+        button: Neither
+        then: Saturius wrote a small line beside our name. I could not read it from where I stood.
+
+  - id: sea
+    when: { date: July 5 CE, at least: { landings: 1 } }
+    from: marcus
+    says: >-
+      Old Fronto has a place in his boat. He says that I row like somebody who is thinking.
+      I want to go out with them. I know what you will say. I would like to hear it anyway.
+    answers:
+      - id: goes
+        button: Go, and come back
+        then: He went out at night and came back at noon with a fish under each arm. You were at the landing. You said that you were passing.
+      - id: stays
+        button: Not before sixteen
+        then: Marcus said nothing. In the evening he had counted the waves from the wall, and told me how many.
+
+won:
+  title: Two boats and a dog
+  say: There are {plainPeople} of us by the water. I had to begin a second line, and I had not left room for one.
+  you:
+    - when: { chosen: boat/kept }
+      say: Titus’s boat goes out with the others. In the evening somebody always looks who is in her.
+    - when: { chosen: altar/titus }
+      say: There is a stone with his name beside the road. Strangers read it while their mules drink.
+    - when: {}
+      say: The peg where Titus tied his boat is free. Nobody has asked for it, and nobody has used it.
+  thanks:
+    who: Naevia, aged {naeviaAge}
+    line: I asked Fronto about the sand too. He put it on his tongue. He said, ask a pilot.
+lost:
+  title: The water stays wide
+  say: "{plainPeople} of 200 people, and the last twelve months gave {fishMade} of 10 loads. I count again on {lastDay}. The fish have not moved."
+scar:
+  says:
+    - when: { at least: { landings: 1 } }
+      say: Saturius put two of his own boats at our landing. They bring fish to his table first.
+    - say: We have no landing. The boats of Saturius go past with full nets, and they row a little slower where we can see it.

@@ -22,7 +22,7 @@ import type { Bld, Kind, Stock } from './types';
 import { stagesOf } from './works';
 
 /** Enough to build everything. The coins of the file come afterwards. */
-const TO_BUILD = 1_000_000;
+export const TO_BUILD = 1_000_000;
 /** What a family has at home on the first day. */
 const MONTHS_AT_HOME = 3;
 
@@ -99,10 +99,11 @@ export function buildScenario(def: ScenarioDef, previous?: Town): { town: Town; 
 }
 
 /** Builds one line. Gives the reason if that is not possible. */
-function buildLine(t: Town, line: string, def: ScenarioDef): string {
+export function buildLine(t: Town, line: string, def: ScenarioDef): string {
   const street = STREET.exec(line);
   if (street) {
     const [x0, y0, x1, y1] = street.slice(1).map(Number);
+    if (Math.max(x0, y0, x1, y1) >= t.map.size) return `This map has ${t.map.size} tiles on each side.`;
     if (x0 !== x1 && y0 !== y1) return 'A street goes straight. Write two lines for a corner.';
     const tiles: number[] = [];
     const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
@@ -143,8 +144,10 @@ function buildLine(t: Town, line: string, def: ScenarioDef): string {
     )
       .filter((kind) => !['plot', 'family', 'conduit'].includes(kind))
       .join(', ')}.`;
-  if (name === 'theatre' && !def.features?.includes('theatre')) return 'Add theatre to features.';
-  if (name === 'quarry' && !def.features?.includes('stone')) return 'Add stone to features.';
+  // The town of a saga knows them all.
+  if (!def.episode && name === 'theatre' && !def.features?.includes('theatre'))
+    return 'Add theatre to features.';
+  if (!def.episode && name === 'quarry' && !def.features?.includes('stone')) return 'Add stone to features.';
   const why = whyNot(t, name, Number(x), Number(y));
   if (why) return `${why}.`;
   t.place(name, Number(x), Number(y));
@@ -161,7 +164,7 @@ function moveIn(b: Bld, q: number, floors: number) {
 /** Months in which nothing bad happened to a home. */
 const CALM = 4;
 /** What lies on the shelves on the first day, in units. */
-const ON_SHELVES: Partial<Record<Kind, Stock>> = {
+export const ON_SHELVES: Partial<Record<Kind, Stock>> = {
   food: { grain: 40, bread: 60 },
   goods: { pottery: 30 },
   bakery: { grain: 40, bread: 20 },

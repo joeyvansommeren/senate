@@ -20,6 +20,15 @@ const SPELLED = [
 ];
 /** A small number inside a sentence. */
 export const spelled = (n: number) => SPELLED[n - 1] ?? number(n);
+const TEENS = ['thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+/** How old somebody is: 21 -> twenty-one */
+export function ageName(n: number): string {
+  if (n < 13) return spelled(n);
+  if (n < 20) return TEENS[n - 13];
+  const ten = TENS[Math.floor(n / 10) - 2];
+  return ten ? `${ten}${n % 10 ? `-${spelled(n % 10)}` : ''}` : number(n);
+}
 /** 12 -> a year, 24 -> two years */
 export const yearsOf = (months: number) =>
   months === 12 ? 'a year' : months % 12 ? `${spelled(months)} months` : `${spelled(months / 12)} years`;

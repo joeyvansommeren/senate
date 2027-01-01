@@ -234,7 +234,7 @@ function heatRoofs(t: Town, month: number, mayWarn: boolean): Bld | undefined {
 
 export function stepFire(t: Town) {
   const free = t.state.freePlay;
-  if (!free || !t.rules.fire) return;
+  if (!free || !t.rules.fire || free.saga?.between) return;
   stepHomeless(t);
   const now = t.month();
   const { month, season } = today(t);

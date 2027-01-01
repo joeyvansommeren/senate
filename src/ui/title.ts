@@ -3,7 +3,6 @@ import { FREE_MAPS } from '../data/maps';
 import { BOOKS } from '../data/scenarios';
 import {
   backTo,
-  dateName,
   FRESH,
   LEAVE,
   MAP_WORDS,
@@ -18,10 +17,12 @@ import { today } from '../sim/calendar';
 import { countPeople } from '../sim/homes';
 import type { Town } from '../sim/town';
 import { episodeWords } from './ask';
+import { dateOfMonth } from './dates';
 import { forgetDisk, keepHtml } from './disk';
 import { asText, html, onAction } from './dom';
 import { isPainted } from './late';
 import { onlyHere } from './oneWindow';
+import { LETTERS } from './sagas';
 import {
   type Found,
   findSave,
@@ -38,10 +39,7 @@ import {
 import { closeScreen, showScreen } from './screens';
 import { changeSettings, settings } from './settings';
 
-export const dateOf = (town: Town) => {
-  const { month, year } = today(town);
-  return dateName(MONTH_NAMES[month - 1], year);
-};
+export const dateOf = (town: Town) => dateOfMonth(town, town.month());
 
 /** What the page shows about each save, and the text that it read. Another window may write a save in the meantime. */
 const shown = new Map<MainSave, string>();
@@ -59,11 +57,12 @@ let story = '';
 let canResume = false;
 /** A town that does not open has a way back to its last 1 January. Empty if it has none. */
 export function backHtml(save: MainSave, saved: Found, isMain = true) {
-  const town = !saved.town && saved.problem === 'damaged' ? wayBack(save)?.town : null;
-  if (!town) return '';
+  const back = !saved.town && saved.problem === 'damaged' ? wayBack(save) : null;
+  if (!back) return '';
+  const { town, episode } = back;
   const why = noWay?.save === save && `<p class="warn" role="status">${noWay.why}</p>`;
   const { month } = today(town);
-  return `<button class="${isMain ? 'main' : 'flat'} goes-on" data-do="back-to-january" data-save="${save}"><span>${backTo(MONTH_NAMES[month - 1])}</span><small>${TITLE.town(dateOf(town), countPeople(town))}</small></button>${why || ''}`;
+  return `<button class="${isMain ? 'main' : 'flat'} goes-on" data-do="back-to-january" data-save="${save}"><span>${backTo(MONTH_NAMES[month - 1])}</span><small>${episode ? `${asText(episode)}. ` : ''}${TITLE.town(dateOf(town), countPeople(town))}</small></button>${why || ''}`;
 }
 /** Why the last try to go back did not work. */
 let noWay: { save: MainSave; why: string } | undefined;
@@ -139,7 +138,8 @@ export const nameGiven = (town: Town | null) => {
 /** The name of the town in this save: its scenario, its land, or the episode that it plays. */
 export function placeName(save: MainSave, town: Town | null) {
   if (save === 'game') return town ? episodeWords(town.state.story!.episode).name : '';
-  const scenario = BOOKS.find(({ id }) => scenarioSave(id) === save);
+  const scenario =
+    BOOKS.find(({ id }) => scenarioSave(id) === save) ?? LETTERS.find(({ id }) => scenarioSave(id) === save);
   const map = FREE_MAPS.find(({ key }) => freeSave(key) === plainName(save));
   return town?.state.freePlay?.names?.town ?? scenario?.name ?? MAP_WORDS[map?.key ?? '']?.name ?? '';
 }

@@ -1,10 +1,11 @@
 // The loan of a scenario, on the page Money and on the panel of the family house: what is left, until when, and the
 // street that pays its taxes to the lender.
-import { dateName, LOAN, MONTH_NAMES } from '../data/text';
+import { LOAN } from '../data/text';
 import { today } from '../sim/calendar';
 import { lenderTax } from '../sim/money';
 import { lenderName, nextPayment, paysLender, playOf } from '../sim/scenario';
 import type { Bld } from '../sim/types';
+import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
 import { closeLedger } from './ledger';
@@ -12,9 +13,7 @@ import { goToTrouble } from './troubles';
 
 /** The name of the month that is so many months from now. */
 export function dateIn(months: number) {
-  const now = today(game.town);
-  const at = now.month - 1 + months;
-  return dateName(MONTH_NAMES[((at % 12) + 12) % 12], now.year + Math.floor(at / 12));
+  return dateOfMonth(game.town, game.town.month() + months);
 }
 /** Only its month, of a month since the start. */
 export function monthIn(month: number) {

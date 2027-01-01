@@ -125,6 +125,8 @@ export const commands = {} as {
   markSprings(): void;
   /** The tool in the hand changed: what it shows at the pointer is new, also in the middle of a drag. */
   lookNow(): void;
+  /** Back to the title. Nothing is saved. */
+  toTitle(): void;
   /** Goes on with the town that lies in this place. */
   openPlace(name: string): void;
   /** All panels show the town as it is now, without waiting for the next refresh. */

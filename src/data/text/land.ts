@@ -2,6 +2,7 @@
 import type { Good } from '../../sim/types';
 import { FISHING, HERDS } from '../land';
 import { GOOD_NAMES, MONTH_NAMES } from './rules';
+import { yearName } from './ui';
 
 const named = (month: number) => MONTH_NAMES[month - 1];
 /** 'November, December and January' */
@@ -33,7 +34,7 @@ export const LAND = {
   noTrees: 'No way leads to a tree',
   treesOfPigs: 'All oaks here belong to the pigs',
   youngTrees: (month: number, year: number) =>
-    `Every tree here is cut. The next one is grown in ${named(month)} ${year < 0 ? `${-year} BCE` : year}`,
+    `Every tree here is cut. The next one is grown in ${named(month)} ${yearName(year)}`,
 
   field: (good: Good, units: number, months: number[], missed: Missed) =>
     `${units} ${small(good)} a year, picked in ${list(months)}.${less('beans', missed)}`,

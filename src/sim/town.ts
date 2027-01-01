@@ -94,6 +94,7 @@ import { setRaces } from './races';
 import { stepRank } from './rank';
 import { checkRounds, improveRounds, planRounds, roundSteps, shareRounds, turnsOnFerry } from './rounds';
 import { afterFire, clearRuin, ruinsOf } from './ruins';
+import { waitsForStory } from './saga';
 import { answerLetter, buyStreet, payLoan, rulesOfScenario } from './scenario';
 import { openShore } from './shore';
 import { isMooring } from './shoreSide';
@@ -988,7 +989,9 @@ export class Town {
     const state = this.state;
     if ((state.story ?? state.freePlay ?? NO_CARDS).card >= 0) return;
     // Somebody waits for an answer.
-    if (state.freePlay?.scenario?.letter) return;
+    if (state.freePlay?.scenario?.letter || state.freePlay?.saga?.book.letter) return;
+    // The next episode begins in this month.
+    if (state.freePlay?.saga && waitsForStory(this)) return;
     // While two sides stand in a field the calendar stands still.
     if (state.freePlay?.war?.fight) {
       stepFight(this);

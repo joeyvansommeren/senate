@@ -545,7 +545,8 @@ function isFreePlay(now: FreePlay | null, fresh: FreePlay, map: MapDef) {
   const { rank, rankSeen, goodMonths, scenario, order } = now;
   if (!isMaybe(scenario, isBookWhole)) return false;
   const rules = rulesOf({ mode: 'freePlay', freePlay: now });
-  const cards = scenario ? scenarioOf(scenario.id).cards : freeCards(new Town(map, 'freePlay'));
+  const story = scenario ?? now.saga?.book;
+  const cards = story ? scenarioOf(story.id).cards : freeCards(new Town(map, 'freePlay'));
   return (
     isMaybe(now.districts, (list) => wholeDistricts(list, isTile)) &&
     isMaybe(order, (one) => isTownOrder(one, map, rules)) &&

@@ -88,6 +88,8 @@ import { BOATMAN } from '../data/visits';
 import { SNOW_LIES, WEATHER_YEARS } from '../data/weather';
 import { WORKS } from '../data/works';
 import { MONTH } from '../data/year';
+import { aimGuide, stepAim } from './aim';
+import { fetchFromGate } from './aside';
 import { isBarleyLeft } from './barleyUse';
 import { stepBench } from './bench';
 import { isNews } from './bigPlans';
@@ -126,6 +128,7 @@ import { hillNear } from './groveLand';
 import { hasVines, waitOfPress } from './groves';
 import { bargeSails } from './harbour';
 import { homesOf } from './hawkers';
+import { isToolHidden } from './hidden';
 import { countFloors, missingNeeds } from './homes';
 import { placesOnMap } from './ironworks';
 import { yieldAt, yieldsNow } from './land';
@@ -164,7 +167,9 @@ import {
 } from './rankActs';
 import { homesOfRound } from './rounds';
 import { ruinsOf } from './ruins';
-import { playOf, scenarioGuide, stepScenario } from './scenario';
+import { debtOfSaga, sagaGuide, waitsForStory } from './saga';
+import { isFeastNear } from './sagaAdvice';
+import { cardsNow, giveBoats, scenarioGuide, stepScenario } from './scenario';
 import { theatreWish } from './shows';
 import { newSilver } from './silver';
 import { spotFor } from './spots';
@@ -277,7 +282,7 @@ const DECENT = 2;
 /** Before that nobody has eight hands to spare. */
 const PEOPLE_FOR_GOLD = 150;
 /** The opening cards of this map. */
-export const freeCards = (t: Town) => playOf(t)?.def.cards ?? [mapWords(t).card].filter(Boolean);
+export const freeCards = (t: Town) => cardsNow(t) ?? [mapWords(t).card].filter(Boolean);
 /** A player opens this map for the first time: the clock waits until he has read who he is. "game" is the name of this game:
  * another one gets other years on the same land. */
 export function beginFreePlay(t: Town, game?: string) {
@@ -655,9 +660,26 @@ function nextStep(t: Town): GuideStep | null {
   if (!freePlay) return null;
   if (freePlay.scenario) return scenarioGuide(t);
   if (freePlay.ruined) return null;
+  // The clock stands. Nobody can be hungry or earn a coin before the next episode begins.
+  if (freePlay.saga && waitsForStory(t)) return sagaGuide(t);
   const f = freeOf(t, freePlay);
   const road = breadRoad(f);
   if (road) return road;
+  // In a saga hunger and an empty chest go first, then the story, and then what a free town is told.
+  const story = freePlay.saga ? sagaGuide(t) : null;
+  if (story && (!isPressing(f) || goesFirst(f, story))) return story;
+  const step = freeStep(f);
+  // Without coins only what brings coins is worth a word before the story.
+  if (story && f.food > FOOD_WARNING.last && !(step && ABOUT_COINS.includes(step.id))) return story;
+  return step?.tool && isToolHidden(t, step.tool) ? null : step;
+}
+const ABOUT_COINS = ['hunger', 'earn', 'debt'];
+/** Fish lies in the boats until there is a granary, so that is the way out of hunger. And a feast does not wait for coins. */
+const goesFirst = (f: Free, story: GuideStep) =>
+  story.tool === 'granary' || (f.food > FOOD_WARNING.last && isFeastNear(f.t));
+const isPressing = (f: Free) => f.people > 0 && (f.food <= FOOD_WARNING.last || f.money < 0);
+function freeStep(f: Free): GuideStep | null {
+  const { t, book: freePlay } = f;
   if (knowsEnough(f)) return rankStep(f);
   const step = firstOpen(f, freePlay, FREE_STEPS, RULES);
   if (!step) return null;
@@ -772,7 +794,7 @@ function rankStep(f: Free): GuideStep | null {
   if (f.money < 0) return { ...spared(f), id: 'debt' };
   const next = nextRankDef(t);
   if (next?.deed === 'comfort') return goodStreet(f);
-  if (!next) return openAgain(f) ?? null;
+  if (!next) return openAgain(f) ?? aimGuide(t);
   if (!book.corner || !isAct(book.corner.act)) return null;
   const look = lookForGuide(f, book.corner.act);
   if (next.deed === 'table') {
@@ -1273,6 +1295,7 @@ function stepTasks(f: Free) {
   stepBench(t);
   stepPatron(t);
   stepEliteGift(t);
+  stepAim(t);
   if (!knowsEnough(f)) markDone(f, freePlay, begunCorner(t) ? BEFORE_DECENT : BEFORE_CORNER, RULES);
   else {
     if (!freePlay.seen.includes(stepKey('decent'))) freePlay.seen.push(stepKey('decent'));
@@ -1282,6 +1305,15 @@ function stepTasks(f: Free) {
     if (!freePlay.deeds.includes(deed) && DEED_DONE[deed](f))
       addDeed(t, freePlay, deed, FREE_DEED_LINES[deed].line);
 }
+
+/** What these lines talk the player into. An episode of a saga may not have it yet. */
+const ABOUT: Partial<Record<FreeEventId, ToolName>> = {
+  theatre: 'theatre',
+  hillVines: 'winePress',
+  stone: 'quarry',
+  stoneFull: 'quarry',
+  brickyard: 'camp',
+};
 
 /** One look at the town, as often as in the story. */
 export function stepFreePlay(t: Town, tickOfMonth: number) {
@@ -1296,14 +1328,20 @@ export function stepFreePlay(t: Town, tickOfMonth: number) {
     return;
   }
   const f = freeOf(t, freePlay);
-  if (checkRuin(f, freePlay)) return;
-  // A scenario has its own goals, letters and guide. Only the warnings are the same.
+  if (checkRuin(f, freePlay)) {
+    if (freePlay.saga) debtOfSaga(t);
+    return;
+  }
+  // A scenario has its own goals, letters and guide. Only the warnings are the same. A saga has both.
   if (freePlay.scenario) stepScenario(t);
   else stepTasks(f);
+  if (freePlay.saga) stepScenario(t);
+  fetchFromGate(t);
+  if (freePlay.boats) giveBoats(t);
   dropOld(freePlay, (notice) => isTrue(f, notice));
   runList(f, freePlay, {
     list: freePlay.scenario ? SCENARIO_WARNINGS : [...FREE_EVENTS],
-    when: (id) => WHEN[id]?.(f) ?? true,
+    when: (id) => !(ABOUT[id] && isToolHidden(t, ABOUT[id])) && (WHEN[id]?.(f) ?? true),
     again: (id) => AGAIN[id]?.(f) ?? false,
     say: (id) => ({ text: lineOf(f, id), place: placeOfEvent(f, id) }),
   });

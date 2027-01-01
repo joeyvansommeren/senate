@@ -32,6 +32,7 @@ import { brickWait, stepBricks } from './bricks';
 import { today } from './calendar';
 import { stepCarts } from './carts';
 import { stepMint } from './coin';
+import { turnBought } from './counts';
 import { countEffort, DAILY_WORK, isCutOff, unitIsMade, unitsNow } from './effort';
 import { mealsOfHouses } from './elite';
 import { isBusySeason } from './farms';
@@ -114,7 +115,8 @@ export function foodMonths(t: Town): number {
 export function flow(t: Town, good: Good) {
   const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
   const flow = t.state.flows[good];
-  return flow ? { made: sum(flow.made), used: sum(flow.used) } : { made: 0, used: 0 };
+  // A load that was set aside can come back a year later. Then more came back in these months than was used.
+  return flow ? { made: sum(flow.made), used: Math.max(0, sum(flow.used)) } : { made: 0, used: 0 };
 }
 
 // ---------- making ----------
@@ -172,6 +174,7 @@ export function stepGoods(t: Town, tickOfMonth: number) {
 }
 
 function beginMonth(t: Town) {
+  turnBought(t);
   for (const flow of Object.values(t.state.flows))
     for (const list of Object.values(flow)) {
       list.shift();

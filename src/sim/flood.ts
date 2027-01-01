@@ -9,6 +9,7 @@ import { MONTH } from '../data/year';
 import { note } from './coins';
 import { isDryYear } from './drought';
 import { priceAt, tilesIn } from './ground';
+import { isHidden } from './hidden';
 import type { Town } from './town';
 import type { Bld, Kind, MapDef } from './types';
 import { weatherIn, yearOfTown } from './weather';
@@ -129,6 +130,7 @@ export function stepFlood(t: Town) {
   if (!book) return;
   const month = t.month();
   if (month % 12 === FLOOD.rises) {
+    if (isHidden(t, 'flood')) return;
     if (t.state.freePlay!.scenario) {
       if (month !== HIGH_WATER.first && month !== HIGH_WATER.second) return;
     } else {

@@ -11,6 +11,7 @@ import { greatsOf, peopleAt } from './greatWorks';
 import { doorsOf, tileAt } from './ground';
 import { pay } from './harbour';
 import { openPlaces, payGoods } from './places';
+import { isOffered, wantedFeast, wantsOffering } from './sagaAdvice';
 import { availableAt, unitsInStores } from './stores';
 import { addNotice } from './story/wall';
 import { sendStranger } from './stranger';
@@ -137,7 +138,10 @@ export function offeringNow(t: Town, temple: Bld) {
 /** The month since the start from which the town can give again. */
 export const nextOffering = (t: Town) => {
   const last = t.state.freePlay?.gods?.last;
-  return last ? last.month + OFFERING.rest : 0;
+  if (!last) return 0;
+  // An episode that waits for a feast never makes its own goal impossible.
+  const wanted = wantedFeast(t);
+  return wanted && !isOffered(t, wanted) ? 0 : last.month + OFFERING.rest;
 };
 /** Why his favour would do nothing. The builders of the camp can be at work where Hercules does not help yet: he needs all loads of the
  * stage, and the hands that only a work with "First" gets for itself. */
@@ -151,7 +155,7 @@ export function offeringProblem(t: Town, temple: Bld): string {
   const god = godOf(temple)!;
   if (!isOpenTemple(temple) || templeOfGod(t, god) !== temple) return OFFER_WORDS.shut;
   if (nextOffering(t) > t.month()) return OFFER_WORDS.rests;
-  if (!HELPS[god](t, temple)) return whyNothing(t, god);
+  if (!wantsOffering(t, god) && !HELPS[god](t, temple)) return whyNothing(t, god);
   if (!offeringNow(t, temple).some(({ loads, there }) => there >= loads * LOAD)) return OFFER_WORDS.goods;
   return t.state.money < OFFERING.coins ? OFFER_WORDS.coins : '';
 }

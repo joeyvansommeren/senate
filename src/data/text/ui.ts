@@ -22,7 +22,8 @@ export const loadsOf = (n: number) => `${n} ${plural(n, 'load', 'loads')}`;
 /** The same to the last unit, for a price: three units are 0.15 loads. */
 export const exactLoads = (units: number) => loadsOf(Math.round((units / LOAD) * 100) / 100);
 export const months = (n: number) => `${n} ${plural(n, 'month', 'months')}`;
-export const yearName = (year: number) => (year < 0 ? `${-year} BCE` : `year ${year}`);
+/** The rules count the years in one line: 1 BCE is -1 and 1 CE is 0. Nobody ever reads that 0. */
+export const yearName = (year: number) => (year < 0 ? `${-year} BCE` : `${year + 1} CE`);
 export const dateName = (month: string, year: number) => `${month}, ${yearName(year)}`;
 export const signed = (n: number) => `${n < 0 ? '−' : '+'}${number(Math.abs(Math.round(n)))}`;
 export const coins = (n: number) => `${n < 0 ? '−' : ''}${number(Math.abs(n))}`;
@@ -737,6 +738,7 @@ export const SAVE_PROBLEMS = { version: 'From another version', damaged: 'The sa
 export const NOT_SAVED = {
   elsewhere: 'The game is open in another window. What you build here is not saved.',
   older: 'Another window went on with this town. This one is not saved.',
+  removed: 'You removed this town in another window.',
   stays: 'The other window cannot save its town. Go on there.',
   failed: 'This browser cannot save your town.',
 };

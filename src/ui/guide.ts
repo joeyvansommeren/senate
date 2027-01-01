@@ -1,4 +1,5 @@
 // The sign writer: the goals (see goals.ts), one thought and one task. What he says comes from the story.
+
 import { episodeAfter } from '../data/episodes';
 import {
   DEBT_END,
@@ -31,9 +32,11 @@ import { groupOf, type ToolName } from './groups';
 import { mark, svg } from './icons';
 import { openPage, pageFor, pageOfGuide } from './ledger';
 import { hideMark, showPlace } from './look';
+import { aimPanel } from './ownAim';
 import { openRow } from './pageTrade';
 import { patronPanel } from './patron';
 import { gardenWaits, roofWarning } from './roofWarning';
+import { episodeAhead, freeButton } from './sagas';
 import { closeButton, closeScreen, isOpen, showScreen } from './screens';
 import { nameOf } from './tools';
 import { orderAsked, orderLine } from './townOrder';
@@ -72,7 +75,9 @@ export function refreshGuide() {
   // One voice at a time wants an answer. Somebody from another town goes before a thought of the sign writer, and after hunger or debt:
   // then his question is one line, and the trade page has the rest.
   const isUrgent = urgentStep(thought) && (growthFolded(town) || !!pageFor('goods'));
-  const asked = isUrgent ? undefined : (orderAsked() ?? favourPanel() ?? patronPanel() ?? eliteGiftPanel());
+  const asked = isUrgent
+    ? undefined
+    : (orderAsked() ?? favourPanel() ?? patronPanel() ?? eliteGiftPanel() ?? aimPanel());
   const now = asked ? null : thought;
   const order = asked ? asked.says : orderLine() + favourLine();
   if (lastTown !== town || step !== (now?.id ?? '')) {
@@ -97,7 +102,9 @@ export function refreshGuide() {
   const cue = warnings || (asked ? asked.title : first.length <= 24 ? first : tool ? nameOf(tool) : '');
   const play = playOf(town);
   const journey = play?.book.state === 'won' && play.def.after;
-  const following = story?.ended ? episodeAfter(story.episode) : journey && episodeAfter(journey + 1);
+  const following = story?.ended
+    ? episodeAfter(story.episode)
+    : (journey && episodeAfter(journey + 1)) || episodeAhead(town);
   const buttons = [
     ...(now?.offers ?? []).map(
       (offer) =>
@@ -117,7 +124,9 @@ export function refreshGuide() {
       `<button data-do="page" data-page="money">${svg('ledger')}${DEBT_END.aim}</button>`,
     // After "Keep building" the way to the next episode stays open.
     following && `<button class="main" data-do="next-episode">${END.next(following.name)}</button>`,
+    freeButton(town),
   ].filter(Boolean);
+  // The file of a story may come from somebody else: its words are text, and never a part of the page.
   const foot = html(
     (asked || buttons.length > 0) && `<div class="buttons">${asked ? asked.buttons : buttons.join('')}</div>`,
     now?.gift && giftButtons(now.gift),
@@ -137,18 +146,54 @@ export function refreshGuide() {
         goals.length > 0 && goalsHtml(goals),
         rank,
         order,
-        now && `<section class="writer" data-key="${now.id}"><p>${now.say}</p>`,
-        now && task && `<p class="task">${now.done && !story?.ended ? mark('done') : ''}${task}</p>`,
+        now && `<section class="writer" data-key="${now.id}"><p>${asText(now.say)}</p>`,
         now?.gift && `<p class="gift">${now.gift.say}</p>`,
         now && '</section>',
         '</div>',
+        // What to do stands outside the text that scrolls, so it is always whole.
+        now &&
+          task &&
+          `<section class="writer do" data-key="do-${now.id}"><p class="task">${now.done && !story?.ended ? mark('done') : ''}${asText(task)}</p></section>`,
         foot && `<footer>${foot}</footer>`,
       ),
     );
   draw();
   // A list that opened by itself gives its room to what he says.
-  const told = box.querySelector('.told')!;
-  if (told.scrollHeight > told.clientHeight + 1 && closeList()) draw();
+  if (isTooLong(box.querySelector('.told')!) && closeList()) draw();
+  fit(box);
+}
+const isTooLong = (told: Element) => told.scrollHeight > told.clientHeight + 1;
+/** What the last fit was for: the text, and the room around it. */
+let fitted = '';
+/** Too little room for all of it. The task and its button never give way. First the goals do: their names take one line, and then the whole
+ * goal. After them the sentence of the sign writer ends at a line that is whole, or goes. */
+function fit(box: HTMLElement) {
+  const around = [...(box.parentElement?.children ?? [])].map((one) =>
+    one === box ? 0 : (one as HTMLElement).offsetHeight,
+  );
+  const key = [innerWidth, innerHeight, ...around, box.innerHTML.length, box.textContent].join();
+  if (key === fitted) return;
+  fitted = key;
+  const told = box.querySelector<HTMLElement>('.told')!;
+  const say = told.querySelector<HTMLElement>('.writer p');
+  const goals = [...told.querySelectorAll('.goals:not(.rank)')];
+  box.classList.remove('tight', 'mute', 'only', 'scrolls');
+  for (const one of goals) one.classList.remove('line');
+  say?.style.removeProperty('-webkit-line-clamp');
+  if (isTooLong(told)) box.classList.add('tight');
+  // From the last one up, so the first goal keeps the day of the count as long as it can.
+  for (const one of goals.reverse()) if (isTooLong(told)) one.classList.add('line');
+  // A line that was cut can still be read.
+  for (const one of told.querySelectorAll<HTMLElement>('.fold'))
+    if (box.classList.contains('tight')) one.title = one.textContent ?? '';
+    else one.removeAttribute('title');
+  if (say && isTooLong(told)) {
+    const line = Number.parseFloat(getComputedStyle(say).lineHeight);
+    const lines = Math.floor((say.offsetHeight - (told.scrollHeight - told.clientHeight)) / line);
+    if (lines > 0) say.style.setProperty('-webkit-line-clamp', String(lines));
+    else box.classList.add('mute');
+  }
+  for (const last of ['only', 'scrolls']) if (isTooLong(told)) box.classList.add(last);
 }
 
 /** Something free, under the task: who leaves it, loses nothing. */

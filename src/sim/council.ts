@@ -10,6 +10,7 @@ import { beginAltar, COUNCIL_WORKS, type CouncilOffer, prepareHall } from './cou
 import { crossingsOf } from './crossingLine';
 import { heardThisMonth, isNewsAsked } from './events';
 import { lastBurnt } from './fire';
+import { isHidden, isToolHidden, mayOthersAsk, othersAsked } from './hidden';
 import { monthlyBalance } from './money';
 import { rankOf } from './rank';
 import { addNotice } from './story/wall';
@@ -56,7 +57,9 @@ const askedLately = (t: Town, { asked = [] }: Council, member: CouncilMember, wo
  * another wish. */
 function wishOf(t: Town, council: Council, member: CouncilMember, others: CouncilAsk[]) {
   const last = council.memory[member]?.work;
-  const open = COUNCIL_WANTS[member].filter((work) => !askedLately(t, council, member, work));
+  const open = COUNCIL_WANTS[member].filter(
+    (work) => !askedLately(t, council, member, work) && !isToolHidden(t, work),
+  );
   const wants = open.filter((work) => work !== last);
   if (last && open.includes(last)) wants.push(last);
   for (const work of wants) {
@@ -179,6 +182,7 @@ function anotherQuestion(t: Town) {
 
 /** No roof burnt in the last weeks, nobody is in debt, no letter waits for an answer, and the sign writer has nothing important to say. */
 export function isQuietDay(t: Town) {
+  if (!mayOthersAsk(t)) return false;
   const { queue, fire, visits } = t.state.freePlay!;
   const burnt = visits ? lastBurnt(t) : fire?.burnt && fire.month;
   return (
@@ -193,6 +197,7 @@ export function isQuietDay(t: Town) {
 /** Called at each look of the sign writer. */
 export function stepCouncil(t: Town) {
   const book = t.state.freePlay!;
+  if (isHidden(t, 'council') && book.council?.state !== 'taken') return;
   if (book.twoStreets?.waiting) visitStreet(t);
   const rank = rankOf(t);
   const isDay = t.state.tick % MONTH === COUNCIL.sitsAt;
@@ -283,6 +288,7 @@ function meet(t: Town, council: Council, isNewYear: boolean) {
   // Who got a "no" has it in his memory now, and does not get it twice.
   if (council.state !== 'quiet') Object.assign(council, { state: 'quiet', asks: [], made: [] });
   if (!asks.length) return;
+  othersAsked(t);
   // A first wish that went away gives its year back, and still they have met.
   const isFirst = council.met < 0 && !council.asked?.length;
   Object.assign(council, {

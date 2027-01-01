@@ -294,7 +294,7 @@ const uses = (t: Town, b: Bld, good: Good) =>
           (b.staffed && !!FETCHES[b.kind]?.includes(good));
 
 /** Food that traders carry or were promised. It is still in the town, but nobody here will eat it. */
-const foodLeaving = (t: Town) => {
+export const foodLeaving = (t: Town) => {
   const isFood = (good: Good) => !!GOOD_DEFS[good].family;
   let units = 0;
   for (const { trip } of t.state.walkers) {

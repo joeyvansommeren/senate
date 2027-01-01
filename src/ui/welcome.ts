@@ -85,7 +85,8 @@ const goalWaits: Say = (t) => {
   const goal = ask.goals(t).find(({ main, state, now, of }) => main && state === 'open' && now < of);
   if (!goal) return;
   const label = t.state.story ? (SHORT_GOALS[goal.id] ?? goal.text) : goal.text;
-  return BACK_NEXT.goal(label, GUIDE_WORDS.countOf(Math.floor(goal.now), goal.of));
+  // Many goals end with a colon already, for their number in the list.
+  return BACK_NEXT.goal(label.replace(/:$/, ''), GUIDE_WORDS.countOf(Math.floor(goal.now), goal.of));
 };
 const yearEnds: Say = (t) => !!t.state.freePlay && BACK_NEXT.january;
 

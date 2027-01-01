@@ -1,10 +1,12 @@
 // The top bar: the date, the speed, and the four numbers that matter all the time.
 import { box as boxLog } from '../blackbox/box';
 import { BAR, coins, dateName, MONTH_NAMES, months, number, type PageName, SHOW_BAR } from '../data/text';
+import { SAGA_WORDS } from '../data/text/sagas';
 import { DAY } from '../data/theatre';
 import { type Season, today } from '../sim/calendar';
 import { countPeople } from '../sim/homes';
 import { monthlyBalance } from '../sim/money';
+import { waitsForStory } from '../sim/saga';
 import { showPhase } from '../sim/shows';
 import { theatreOf } from '../sim/theatre';
 import { moneyMark } from './coinPictures';
@@ -24,7 +26,7 @@ const speedsNow = () => (game.town.state.freePlay ? FREE_SPEEDS : SPEEDS);
 
 export function refreshBar() {
   const { town } = game;
-  const { month, year, season, part } = today(town);
+  const { month, shown, season, part } = today(town);
   const people = countPeople(town);
   const short = handsShort(town);
   const money = Math.floor(town.state.money);
@@ -32,7 +34,7 @@ export function refreshBar() {
   paint(
     $('bar'),
     html(
-      `<div class="date">${yearRing(month - 1 + part, season)}<span><strong>${dateName(MONTH_NAMES[month - 1], year)}</strong>${showLine()}</span></div>`,
+      `<div class="date">${yearRing(month - 1 + part, season)}<span><strong>${dateName(MONTH_NAMES[month - 1], shown)}</strong>${waitLine() || showLine()}</span></div>`,
       `<div class="speeds" role="group" aria-label="${BAR.speed}">${speedsNow().map(speedButton).join('')}</div>`,
       '<div class="stats">',
       stat(
@@ -61,6 +63,11 @@ export function refreshBar() {
   );
 }
 
+/** Beside a clock that stands until the next episode of a saga begins. */
+const waitLine = () =>
+  waitsForStory(game.town)
+    ? `<button class="link today" data-do="next-episode">${SAGA_WORDS.beside}</button>`
+    : '';
 /** While the players are in town. No window and no change of speed: a click goes there, for who wants to see it. */
 function showLine() {
   const { town } = game;

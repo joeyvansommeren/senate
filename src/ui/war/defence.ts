@@ -22,7 +22,7 @@ import { LOTS, PIECES_OF_ARMS, type Piece } from '../../data/war/pieces';
 import { QUARREL } from '../../data/war/rules';
 import { OUR_UNITS, type OurUnit, type TheirUnit } from '../../data/war/units';
 import { SHUT } from '../../data/war/walls';
-import { annalDate } from '../../sim/annals';
+import { dateAt } from '../../sim/calendar';
 import { xyOf } from '../../sim/ground';
 import type { Band, Kind, Raid, RaidAnswer } from '../../sim/types';
 import { bandProblem, dropBand, formBand, lacksField, mostBands, whatStops } from '../../sim/war/bands';
@@ -147,7 +147,7 @@ const needsHtml = ({ plots, farms, food, grain, coins }: PeaceNeeds) =>
     '</ul>',
   );
 const dateOf = (at: number) => {
-  const { year, month } = annalDate(at);
+  const { year, month } = dateAt(game.town, at);
   return `${MONTH_NAMES[month - 1]} ${yearName(year)}`;
 };
 /** What they want, how it stands, how it ends, and the way out: on any day on which nobody is on his way, a peace. */
@@ -328,7 +328,7 @@ function stoneHtml() {
     `<section class="names-stone" data-key="stone"><h2>${words.stone}</h2><ul>`,
     ...stone.map(
       (man) =>
-        `<li>${asText(manName(man))}, ${tradeOf(man.trade)}<small>${yearName(annalDate(man.month).year)}</small></li>`,
+        `<li>${asText(manName(man))}, ${tradeOf(man.trade)}<small>${yearName(dateAt(game.town, man.month).year)}</small></li>`,
     ),
     theirs > 0 && `<li>${WAR_WORDS.theirDead(theirs)}</li>`,
     '</ul>',

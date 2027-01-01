@@ -91,7 +91,7 @@ test('a postcard has lines of one length and a name that every computer takes', 
   expect(lines.length).toBe(2);
   expect(Math.abs(lines[0]!.length - lines[1]!.length)).toBeLessThan(12);
   expect(fileNameOf('river-mouth', -18)).toBe('river-mouth-18-bce.jpg');
-  expect(fileNameOf('river-mouth', 3)).toBe('river-mouth-year-3.jpg');
+  expect(fileNameOf('river-mouth', 3)).toBe('river-mouth-4-ce.jpg');
 });
 
 test('every stage of every great work has its words for the middle of a sentence', () => {

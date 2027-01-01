@@ -125,7 +125,8 @@ function findsWay(t: Town, w: Walker): boolean {
     return (hasWay && (w.place === undefined || !!t.bld(w.place))) || helpMerchant(t, w);
   const goesOn =
     !!t.bld(w.bld) && hasWay && (w.beat === undefined || t.state.beats.some(({ id }) => id === w.beat));
-  if (!goesOn && w.invited && t.state.freePlay?.scenario) t.state.freePlay.scenario.coming++;
+  const story = t.state.freePlay?.scenario ?? t.state.freePlay?.saga?.book;
+  if (!goesOn && w.invited && story) story.coming++;
   if (!goesOn) loseCart(t, w);
   else if (t.rules.promises && w.job === 'cart' && !isAfloat && w.place !== undefined && !t.bld(w.place))
     turnBack(t, w);
@@ -200,7 +201,7 @@ export function sendFamily(t: Town, home: Bld) {
   const way = wayBelowArch(t, doorsOf(t, home)) ?? pathBetween(t, [t.map.gate], doorsOf(t, home));
   if (!way) return;
   const mover = send(t, 'mover', home.id, way);
-  const book = t.state.freePlay?.scenario;
+  const book = t.state.freePlay?.scenario ?? t.state.freePlay?.saga?.book;
   if (book?.coming && book.state === 'open') {
     mover.invited = true;
     book.coming--;

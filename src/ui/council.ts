@@ -1,4 +1,5 @@
 // The town council: a row on the page Town, the card on which one or two of them ask for a work, and the name on its stone.
+
 import { LOAD } from '../data/goods';
 import {
   COUNCIL_MEMORY,
@@ -22,6 +23,7 @@ import {
 } from '../sim/council';
 import type { CouncilOffer } from '../sim/councilWorks';
 import { districtAt } from '../sim/districts';
+import { isHidden } from '../sim/hidden';
 import { isStreetVote } from '../sim/twoStreets';
 import type { CouncilAsk, Good, Kind } from '../sim/types';
 import { asText, html, onAction } from './dom';
@@ -39,6 +41,7 @@ let noWishIn = -1;
 
 // ---------- the row ----------
 export function councilRow(): string {
+  if (isHidden(game.town, 'council')) return '';
   const { town } = game;
   const council = councilOf(town);
   if (!council || council.met < 0) return '';

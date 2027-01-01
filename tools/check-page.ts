@@ -18,6 +18,7 @@ import { LOAD } from '../src/data/goods';
 import { COLOURS } from '../src/data/look';
 import { VALLEY } from '../src/data/maps';
 import { FREE_PLAY_START } from '../src/data/modes';
+import { SAGAS } from '../src/data/sagas';
 import { SCENARIOS } from '../src/data/scenarios';
 import { dateName, MONTH_NAMES } from '../src/data/text';
 import { CROSSING_CARDS, PIECE_CARDS } from '../src/data/text/cards';
@@ -43,6 +44,7 @@ import { patronChecks } from './check-patron';
 import { touchChecks } from './check-touch';
 import { twoStreetChecks } from './check-two-streets';
 import { warChecks } from './check-war';
+import { wayChecks } from './check-ways';
 
 // ---------- what the page has ----------
 /** See the end of src/ui/main.ts. */
@@ -852,6 +854,41 @@ const checks: Record<string, () => Promise<void>> = {
       await press(first, 'play-here');
       await first.waitForFunction(() => game.town.state.money === 999);
       await isAway(second);
+    },
+  'windows 13: an aim that was chosen in the second window is never replaced without a question':
+    async () => {
+      const visitor = await newVisitor();
+      const first = await open(visitor);
+      await first.evaluate(() => {
+        (game as unknown as { open(map: string, fresh: boolean): void }).open('comum', true);
+        while (topScreen() === 'screen-cards') act('next-card');
+        game.setSpeed(0);
+        Object.assign(game.town.state.freePlay!, { rank: 4, rankSeen: 4 });
+        dispatchEvent(new Event('pagehide'));
+      });
+      for (const choice of ['aim-take', 'aim-away']) {
+        const second = await open(visitor);
+        await second.evaluate(() => {
+          (game as unknown as { open(map: string): void }).open('comum');
+          game.setSpeed(0);
+        });
+        await isAway(second);
+        await second.evaluate((what) => {
+          step();
+          if (what === 'aim-take') act('aims');
+          document.querySelector<HTMLButtonElement>(`[data-do=${what}]`)!.click();
+        }, choice);
+        // The first one played on in the meantime.
+        await first.evaluate(() => {
+          game.town.state.money += 5;
+          dispatchEvent(new Event('pagehide'));
+        });
+        await press(second, 'play-here');
+        await second.waitForSelector('#screen-which');
+        await second.close();
+        await first.bringToFront();
+        await first.evaluate(() => step());
+      }
     },
   'windows 3: a window that closes frees its town, and one that cannot save keeps it': async () => {
     const visitor = await newVisitor();
@@ -2721,7 +2758,7 @@ const checks: Record<string, () => Promise<void>> = {
   'layout: the small guide folds to one line and opens from the keyboard': async () => {
     const page = await newTown({ viewport: { width: 900, height: 640 } });
     const fold = page.locator('#guide .guide-fold');
-    const task = page.locator('#guide .writer');
+    const task = page.locator('#guide .task');
     ok(await fold.isVisible());
     ok((await page.locator('#guide').boundingBox())!.height <= 44);
     ok(await task.isHidden());
@@ -7867,7 +7904,289 @@ async function beginScenario(page: Page, id: string) {
     game.setSpeed(0);
   });
 }
+const readCards = (page: Page) =>
+  page.evaluate(() => {
+    while (topScreen() === 'screen-cards') act('next-card');
+    game.setSpeed(0);
+    step();
+  });
+async function beginSaga(page: Page) {
+  await openLetter(page, 'saga-the-rivers');
+  await page.click('[data-do=begin-scenario][data-scenario=saga-the-rivers]');
+  await readCards(page);
+}
+/** The present episode is counted now. */
+const countSaga = (page: Page, state: 'won' | 'lost') =>
+  page.evaluate((how) => {
+    const { saga } = game.town.state.freePlay!;
+    Object.assign(saga!.book, { state: how, letter: null, result: { months: 9, people: 210, coins: 300 } });
+    step();
+    step(3800);
+    step();
+  }, state);
 Object.assign(checks, {
+  'guide: the task and its button are whole at every size, then the goals, then the sentence': async () => {
+    const page = await open(await newVisitor());
+    await beginSaga(page);
+    const shot = process.env.SAGA_SHOTS;
+    for (const [width, height] of [
+      [1440, 900],
+      [1180, 820],
+      [1280, 720],
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const voices of [1, 2, 3, 4]) {
+        const bad = await page.evaluate((many) => {
+          const { town } = game;
+          const free = town.state.freePlay!;
+          town.state.blds = town.state.blds.filter((b) => b.kind !== 'plot' || b.live);
+          // The longest task of the three episodes, with its own sentence.
+          (game as unknown as { ask: { guide(): object } }).ask.guide = () => ({
+            id: 'longest',
+            say: 'The gate is at one end and the water at the other. Between them are six doors and a dog, and he counts too.',
+            task: 'Place more House plots. Then look at what the new homes lack, and open Goods and trade.',
+            tool: 'port',
+            done: false,
+          });
+          delete free.order;
+          delete free.favours;
+          const due = town.month() + 8;
+          if (many > 1)
+            free.order = {
+              partner: 'cortona',
+              good: 'fish',
+              units: 40,
+              sent: 0,
+              due,
+              state: 'taken',
+            } as never;
+          if (many > 2)
+            free.favours = {
+              now: { id: 'kilns', state: 'taken', asked: town.month(), due, wants: 1 },
+              past: [],
+            } as never;
+          for (let i = 0; i < 30; i++) step(900);
+          // The fourth time he opens the list himself: four goals, each on a line of its own.
+          if (many > 3)
+            document.querySelector<HTMLButtonElement>('#guide [data-do=goals][aria-expanded=false]')?.click();
+          step();
+          const box = document.getElementById('guide')!;
+          const task = box.querySelector('.task')!;
+          const told = box.querySelector('.told')!;
+          const [outside, mine, text] = [box, task, told].map((one) => one.getBoundingClientRect());
+          const button = box.querySelector('footer button')!.getBoundingClientRect();
+          const wrong: string[] = [];
+          if (
+            task.textContent !==
+            'Place more House plots. Then look at what the new homes lack, and open Goods and trade.'
+          )
+            wrong.push(`task: ${task.textContent}`);
+          if (
+            task.scrollHeight > task.clientHeight + 1 ||
+            mine!.bottom > outside!.bottom ||
+            mine!.top < text!.bottom - 1
+          )
+            wrong.push('the task is cut');
+          if (button.bottom > outside!.bottom + 1 || button.bottom > innerHeight)
+            wrong.push('the button is cut');
+          // Nothing stands half behind the edge: a goal and a sentence are whole lines, or not there.
+          for (const one of told.querySelectorAll('.fold, .count, .marks li, .writer p'))
+            if (
+              one.getClientRects().length &&
+              one.getBoundingClientRect().top < text!.bottom - 13 &&
+              one.getBoundingClientRect().bottom > text!.bottom + 1
+            )
+              wrong.push(`half: ${one.textContent!.slice(0, 40)}`);
+          return wrong;
+        }, voices);
+        if (shot) await page.screenshot({ path: `${shot}/guide-${width}-${voices}.png` });
+        deepEqual(bad, [], `${width} x ${height}, ${voices} lines`);
+      }
+    }
+  },
+  'saga: a loss offers the saved month, the episode again and the next one, also after January and a reload':
+    async () => {
+      const page = await open(await newVisitor());
+      await beginSaga(page);
+      await countSaga(page, 'won');
+      await press(page, 'next-episode');
+      await page.waitForFunction(() => game.town.state.freePlay!.saga!.book.id === 'the-rivers/2');
+      await readCards(page);
+      // A year later the January of this town lies over its first day.
+      await page.evaluate(() => {
+        for (let i = 0; i < 840 * 11; i++) {
+          if (game.town.state.freePlay!.saga!.book.letter)
+            game.town.answerLetter('own') || game.town.answerLetter('house') || game.town.answerLetter('me');
+          game.town.step();
+          if (i % 840 === 0) step();
+        }
+        game.town.state.money = 777;
+      });
+      await countSaga(page, 'lost');
+      await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+      await reload(page);
+      await press(page, 'continue');
+      await page.evaluate(() => step());
+      equal(await screenNow(page), 'screen-ruin');
+      for (const name of ['to-january', 'restart-episode', 'next-episode'])
+        equal(await page.locator(`#screen-ruin [data-do=${name}]`).count(), 1, name);
+      await press(page, 'restart-episode');
+      await page.waitForSelector('#screen-fresh');
+      await press(page, 'lose-town');
+      await page.waitForFunction(() => game.town.state.freePlay!.saga!.book.state === 'open');
+      const now = await page.evaluate(() => {
+        const { saga, card } = game.town.state.freePlay!;
+        return { id: saga!.book.id, month: game.town.month() - saga!.began, card };
+      });
+      deepEqual(now, { id: 'the-rivers/2', month: 0, card: 0 });
+    },
+  'saga: at the end of March the clock says why it waits, with the next episode beside it': async () => {
+    for (const button of ['stay', 'next-episode']) {
+      const page = await open(await newVisitor());
+      await beginSaga(page);
+      await page.evaluate(() => {
+        const { town } = game;
+        town.state.freePlay!.years![0]!.add += 2;
+        step();
+      });
+      await countSaga(page, 'won');
+      if (button === 'stay') {
+        await press(page, 'stay');
+        await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+        await reload(page);
+        await press(page, 'continue');
+        const before = await page.evaluate(() => {
+          game.setSpeed(1);
+          const { tick } = game.town.state;
+          for (let i = 0; i < 20; i++) step();
+          return tick - game.town.state.tick;
+        });
+        equal(before, 0);
+        ok((await words(page, '#guide')).includes('The next part begins today'), await words(page, '#guide'));
+        equal(await page.locator('#bar [data-do=next-episode]').count(), 1);
+        await page.click('#bar [data-do=next-episode]');
+      } else await press(page, button);
+      await page.waitForFunction(() => game.town.state.freePlay!.saga!.book.id === 'the-rivers/2');
+    }
+  },
+  'windows 14: an answer and goods that were set aside are never replaced without a question': async () => {
+    const visitor = await newVisitor();
+    const first = await open(visitor);
+    await beginSaga(first);
+    await first.evaluate(() => {
+      game.town.state.freePlay!.saga!.book.letter = 'boat';
+      dispatchEvent(new Event('pagehide'));
+    });
+    const second = await open(visitor);
+    await press(second, 'continue');
+    await isAway(second);
+    await second.evaluate(() => {
+      step();
+      game.setSpeed(0);
+      document.querySelector<HTMLButtonElement>('[data-do=answer][data-answer=sold]')!.click();
+    });
+    await first.evaluate(() => {
+      game.town.state.money += 5;
+      dispatchEvent(new Event('pagehide'));
+    });
+    await press(second, 'play-here');
+    await second.waitForSelector('#screen-which');
+  },
+  'saga: from its letter through two doors, also after a loss and a reload, in a place of its own':
+    async () => {
+      const page = await open(await newVisitor({ viewport: { width: 1440, height: 900 } }));
+      const shot = async (name: string) => {
+        const folder = process.env.SAGA_SHOTS;
+        if (folder) await page.screenshot({ path: `${folder}/${name}.png` });
+      };
+      const now = () =>
+        page.evaluate(() => {
+          const { saga, ruined } = game.town.state.freePlay!;
+          return { id: saga!.book.id, state: saga!.book.state, scar: saga!.scar, ruined };
+        });
+      /** The count as if it had come now. */
+      const count = (state: 'won' | 'lost') =>
+        page.evaluate((how) => {
+          const { town } = game;
+          const { saga } = town.state.freePlay!;
+          // One live family is enough for the door.
+          const plot = town.state.blds.find((b) => b.kind === 'plot')!;
+          Object.assign(plot, { live: true, floors: Math.max(1, plot.floors) });
+          Object.assign(saga!.book, {
+            state: how,
+            letter: null,
+            result: { months: 9, people: 210, coins: 300 },
+          });
+          step();
+          step(3800);
+          step();
+        }, state);
+      await openLetter(page, 'saga-the-rivers');
+      await page.waitForTimeout(2500);
+      await shot('1-letter');
+      await page.click('[data-do=begin-scenario][data-scenario=saga-the-rivers]');
+      await shot('2-card');
+      await page.evaluate(() => {
+        while (topScreen() === 'screen-cards') act('next-card');
+        game.setSpeed(0);
+        step();
+      });
+      await shot('3-town');
+      equal((await now()).id, 'the-rivers/1');
+      await count('won');
+      equal(await screenNow(page), 'screen-end');
+      await shot('4-won');
+      // Who keeps building finds the door beside the guide, also after a reload.
+      await press(page, 'stay');
+      await page.evaluate(() => step());
+      await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+      ok((await saved(page, 'scenario-saga-the-rivers')).length > 100);
+      equal(await saved(page, 'free-river-mouth'), '');
+      await reload(page);
+      await shot('5-title');
+      await press(page, 'continue');
+      await page.evaluate(() => step());
+      equal((await now()).state, 'won');
+      await press(page, 'next-episode');
+      await page.waitForFunction(() => game.town.state.freePlay!.saga!.book.id === 'the-rivers/2');
+      await shot('6-second');
+      await page.evaluate(() => {
+        while (topScreen() === 'screen-cards') act('next-card');
+        game.setSpeed(0);
+        step();
+      });
+      await shot('7-second-town');
+      equal(
+        JSON.parse(await saved(page, 'scenario-saga-the-rivers')).state.freePlay.saga.book.id,
+        'the-rivers/2',
+      );
+      await count('lost');
+      equal(await screenNow(page), 'screen-ruin');
+      ok((await words(page, '#screen-ruin')).includes('We have no port.'));
+      await shot('8-lost');
+      await press(page, 'next-episode');
+      await page.waitForFunction(() => game.town.state.freePlay!.saga!.book.id === 'the-rivers/3');
+      const third = await now();
+      equal(third.scar, 'the-rivers/2');
+      equal(third.state, 'open');
+      await page.evaluate(() => {
+        while (topScreen() === 'screen-cards') act('next-card');
+        game.setSpeed(0);
+      });
+      await count('won');
+      ok((await words(page, '#screen-end')).includes('Three more parts belong on this wall'));
+      await shot('9-last');
+      // A copy goes free. The town of the saga stays as it is.
+      await press(page, 'play-free');
+      await page.waitForFunction(() => !game.town.state.freePlay!.saga);
+      await page.evaluate(() => {
+        step();
+        dispatchEvent(new Event('pagehide'));
+      });
+      equal(JSON.parse(await saved(page, 'scenario-saga-the-rivers')).state.freePlay.saga.book.state, 'won');
+      equal(JSON.parse(await saved(page, 'free-river-mouth')).state.freePlay.saga, undefined);
+      await shot('10-free');
+    },
   'the mark: the next episode keeps the final count and leaves the old town at home': async () => {
     const page = await newTown();
     await page.evaluate(() => {
@@ -7940,7 +8259,7 @@ Object.assign(checks, {
     await reload(page);
     await openEpisode(page, 3);
     equal(await page.locator('#screen-places .dish').count(), 5);
-    equal(await page.locator('#screen-places .letter').count(), SCENARIOS.length);
+    equal(await page.locator('#screen-places .letter').count(), SCENARIOS.length + SAGAS.length);
     ok((await words(page, '#screen-places > section')).includes('The mark'));
     await press(page, 'begin-scenario');
     await page.evaluate(() => {
@@ -8048,7 +8367,7 @@ Object.assign(checks, {
       equal(await page.locator('#screen-places .begin').count(), 1);
       equal(await page.locator('.room .paint').count(), 0);
       equal(await page.locator('.room').count(), 4);
-      equal(await page.locator('.letter.sealed').count(), SCENARIOS.length);
+      equal(await page.locator('.letter.sealed').count(), SCENARIOS.length + SAGAS.length);
       // The second plate lies on its face, and says why.
       ok((await page.locator('.dish.shut').first().textContent())!.includes('Finish episode 1 first'));
       await openLetter(page, 'cook-at-the-far-end');
@@ -8072,7 +8391,7 @@ Object.assign(checks, {
       const sheet = await page.locator('#screen-places > section').boundingBox();
       ok(sheet);
       equal(await page.locator('#screen-places .dish').count(), 5);
-      equal(await page.locator('#screen-places .letter').count(), SCENARIOS.length);
+      equal(await page.locator('#screen-places .letter').count(), SCENARIOS.length + SAGAS.length);
       for (const item of await page.locator('#screen-places :is(.letter,.dish)').all()) {
         await item.hover();
         const label = item.locator('.label');
@@ -9029,6 +9348,7 @@ Object.assign(checks, {
       equal(await page.locator('#info [data-do=pause]').count(), 0);
     },
   ...twoStreetChecks({ newVisitor, open, reload, goOn }),
+  ...wayChecks({ newVisitor, open }),
   'council 93: a notice leads to the card, "we do it" builds it, the stone has the name, and it is there after a reload':
     async () => {
       const page = await open(await newVisitor());

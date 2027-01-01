@@ -1,8 +1,9 @@
 // The annals: each June the browser takes one picture of the town, and the ledger shows the years as a book. The line and
 // the numbers come on the first of January. They belong to the town, see src/sim/annals.ts.
+
 import { LATE_PICTURE, PICTURE_MONTH } from '../data/annals';
 import { LOAD } from '../data/goods';
-import { ANNALS, familyYear, number, yearName } from '../data/text';
+import { ANNALS, familyYear, number } from '../data/text';
 import { annalDate, annalWords } from '../sim/annals';
 import { today } from '../sim/calendar';
 import { countPeople } from '../sim/homes';
@@ -29,6 +30,7 @@ import { frameWithStone, nextFrame } from './annalFrame';
 import { type AnnalPicture, dropOthers, keepPicture, picturesOf, surplusOf } from './annalPictures';
 import { sealHtml } from './coinPictures';
 import { developPicture } from './darkroom';
+import { nameOfYear } from './dates';
 import { asText, html, onAction } from './dom';
 import { plateEntry } from './extraPlate';
 import { commands, game } from './game';
@@ -266,7 +268,7 @@ export function annalsPage(): PageHtml {
   const one = annals[at];
   if (!one) return { says: ANNALS.empty, body: '' };
   prepareFilm(annals, at);
-  const name = yearName(one.year);
+  const name = nameOfYear(game.town, one.year);
   const picture = kept?.get(one.year);
   const loads = Math.round(one.sold / LOAD);
   return {
@@ -291,8 +293,8 @@ export function annalsPage(): PageHtml {
 function stampHtml({ year }: AnnalYear, isNow: boolean) {
   const small = kept?.get(year)?.smallUrl;
   return html(
-    `<li><button data-do="annal" data-year="${year}" aria-pressed="${isNow}" aria-label="${yearName(year)}" title="${yearName(year)}">`,
-    small ? `<img src="${small}" alt="">` : `<span>${yearName(year)}</span>`,
+    `<li><button data-do="annal" data-year="${year}" aria-pressed="${isNow}" aria-label="${nameOfYear(game.town, year)}" title="${nameOfYear(game.town, year)}">`,
+    small ? `<img src="${small}" alt="">` : `<span>${nameOfYear(game.town, year)}</span>`,
     '</button></li>',
   );
 }

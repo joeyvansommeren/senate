@@ -13,6 +13,7 @@ import type { HullKind } from '../data/hulls';
 import type { Level } from '../data/levels';
 import type { Dues, PostKind } from '../data/posts';
 import type { RockField } from '../data/rockFields';
+import type { Part } from '../data/sagas/form';
 import type { ShoreKind } from '../data/shore';
 import type { Back, Programme, Seats, Show } from '../data/theatre';
 import type { Enemy, Engine } from '../data/war/enemies';
@@ -901,6 +902,79 @@ export interface FreePlay {
   annals?: AnnalYear[];
   /** Only in a town that plays a scenario: see scenario.ts. */
   scenario?: ScenarioBook;
+  /** What the goals of an aim or a saga ask of the past year. Absent before the first of them: see counts.ts. */
+  counts?: YearCounts;
+  /** What the player wants people to say of his town, after the last rank: see aim.ts. */
+  aim?: AimBook;
+  /** Only in a town that plays a saga: see saga.ts. The rules of the town are those of a free town. */
+  saga?: SagaBook;
+  /** Units that somebody brought and for which there was no room. They wait at the gate, and come in as soon as a store takes them. */
+  atGate?: Stock;
+  /** Fishing boats that somebody gave, and for which there is no landing yet. */
+  boats?: number;
+  /** This version could not read its saga. It goes on as a free town in the place where it lies: see settleSaga() and saveNames.ts. */
+  wasSaga?: true;
+  /** The years on the wall differ from the years that the rules count: from this month on add so many. See calendar.ts. */
+  years?: { from: number; add: number }[];
+}
+
+/** A saga in this town. Its texts stand in the files: see data/sagas. */
+export interface SagaBook {
+  id: string;
+  /** The month since the start of the town in which the present episode began. */
+  began: number;
+  /** The present episode, or the last one until the next begins. It keeps its books as a scenario does. */
+  book: ScenarioBook;
+  /** Parts of the game that still wait. */
+  hidden: Part[];
+  /** Answers of earlier episodes that the saga remembers. */
+  answers: string[];
+  done: {
+    episode: string;
+    state: 'won' | 'lost';
+    month: number /** So many years late it had begun. */;
+    late?: number;
+  }[];
+  /** The winter between two episodes passes, and nothing bad happens. */
+  between?: true;
+  /** The month in which somebody outside the story asked for something. */
+  asked?: number;
+  /** Another word for each beginning of an episode, also of the same one. Two lives of it never mix: see src/ui/saveCard.ts. */
+  mark?: string;
+  /** Units that left the town with the last boat. */
+  left?: Stock;
+  /** The episode after whose loss the player went on. */
+  scar?: string;
+  /** So many years later than its file says the present episode began: a missed count costs a year. */
+  late?: number;
+}
+
+/** See counts.ts. */
+export interface YearCounts {
+  /** Units that were bought, for the same twelve months as the goods in "flows". So what was made here is the rest. */
+  bought: Partial<Record<Good, number[]>>;
+  /** The month of the last feast that had its offering. */
+  feasts: Partial<Record<God, number>>;
+  /** Units that each partner has paid for since 1 January of this year. */
+  paid?: { year: number; units: Partial<Record<Partner, number>> };
+}
+/** What an aim has counted. "since" is the month in which it was chosen for the first time. */
+export interface AimCount {
+  id: string;
+  since: number;
+  done: string[];
+  held: Record<string, number>;
+}
+/** An aim of one's own. See data/aims.ts for what each of them asks. */
+export interface AimBook {
+  /** The aim of this town now. "held": good months of a goal that has to last. What is reached stays reached. */
+  now?: AimCount;
+  /** Aims that were put away, with all that they had counted. Each goes on from there when it is chosen again. */
+  kept?: AimCount[];
+  /** He was asked once, and that is enough. */
+  asked?: true;
+  /** What people say already, the oldest first. "seen": its last page was on the screen. */
+  past: { id: string; month: number; seen?: true }[];
 }
 
 /** A rich house: data/elite.ts. */
@@ -1000,6 +1074,17 @@ export interface ScenarioBook {
   /** Families who were invited, and who wait for an empty plot. */
   coming: number;
   state: 'open' | 'won' | 'lost';
+  // ---------- only in a saga ----------
+  /** Good months of a goal that has to last. */
+  held?: Record<string, number>;
+  /** The month of the turn, and the goals that became easier on that day. */
+  turned?: { month: number; easier: string[] };
+  /** The count was missed once, and comes again after a year. */
+  missed?: true;
+  /** The debt ended it before its last day. */
+  broke?: true;
+  /** Units that stand ready for who leaves. They are in no store, and nobody eats or sells them. */
+  aside?: Stock;
   /** This town has already shown its last page. */
   reported?: true;
   /** The numbers at the end. */
@@ -1473,7 +1558,7 @@ export type PlaceName =
 /** How a town begins. */
 export interface TownStart {
   month: number;
-  /** Years before our era are negative: 30 BCE is -30. */
+  /** Years before our era are negative: 30 BCE is -30. 1 CE is 0, and 4 CE is 3. */
   year: number;
   /** Episode 1 and free play begin with these coins and loads of grain. Episode 2 fills the town up to them. */
   coins: number;
@@ -1501,6 +1586,10 @@ export interface Goal {
   state: 'open' | 'done' | 'lost';
   /** "of" is the most that is allowed, and not what is wanted. */
   atMost?: boolean;
+  /** The turn of an episode took it away. The list shows it for one month more. */
+  gone?: true;
+  /** "now" and "of" are good months, and this is how it stands today. */
+  held?: { now: number; of: number };
 }
 /** "field" is the brush: he sows more around a farmhouse. */
 export type GuideTool = ToolName | 'field';
