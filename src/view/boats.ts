@@ -1,13 +1,18 @@
 // Boats and barges on the water. The rules let them go from tile to tile; in the picture they take the corners wide, and
 // lie along the quay and not with the bow in it.
+
 import { BUILDINGS } from '../data/buildings';
 import { FISHING } from '../data/land';
 import { DEEP } from '../data/terrain';
+import { PARTNER_DEFS } from '../data/trade';
 import { TILE_TICKS } from '../data/year';
 import { inside, tileAt, xyOf } from '../sim/ground';
+import { berthOf } from '../sim/shoreSide';
 import type { Town } from '../sim/town';
 import type { Bld, Walker } from '../sim/types';
+import { shipOf } from '../sim/voyages';
 import { headingTo, type Point, project, SIDES } from './camera';
+import { berthInPicture } from './port';
 import { allOver, hitsPier, hullUnderDeck, isUnderDeck, keepInBay, roundPiers } from './underDeck';
 import type { View } from './view';
 
@@ -18,10 +23,11 @@ const WIDE = { boat: 1, barge: 1.6 };
 /** The middle of a barge lies so many tiles from the edge of the quay. */
 const BESIDE = 0.52;
 /** Milliseconds of one picture. */
-const TIMES = { boat_row: 260, boat_net: 300, barge: 300, barge_full: 300 };
+const TIMES = { boat_row: 260, boat_net: 300, barge: 300, coaster: 220, grainship: 260, lies: 900 };
 
 /** The side of the quay at which the barge lies, as the picture of the quay shows it. */
-function mooringOf(v: View, quay: Bld): { at: Point; out: Point } | undefined {
+function mooringOf(v: View, t: Town, quay: Bld): { at: Point; out: Point } | undefined {
+  if (quay.kind === 'port') return berthInPicture(t, quay);
   const front = v.fronts.get(quay.id);
   if (front === undefined) return undefined;
   const half = BUILDINGS[quay.kind].size / 2;
@@ -91,8 +97,9 @@ function midstream(t: Town, path: number[]): Point[] {
 /** The way over the water, for each path and each side of the quay in the picture. */
 const known = new WeakMap<number[], { side: string; over: unknown; way: Way }>();
 export function wayOf(v: View, t: Town, w: Walker): Way {
-  const quay = w.job === 'barge' ? t.bld(w.bld) : undefined;
-  const mooring = quay && mooringOf(v, quay);
+  // A grain ship lies at anchor before the pier.
+  const quay = w.job === 'barge' && vesselOf(t, w) !== 'grainship' ? t.bld(w.bld) : undefined;
+  const mooring = quay && mooringOf(v, t, quay);
   const side = String(mooring?.at);
   let one = known.get(w.path);
   const over = allOver(t);
@@ -123,7 +130,7 @@ const LEAVES = [
 function mooredWay(t: Town, path: number[], quay: Bld, mooring: { at: Point; out: Point }): Way | undefined {
   const points = [...midstream(t, path)];
   if (points.length < 4) return undefined;
-  const isStart = isBeside(t, path[0], quay);
+  const isStart = quay.kind === 'port' ? path[0] === berthOf(t, quay)?.tile : isBeside(t, path[0], quay);
   if (!isStart) points.reverse();
   const { at: middle, out } = mooring;
   const along: Point = [Math.abs(out[1]), Math.abs(out[0])];
@@ -259,14 +266,29 @@ export function placeOfBoat(v: View, t: Town, w: Walker, part: number) {
   };
 }
 
+/** What sails there: a ship of our own, or what the partner sends. */
+function vesselOf(t: Town, w: Walker) {
+  const own = shipOf(t, w.trip)?.kind;
+  if (own) return own === 'coaster' ? 'coaster' : 'barge';
+  return (w.trip && PARTNER_DEFS[w.trip.partner].vessel) ?? 'barge';
+}
 /** Which picture of the boat. Fishers haul the net while they wait at the fish. */
-export function boatPose(v: View, w: Walker, heading: number, isLow = false) {
-  const isAtNets = w.job === 'boat' && w.left === 1 && !w.i && w.wait > 0;
-  const barge = w.units ? 'barge_full' : 'barge';
+export function boatPose(v: View, t: Town, w: Walker, heading: number, isLow = false) {
+  const { clock } = v.life;
+  const pose = (who: string, time: number, frames: number) =>
+    `P${who}_${Math.floor(clock / time + w.id) % frames}_${heading}`;
+  if (w.job === 'boat') {
+    const isAtNets = w.left === 1 && !w.i && w.wait > 0;
+    return isAtNets ? pose('boat_net', TIMES.boat_net, 4) : pose('boat_row', TIMES.boat_row, 4);
+  }
+  const full = w.units ? '_full' : '';
+  const vessel = vesselOf(t, w);
+  // Beyond the edge of the map she waits too, and nobody sees her there.
+  const lies = w.wait > 0;
+  if (vessel === 'grainship')
+    return lies ? pose('grainship_anchor', TIMES.lies, 2) : pose('grainship', TIMES.grainship, 4);
+  if (vessel === 'coaster')
+    return lies ? pose('coaster_pier', TIMES.lies, 2) : pose(`coaster${full}`, TIMES.coaster, 4);
   // Below a bridge the men bend down.
-  if (w.job === 'barge' && isLow)
-    return `Pbarge_low${w.units ? '_full' : ''}_${Math.floor(v.life.clock / TIMES[barge] + w.id) % 4}_${heading}`;
-  const who = w.job === 'barge' ? barge : isAtNets ? 'boat_net' : 'boat_row';
-  const frame = Math.floor(v.life.clock / TIMES[who] + w.id) % 4;
-  return `P${who}_${frame}_${heading}`;
+  return pose(isLow ? `barge_low${full}` : `barge${full}`, TIMES.barge, 4);
 }

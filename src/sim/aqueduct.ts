@@ -1,6 +1,7 @@
 // The aqueduct. The player chooses a spring and the place of the tower, and the surveyors find the best line. It stays on
 // the level of the spring, so it never crosses higher land. Its arches leave water and streets open: a street may cross it,
 // but not follow it. The land below it is taken for everything else, as long as the tower stands.
+
 import { PIECES } from '../data/beauty';
 import {
   aqueductStages,
@@ -19,6 +20,7 @@ import { crossingAt } from './crossingLine';
 import { dug } from './ditchLine';
 import { isSpoilt } from './gold';
 import { neighbours, tileAt, tilesIn, towerReaches, xyOf } from './ground';
+import { isRedSpring } from './ironworks';
 import type { Town } from './town';
 import type { Bld, Kind, MapDef, Spring, State, Stock } from './types';
 
@@ -197,7 +199,7 @@ export function aqueductLine(t: Town, x: number, y: number, spring?: number): nu
   let best: number[] | null = null;
   for (const { tile } of freeSprings(t)) {
     if ((spring !== undefined && tile !== spring) || !isLevel(t.map, tile, tower[0])) continue;
-    if (isSpoilt(t, tile)) continue;
+    if (isSpoilt(t, tile) || isRedSpring(t, tile)) continue;
     const line = lineIn(floodOf(t, tile), tile, tower);
     if (line && (!best || line.length < best.length)) best = line;
   }
@@ -231,7 +233,7 @@ export function springOffers(t: Town, x: number, y: number): SpringOffer[] {
   const free = new Set(freeSprings(t).map(({ tile }) => tile));
   const offers = springsOf(t.map).map(({ tile, water }): SpringOffer => {
     const isHigh = !isLevel(t.map, tile, tower[0]);
-    const isBrown = isSpoilt(t, tile);
+    const isBrown = isSpoilt(t, tile) || isRedSpring(t, tile);
     const line = free.has(tile) && !isHigh && !isBrown ? lineIn(floodOf(t, tile), tile, tower) : null;
     const stages = line ? aqueductStages(line.length) : [];
     const sum = (of: (stage: StageDef) => number) => stages.reduce((all, stage) => all + of(stage), 0);

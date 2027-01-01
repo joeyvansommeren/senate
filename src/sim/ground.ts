@@ -4,6 +4,8 @@ import { LARGE_BUILDINGS } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
 import { isGod } from '../data/gods';
 import { FORESTER } from '../data/goods';
+import { INN_REACH, isPostKind } from '../data/posts';
+import { IN_WATER, isShoreKind } from '../data/shore';
 import { BUILDABLE, DEEP, PAVABLE, TERRAIN } from '../data/terrain';
 import { GROUND_REASON, PLACE_PROBLEMS } from '../data/text';
 import { theatreStages } from '../data/theatre';
@@ -27,10 +29,14 @@ import { eliteLimitWords, eliteProblem, waterOfHouses } from './elite';
 import { hasFields, isField } from './fieldLand';
 import { godProblem, godRefusal } from './gods';
 import { drinksBelow, hasGold, stretchOf, washerOf } from './gold';
+import { hasOre, oreProblem, rockTiles } from './ironworks';
 import { landProblem } from './land';
+import { landingsCutOff } from './landing';
 import { landRequest } from './patronHouse';
 import { pitBank } from './pit';
 import { hasPits, PIT_IN_LAND } from './pitLand';
+import { hasSea, isWeirPlace, shoreProblem } from './shore';
+import { closedWater, closesWater, needsShore, shoreSide } from './shoreSide';
 import { mayStrike } from './silver';
 import { bankAt } from './stoneLand';
 import { Distances, netOf } from './streetNet';
@@ -38,6 +44,7 @@ import { canHaveClerks } from './taxes';
 import { theatreBack } from './theatreLand';
 import type { Town } from './town';
 import type { Bld, Kind } from './types';
+import { quaysCutOff, wayToEdge } from './water';
 import { conduitRuns, waterSupply } from './works';
 
 // ---------- tiles ----------
@@ -298,6 +305,18 @@ export type PlaceProblem =
   | 'street'
   | 'clay'
   | 'bank'
+  | 'shore'
+  | 'cutsWater'
+  | 'oreRock'
+  | 'ore'
+  | 'river'
+  | 'flats'
+  | 'seaNear'
+  | 'hut'
+  | 'beds'
+  | 'onePort'
+  | 'oneInn'
+  | 'farFromGate'
   | 'trees'
   | 'oaks'
   | 'meadow'
@@ -326,6 +345,8 @@ const ON_THE_BANK: Kind[] = ['landing', 'quay'];
 /** The ground on which this kind may stand. Whoever asks later if a building or its ruin can lie there asks here too, so that a
  * new kind of building has one answer. */
 export const groundFor = (kind: Kind): readonly number[] =>
+  IN_WATER.includes(kind) ? [TERRAIN.water] : kind === 'pans' ? [TERRAIN.sand] : drySoil(kind);
+const drySoil = (kind: Kind): readonly number[] =>
   ON_FARMLAND.includes(kind)
     ? [TERRAIN.farmland]
     : kind === 'farmhouse' || PRESSES.includes(kind)
@@ -362,12 +383,24 @@ export function placeProblem(
     if (t.listOf('theatre', ['theatre']).length) return 'oneTheatre';
   }
   if (kind === 'quarry' && !t.rules.stone) return 'closed';
+  if (kind === 'slip' && !(t.rules.ships && t.state.freePlay)) return 'closed';
+  if (isPostKind(kind)) {
+    if (!t.rules.posts || !t.state.freePlay) return 'closed';
+    if (t.listOf(kind, [kind]).length) return kind === 'port' ? 'onePort' : 'oneInn';
+  }
+  if (kind === 'ironworks' && !hasOre(t)) return 'closed';
+  if (isShoreKind(kind)) {
+    if (!t.rules.shore || !t.state.freePlay) return 'closed';
+    // A weir stands in any river. Everything else lives from the sea.
+    if (kind !== 'weir' && !hasSea(t)) return 'closed';
+  }
   if (!t.rules.bigTown && LARGE_BUILDINGS.includes(kind)) return 'closed';
   if (isGod(kind) && !(t.rules.gods && t.state.freePlay)) return 'closed';
   const { size } = BUILDINGS[kind];
   if (!inside(t, x, y) || !inside(t, x + size - 1, y + size - 1)) return 'outside';
   const tiles = tilesIn(t, x, y, size);
-  if (tiles.some((tile) => t.buildingAt[tile] === PIT_IN_LAND)) return 'pit';
+  const isInRock = tiles.some((tile) => t.buildingAt[tile] === PIT_IN_LAND);
+  if (isInRock) return tiles.some((tile) => rockTiles(t).has(tile)) ? 'oreRock' : 'pit';
   if (
     tiles.some(
       (tile) =>
@@ -403,13 +436,29 @@ export function placeProblem(
   // The clay is the harder one to find, so it goes before the street.
   if (kind === 'claypit' && !touches(t, tiles, [TERRAIN.clay])) return 'clay';
   if (ON_THE_BANK.includes(kind) && !isAtWater(t, tiles)) return 'bank';
+  if (needsShore(kind) && shoreSide(t, { kind, x, y }) === undefined) return 'shore';
   if (kind === 'pump' && !touches(t, tiles, [TERRAIN.water])) return 'bank';
   if (kind === 'goldWasher') {
     const stretch = stretchOf(t, { x, y });
     if (stretch === undefined) return 'noSand';
     if (drinksBelow(t, stretch)) return 'drinksBelow';
   }
+  if (kind === 'weir' && !isWeirPlace(t, x, y)) return 'river';
+  if (kind === 'port' && !wayToEdge(t, { id: t.state.next, kind, x, y })) return 'noExit';
+  if (kind === 'port' || IN_WATER.includes(kind)) {
+    const water = closesWater(t, { kind, x, y });
+    if (water.some((tile) => crossingAt(t, tile) || closedWater(t).has(tile) || t.buildingAt[tile]))
+      return kind === 'port' ? 'shore' : 'taken';
+    if (quaysCutOff(t, water).length || landingsCutOff(t, water).length) return 'cutsWater';
+  }
+  if (kind === 'ironworks' && oreProblem(t, { x, y })) return 'ore';
+  const dead = isShoreKind(kind) && shoreProblem(t, { kind, x, y });
+  if (dead) return dead;
+  // Nobody walks to a bed over a street.
+  if (kind === 'oysterbed')
+    return t.state.money - BUILDINGS.oysterbed.cost < t.creditLimit ? 'money' : undefined;
   if (!doorsAt(t, x, y, size, streets).length) return 'street';
+  if (kind === 'gateInn' && !isNearGate(t, doorsAt(t, x, y, size, streets))) return 'farFromGate';
   if (kind === 'forester' && treesNear(t, x, y, size) < FORESTER.trees) return 'trees';
   if (kind === 'brewhouse' && !hasBrewWater(t, x, y, doorsAt(t, x, y, size, streets))) return 'well';
   const barren = landProblem(t, kind, x, y);
@@ -430,6 +479,13 @@ export function placeProblem(
   if (price && t.state.money - price < t.creditLimit) return 'money';
   return undefined;
 }
+
+/** Strangers turn in at the first door. Farther away it would be one more house in the town. */
+const isNearGate = (t: Town, doors: number[]) => {
+  const steps = tilesBetween(t, [t.map.gate], doors, true);
+  // Without a street to the gate it is refused for that when somebody works there: see trouble().
+  return steps === Number.POSITIVE_INFINITY || steps <= INN_REACH;
+};
 
 /** What he pays when he puts it here. A theatre asks for its first stage at once: that is one click, and people sit there. */
 export function priceAt(t: Town, kind: Kind, x: number, y: number): number {

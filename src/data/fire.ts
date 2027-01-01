@@ -55,7 +55,25 @@ const NEVER_BURN: Kind[] = [
     'goldWasher',
   ] as const),
   ...GOD_IDS,
-  ...(['claypit', 'quarry', 'farm', 'farmhouse', 'pump', 'beans', 'landing', 'quay'] as const),
+  ...([
+    'claypit',
+    'quarry',
+    'farm',
+    'farmhouse',
+    'pump',
+    'beans',
+    'landing',
+    'quay',
+    'slip',
+    'port',
+    'gateInn',
+    'shorehut',
+    'sauceyard',
+    'oysterbed',
+    'weir',
+    'pans',
+    'ironworks',
+  ] as const),
 ];
 export const canBurn = (kind: Kind) => !NEVER_BURN.includes(kind);
 

@@ -17,21 +17,24 @@ import { WATER } from '../data/irrigation';
 import { FISHING } from '../data/land';
 import { LEVELS } from '../data/levels';
 import { MODES, type ModeRules } from '../data/modes';
+import { isPostKind } from '../data/posts';
 import { RANKS, RESTORE_MONTHS } from '../data/rank';
 import { scenarioHas, scenarioOf } from '../data/scenarios';
 import { annualHands, BANKS, PAVING, QUARRY } from '../data/stone';
 import { PAVABLE, TERRAIN } from '../data/terrain';
 import { ORDERS, REASONS } from '../data/townOrder';
 import { PARTNER_DEFS, partnersOf, STONE_TRADE } from '../data/trade';
+import { WARES } from '../data/wares';
 import { SHARES_WORK, type StageDef } from '../data/works';
 import { MONTH } from '../data/year';
 import { areAnnals, familyInBoth } from './annals';
 import { areLinesWhole } from './aqueduct';
 import { wholeBeauty } from './beautySites';
-import { groundOf, validClearings } from './clearing';
+import { mapOfTown, validClearings } from './clearing';
 import { isCoinRecord } from './coins';
 import { errandOf } from './errands';
 import { freeCards } from './freePlay';
+import { wholeIron } from './ironworks';
 import { areNames } from './names';
 import { isAct } from './rankActs';
 import { isBookWhole } from './scenario';
@@ -75,11 +78,12 @@ import { wholeIrrigation } from './wholeIrrigation';
 import { wholeMoney } from './wholeMoney';
 import { wholeNews } from './wholeNews';
 import { isYardPlace, wholePit } from './wholePit';
+import { wholeShoreWork, wholeSlip } from './wholeShips';
 import { wholeStage, wholeTheatre } from './wholeTheatre';
 import { isTradeWhole } from './wholeTrade';
 import { wholeTrust } from './wholeTrust';
 import { wholeTwoStreets } from './wholeTwoStreets';
-import { stagesOf } from './works';
+import { growsAtWork, stagesOf } from './works';
 
 // ---------- fields ----------
 type Fields = Record<string, unknown>;
@@ -135,7 +139,7 @@ const RESULT = { months: 0, people: 0, coins: 0, food: 0 };
 // The words that a field may have. Some of them become a part of the page, so another word is never let in.
 const JOBS: Job[] = [
   ...(['round', 'cart', 'resident', 'mover', 'merchant', 'hand'] as const),
-  ...(['herder', 'woodman', 'ox', 'farmer', 'boat', 'barge', 'stranger'] as const),
+  ...(['herder', 'woodman', 'ox', 'farmer', 'boat', 'barge', 'stranger', 'pedlar'] as const),
 ];
 const STORE_ORDERS: StoreOrder['kind'][] = ['takes', 'fetches', 'refuses', 'clears'];
 const TRADE_ORDERS: TradeOrder['kind'][] = ['none', 'sell', 'buy'];
@@ -148,7 +152,7 @@ const ERRANDS: Errand[] = ['water', 'shrine', 'baths'];
 
 export function isWhole(state: State, map: MapDef): boolean {
   if (!map.modes.includes(state?.mode) || !validClearings(state, map)) return false;
-  map = groundOf(map, state.cleared);
+  map = mapOfTown(map, state);
   const { story: freshStory, freePlay: freshFreePlay, ...fresh } = new Town(map, state.mode).state;
   if (!isLike(state, fresh) || state.map !== map.key) return false;
   const { roads, flows, blds, beats, walkers, story, freePlay, tick, policy } = state;
@@ -161,7 +165,7 @@ export function isWhole(state: State, map: MapDef): boolean {
     roads.length === map.size * map.size &&
     areNumbers(roads) &&
     Object.keys(flows).every((key) => isGood(key as Good)) &&
-    [flows.stone, flows.wine, flows.oil, flows.beer].every((flow) =>
+    [flows.stone, flows.wine, flows.oil, flows.beer, ...WARES.map((ware) => flows[ware])].every((flow) =>
       isMaybe(flow, (row) => !!row && isYear(row.made) && isYear(row.used)),
     ) &&
     GOODS.every((good) => isYear(flows[good].made) && isYear(flows[good].used)) &&
@@ -192,6 +196,7 @@ export function isWhole(state: State, map: MapDef): boolean {
         wholeTwoStreets(state) &&
         wholeContracts(state, map) &&
         wholeMoney(state, map) &&
+        wholeIron(state) &&
         wholeNews(state, map) &&
         wholeTrust(state)
       : !freePlay) &&
@@ -294,7 +299,7 @@ function wholeStone({ mode, freePlay, blds, roads, flows, walkers, tick }: State
         (b.work.done === 2 && !b.work.running))
     )
       return false;
-    if (b.kind !== 'theatre' && b.work?.got.stone !== undefined) {
+    if (b.kind !== 'theatre' && !isPostKind(b.kind) && b.work?.got.stone !== undefined) {
       if (!b.work.stone || b.work.done + Number(b.work.running) !== 3) return false;
       const need = stagesOf({ rules: MODES.freePlay }, b)[2].goods.stone;
       if (!need || !isWholeNumber(b.work.got.stone, b.work.running ? 0 : need, need)) return false;
@@ -382,10 +387,13 @@ function isBuilding(b: Bld, map: MapDef, rules: ModeRules, tick: number) {
     )
   )
     return false;
-  if (!wholeTemple(b, tick)) return false;
+  if (!wholeTemple(b, tick) || !wholeSlip(b)) return false;
+  if (kind === 'slip') return rules.ships && isLike(work, WORK) && isStock(work!.got);
   if (kind === 'farm') return isLike(crop, CROP);
   if (work && !areHandsWhole(b, stagesOf({ rules }, b), rules, tick)) return false;
-  const large = kind === 'aqueduct' || kind === 'marketHall';
+  if (isPostKind(kind) && !rules.posts) return false;
+  if (!wholeShoreWork(b, rules)) return false;
+  const large = kind === 'aqueduct' || growsAtWork(b);
   if (kind === 'theatre')
     return !crop && isLike(work, WORK) && isStock(work!.got) && wholeStage(b, map, tick);
   if (isGod(kind) && !rules.gods) return false;
@@ -421,7 +429,7 @@ function isLargeWork({ kind, site, work }: Bld, stages: StageDef[]) {
   const { done, running, ticksLeft, got, answer, crew } = work!;
   const asked = stages.slice(0, done + (running ? 1 : 0)).find((stage) => stage.asks);
   if (asked ? !asked.asks!.includes(answer!) : answer !== undefined) return false;
-  if (crew !== undefined && (crew !== true || !running || kind !== 'marketHall')) return false;
+  if (crew !== undefined && (crew !== true || !running || !growsAtWork({ kind }))) return false;
   const { goods, months } = stages[Math.min(done, stages.length - 1)];
   if (!running) return ticksLeft === 0;
   return (
@@ -473,6 +481,7 @@ const isTrip = (trip: TradeTrip) =>
   Object.hasOwn(PARTNER_DEFS, trip.partner) &&
   isStock(trip.load) &&
   isMaybe(trip.from, areNumbers) &&
+  isMaybe(trip.own, Number.isInteger) &&
   isMaybe(trip.pays, isStock) &&
   isMaybe(trip.ordered, (ordered) => isOrderedOnCart(ordered, trip)) &&
   areAll(trip.stops, isStop);
@@ -517,6 +526,8 @@ function isFreePlay(now: FreePlay | null, fresh: FreePlay, map: MapDef) {
     visits: _visits,
     pit: _pit,
     gold: _gold,
+    shore: _shore,
+    iron: _iron,
     ...always
   } = fresh;
   if (!now || !isLike(now, always)) return false;
@@ -631,11 +642,16 @@ const isTownOrder = (order: TownOrder, map: MapDef, rules: ModeRules) =>
   isMaybe(order.thanks, (thanks) => isFields(thanks) && isSoldTo(thanks, map, rules));
 
 // ---------- who points at whom ----------
-/** Buildings, rounds and people take their ids from one counter, so each id is there once. */
-function isConnected({ blds, beats, walkers, next, freePlay }: State, map: MapDef) {
+/** Buildings, rounds and people take their ids from one counter, so each id is there once. Only the pedlar has a number of his own,
+ * below zero: see pedlar.ts. */
+function isConnected({ blds, beats, walkers, next, freePlay, tick }: State, map: MapDef) {
   const { crossings = [], pieces = [], ruins = [] } = freePlay ?? {};
   const ids = [...blds, ...beats, ...walkers, ...crossings, ...pieces, ...ruins].map(({ id }) => id);
-  if (new Set(ids).size !== ids.length || !ids.every((id) => isWholeNumber(id, 1, next - 1))) return false;
+  const pedlars = walkers.filter(({ job, id }) => job === 'pedlar' && id < 0).map(({ id }) => id);
+  const isId = (id: number) =>
+    isWholeNumber(id, 1, next - 1) ||
+    (pedlars.includes(id) && isWholeNumber(-id, 1, Math.floor(tick / MONTH)));
+  if (new Set(ids).size !== ids.length || !ids.every(isId)) return false;
   const byId = new Map(blds.map((b) => [b.id, b]));
   const rounds = new Set(beats.map(({ id }) => id));
   return (

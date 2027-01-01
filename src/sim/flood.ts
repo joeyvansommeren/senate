@@ -89,7 +89,7 @@ export function mudOn(t: Town, tile: number, month = t.month()) {
 }
 
 /** Built for the water. */
-const AT_HOME: Kind[] = ['landing', 'quay', 'pump'];
+const AT_HOME: Kind[] = ['landing', 'quay', 'pump', 'slip', 'port'];
 /** Coins for a building of this kind on this place, each time that the river comes. */
 export function floodPrice(t: Town, kind: Kind, x: number, y: number, floors = 1): number {
   if (AT_HOME.includes(kind)) return 0;

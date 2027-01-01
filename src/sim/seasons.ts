@@ -1,12 +1,15 @@
 // Beans, pigs and sheep: they need work for many months and give their goods in a few. What the year gives is the full
 // yield, times the part of the months in which it had its workers and its land. So one meadow feeds one herd at a time.
+
 import { WATER } from '../data/irrigation';
 import { HERDS, RHYTHMS, type Rhythm, YIELDS } from '../data/land';
 import { KNOT } from '../data/scenarios/knot';
+import { isShoreKind } from '../data/shore';
 import { MONTH, SCHEDULE } from '../data/year';
 import { today } from './calendar';
 import { add, countMade } from './goods';
 import { atTrough } from './irrigation';
+import { isShoreTime, shorePart, tookFromShore } from './shore';
 import { roomFor } from './stores';
 import type { Town } from './town';
 import type { Bld, Season } from './types';
@@ -47,7 +50,7 @@ export function partLeft(t: Town, kind: Seasonal, siteTicks: number) {
 }
 
 export const landPart = (kind: Seasonal, tiles: number, trough = false) =>
-  kind === 'beans' ? 1 : Math.min(1, tiles / (trough ? WATER.meadow : HERDS[kind].tiles));
+  !(kind in HERDS) ? 1 : Math.min(1, tiles / (trough ? WATER.meadow : HERDS[kind as HerdKind].tiles));
 /** The part of this season until now in which the workers were there, with all the land that it needs. */
 export function workedPart(t: Town, b: Bld, passed = t.month() - (b.season?.since ?? 0) + today(t).part) {
   const worked = b.season?.worked ?? 0;
@@ -60,7 +63,10 @@ export function stepSeason(t: Town, b: Bld & { kind: Seasonal }, part: number, s
   const rhythm = rhythmNow(t, b.kind);
   const season = seasonOf(t, b, rhythm.from);
   if (!share) return;
-  season.worked += part * share * landPart(b.kind, b.land?.length ?? 0, atTrough(t, b));
+  // After its months a place at the water gives nothing more, whatever it missed.
+  const shore = !isShoreKind(b.kind) ? 1 : isShoreTime(t, b.kind) ? shorePart(t, b) : 0;
+  if (!shore) return;
+  season.worked += part * share * shore * landPart(b.kind, b.land?.length ?? 0, atTrough(t, b));
   const passedNow = ((t.state.tick % (2 * SCHEDULE.halfMonth)) - SCHEDULE.fieldAt) / SCHEDULE.fieldEvery + 1;
   const partOfMonth = passedNow * part;
   let ripe = 0;
@@ -78,6 +84,7 @@ export function stepSeason(t: Town, b: Bld & { kind: Seasonal }, part: number, s
   // A fleece can settle a bag even after its fold is gone.
   if (!season.given && good === 'wool' && t.state.freePlay?.scenario?.id === KNOT.id) t.settle(b);
   season.given += units;
+  if (isShoreKind(b.kind)) tookFromShore(t, b, units);
   add(b, good, units);
   countMade(t, good, units);
 }
@@ -86,7 +93,8 @@ export function stepSeason(t: Town, b: Bld & { kind: Seasonal }, part: number, s
 export function seasonAhead(t: Town, b: Bld & { kind: Seasonal }, months: number): number[] {
   const { month: first, part } = today(t);
   const now = t.month();
-  const land = landPart(b.kind, b.land?.length ?? 0, atTrough(t, b));
+  const land =
+    landPart(b.kind, b.land?.length ?? 0, atTrough(t, b)) * (isShoreKind(b.kind) ? shorePart(t, b) : 1);
   const given = b.season?.given ?? 0;
   let coming = 0;
   return Array.from({ length: months }, (_, i) => {

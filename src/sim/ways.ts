@@ -1,4 +1,5 @@
 // Ways that need no street: on foot over open land, and over deep water.
+
 import { BUILDINGS } from '../data/buildings';
 import { crossingStops } from '../data/crossings';
 import { ON_FOOT } from '../data/land';
@@ -7,6 +8,7 @@ import { crossingAt, crossingsOf, onFerry, streetStep, stride, widthOf } from '.
 import { soilAt } from './ditches';
 import { cutAt, dug } from './ditchLine';
 import { neighbours, tileAt, tilesIn } from './ground';
+import { closedWater } from './shoreSide';
 import type { Town } from './town';
 import type { Kind } from './types';
 
@@ -109,7 +111,7 @@ const isDeep = (t: Town, tile: number) => DEEP.includes(t.map.terrain[tile]);
 export const watersAt = (t: Town, place: Place) => besides(t, place).filter((tile) => isDeep(t, tile));
 /** Piles stop a boat as soon as work begins. A closed bridge still stands. */
 export function canSail(t: Town, tile: number, mast = false) {
-  if (!isDeep(t, tile)) return false;
+  if (!isDeep(t, tile) || closedWater(t).has(tile)) return false;
   const part = crossingAt(t, tile);
   if (!part?.water) return true;
   const stops = crossingStops(part.crossing.kind, widthOf(t, part.crossing));
@@ -131,10 +133,19 @@ export function waysOverWater(
 }
 
 /** The map alone is enough only while no crossing stands on it. */
-export function waterKey(t: Town) {
+export function waterKey(t: Town): object {
   const all = crossingsOf(t);
-  return all.some((c) => crossingStops(c.kind, widthOf(t, c)) === 'boats') ? all : t.map;
+  const key = all.some((c) => crossingStops(c.kind, widthOf(t, c)) !== 'none') ? all : t.map;
+  const closed = closedWater(t);
+  if (!closed.size) return key;
+  // One object for each pair of the two.
+  const pairs = both.get(key) ?? new WeakMap<object, object>();
+  both.set(key, pairs);
+  const pair = pairs.get(closed) ?? {};
+  pairs.set(closed, pair);
+  return pair;
 }
+const both = new WeakMap<object, WeakMap<object, object>>();
 export const isWayOpen = (t: Town, path: number[], boat = false) =>
   path.every((tile) =>
     boat

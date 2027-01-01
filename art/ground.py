@@ -2,7 +2,7 @@
 # The ground itself has no pictures, because the page draws it: src/view/groundPatches.ts. Raised ground has no pictures: src/view/relief.ts. Fish are in shoal().
 # Floors of squares and basins are in squares.py.
 # Names: kerb_mask, corner_k (stone kerbs), gravelkerb_mask, gravelcorner_k (field stones beside gravel), fordstones_n,
-# blob (shade under people), puff_n (smoke and dust), glint_n (small lights on the water), shoal_n (a school of fish)
+# blob (shade under people), puff_n (smoke and dust), glint_n (small lights on the water), shoal_n (a school of fish), shoalthin_n (the last few), stir_n (mud that a rake lifts)
 import sys, os, numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -187,16 +187,31 @@ for n, (w, h) in enumerate(((112, 20), (76, 13), (48, 8))):
     y, x = np.mgrid[0:h, 0:w]; on = np.hypot((x - w / 2 + .5) / w * 2, (y - h / 2 + .5) / h * 2) <= 1 - .12 * np.abs(np.sin(x * .31 + n)); save(f'haze_{n}', np.broadcast_to(stone[5], (h, w, 3)), on)
 for n, w in enumerate((3, 6, 9)): save(f'glint_{n}', np.repeat(water[None, None, 6], w, 1), np.ones((1, w), bool))
 
-def shoal(n):
-    """A school of fish, seen from above through the water: dark backs that swim one way, and now and then a silver side."""
+def shoal(n, count=12, name='shoal'):
+    """A school of fish, seen from above through the water: dark backs that swim one way, and now and then a silver side.
+    shoalthin_n = the last few of a ground that is half empty."""
     rgb = np.zeros((40, 80, 3), np.uint8); on = np.zeros(IN.shape, bool); r = np.random.default_rng(77); t = n * 1.571
-    for f in range(12):
+    for f in range(count):
         a, far = r.uniform(0, 6.283), r.uniform(.1, 1) ** .5; x, y = 40 + 24 * far * np.cos(a) + 2.4 * np.cos(t + a), 20 + 11 * far * np.sin(a) + 1.2 * np.sin(t + a * 2); turn = -.35 + r.uniform(-.35, .35); wx, wy = np.cos(turn), np.sin(turn); long = r.uniform(2.2, 3.6)
         for s in np.arange(-long, long + .1, .5):
             thick = -long * .55 < s < long * .6; bend = .7 * np.sin(s * .8 + t + f) * (s < 0)
             for w in ((0, 1) if thick else (0,)):
                 X, Y = int(x + wx * s - wy * bend), int(y + wy * s + wx * bend + w)
                 if 0 <= X < 80 and 0 <= Y < 40: rgb[Y, X] = water[4] if (f + n * 5) % 12 < 2 and w == 0 and thick else water[0]; on[Y, X] = True
-    save(f'shoal_{n}', rgb, on)
+    save(f'{name}_{n}', rgb, on)
 for n in range(4): shoal(n)
+for n in range(4): shoal(n, 4, 'shoalthin')
+
+def stirred(n):
+    """Mud that a rake or a foot has lifted from the bed: short strokes that drift apart and thin out, and then the water is clear again."""
+    a = np.zeros((20, 40, 4), np.uint8); r = np.random.default_rng(21); mud = ramp('olive')
+    for k in range(26):
+        turn, far = r.uniform(0, 6.283), r.uniform(.1, 1) ** .6; lasts = r.integers(1, 5); long = r.integers(2, 6)
+        if n >= lasts: continue
+        x, y = 20 + (6 + 3.4 * n) * far * np.cos(turn) + n, 10 + (3 + 1.7 * n) * far * np.sin(turn)
+        for s in range(long):
+            X, Y = int(x + s - long / 2), int(y)
+            if 0 <= X < 40 and 0 <= Y < 20: a[Y, X, :3] = mud[(k + (n > 1)) % 2]; a[Y, X, 3] = 255
+    Image.fromarray(a).save(f'{out}/stir_{n}.png')
+for n in range(4): stirred(n)
 print('ground ready')

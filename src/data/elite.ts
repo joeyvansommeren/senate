@@ -133,7 +133,16 @@ export const HOUSE_FOOD: Partial<Record<FoodFamily, Good[]>> = {
   beans: ['beans'],
   pork: ['pork'],
   fish: ['fish'],
+  shellfish: ['shellfish'],
 };
+/** They like these and ask for neither. Nobody moves out for want of them, but while one of them is on the table the house pays so much more
+ * a month. A town that has never met the good hears nothing of it. */
+export type LikedWare = 'salt' | 'sauce';
+export const LIKED: Record<LikedWare, { from: EliteLevel; pack: number; coins: number }> = {
+  salt: { from: 2, pack: 2, coins: 2 },
+  sauce: { from: 3, pack: 3, coins: 6 },
+};
+export const LIKED_WARES = Object.keys(LIKED) as LikedWare[];
 export const HOUSE_FAMILIES = Object.keys(HOUSE_FOOD) as FoodFamily[];
 /** The room of the house. The jars of a patron's house move in with it, so there is room for a load of oil. */
 export const ELITE_ROOM: Stock = {
@@ -142,6 +151,9 @@ export const ELITE_ROOM: Stock = {
   beans: 12,
   pork: 12,
   fish: 12,
+  shellfish: 12,
+  salt: 2,
+  sauce: 3,
   pottery: 10,
   cloth: 10,
   wine: 20,

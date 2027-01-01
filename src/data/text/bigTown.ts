@@ -1,7 +1,10 @@
 // The words of the aqueduct, the market hall and the large baths. Panels ask here, and the names of the stages are those of
 // src/data/bigTown.ts. The rules for the voice are those of freePlay.ts: dry, warm, short.
+
 import type { FirstPipe, UpperFloor } from '../bigTown';
+import type { SCALES } from '../posts';
 import { number, plural } from './format';
+import { SCALES_QUESTION } from './posts';
 
 export const BIG_STAGES: Record<string, { name: string; gives: string }> = {
   slope: { name: 'The slope', gives: 'People sit on the grass. Room for 40.' },
@@ -31,7 +34,12 @@ interface Question<Answer extends string> {
   answers: Record<Answer, { name: string; gives: string }>;
 }
 /** By the id of the stage that asks. */
-export const BIG_QUESTIONS: { waterTower: Question<FirstPipe>; upperFloor: Question<UpperFloor> } = {
+export const BIG_QUESTIONS: {
+  waterTower: Question<FirstPipe>;
+  upperFloor: Question<UpperFloor>;
+  innScales: Question<(typeof SCALES)[number]>;
+} = {
+  innScales: SCALES_QUESTION,
   waterTower: {
     ask: 'Who drinks first?',
     answers: {

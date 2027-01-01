@@ -81,6 +81,7 @@ import { godNotes } from './gods';
 import { goldNotes } from './goldPanel';
 import { buildPress, hasRoom, holdPress, isPressKind } from './groveTool';
 import { chooseAt, shortNote, showInfo } from './info';
+import { ironNotes } from './iron';
 import { comfortLost, lossOf } from './losses';
 import { moveCard } from './mapCard';
 import { finishPaving, laysStone, lookPaving } from './paving';
@@ -627,6 +628,7 @@ function lookBuilding(kind: Kind, tile: number) {
     const herds = markHerds(tilesIn(town, x, y, size));
     if (herds) notes.push(herds);
   }
+  if (kind === 'ironworks') notes.push(...ironNotes(x, y));
   if (kind === 'goldWasher') {
     notes.push(...goldNotes({ x, y }));
     hints.loses = landingsBelow(town).map(({ id }) => id);

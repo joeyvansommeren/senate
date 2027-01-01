@@ -21,6 +21,8 @@ export const CARRIERS: Partial<Record<Good, 'A' | 'B' | 'C'>> = {
   ...{ grain: 'B', bread: 'B', pork: 'B', wood: 'B' },
   ...{ fish: 'A', clay: 'A', pottery: 'A' },
   ...{ beans: 'C', wool: 'C', cloth: 'C', oil: 'C', wine: 'A', beer: 'A' },
+  iron: 'A',
+  ...{ shellfish: 'A', salt: 'B', sauce: 'A' },
   // A small heavy box.
   silver: 'C',
 };

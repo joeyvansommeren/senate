@@ -11,12 +11,12 @@ from works_views import BOATS
 # the merchant wears the same red as his canopy, and woodD is also a belt.
 BUNDLES = {
     'grain': 'sack', 'barley': 'straw', 'wool': 'wool woolD', 'wood': 'cut',
-    'bread': 'bread cane', 'beans': 'beans beansL cane', 'cloth': 'cream2 blue wine', 'silver': 'oakD',
+    'bread': 'bread cane', 'beans': 'beans beansL cane', 'cloth': 'cream2 blue wine', 'silver': 'oakD', 'iron': 'barA barB barF', 'salt': 'woodL',
 }
 BASKETS = {
     'fish': 'woodL fish fishL', 'pork': 'ham fat', 'pottery': 'samian',
     'clay': 'bank bankL woodL', 'oil': 'oiljar samian', 'wine': 'clay samian',
-    'beer': 'wood cask cut hoop',
+    'beer': 'wood cask cut hoop', 'sauce': 'cane sauceP sauceC', 'shellfish': 'wetReed wetReedL',
 }
 DYES = {'blue': 'stripBlue', 'wine': 'stripRed', 'green': 'lagoon',
         'yellow': 'stripGold', 'bark': 'haulLog'}
@@ -145,12 +145,8 @@ def afloat(m, name, frame):
             # Short leather loops at the oarlocks, clear of the net.
             m.rod((side*.15, .034, .113), (side*.15, .061, .139), .01, None, 'leather', 6)
         elif ship:
-            # The eye sits on the slope of the bow.
-            a = (side*.137, -.77, .233)
-            b = (side*.15, -.777, .233)
-            m.rod(a, b, .039, None, 'linen', 10)
-            m.rod(b, (side*.158, -.781, .233), .022, None, 'blue', 9)
-            m.rod((side*.16, -.782, .233), (side*.164, -.785, .233), .011, None, 'dark', 7)
+            # An anchor stock of lead hangs where a warship has its eye.
+            m.rod((side*.146, -.86, .235), (side*.186, -.7, .215), .017, None, 'iron', 6)
         else:
             # A rope fender keeps the barge off the quay.
             m.rod((side*.24, .38, .13), (side*.259, .38, .06), .011, .026, 'rope', 7)

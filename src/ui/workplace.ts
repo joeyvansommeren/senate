@@ -63,6 +63,7 @@ import { fireHtml, roofRow } from './fire';
 import { commands, game, redrawMarks } from './game';
 import { goldChoice, goldRows } from './goldPanel';
 import { mark, svg } from './icons';
+import { ironHtml } from './iron';
 import { loanHtml } from './loan';
 import { freeRoom, isInSight, showPlace } from './look';
 import { wasSaid } from './notices';
@@ -70,6 +71,7 @@ import { ordersHtml, roomRow } from './orders';
 import { patronLine } from './patron';
 import { goodOf, pressHtml } from './pressPanel';
 import { riverRow } from './river';
+import { shoreHtml } from './shore';
 import { silverHtml, strikesSilver } from './silver';
 import { play } from './sound';
 import { forgetVisitRefusal, visitHtml } from './visitPanel';
@@ -148,6 +150,8 @@ export function workplaceHtml(b: Bld) {
     !isSite && isPress(b) && pressHtml(b),
     goldChoice(b),
     !isSite && year && `<p>${year}</p>`,
+    shoreHtml(b),
+    ironHtml(b),
     !isSite && rows && `<dl>${rows}</dl>`,
     !isSite && ordersHtml(b),
     b.kind === 'family' && (town.state.freePlay?.scenario ? loanHtml() : debtHtml()),
@@ -306,9 +310,11 @@ export function stateLine(b: Bld, works: string = WORKPLACE.works) {
     return `<p class="state">${svg('check', 16)}${strikesSilver(b) ? SILVER_WORDS.idle : COIN_WORDS.panel.done}</p>`;
   const waits = ask.waiting(game.town, b);
   if (waits)
-    return `<p class="state">${svg('wait', 16)}${isCold(game.town, b) ? `${LARGE_PANEL.cold}. ` : ''}${waits}.${isUnpaid(game.town, b) ? ` ${WORKPLACE.unpaid}` : ''}</p>`;
+    return `<p class="state">${svg('wait', 16)}${isCold(game.town, b) ? `${LARGE_PANEL.cold}. ` : ''}${waits}.${isUnpaid(game.town, b) && !isForGood(b) ? ` ${WORKPLACE.unpaid}` : ''}</p>`;
   return `<p class="state">${svg('check', 16)}${works}</p>`;
 }
+/** Nothing here ends the wait: the ore is gone, and so are its people. */
+const isForGood = (b: Bld) => b.kind === 'ironworks' && !jobsOf(game.town, b);
 export const pauseButton = (b: Bld) =>
   `<button data-do="pause" data-id="${b.id}">${svg(b.paused ? 'play' : 'pause')}${b.paused ? WORKPLACE.goOn : WORKPLACE.pause}</button>`;
 

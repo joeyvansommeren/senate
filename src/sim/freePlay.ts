@@ -123,6 +123,7 @@ import { hasVines, waitOfPress } from './groves';
 import { bargeSails } from './harbour';
 import { homesOf } from './hawkers';
 import { countFloors, missingNeeds } from './homes';
+import { placesOnMap } from './ironworks';
 import { yieldAt, yieldsNow } from './land';
 import { fishAt, fisheryAt, shareFish } from './landing';
 import { isWinterBreak, levelRules } from './levelRules';
@@ -136,6 +137,7 @@ import { coinsLast } from './outlook';
 import { stepPatron, walkRequest } from './patron';
 import { landRequest } from './patronHouse';
 import { pauseAdvice } from './pauseAdvice';
+import { pedlarOffer } from './pedlar';
 import { yardAtRest } from './pit';
 import { stepPoet } from './poet';
 import { newMarket } from './prices';
@@ -250,6 +252,8 @@ export const newFreePlay = (map: MapDef, level: Level = 'roman'): FreePlay => ({
     MODES.freePlay.fields &&
     MODES.freePlay.water && { patron: { months: {} } }),
   ...(MODES.freePlay.fire && { fireFrom: FIRE.safeMonths }),
+  ...(MODES.freePlay.shore && { shore: { stock: {} } }),
+  ...(MODES.freePlay.iron && placesOnMap(map).length > 0 && { iron: { places: {} } }),
 });
 
 /** The words of this land, with the names that the player gave. */
@@ -278,6 +282,7 @@ const freeOf = (t: Town, book: FreePlay): Free => ({ ...sceneOf(t), book });
 /** Units of fish that nobody takes yet from the ground at this tile. */
 function fishLeft(t: Town, tile: number) {
   const taken = [...shareFish(t).values()].filter(({ ground }) => ground.tiles.includes(tile));
+  // The boats of the first landing leave more than enough.
   return FISHING.ground - taken.reduce((sum, { units }) => sum + units, 0);
 }
 /** A town with farmhouses grows its beans around them. */
@@ -1189,6 +1194,7 @@ const isTrue = (f: Free, notice: Notice) => {
   if (key === 'patron-land') return !!landRequest(f.t);
   if (key === 'patron-walk') return !!walkRequest(f.t);
   if (key === 'elite-gift') return !!giver(f.t);
+  if (key.startsWith('pedlar-')) return !!pedlarOffer(f.t);
   if (key === 'plate-offer') {
     const gift = f.book.bench;
     return gift?.offered === f.t.month() && !gift.placed && !gift.ending;

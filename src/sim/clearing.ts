@@ -1,5 +1,6 @@
 import { CLEAR_COST } from '../data/rules';
 import { TERRAIN, TREE } from '../data/terrain';
+import { partnersOf } from '../data/trade';
 import { treeChanged } from './beauty';
 import { note } from './coins';
 import { rockAt } from './stoneLand';
@@ -8,6 +9,8 @@ import type { MapDef, State } from './types';
 
 // A preview can start with another town's map. Always apply the list to the original ground.
 const original = new WeakMap<MapDef, MapDef>();
+/** The map itself, for one with more partners. */
+const home = new WeakMap<MapDef, MapDef>();
 export function groundOf(map: MapDef, cleared?: number[]): MapDef {
   const base = original.get(map) ?? map;
   if (!cleared?.length) return base;
@@ -20,6 +23,24 @@ export function groundOf(map: MapDef, cleared?: number[]): MapDef {
   const own = { ...base, terrain, trees };
   original.set(own, base);
   return own;
+}
+
+const joined = new WeakMap<MapDef, Map<string, MapDef>>();
+/** The land of a saved town: what was cleared there, and who came to its inn and its port. The same object each time. */
+export function mapOfTown(map: MapDef, { cleared, freePlay }: State): MapDef {
+  const base = home.get(original.get(map) ?? map) ?? original.get(map) ?? map;
+  const guests = freePlay?.posts?.partners;
+  if (!Array.isArray(guests) || !guests.length) return groundOf(base, cleared);
+  const key = guests.join();
+  const all = joined.get(base) ?? new Map<string, MapDef>();
+  joined.set(base, all);
+  let own = all.get(key);
+  if (!own) {
+    own = { ...base, partners: [...partnersOf(base), ...guests] };
+    home.set(own, base);
+    all.set(key, own);
+  }
+  return groundOf(own, cleared);
 }
 
 export function canClear(map: MapDef, tile: number) {

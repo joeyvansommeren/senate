@@ -9,6 +9,8 @@ export interface Recipe {
   from?: Good;
   /** It rests while the town has enough of it, so that the rest of the grain stays grain. */
   stopsWhenEnough?: boolean;
+  /** One unit of this goes into so many units of it: see BRINE. */
+  also?: Good;
 }
 /** Goods that a building makes a little of on each day, and what it needs for one unit. */
 export const MADE: Partial<Record<Kind, Recipe>> = {
@@ -16,6 +18,7 @@ export const MADE: Partial<Record<Kind, Recipe>> = {
   forester: { good: 'wood', perMonth: WOOD_PER_MONTH },
   bakery: { good: 'bread', perMonth: BREAD_PER_MONTH, from: 'grain', stopsWhenEnough: true },
   weaver: { good: 'cloth', perMonth: 10, from: 'wool' },
+  sauceyard: { good: 'sauce', perMonth: 10, from: 'fish', also: 'salt' },
 };
 
 /** Its carts bring this good to a place that keeps it. The hands of a farm carry the grain in sacks: see farms.ts. */
@@ -30,6 +33,11 @@ export const BRINGS: Partial<Record<Kind, Good>> = {
   pigs: 'pork',
   sheep: 'wool',
   landing: 'fish',
+  weir: 'fish',
+  shorehut: 'shellfish',
+  pans: 'salt',
+  sauceyard: 'sauce',
+  ironworks: 'iron',
   weaver: 'cloth',
   winePress: 'wine',
   olivePress: 'oil',
@@ -44,4 +52,6 @@ export const FETCHES: Partial<Record<Kind, Good[]>> = {
   bakery: ['grain'],
   weaver: ['wool'],
   brewhouse: ['barley', 'wood'],
+  sauceyard: ['fish', 'salt'],
+  ironworks: ['wood'],
 };

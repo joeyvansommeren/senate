@@ -16,6 +16,10 @@ type Switches = Partial<
     | 'contracts'
     | 'fire'
     | 'gods'
+    | 'ships'
+    | 'posts'
+    | 'shore'
+    | 'iron'
     | 'favours'
     | 'gold'
     | 'handsome'
@@ -43,6 +47,9 @@ type Switches = Partial<
 
 /** Prices, taxes, lenders and silver as they were before 2027: for tests about something else that count each coin. */
 export const OLD_MONEY: Switches = { prices: false, taxes: false, lenders: false, silver: false };
+
+/** Boats, partners, fish and ore as they were before 2027. */
+export const OLD_WATER: Switches = { ships: false, posts: false, shore: false, iron: false };
 
 /** Free play has these rules now. Gives the way back. */
 export function setRules(rules: Switches): () => void {

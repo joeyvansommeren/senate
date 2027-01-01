@@ -147,6 +147,8 @@ test('3: two kinds of food together never eat into the reserve', () => {
   const granary = ready('granary', 12, 17);
   familyOf(t).stock = {};
   granary.stock = { pork: 20, fish: 30 };
+  // Three fish that spoil would come out of the reserve.
+  delete t.state.freePlay!.shore;
   sell('pork', 0, 'cortona');
   sell('fish', 0, 'cortona');
   const need = countFloors(t) * FOOD_KEPT_MONTHS;

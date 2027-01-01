@@ -8,7 +8,7 @@ import { FREE_PLAY_START, MODES } from '../data/modes';
 import { RANKS } from '../data/rank';
 import { ORDER_LINES } from '../data/text/townOrder';
 import { type Need, ORDERS, OWN_REASONS, REASONS } from '../data/townOrder';
-import { BARGE, OX_CART, PARTNER_DEFS, partnersOf } from '../data/trade';
+import { BARGE, homePartnersOf, OX_CART, PARTNER_DEFS, partnersOf } from '../data/trade';
 import { MONTH } from '../data/year';
 import { today } from './calendar';
 import { note } from './coins';
@@ -234,7 +234,7 @@ export function nextOrder(t: Town): TownOrder | undefined {
   const { month, year } = today(t);
   const due = t.month() + ORDERS.dueIn - month;
   // Who was let down last year has no order for us now.
-  const asking = partnersOf(t.map).filter(
+  const asking = homePartnersOf(t.map).filter(
     (partner) => !t.rules.goods.some((good) => buysElsewhere(t, partner, good)),
   );
   const isWanted = (good: Good) => asking.some((partner) => mostLoads(t, partner, good, 'sell') > 0);

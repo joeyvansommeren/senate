@@ -1,16 +1,24 @@
 // What must always be true of the temples of the eight gods, in the form of the laws of the town, and what the other laws must
 // know about their gifts.
+
 import { type God, HUNT, OFFERING, OPEN, ROOF } from '../src/data/gods';
 import { LOAD } from '../src/data/goods';
 import { BARGE } from '../src/data/trade';
 import { MONTH, SCHEDULE } from '../src/data/year';
 import { godPlaces, godTemples, quayDues } from '../src/sim/gods';
+import { ownShips } from '../src/sim/ships';
 import type { Town } from '../src/sim/town';
 import { type Law, Watch } from './law';
+import { mostAsked } from './postLaw';
+import { mostSaved } from './shipLaw';
 
-/** The most coins that Portunus can get in one tick: a barge that comes full and goes full. */
+/** The most coins that Portunus can get in one tick, from a barge that comes full and goes full, and what our own ships save. */
 export const mostDues = (t: Town) =>
-  t.state.walkers.some(({ job }) => job === 'barge') ? (2 * BARGE * quayDues(t)) / LOAD : 0;
+  (t.state.walkers.some(({ job }) => job === 'barge') || ownShips(t).length
+    ? (4 * BARGE * quayDues(t)) / LOAD
+    : 0) +
+  mostSaved(t) +
+  mostAsked(t);
 
 interface Kept {
   watch: Watch;

@@ -1,7 +1,9 @@
 // Stores and granaries: what they keep, how much room is left, and the orders of the player.
 
 import { firstOrder, GOOD_DEFS, LOAD, OLD_QUAY, ROOM } from '../data/goods';
+import { isPostKind } from '../data/posts';
 import { layCartWays } from './errands';
+import { roomAtPost } from './posts';
 import { allComingTo, comingTo, goingFrom } from './promises';
 import type { Town } from './town';
 import type { Bld, Good, Kind, StoreOrder, StoreRow } from './types';
@@ -32,6 +34,8 @@ export const hasOrders = (t: Town, b: Bld) => t.rules.sharedRoom[b.kind] !== und
 export const orderOf = (b: Bld, good: Good): StoreOrder => b.orders?.[good] ?? firstOrder(good);
 /** The new quay trades every cargo of the visiting boats. */
 const shelf = (t: Town, b: Bld, good: Good) =>
+  isPostKind(b.kind) ? Math.min(roomAtPost(b, good), ROOM[b.kind]?.[good] ?? 0) : quayShelf(t, b, good);
+const quayShelf = (t: Town, b: Bld, good: Good) =>
   (b.kind === 'quay' && !t.state.freePlay?.visits ? OLD_QUAY : ROOM[b.kind])?.[good] ?? 0;
 
 /** The most units of this good that the place wants to have: what the order says, or its shelf. */

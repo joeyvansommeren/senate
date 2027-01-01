@@ -3,8 +3,10 @@
 
 import { BUILDINGS } from '../data/buildings';
 import { PIT } from '../data/rockFields';
+import { IRON_WORDS } from '../data/text/iron';
 import { QUARRY_CARD as words } from '../data/text/stone';
-import { xyOf } from '../sim/ground';
+import { tilesIn, xyOf } from '../sim/ground';
+import { orePlaces } from '../sim/ironworks';
 import { hasPits } from '../sim/pitLand';
 import {
   bestFaces,
@@ -16,6 +18,7 @@ import {
   yardNear,
 } from '../sim/quarryPlan';
 import { missOnlyQuiet } from '../sim/quiet';
+import type { Town } from '../sim/town';
 import { LEVEL, type Point, project, TILE_X } from '../view/camera';
 import { $, html, paint, setHidden } from './dom';
 import { commands, game, hideCard } from './game';
@@ -131,14 +134,15 @@ let shownWay = '';
 /** With the yard in the hand and no rock on the screen, a button at the edge says where the nearest rock is, and goes there. */
 function placeRockWay() {
   const { town, view } = game;
-  const way = game.tool === 'quarry' && hasPits(town) ? rockOutOfSight() : undefined;
+  const isOre = game.tool === 'ironworks';
+  const way = rockOutOfSight(isOre ? oreTiles(town) : rockTilesNow(town));
   setHidden(wayTo, !way);
   if (!way) return;
-  const text = `${way.tile}/${way.tiles}`;
+  const text = `${isOre} ${way.tile}/${way.tiles}`;
   if (text !== shownWay) {
     shownWay = text;
     wayTo.dataset.place = String(way.tile);
-    wayTo.innerHTML = `${svg('rockField')}${words.way(way.tiles)}<span class="arrow">${svg('next')}</span>`;
+    wayTo.innerHTML = `${svg('rockField')}${(isOre ? IRON_WORDS : words).way(way.tiles)}<span class="arrow">${svg('next')}</span>`;
   }
   const { width, height } = wayTo.getBoundingClientRect();
   const { width: wide, height: high } = view.app.screen;
@@ -175,11 +179,15 @@ function freeSpot(wish: Point, width: number, height: number): Point {
   return best;
 }
 /** The rock that is nearest to the middle of the screen, if none can be seen. */
-function rockOutOfSight(): { tile: number; tiles: number; at: Point } | undefined {
-  const { town, view } = game;
+/** For the yard in the hand, and for the ironworks: groups of tiles. The nearest of them counts. */
+const rockTilesNow = (t: Town) =>
+  game.tool === 'quarry' && hasPits(t) ? fieldsNow(t).map(({ tiles }) => tiles) : [];
+const oreTiles = (t: Town) => orePlaces(t).map(({ x, y, size }) => tilesIn(t, x, y, size));
+function rockOutOfSight(groups: number[][]): { tile: number; tiles: number; at: Point } | undefined {
+  const { view } = game;
   const { width, height } = view.app.screen;
   let best: { tile: number; at: Point; far: number } | undefined;
-  for (const { tiles } of fieldsNow(town))
+  for (const tiles of groups)
     for (const tile of tiles) {
       if (isInSight(tile)) return;
       const at = onScreen(tile);

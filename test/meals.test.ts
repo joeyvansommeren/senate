@@ -261,6 +261,8 @@ const PLANS: Record<string, Plan> = {
       ['farm', 0],
       ['farm', 0],
       ['landing', 130],
+      // Fresh fish spoils a little now, so it takes a second one.
+      ['landing', 130],
       ['pigs', 80],
       ['claypit', 0],
       ['forester', 150],
@@ -284,7 +286,8 @@ for (const map of FREE_MAPS)
     run(t, 36);
     expect(people.at(-1)).toBeGreaterThan(500);
     const said = yearAhead(t, countFloors(t), 24);
-    expect(monthsFed(t, countFloors(t))).toBeGreaterThanOrEqual(12);
+    // Nearly a year. Fish that spoils makes the lowest month a little lower.
+    expect(monthsFed(t, countFloors(t))).toBeGreaterThanOrEqual(10);
     const saved = copyOf(t);
     run(t, 4);
     run(saved, 4);

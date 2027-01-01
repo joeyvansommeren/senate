@@ -74,7 +74,9 @@ test('in the first March nobody asks, and in the second one the order fits the t
 });
 
 test('every good that a partner buys has a reason, and every line fits the wall', () => {
-  for (const partner of Object.keys(FIELD_PARTNERS) as Partner[])
+  // Who comes to an inn or a port writes no such letter.
+  const writers = (Object.keys(FIELD_PARTNERS) as Partner[]).filter((one) => !FIELD_PARTNERS[one].guest);
+  for (const partner of writers)
     for (const good of Object.keys(FIELD_PARTNERS[partner].buys)) {
       // A press gives too little for an order of a whole year.
       if (JARS.includes(good as Good)) continue;

@@ -52,7 +52,7 @@ const copyOf = (t: Town) => new Town(t.map, structuredClone(t.state) as State);
 function dayBefore(plan: keyof typeof TRADES) {
   // These fixtures are for council rules alone, and what the council wants depends on every coin. The shared turn is exercised in favours.test.ts.
   const player = during(
-    { favours: false, ...OLD_MONEY },
+    { favours: false, shore: false, ...OLD_MONEY },
     () => new Steward(VALLEY!, TRADES[plan], { hearsCouncil: false }, 'roman'),
   );
   const { t } = player;

@@ -49,6 +49,7 @@ const things = [
   'clay',
   'rocks',
   'rockField',
+  'ironOre',
   'pit',
   'oak',
   'pine',

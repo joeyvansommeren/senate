@@ -13,7 +13,14 @@ export interface StageDef {
   asks?: readonly string[];
 }
 /** These take twice the hands for half the time: see sim/manyHands.ts. The large baths go up in one go, in some seconds. */
-export const SHARES_WORK: Kind[] = ['temple', 'aqueduct', 'marketHall', 'theatre', ...GOD_IDS];
+export const SHARES_WORK: Kind[] = [
+  'temple',
+  'aqueduct',
+  'marketHall',
+  'theatre',
+  ...GOD_IDS,
+  ...(['port', 'gateInn'] as const),
+];
 export const WORKS: Record<'conduit' | 'temple', StageDef[]> = {
   conduit: [
     { id: 'channel', coins: 100, goods: {}, hands: 6, months: 1 },

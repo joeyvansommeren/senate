@@ -18,20 +18,19 @@ import {
   LOAD,
   POTTERY_MONTHS,
   SMALLEST_TRIP,
-  SPOILS,
 } from '../data/goods';
+import { CARRIAGE } from '../data/hulls';
 import { FISHING, YIELDS } from '../data/land';
 import { MADE } from '../data/making';
+import { BRINE, OYSTERS } from '../data/shore';
 import { ORDERS } from '../data/townOrder';
 import {
-  BARGE,
   exportRoom,
   exportSpace,
   FOOD_KEPT_MONTHS,
   grainSellerOf,
   IN_A_BOX,
   JARS,
-  OX_CART,
   PARTNER_DEFS,
   partnersOf,
 } from '../data/trade';
@@ -41,27 +40,29 @@ import { burnsWood } from './baths';
 import { today } from './calendar';
 import { renewedOrder, winterFor } from './contracts';
 import { houseTakes, mealsOfHouses } from './elite';
-import { isRoadShut } from './events';
 import { harvestAhead, isHarvest } from './farms';
 import { hasFields } from './fieldLand';
 import { cutsIn, fieldsAhead, helpersByMonth } from './fieldWork';
 import { floodBill, floodDue } from './flood';
-import { giftOf, isHuntMonth, powerOf, quayDues } from './gods';
-import { isKiln, onTheWay, unitsOfFood } from './goods';
+import { giftOf, isHuntMonth, powerOf } from './gods';
+import { isKiln, onTheWay, spoilsOf, unitsOfFood } from './goods';
 import { doorsOf } from './ground';
 import { isPress, plantOf, pressAhead } from './groves';
-import { bargeSails } from './harbour';
-import { clothAMonth, jarsAMonth, townFloors } from './hawkers';
+import { clothAMonth, jarsAMonth, seasoningAMonth, townFloors } from './hawkers';
 import { countFloors } from './homes';
+import { oreOf, paceOf, woodFor } from './ironworks';
 import { sharedYields } from './land';
+import { fisheryAt } from './landing';
 import { loansAhead } from './lenders';
 import { grainPrice, markets } from './marketDay';
 import { type Appetite, appetiteOf, FOODS, OTHER_FOOD, potOf } from './meals';
 import { usualIncome } from './money';
 import { openPlaces, usualPartner, withinReach } from './places';
+import { duesAt, isPost, visitOf } from './posts';
 import { marketOf, priceNow, shelfAfter, shelfNow, waitsForPrice } from './prices';
 import { stoneAhead } from './quarry';
 import { isSeasonal, seasonAhead } from './seasons';
+import { countsFish, hutOf, isFullBed, monthPart } from './shore';
 import { askMore, runAhead } from './silver';
 import { countWorkers, filledJobs, isLent, planStaff, trouble } from './staff';
 import { hasOrders, isOpenStore, keepersOf, mostKept, orderOf, spaceIn } from './stores';
@@ -79,7 +80,7 @@ import {
   priceOf,
   tradeOrder,
 } from './trade';
-import { coinsForLoad, priceNamed, quayOfBarge } from './traders';
+import { coinsForLoad, priceNamed } from './traders';
 import { shiftAhead, shiftPay } from './trust';
 import type { Bld, Good, Partner, Stock, TownOrder } from './types';
 import { templeStage, templeStageCalled } from './works';
@@ -169,6 +170,15 @@ function gifts(t: Town, count: number): { good: Good; months: number[] }[] {
       const units = openPlaces(t, doorsOf(t, b), 'pork').length ? powerOf(t, 'diana') : 0;
       return { good: 'pork', months: spread(units, isHuntMonth, 1).map((some, i) => (i ? some : 0)) };
     }
+    if (b.kind === 'oysterbed') {
+      const isGiven = !b.site && isFullBed(b) && !!hutOf(t, b);
+      const months = Array.from(
+        { length: count },
+        (_, i) => OYSTERS.gives[((first - 1 + i) % YEAR) + 1] ?? 0,
+      );
+      // Those of this month came on its first day.
+      return isGiven ? { good: 'shellfish', months: months.map((units, i) => (i ? units : 0)) } : [];
+    }
     const full = YIELDS[b.kind];
     if (!full || b.kind === 'farm' || !isInUse(t, b)) return [];
     // What no street brings to a store helps nobody.
@@ -178,6 +188,13 @@ function gifts(t: Town, count: number): { good: Good; months: number[] }[] {
     // need the division of shared land here, once for this forecast.
     if (b.kind === 'forester' || b.kind === 'landing') yields ??= sharedYields(t);
     const units = yields?.get(b.id) ?? full.units;
+    // Where the fish are counted each water has its own months.
+    const ground = b.kind === 'landing' && countsFish(t) ? fisheryAt(t, b)?.ground : undefined;
+    if (ground) {
+      const [each, usual] = [spread(units, () => true, 1), FISHING.months[1] - FISHING.months[0] + 1];
+      const months = each.map((all, i) => (all * monthPart(t, ground, ((first - 1 + i) % YEAR) + 1)) / usual);
+      return { good: full.good, months };
+    }
     const [from, to] = b.kind === 'landing' ? FISHING.months : [1, YEAR];
     return { good: full.good, months: spread(units, (m) => m >= from && m <= to, to - from + 1) };
   });
@@ -205,7 +222,7 @@ function roomOf(t: Town, good: Good) {
     if (b.site || b.kind === 'plot' || b.kind === 'elite' || b.kind === 'farmhouse' || YIELDS[b.kind])
       return room;
     // Farms never deliver to the quay. Its shelves hold cargo for a barge.
-    if (b.kind === 'quay' && t.state.freePlay?.visits) return room;
+    if (isPost(b) && t.state.freePlay?.visits) return room;
     if (!hasOrders(t, b)) return room + mostKept(t, b, good);
     if (!keepersOf(good).includes(b.kind) || !isOpenStore(b)) return room;
     const { kind, loads } = orderOf(b, good);
@@ -267,10 +284,13 @@ function workshops(t: Town): Workshop[] {
           months: BREW.months,
         },
       ];
+    const ore = b.kind === 'ironworks' ? oreOf(t, b) : undefined;
+    if (ore) return [{ good: 'iron', perMonth: paceOf(t, ore), needs: { wood: woodFor(ore) } }];
     const made = MADE[b.kind];
     if (!made?.from) return [];
     const more = 1 + giftOf(t, made.good) / 100;
-    return [{ ...made, perMonth: made.perMonth * more, needs: { [made.from]: 1 / more } }];
+    const needs = { [made.from]: 1 / more, ...(made.also && { [made.also]: 1 / BRINE / more }) };
+    return [{ ...made, perMonth: made.perMonth * more, needs }];
   });
 }
 
@@ -283,6 +303,7 @@ const homesTake = (t: Town): Stock => ({
   }),
   cloth: clothAMonth(t),
   ...(t.rules.vines && jarsAMonth(t)),
+  ...(t.state.freePlay?.wares && seasoningAMonth(t)),
   [FIRED]:
     t.state.blds.reduce((sum, b) => sum + (b.got.goods > 0 ? b.floors / POTTERY_MONTHS : 0), 0) +
     houseTakes(t).pottery,
@@ -308,7 +329,7 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean)
     const { trip, carry } = w;
     if (!trip) {
       // onQuays includes the quay's own cart even before it loads. The granary still counts that food too.
-      if (countCargo && w.job === 'cart' && carry && t.bld(w.bld)?.kind === 'quay') {
+      if (countCargo && w.job === 'cart' && carry && isPost(t.bld(w.bld))) {
         if (w.place === undefined && w.units) inTransit(carry, w.units);
         else if (!w.units && w.place !== undefined && w.wanted && GOOD_DEFS[carry].family)
           inTransit(carry, w.wanted);
@@ -320,8 +341,8 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean)
       if (countCargo) inTransit(good, units);
     for (const { good, units, way, place, price, winter, forOrder } of trip.stops) {
       const destination = t.bld(place);
-      const quay = destination?.kind === 'quay';
-      if (quay) coins += (units * quayDues(t)) / LOAD;
+      const quay = isPost(destination);
+      if (quay) coins += (units * duesAt(t, destination)) / LOAD;
       if (way === 'out') {
         coins += (units * (forOrder ? priceOf(t, good, 'sell') : priceNamed(t, trip, good))) / LOAD;
         if (!countCargo) continue;
@@ -403,7 +424,8 @@ function forecast(
 ): Outlook {
   // The rich houses eat from the same stores.
   const floors = commonFloors + mealsOfHouses(t);
-  const stock = {} as Stocks;
+  // Of a food that this town does not know nothing lies anywhere.
+  const stock = Object.fromEntries(FOODS.map((good) => [good, 0])) as Stocks;
   // This much lies in shops and on the way. Partners look only at the stores.
   const outside = {} as Stocks;
   const gate = [t.map.gate];
@@ -432,7 +454,6 @@ function forecast(
   }));
   const takes = homesTake(t);
   const used = Object.entries(takes) as [Good, number][];
-  const spoils = Object.entries(SPOILS) as [Good, number][];
   const farms = farmsOf(t);
   const rooms = Object.fromEntries(FOODS.map((good) => [good, roomOf(t, good)])) as Stocks;
   /** New floors eat like those of today. */
@@ -453,8 +474,6 @@ function forecast(
   const outlook: Outlook = { coins, purse: [], food: [], missing: [], isPlain: [], trips: [], byQuay: 0 };
   const start = today(t);
   const isPassed = (comes: number) => t.state.tick % MONTH >= comes;
-  const hasQuay = !!quayOfBarge(t);
-  const dues = quayDues(t);
   const isDryStore = templeStage(t) >= templeStageCalled('roof');
   const appetite = appetiteOf({ bread: floors * breadPart, grain: floors * (1 - breadPart) });
   let purse = t.state.money - t.creditLimit + outlook.coins;
@@ -480,18 +499,19 @@ function forecast(
   }));
   const visit = (orders: (typeof visits)[number], after: number) => {
     const { partner } = orders;
-    const isBarge = PARTNER_DEFS[partner].hasBarge && hasQuay && bargeSails(t, after);
-    if (!isBarge && (t.rules.partners[partner].onlyBoat || isRoadShut(t, partner, t.month() + after))) return;
+    const how = visitOf(t, partner, after);
+    if (!how) return;
+    /** Coins that a load leaves at the place where he stops, and those that our own ship saves. */
+    const dues = duesAt(t, how.post) + (how.ship ? CARRIAGE : 0);
     const now = t.month() + after;
     const countDues = (units: number) => {
-      if (!isBarge) return;
+      if (how.by === 'water') outlook.byQuay += units;
       const coins = (units * dues) / LOAD;
-      outlook.byQuay += units;
       outlook.coins += coins;
       purse += coins;
     };
     for (const way of ['buy', 'sell'] as const) {
-      let free = isBarge ? BARGE : OX_CART;
+      let free = how.room;
       /** All but what the player keeps: what homes and workshops need. */
       const needed = (good: Good) =>
         GOOD_DEFS[good].family
@@ -645,7 +665,10 @@ function forecast(
     outlook.missing.push(missing);
     outlook.isPlain.push(isPlain);
     if (!isDryStore)
-      for (const [good, lost] of spoils) stock[good] = Math.max(0, stock[good]) * (1 - lost * part);
+      // With salt in the stores hardly any fish spoils.
+      for (const [good, lost] of Object.entries(spoilsOf(t, month)) as [Good, number][])
+        if (t.rules.goods.includes(good) && (good !== 'fish' || !stock.salt))
+          stock[good] = Math.max(0, stock[good]) * (1 - lost * part);
     outlook.food.push(food());
     outlook.purse.push(purse + t.creditLimit);
     part = 1;

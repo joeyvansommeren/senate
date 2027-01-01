@@ -107,7 +107,7 @@ export function wantsNow(t: Town, god: God, place?: Place): number {
     case 'hercules':
       return count(GODS.hercules.works);
     case 'portunus':
-      return t.listOf('quay', ['quay']).filter(isWorkingQuay).length;
+      return t.listOf('quays and ports', ['port', 'quay']).filter(isWorkingQuay).length;
     case 'mercury':
       return Math.floor(coinTotal(t, 'sold'));
   }
@@ -166,7 +166,9 @@ export function likesPlace(t: Town, god: God, place: Place): boolean {
     case 'hercules':
       return doors().some(isBusy);
     case 'portunus':
-      return t.listOf('quay', ['quay']).some((b) => !b.site && gapBetween(place, b) <= LIKES.quay);
+      return t
+        .listOf('quays and ports', ['port', 'quay'])
+        .some((b) => !b.site && gapBetween(place, b) <= LIKES.quay);
     case 'mercury': {
       const near = stepsAround(t, doors(), LIKES.shop);
       return t

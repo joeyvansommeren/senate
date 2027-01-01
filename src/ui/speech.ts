@@ -56,7 +56,7 @@ function atWork(t: Town, w: Walker): Voice | undefined {
     case 'merchant':
       return merchantTopic(w);
     case 'barge':
-      return 'barge';
+      return w.trip?.own === undefined ? 'barge' : 'ownShip';
     case 'hand':
       return w.units ? 'fromField' : 'toField';
     case 'farmer':
@@ -72,6 +72,8 @@ function atWork(t: Town, w: Walker): Voice | undefined {
       return w.left !== 1 ? 'boatOut' : w.units ? 'boatFull' : 'boatEmpty';
     case 'stranger':
       return 'godStranger';
+    case 'pedlar':
+      return 'pedlar';
     case 'resident':
       return undefined;
   }

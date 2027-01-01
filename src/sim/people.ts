@@ -3,6 +3,7 @@
 import { BUILDINGS } from '../data/buildings';
 import { ALL_GOODS } from '../data/goods';
 import { FOOD_FOR_NEWCOMERS, FOOD_IN_BAGS } from '../data/homes';
+import { isPostKind } from '../data/posts';
 import {
   ERRAND_STAY,
   ERRANDS_AT_LEAST,
@@ -33,6 +34,7 @@ import { countFloors } from './homes';
 import { arrivesFromLand, goesOnOverLand, leavesStreet } from './land';
 import { approach, onSale } from './market';
 import { mealWatch } from './mealWatch';
+import { pedlarArrives } from './pedlar';
 import { giveBack } from './places';
 import { forgetPromises } from './promises';
 import { stayForShow } from './shows';
@@ -114,7 +116,8 @@ function loseCart(t: Town, w: Walker) {
 }
 /** The player takes back a stage: what was built in and what is still on its way goes to the stores. */
 export function recallBuilders(t: Town, site: Bld, builtIn: Stock) {
-  const isForShop = (good: Good) => site.kind === 'marketHall' && onSale(site, good);
+  const isForShop = (good: Good) =>
+    (site.kind === 'marketHall' && onSale(site, good)) || (isPostKind(site.kind) && !builtIn[good]);
   t.state.walkers = t.state.walkers.filter((w) => {
     if (w.bld !== site.id || w.job !== 'cart' || !w.carry || isForShop(w.carry)) return true;
     loseCart(t, w);
@@ -209,6 +212,7 @@ const SOLD_AT_DOORS: Good[] = [
   'wine',
   'oil',
   'beer',
+  'sauce',
 ];
 const carriesGoods = (kind: Kind) => kind === 'food' || kind === 'goods' || kind === 'marketHall';
 
@@ -322,6 +326,7 @@ function arrive(t: Town, w: Walker): boolean {
     (w.trip && !traderArrives(t, w)) ||
     (w.job === 'merchant' && !w.trip && !merchantArrives(t, w)) ||
     (w.job === 'stranger' && !strangerArrives(t, w)) ||
+    (w.job === 'pedlar' && !pedlarArrives(t, w)) ||
     (leavesStreet(w) && !arrivesFromLand(t, w)) ||
     ((w.job === 'cart' || w.job === 'hand') && w.carry && !cartArrives(t, w));
   if (goesOn) return false;

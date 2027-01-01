@@ -67,6 +67,7 @@ const FOOD_MAKERS: Partial<Record<FoodFamily, Kind>> = {
   beans: 'farmhouse',
   pork: 'pigs',
   fish: 'landing',
+  shellfish: 'shorehut',
 };
 const liesInGranary = (t: Town, good: Good) =>
   placesFor(t, good).find((o) => isOpenStore(o) && has(o, good) >= 1);

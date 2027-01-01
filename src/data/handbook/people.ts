@@ -119,6 +119,13 @@ const roles: Record<string, Role> = {
     `The barge needs an open way to the edge of the map. Look for it from ${span(BARGE_MONTHS)}.`,
     'b-quay',
   ],
+  pedlar: [
+    'pedlar',
+    'pedlar',
+    'From 100 people on a pedlar walks in through the gate in May and in October. He sits at a food shop with half a load of something that you lack.',
+    'He asks more than a partner does. That can still be cheap in a hungry month.',
+    'posts',
+  ],
   stranger: [
     'oldman',
     'godStranger',

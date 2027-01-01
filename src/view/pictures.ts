@@ -6,6 +6,7 @@ import { isGod } from '../data/gods';
 import { LOAD, ROOM } from '../data/goods';
 import { tileHash } from '../data/hash';
 import { SETTLE_MONTHS } from '../data/homes';
+import { IN_WATER } from '../data/shore';
 import { DEEP } from '../data/terrain';
 import { BARGE } from '../data/trade';
 import { pictureLevel } from '../sim/beauty';
@@ -16,6 +17,7 @@ import { hasPeople } from '../sim/homes';
 import { boatsAshore } from '../sim/land';
 import { hasPits } from '../sim/pitLand';
 import { workedPart } from '../sim/seasons';
+import { needsShore, shoreSide } from '../sim/shoreSide';
 import { siteStage } from '../sim/sites';
 import { trouble } from '../sim/staff';
 import { familyStage } from '../sim/story';
@@ -30,11 +32,13 @@ import { hallNameOf } from './hallState';
 import { lookOfHome } from './looks';
 import { PRESS_NAMES, pressStage } from './presses';
 import { QUARRY_NAME, quarryNameOf } from './quarry';
+import { shoreStage, weirSide } from './shore';
 import type { State } from './states';
 import { isOpenHall } from './stock';
 import { THEATRE_NAME, theatreNameOf } from './theatre';
 import { theatreSide } from './theatreGround';
 import type { View } from './view';
+import { burnsPitch, waterLook } from './waterPictures';
 import { YARD_NAME } from './yard';
 
 /** Sprites that exist in more than one version. */
@@ -49,6 +53,7 @@ const FIXED_FRONT: Partial<Record<Kind, number>> = { conduit: 0, farm: 0, beans:
 const ON_THE_BANK: Kind[] = ['landing', 'quay', 'pump', 'goldWasher'];
 /** The name of the picture, where it is not the name of the building. */
 const NAMES: Partial<Record<Kind, string>> = {
+  ironworks: 'ironyard',
   pigs: 'pighut',
   sheep: 'fold',
   goldWasher: 'goldyard',
@@ -114,7 +119,9 @@ export type Drawable = { kind: Kind; x: number; y: number } & Partial<Bld>;
 function frontOf(v: View, t: Town, b: Drawable) {
   // Nobody goes through the door of a yard, and from two sides its roof hides the great block.
   if (b.kind === 'quarry' && !b.site && hasPits(t)) return 0;
+  if (needsShore(b.kind)) return shoreSide(t, b) ?? 0;
   if (b.kind === 'theatre') return theatreSide(b.theatre?.back ?? theatreBack(t.map, b.x, b.y) ?? 'arches');
+  if (b.kind === 'weir') return weirSide(t, b);
   const fixed = FIXED_FRONT[b.kind];
   if (fixed !== undefined) return fixed;
   const level = t.map.height[tileAt(t, b.x, b.y)];
@@ -171,6 +178,11 @@ function look(t: Town, b: Drawable, state: State): [name: string, floors: number
     return work.running ? ['templew', work.done + 1] : ['temple', work.done];
   }
   if (isGod(b.kind)) return godLook(b, b.id === undefined);
+  const water = waterLook(b, b.id === undefined);
+  if (water) return water;
+  // In water and on wet sand nobody lays out a building site.
+  const shore = b.site && !IN_WATER.includes(b.kind) ? undefined : shoreStage(t, b, b.id === undefined);
+  if (shore) return [b.kind, shore];
   // Ruin, channel under work, wet channel, tower in scaffolding, ready.
   if (b.kind === 'conduit')
     return ['conduit', Math.min(5, 1 + 2 * (work?.done ?? 0) + (work?.running ? 1 : 0))];
@@ -197,6 +209,8 @@ function stageOf(t: Town, b: Drawable, state: State): number {
   if (b.kind === 'beans') return beanStage(t, b as Bld);
   if (b.kind === 'landing') return 1 + boatsAshore(t, b as Bld);
   if (b.kind === 'quay') return quayStage(b as Bld);
+  if (b.kind === 'slip') return burnsPitch(b as Bld) ? 2 : 1;
+  if (b.kind === 'ironworks') return state === 'works' ? 2 : 1;
   return 1;
 }
 /** Which heap of silver lies on the planks of a quay: 1 to 3, or 0. */
@@ -257,7 +271,7 @@ export function spriteName(v: View, t: Town, b: Drawable, state: State = 'works'
       ? theatreNameOf(t, b)[1]
       : variantOf(name, b);
   const side = sideOf(v, t, b);
-  return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE ? side % 2 : godSide(`${name}_`, side)}`;
+  return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE || name === 'pans' ? side % 2 : godSide(`${name}_`, side)}`;
 }
 /** The way it looks in the picture, from 0 to 3. */
 export const sideOf = (v: View, t: Town, b: Drawable) => (frontOf(v, t, b) + v.turn) % 4;

@@ -1,5 +1,5 @@
 // The words of the one order a year in free play. Who writes for each partner is in data/townOrder.ts.
-import type { Good, Partner, TownOrder } from '../../sim/types';
+import type { Good, HomePartner, TownOrder } from '../../sim/types';
 import { LOAD } from '../goods';
 import { BUYERS, type Need, ORDERS, REASONS } from '../townOrder';
 import { number, plural } from './format';
@@ -12,7 +12,8 @@ const amount = ({ units, good }: Pick<TownOrder, 'units' | 'good'>) => `${loads(
 
 // First the sentence kept in saved orders, then the short reason for the panel and the wall.
 type Reason = [stored: string, shown: string];
-const WHY: Record<Partner, Partial<Record<Need, (good: Good) => Reason>>> = {
+// Only those of the map write such a letter.
+const WHY: Record<HomePartner, Partial<Record<Need, (good: Good) => Reason>>> = {
   pisae: {
     feast: (good) =>
       good === 'cloth'
@@ -126,7 +127,8 @@ const WHY: Record<Partner, Partial<Record<Need, (good: Good) => Reason>>> = {
     ],
   },
 };
-export const orderWhy = (need: Need, { partner, good }: TownOrder) => WHY[partner][need]!(good)[1];
+export const orderWhy = (need: Need, { partner, good }: TownOrder) =>
+  WHY[partner as HomePartner][need]!(good)[1];
 
 // Older requests can outlive the order. Read the reason that was saved with each one.
 const shortReasons = new Map<string, string>();
@@ -152,7 +154,7 @@ export function orderNotice(key: string, text: string) {
 type Line = (order: TownOrder & { need: Need }) => string;
 export const ORDER_LINES: Record<'asked' | 'done' | 'late', Line> = {
   asked: (order) =>
-    `${BUYERS[order.partner]} of ${PARTNER_NAMES[order.partner]} asks us for ${amount(order)}. ${WHY[order.partner][order.need]!(order.good)[0]}`,
+    `${BUYERS[order.partner]} of ${PARTNER_NAMES[order.partner]} asks us for ${amount(order)}. ${WHY[order.partner as HomePartner][order.need]!(order.good)[0]}`,
   done: (order) =>
     `${PARTNER_NAMES[order.partner]} has its ${amount(order)}. ${BUYERS[order.partner]} counted twice. The second time was for the pleasure.`,
   late: (order) =>

@@ -31,6 +31,7 @@ function reason({ why, part, loads, until, event }: PriceReason, { good, way }: 
       return PRICE_WORDS.season(good, part > 0, until!);
     case 'news':
       return PRICE_WORDS.news(event);
+    case 'ship':
     case 'mercury':
       return PRICE_WORDS.mercury;
     case 'building':

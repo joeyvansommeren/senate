@@ -1,5 +1,6 @@
 // What stands on the ground and is no building: trees, rocks, plants, reeds, small gardens, the old channel, the gate
 // and the ready water tower of the test maps. All of it belongs to one block of the ground.
+
 import type { Container, Sprite } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { tileHash } from '../data/hash';
@@ -12,9 +13,11 @@ import { pieceAt } from '../sim/beautyLayout';
 import { inside, neighbours, tileAt, xyOf } from '../sim/ground';
 import { waterNow } from '../sim/irrigation';
 import { treeAge } from '../sim/land';
+import { fishGrounds } from '../sim/landing';
 import { hasPits } from '../sim/pitLand';
 import { stoneAt } from '../sim/quarry';
 import { rankOf } from '../sim/rank';
+import { countsFish, isThin } from '../sim/shore';
 import type { Town } from '../sim/town';
 import { isBelowLine } from './aqueductPlan';
 import { show, sprite } from './art';
@@ -64,7 +67,14 @@ export interface Scenery {
   trees: { sprite: Sprite; seen: number }[];
   glints: { sprite: Sprite; start: number }[];
   /** Reeds and fish: pictures in a row that repeats. */
-  moving: { sprite: Sprite; frames: string[]; time: number; start: number }[];
+  moving: {
+    sprite: Sprite;
+    frames: string[];
+    time: number;
+    start: number;
+    /** Other pictures, as long as this is true. */
+    other?: { frames: string[]; when: () => boolean };
+  }[];
 }
 export const newScenery = (): Scenery => ({
   standing: [],
@@ -396,13 +406,16 @@ const REEDS = { size: 4, seed: 71, from: 0.045, many: 0.38 };
 
 /** The planks of a quay reach over the bank, and nobody lets reeds grow where a barge must lie. */
 const QUAY_REACH = 2;
+const BY_THE_WATER: string[] = ['quay', 'slip', 'port'];
 export function quayBanks(t: Town): Set<number> {
   const tiles = new Set<number>();
   for (const b of t.state.blds) {
-    if (b.kind !== 'quay') continue;
-    const last = BUILDINGS.quay.size - 1 + QUAY_REACH;
-    for (let y = b.y - QUAY_REACH; y <= b.y + last; y++)
-      for (let x = b.x - QUAY_REACH; x <= b.x + last; x++) if (inside(t, x, y)) tiles.add(tileAt(t, x, y));
+    if (!BY_THE_WATER.includes(b.kind)) continue;
+    // Before a yard and a port ships go in and out.
+    const reach = b.kind === 'quay' ? QUAY_REACH : 3;
+    const last = BUILDINGS[b.kind].size - 1 + reach;
+    for (let y = b.y - reach; y <= b.y + last; y++)
+      for (let x = b.x - reach; x <= b.x + last; x++) if (inside(t, x, y)) tiles.add(tileAt(t, x, y));
   }
   return tiles;
 }
@@ -418,8 +431,17 @@ function drawWater(v: View, t: Town, block: Block, x: number, y: number, seen: n
   if (terrain === TERRAIN.fish) {
     const fish = sprite('shoal_0', cx - 40, cy - 20);
     block.box.addChild(fish);
-    const frames = [0, 1, 2, 3].map((n) => `shoal_${n}`);
-    block.moving.push({ sprite: fish, frames, time: MOTION.fish, start: chance % 4 });
+    const names = (name: string) => [0, 1, 2, 3].map((n) => `${name}_${n}`);
+    const ground = fishGrounds(t).find(({ tiles }) => tiles.includes(tile));
+    const isFew = () => !!ground && countsFish(t) && isThin(t, ground.tiles[0]);
+    block.moving.push({
+      sprite: fish,
+      frames: names('shoal'),
+      time: MOTION.fish,
+      start: chance % 4,
+      // Few are left, and everybody can see it.
+      other: { frames: names('shoalthin'), when: isFew },
+    });
   } else if (terrain !== TERRAIN.ford && !banks.length && chance % 5 === 0)
     addGlint(block, cx - 12 + ((chance >>> 5) % 18), cy - 6 + ((chance >>> 9) % 12), chance);
   if (terrain !== TERRAIN.water || !banks.length) return;

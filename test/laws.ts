@@ -1,4 +1,5 @@
 // All laws of the town. A new part of the game puts its own ones into this list.
+
 import {
   COINS_BALANCE,
   FRUIT_BALANCE,
@@ -17,6 +18,7 @@ import { GODS_LAW } from './godLaw';
 import { GOLD_SAND } from './goldLaw';
 import { GROVE_JARS, GROVE_LAND, GROVE_LIFE, GROVE_ROAD } from './groveLaw';
 import { HANDS } from './handsLaw';
+import { ORE } from './ironLaw';
 import { COINS_BOOK, COINS_FROM, GOODS_BOOK, LAND, SAVE } from './law';
 import { LEVEL_PROMISE } from './levelLaw';
 import { HEAVY_TAX, PRICE_LIMITS } from './moneyLaw';
@@ -26,7 +28,10 @@ import { PIT_BOOKS, PIT_SHAPE } from './pitLaw';
 import { PIT_ACCESS, PIT_HELPERS, PIT_PROMISE } from './pitSupply';
 import { NEIGHBOURS } from './placeLaw';
 import { POET_COUNT } from './poetLaw';
+import { GUEST_BOOK } from './postLaw';
 import { LOCAL_COUNT } from './scenarioLaw';
+import { SHIPS } from './shipLaw';
+import { WATER } from './shoreLaw';
 import { SHORT_WALKS } from './shortWalkLaw';
 import { WORK } from './trustLaw';
 import { TWO_STREETS } from './twoStreetsLaw';
@@ -78,6 +83,10 @@ export const LAWS = [
   NEIGHBOURS,
   LOCAL_COUNT,
   SHORT_WALKS,
+  SHIPS,
+  GUEST_BOOK,
+  WATER,
+  ORE,
   POET_COUNT,
   SAVE,
 ];

@@ -856,9 +856,23 @@ export class Steward {
       if (near < 5) continue;
       if (!t.buildingAt[tileAt(t, ...baths)] && waterSupply(t) - waterUsed(t) >= 12)
         return this.aim('baths', ways.reserve, [baths]);
+      if (this.swapsFountain(baths)) return true;
       if (ways.watch !== false && !this.has('watch')) return this.aim('watch', ways.reserve, [watch]);
     }
     return false;
+  }
+
+  /** "The baths need water": the whole conduit runs and his fountains drink it. He gives up the newest one for his first baths. Without
+   * this one town in eight at Arretium stood still for ever, with thousands of coins. */
+  private swapsFountain(baths: Spot): boolean {
+    const { t } = this;
+    if (this.has('baths') || t.buildingAt[tileAt(t, ...baths)]) return false;
+    const fountain = t.state.blds.filter(({ kind }) => kind === 'fountain').at(-1);
+    const { cost, water = 0 } = BUILDINGS.baths;
+    const left = waterSupply(t) - waterUsed(t) + (BUILDINGS.fountain.water ?? 0);
+    if (!fountain || left < water || this.money - cost < this.ways.reserve) return false;
+    t.remove(tileAt(t, fountain.x, fountain.y));
+    return this.put('baths', baths);
   }
 
   /** A sensible watch: after the wall has spoken about it he builds the post of his plan. But the first bakery needs those

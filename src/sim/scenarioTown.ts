@@ -60,6 +60,8 @@ export function buildScenario(def: ScenarioDef, previous?: Town): { town: Town; 
   delete state.freePlay!.contracts;
   delete state.freePlay!.market;
   delete state.freePlay!.taxes;
+  delete state.freePlay!.shore;
+  delete state.freePlay!.iron;
   delete state.freePlay!.loans;
   delete state.freePlay!.silver;
   if (!def.features?.includes('gold')) delete state.freePlay!.gold;

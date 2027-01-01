@@ -1,10 +1,10 @@
 # The one table of all figures: people, work on the spot, animals and boats. render.py reads it.
-import animals, beer, boats, clerks, elite_people, fields, fire, gold, groves, halls, hewing, people, stone, theatre, troupe, work
+import animals, beer, boats, clerks, elite_people, fields, fire, gold, groves, halls, hewing, iron, people, stone, theatre, troupe, water, work
 from people import put
 
 # name: function(model, p). p runs from 0 to 1 over all pictures of the figure.
 FIGURES, FRAMES = {}, {}
-for part in (people, work, animals, boats, fire, halls, stone, theatre, troupe, fields, hewing, groves, beer, gold, elite_people, clerks):
+for part in (people, work, animals, boats, fire, halls, stone, theatre, troupe, fields, hewing, groves, beer, gold, water, elite_people, iron, clerks):
     twice = FIGURES.keys() & part.FIGURES.keys()
     assert not twice, f'{part.__name__}.py uses a name that exists already: {twice}'
     FIGURES.update(part.FIGURES); FRAMES.update(part.FRAMES)

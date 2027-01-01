@@ -10,8 +10,10 @@ import type { View } from './view';
 
 export interface Creature {
   body: Sprite;
-  /** Only what flies has one of its own. All others have it in their picture. */
+  /** Only what flies has one of its own, and what stands still for years. All others have it in their picture. */
   shade?: Sprite;
+  /** How dark that one is. */
+  dark?: number;
   pose: string;
   /** On the map. */
   x: number;
@@ -85,6 +87,8 @@ export interface Spot {
   lift?: number;
   depth?: number;
   alpha?: number;
+  /** The name of the picture of its shade. */
+  shade?: string;
 }
 
 /** Shows somebody in this picture. The same key is always the same one. */
@@ -100,7 +104,7 @@ export function place(v: View, t: Town, key: string, pose: string, spot: Spot) {
     one = { body: takeSprite(v), pose: '', x: 0, y: 0, alpha: life.isNew ? 1 : 0, share: 1, seen: 0 };
     life.creatures.set(key, one);
   }
-  const { x, y, up, lift = 0, depth = depthOf(v, t, x, y), alpha = 1 } = spot;
+  const { x, y, up, lift = 0, depth = depthOf(v, t, x, y), alpha = 1, shade } = spot;
   const [px, py] = project(v, t, x, y, up).map(Math.round);
   const { body } = one;
   if (one.pose !== pose) show(body, pose);
@@ -109,6 +113,14 @@ export function place(v: View, t: Town, key: string, pose: string, spot: Spot) {
   body.position.set(px, py - Math.round(lift));
   body.zIndex = depth;
   body.alpha = one.alpha * alpha;
+  if (shade) {
+    one.shade ??= v.layers.shades.addChild(sprite(shade));
+    show(one.shade, shade);
+    one.dark = 1;
+    one.shade.position.set(px, py);
+    one.shade.alpha = body.alpha;
+    return;
+  }
   if (!lift) {
     if (one.shade) one.shade.alpha = 0;
     return;
@@ -122,6 +134,8 @@ const fadeStep = (v: View) => v.life.passed / FADE;
 function takeSprite(v: View) {
   const body = v.life.spare.pop() ?? sprite('blob');
   body.visible = true;
+  // The last one may have had the colour of the grass.
+  body.tint = 0xffffff;
   return v.layers.things.addChild(body);
 }
 function letGo(life: Life, key: string, one: Creature) {
@@ -138,7 +152,7 @@ export function endLife(v: View) {
     if (one.seen === life.frame) continue;
     one.alpha -= fadeStep(v);
     one.body.alpha = Math.max(0, one.alpha) * one.share;
-    if (one.shade?.alpha) one.shade.alpha = 0.5 * one.body.alpha;
+    if (one.shade?.alpha) one.shade.alpha = (one.dark ?? 0.5) * one.body.alpha;
     if (one.alpha <= 0) letGo(life, key, one);
   }
   life.isNew = false;

@@ -1,6 +1,7 @@
 // The news from outside: one scheduler for all events of data/events.ts. Once a month it ends what is over, draws what may
 // come, and lets at most one thing begin. What an event changes is asked by month, so a cart, a price and the look ahead always
 // agree. Nothing here uses the chance of the walkers, and Undo never touches it.
+
 import {
   type Change,
   EVENT_IDS,
@@ -30,6 +31,7 @@ import { tileAt } from './ground';
 import { bargeSails } from './harbour';
 import { isWinterRoad } from './levelRules';
 import { type Outlook, yearAhead } from './outlook';
+import { isGuest, visitOf } from './posts';
 import { marketOf, priceNow } from './prices';
 import { isStormNear, windNow } from './storm';
 import { addNotice } from './story/wall';
@@ -156,6 +158,7 @@ export function newsPart(
 export function isNextVisitShut(t: Town, partner: Partner, hasQuay: boolean) {
   const { hasBarge } = PARTNER_DEFS[partner];
   const next = nextVisit(t, partner);
+  if (isGuest(partner)) return !visitOf(t, partner, next - t.month());
   const isBarge = hasBarge && hasQuay && bargeSails(t, next - t.month());
   return !isBarge && (!!t.rules.partners[partner].onlyBoat || isRoadShut(t, partner, next));
 }

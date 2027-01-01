@@ -5,6 +5,9 @@ import { PACES, type Trial } from './players/stone';
 
 /** The fisher has the loud streets now. The wheat town of the river mouth lives behind its fields, and there a quarry brings
  * quiet but no coins within five years. Each pace plays in a process of its own, beside the others: twenty years a mayor would take too long one by one. */
+/** Five years end within 300 coins of the price, so three paces were a throw of dice: of eleven, nine paid it back before the fish were
+ * counted, and nine of ten after. */
+const MORE_PACES = [150, 180];
 async function play(pause: number): Promise<Trial> {
   const tool = resolve(import.meta.dir, '../tools/stone.ts');
   const run = Bun.spawn([process.execPath, tool, 'river-mouth', 'fish', String(pause)], { stderr: 'pipe' });
@@ -17,8 +20,8 @@ async function play(pause: number): Promise<Trial> {
 }
 
 test('at the river mouth stone pays back when it makes loud streets quiet, and never when it is only sold', async () => {
-  const middle = (list: number[]) => list.sort((a, b) => a - b)[1];
-  const mayors = await Promise.all(PACES.map(play));
+  const middle = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1];
+  const mayors = [...(await Promise.all(PACES.map(play))), ...(await Promise.all(MORE_PACES.map(play)))];
   const quiet = mayors.map((one) => one.quiet);
   // Not before three years, and in time to be seen.
   expect(middle(quiet.map(({ paid }) => paid || 99))).toBeGreaterThanOrEqual(36);

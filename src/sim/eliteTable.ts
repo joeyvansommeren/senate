@@ -1,5 +1,6 @@
 // The servant of a rich house, its shelves and its table. The street comes first: he takes only what the stores have over. A pack of
 // dishes, cloth, wine or oil lasts three months, and a short one stays on the shelf until it is whole.
+
 import {
   BEST_HOUSE,
   ELITE,
@@ -7,6 +8,8 @@ import {
   type EliteWare,
   HOUSE_FAMILIES,
   HOUSE_FOOD,
+  LIKED,
+  LIKED_WARES,
   WARES,
 } from '../data/elite';
 import { MONTH, SCHEDULE } from '../data/year';
@@ -19,6 +22,7 @@ import { has, isOpenStore, unitsInStores } from './stores';
 import { savesOnRooms } from './taxes';
 import type { Town } from './town';
 import type { Bld, FoodFamily, Good } from './types';
+import { knowsWare } from './wares';
 
 const packOf = (level: number, good: EliteWare) => ELITE_LEVELS[level].pack[good] ?? 0;
 
@@ -59,6 +63,7 @@ export function supplyElite(t: Town, b: Bld) {
   const level = liveLevel(b);
   if (!level || b.paused || isShut(b)) return;
   fetchFood(t, b, level);
+  fetchLiked(t, b, level);
   let next: boolean | undefined;
   for (const good of WARES) {
     const now = packOf(level, good);
@@ -73,6 +78,16 @@ export function supplyElite(t: Town, b: Bld) {
     if (wanted <= 0) continue;
     const over = Math.floor(withinReach(t, doorsOf(t, b), good)) - ELITE.keepsBack;
     if (over > 0) fetch(t, b, good, Math.min(wanted, over));
+  }
+}
+
+/** Salt and fish sauce: one pack at a time, and only what the stores have over. */
+function fetchLiked(t: Town, b: Bld, level: number) {
+  for (const good of LIKED_WARES) {
+    const { from, pack } = LIKED[good];
+    if (level < from || !knowsWare(t, good) || has(b, good) >= pack) continue;
+    const over = Math.floor(withinReach(t, doorsOf(t, b), good)) - ELITE.keepsBack;
+    if (over > 0) fetch(t, b, good, Math.min(pack - has(b, good), over));
   }
 }
 
@@ -103,6 +118,14 @@ export function tableOf(t: Town, b: Bld) {
     const units = packOf(level, good);
     if (!units || has(b, good) < units) continue;
     use(t, b, good, units);
+    left[good] = ELITE.packMonths;
+  }
+  for (const good of LIKED_WARES) {
+    if (left[good] && --left[good]!) continue;
+    delete left[good];
+    const { from, pack } = LIKED[good];
+    if (level < from || has(b, good) < pack) continue;
+    use(t, b, good, pack);
     left[good] = ELITE.packMonths;
   }
 }

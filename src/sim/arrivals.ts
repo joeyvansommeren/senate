@@ -1,16 +1,16 @@
 // When do traders get through? A cart that comes in time may still leave too late, so the way there and back counts.
+
 import { PARTNER_DEFS } from '../data/trade';
 import { MONTH, SCHEDULE } from '../data/year';
 import { today } from './calendar';
 import { travelTicks } from './crossingTraffic';
 import { doorsOf, pathBetween } from './ground';
-import { bargeSails } from './harbour';
 import { yearAhead } from './outlook';
 import { nearest, openPlaces } from './places';
+import { visitOf } from './posts';
 import { has } from './stores';
 import type { Town } from './town';
 import { mostLoads } from './trade';
-import { quayOfBarge } from './traders';
 import type { Good, Partner, TradeRow, Walker } from './types';
 import { wayToEdge } from './water';
 import { unitsOfTrip } from './wholeTrade';
@@ -25,7 +25,8 @@ const NEVER = Number.POSITIVE_INFINITY;
 /** Ticks of a visit that still comes: what the town buys is there when it is unloaded, and what it sells when it leaves the
  * map. */
 function visitTicks(t: Town, partner: Partner, good: Good, way: TradeRow['way'], after: number) {
-  const quay = PARTNER_DEFS[partner].hasBarge && bargeSails(t, after) ? quayOfBarge(t) : undefined;
+  const how = visitOf(t, partner, after);
+  const quay = how?.by === 'water' ? how.post : undefined;
   const gate = [t.map.gate];
   const open = openPlaces(t, gate, good);
   const full = open.filter((b) => has(b, good));

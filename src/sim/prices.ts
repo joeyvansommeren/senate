@@ -1,8 +1,10 @@
 // What a load costs today, with this partner. Four things move a price: how much of it he has, the season, the news, and that
 // everybody sees us build. priceNow() is the only place that knows a price: the cart, the page and the look ahead all ask it.
+
 import type { EventId } from '../data/events';
 import { GOOD_DEFS, LOAD } from '../data/goods';
 import { FREE_PLAY_START } from '../data/modes';
+import { BY_SHIP } from '../data/posts';
 import { PRICES, type PriceWhy, SEASONS } from '../data/prices';
 import { SILVER } from '../data/silver';
 import { MONTH } from '../data/year';
@@ -10,6 +12,7 @@ import { newsPart, priceChange, priceNewsOf } from './events';
 import { priceGift } from './gods';
 import { foodMonths } from './goods';
 import { needsMore } from './lenders';
+import { loadsAtPost, moorsAtPort } from './posts';
 import { askMore, hasGoodName } from './silver';
 import type { Town } from './town';
 import { thanksOf } from './townOrder';
@@ -41,7 +44,7 @@ const yearOf = (month: number) =>
 /** Loads that he uses of ours in a year, or that he has to sell of his own. */
 export const needLoads = (t: Town, partner: Partner, good: Good, way: Way, month = t.month()) =>
   way === 'buy'
-    ? mostLoads(t, partner, good, way)
+    ? loadsAtPost(t, partner, good, way, mostLoads(t, partner, good, way))
     : (saleLimit(t, partner, good) + thanksOf(t, partner, good, yearOf(month))) * needsMore(t, partner);
 /** Loads a year that he takes, of a need of so many. */
 export const mostToTake = (t: Town, need: number) => (marketOf(t) ? Math.floor(need * PRICES.takes) : need);
@@ -128,6 +131,7 @@ export function priceParts(
     { why: 'season', part: (SEASONS[good]?.[monthOfYear(month) - 1] ?? 0) / 100 },
     { why: 'news', part: news },
     { why: 'building', part: way === 'buy' && runningGoods(t, month).has(good) ? PRICES.building : 0 },
+    { why: 'ship', part: way === 'sell' && moorsAtPort(t, partner, month - t.month()) ? BY_SHIP : 0 },
     { why: 'coin', part: coinPart(t, way) },
   ];
   return parts.filter(({ part }) => Math.abs(part) > 1e-9);

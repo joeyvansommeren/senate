@@ -70,8 +70,8 @@ FINISHES = (
     ('rock', 22, 'works:bank works:bankL works:bankD works:oldClay'),
     ('timber', 19, 'works:shingle works:shingleD works:cask '
                    'works:cut works:cane works:tar works:hull works:hullL works:oiled works:plankEnd'),
-    ('bark', 21, 'works:reed works:reedD works:thatch works:thatchD works:straw works:hay works:haulLog'),
-    ('clay', 13, 'works:clay works:samian works:oiljar works:bread works:potD works:potT works:fish works:fishL works:fat works:ham'),
+    ('bark', 21, 'works:reed works:reedD works:thatch works:thatchD works:straw works:hay works:haulLog works:wetReed works:wetReedL'),
+    ('clay', 13, 'works:clay works:samian works:oiljar works:bread works:potD works:potT works:fish works:fishL works:fat works:ham works:sauceP works:sauceC works:barA works:barB works:barF'),
     ('wool', 9, 'works:wool works:woolD works:sack works:flour works:oat works:wheat works:linen'),
     ('awning', 10, 'works:clothB works:clothG works:clothR works:canvasD works:sail works:sailR '
                    'works:linenW works:stripBlue works:stripRed works:stripGold works:lagoon works:selvedge'),

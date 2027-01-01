@@ -13,7 +13,8 @@ import { during } from './switches';
 
 // The mayor builds by a fixed list. He has no eye for a warm roof yet, and a watch would stand where his hall comes.
 const grow = (map: MapDef, large: boolean) =>
-  during({ fire: false, bigTown: large }, () => growNow(map, large));
+  // Where the fish are counted the player before him builds in another order, and stands in the way of his list.
+  during({ fire: false, bigTown: large, shore: false }, () => growNow(map, large));
 function growNow(map: MapDef, large: boolean) {
   const steward = new Steward(
     map,

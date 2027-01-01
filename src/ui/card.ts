@@ -68,6 +68,7 @@ import { cardTopic, helpButton } from './handbook/topics';
 import { homeTitle } from './home';
 import { svg } from './icons';
 import { closeInfo, hasInfo, showInfo, walkWith } from './info';
+import { oreFacts } from './iron';
 import { closeLedger, isLedgerOpen } from './ledger';
 import { freeRoom } from './look';
 import { isOpen as isScreenOpen } from './screens';
@@ -194,6 +195,7 @@ function wordsOf(met: Met, turn: number): Words | undefined {
       if (words && grove) words.about = `${GROVE_TOOL.age(grove.plant, yearsOf(town, tile!))} ${words.about}`;
       if (words && tile !== undefined && (what === 'rockField' || what === 'pit'))
         return { ...words, facts: rockFacts(town, tile) };
+      if (words && tile !== undefined && what === 'ironOre') return { ...words, facts: oreFacts(tile) };
       const isGround = tile !== undefined && ['ground', 'hill', 'meadow'].includes(what);
       return words && isGround && isBuildable(town, tile)
         ? { ...words, facts: groundFacts(town, tile, hasTool) }

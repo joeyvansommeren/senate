@@ -1,7 +1,9 @@
 // People at work beside a building or on a field. They are only a picture: the rules know hands as numbers. Who stands
 // where is in posts.ts, when they come and go in shift.ts, and where somebody is at a moment in day.ts.
+
 import { BUILDINGS } from '../data/buildings';
 import { GOLD } from '../data/gold';
+import { isPostKind } from '../data/posts';
 import { BUILDABLE, TERRAIN } from '../data/terrain';
 import { pieceAt } from '../sim/beautyLayout';
 import { today } from '../sim/calendar';
@@ -21,7 +23,8 @@ import { surfaceAt } from './height';
 import { chance, place } from './life';
 import { someResident } from './looks';
 import { landingKind } from './pictures';
-import { POSES, workBeat } from './poses';
+import { isOnPortFloor, PORT_FLOOR, postCrew } from './port';
+import { beatOfPose } from './poses';
 import {
   BEAN_PICKERS,
   BUYERS,
@@ -47,6 +50,7 @@ import { crewSize, goesEarly, hasHelper, PARTS, shiftAt, shiftStarts } from './s
 import type { State } from './states';
 import type { View } from './view';
 import { clockOf, isHushed, isVisited, looksAtHer } from './visit';
+import { shoreCrew, slipCrew } from './waterCrew';
 
 /** Where each workplace is in its shift. It stays as long as the layout. */
 export interface Shifts {
@@ -201,15 +205,22 @@ function quayCrew(t: Town, b: Bld): Worker[] {
   return isMoored ? QUAY : lies ? QUAY.slice(0, 1) : [];
 }
 
-function peopleAt(v: View, t: Town, b: Bld, state: State, clock: number): Person[] {
+function peopleAt(v: View, t: Town, b: Bld, state: State, clock: number, side: number): Person[] {
   if (b.site) return always(b, siteCrew(b.kind), clock);
   if (b.change) return always(b, [IMPROVERS[b.id % IMPROVERS.length]], clock);
   if (state === 'waits' || state === 'full')
     return BUILDINGS[b.kind].size > 2 && b.crop ? [] : idleCrew(b, clock);
   if (state === 'enough') return [...idleCrew(b, clock).slice(0, 1), ...always(b, [sweeper(b.kind)], clock)];
+  if (b.kind === 'slip' && (state === 'works' || state === 'rests'))
+    return always(b, slipCrew(b, side), clock);
+  if (isPostKind(b.kind) && !b.work?.running && state === 'works') return always(b, postCrew(t, b), clock);
   if (state !== 'works') return [];
   if (b.work) return always(b, workCrew(b.kind), clock);
   switch (b.kind) {
+    case 'pans':
+    case 'sauceyard':
+    case 'oysterbed':
+      return always(b, shoreCrew(t, b), clock);
     case 'farm':
       return always(b, fieldCrew(t, b), clock);
     case 'beans':
@@ -230,7 +241,7 @@ function peopleAt(v: View, t: Town, b: Bld, state: State, clock: number): Person
 
 // ---------- drawing ----------
 /** These lie flat, so nobody stands behind them. */
-const FLAT: Kind[] = ['farm', 'beans', 'quay'];
+const FLAT: Kind[] = ['farm', 'beans', 'quay', 'slip', 'port', 'gateInn', 'pans', 'oysterbed', 'weir'];
 
 export function drawCrews(v: View, t: Town) {
   const { townLife } = v;
@@ -249,7 +260,7 @@ export function drawCrews(v: View, t: Town) {
     if (isVisited(t, b) || isQuayWatching(t, b)) continue;
     const clock = clockOf(v, b);
     const hushed = isHushed(t, b);
-    for (const { key, who, stops, time } of peopleAt(v, t, b, picture.state, clock)) {
+    for (const { key, who, stops, time } of peopleAt(v, t, b, picture.state, clock, side)) {
       const now = whereIs(stops, time);
       if (!now) continue;
       const looks = hushed && hasArt(`P${who}_0_0`) ? looksAtHer(v, t, b, side, now.post) : undefined;
@@ -316,7 +327,7 @@ function isClear(t: Town, b: Bld, [x, y]: number[]) {
 }
 
 const poseOf = (who: string, { way, does }: Moment, clock: number, seed: number) =>
-  does ? `P${does}_${workBeat(clock, POSES[does], seed)}` : `P${who}_${way ? Math.floor(way * 8) % 8 : 0}`;
+  does ? `P${does}_${beatOfPose(clock, does, seed)}` : `P${who}_${way ? Math.floor(way * 8) % 8 : 0}`;
 
 /** Rows of a field, from the back to the front. The hut stands in the left corner at the back. */
 const ROWS = [0.35, -0.15, -0.65, -1.15];
@@ -354,9 +365,10 @@ function drawTeam(v: View, t: Town, b: Bld, picture: BuildingPicture, side: numb
 
 /** He goes softly from the floor of the building to its street, which may lie a little higher or lower. */
 const DOORSTEP = 0.25;
-function groundBeside(t: Town, b: Bld, x: number, y: number) {
+function groundBeside(t: Town, b: Bld, x: number, y: number, post: Post) {
   const { size } = BUILDINGS[b.kind];
   const floor = t.map.height[tileAt(t, b.x, b.y)] * LEVEL;
+  if (b.kind === 'port' && isOnPortFloor(post)) return floor + PORT_FLOOR;
   const outside = Math.max(b.x - x, x - b.x - size, b.y - y, y - b.y - size);
   const [tileX, tileY] = [Math.floor(x), Math.floor(y)];
   if (outside <= 0 || !inside(t, tileX, tileY) || !t.state.roads[tileAt(t, tileX, tileY)]) return floor;
@@ -390,7 +402,7 @@ export function stand(
   place(v, t, `crew ${b.id} ${who}`, `${pose}_${(looks + side) % 4}`, {
     x: mapX,
     y: mapY,
-    up: groundBeside(t, b, mapX, mapY),
+    up: groundBeside(t, b, mapX, mapY, [x, y]),
     depth: picture.depth + forward,
     alpha: picture.alpha,
     lift,

@@ -20,6 +20,7 @@ export const JOB_NAMES: Record<Exclude<Job, 'round'> | 'porter', string> = {
   boat: 'Fishing boat',
   barge: 'Barge',
   stranger: 'Somebody',
+  pedlar: 'Pedlar',
 };
 export const ROUND_NAMES: Partial<Record<Kind, string>> = {
   food: 'Food seller',
@@ -46,6 +47,7 @@ export const THING_NAMES: Record<CardThing, string> = {
   clay: 'Clay',
   rocks: 'Rocks',
   rockField: 'A field of rock',
+  ironOre: 'Iron ore',
   pit: 'A pit',
   oak: 'Oak',
   pine: 'Pine',

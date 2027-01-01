@@ -37,6 +37,15 @@ THEMES = {
     'fire': r'\w+_burns_|ruin|ash\d|tent_|smoke_|haze_|P(bucket|splash|hook|lookup|sits)',
     'theatre': r'th(seats|shade|site|moss|arches|stage|screen|wall|statue|plank|chair)_|troupecart_|propdoor_|P(seated[01]|lawn[01]|mime|tragic|comic|piper|reader|troupe|rowsweeper|warmcat|playchild\w*)_', # see theatre.py and troupe.py
     'gods': r'god(_|site|altar_|feast_)|P(priest|priestess)(_stand)?_', # the eight temples and who serves them, see gods.py
+    # The port, the yard with its ships, and who works there, see water.py.
+    'port': r'port(crane)?_|pier_|breakwater_|slip_|P(coaster|grainship)_|P(coaster_(full|pier|rig)|grainship_anchor|adze|pegs|tarbrush|sawpair|launchpull[BC]?|amphora_porter|portclerk)_',
+    'shore': r'pans_|oysterbed_|weir_|shorehut_|sauceyard_|shoalthin_|stir_|P(wade|rake_wade|feel_wade|oyster_wade|castnet|angler|haulnet|panrake|saucestir|salt_basket)_',
+    'inn': r'gateinn_|P(pedlar|mulepack|muleled)_',
+    # The goods of the shore and the iron in bars, see wares.py.
+    'ironbars': r'(store|pile)_iron_|P(cart|cartless|carrier|piece)_iron_',
+    'catch': r'(store|granary|pile)_(salt|sauce|shellfish)_|P(cart|cartless|carrier|piece)_(salt|sauce|shellfish)_',
+    # Iron from the land, see iron.py.
+    'iron': r'iron|oldslag|Piron',
     # The great houses and who lives there, see elite.py and elite_people.py.
     'elite': r'elite(_[a-z]+)?_|P(senator|lady|elder|diner|daughter|steward)(_stand)?_|P(hoop|puppy|client|neighbour|doorkeeper|musician|litter)_',
     'free': r'home4|Pmatron|P(viper|fieldmouse|grainkeeper|drawback|startled|sill|castskin|milk|masonseal|silverwolf|smith|stranger|mooring|towline|votive|wetfeet)_|(deck|rail|pier)(low|high|worn)|pier(head|foam)|plank|ferrystage|ramp_|bank|bar_|Praft|herbs|roses|bed(cone|edge|corner)|hedge|clippedbird|topiary|fruitpot|flowerring|arbour|orchard|trough|poolrim|poolcorner|lilies|urn_|[gp]wall_|wallpost|gatepier|gatearch|gbench|benchsit|planetree|kerbtree|treebase|pergola|crossroads|offering|godfigure|trophy|(well|fountain|shrine|watch)fine',

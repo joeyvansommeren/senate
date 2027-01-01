@@ -8,9 +8,13 @@ import type { EliteLevel } from '../data/elite';
 import type { PoetVisit } from '../data/episodes/five';
 import type { EventKey, Outcome } from '../data/events';
 import type { God } from '../data/gods';
+import type { HullKind } from '../data/hulls';
 import type { Level } from '../data/levels';
+import type { Dues, PostKind } from '../data/posts';
 import type { RockField } from '../data/rockFields';
+import type { ShoreKind } from '../data/shore';
 import type { Back, Programme, Seats, Show } from '../data/theatre';
+import type { Ware } from '../data/wares';
 
 /** story: the episodes. freePlay: the full economy, no goals and no end. test: goods never run out, buildings are ready
  * at once. What each mode does is in src/data/modes.ts. */
@@ -47,6 +51,10 @@ export type Kind =
   | 'landing' // the boats of the fishers
   | 'quay' // the barge from Pisae
   | 'weaver'
+  | 'slip' // the shipyard
+  | PostKind // the port and the inn at the gate: data/posts.ts
+  | ShoreKind // life from the water: data/shore.ts
+  | 'ironworks' // furnaces beside the ore: data/iron.ts
   | 'brewhouse' // of the man from over the pass, only at Comum
   | 'conduit' // the old water channel with its tower
   | 'temple'
@@ -76,9 +84,13 @@ export type Good =
   | 'wine'
   | 'oil'
   | 'beer'
-  | 'silver';
+  | 'silver'
+  | 'iron'
+  | 'shellfish'
+  | 'salt'
+  | 'sauce';
 /** Food of one family is the same meal: porridge and bread are both grain. */
-export type FoodFamily = 'vegetables' | 'grain' | 'beans' | 'pork' | 'fish';
+export type FoodFamily = 'vegetables' | 'grain' | 'beans' | 'pork' | 'fish' | 'shellfish';
 /** Units of each good. 20 units are 1 load. */
 export type Stock = Partial<Record<Good, number>>;
 
@@ -158,6 +170,9 @@ export interface Bld {
   /** The temple of one of the eight: does its god like this ground? Asked once a month. The month since the start in which it
    * opened, and the year of its last feast. */
   god?: { whole: boolean; opened?: number; feast?: number };
+  /** A shipyard: the hull on its stocks. "home": the landing that waits for this boat. "mends": the id of the ship that lies there, and
+   * "sail" that she needs only a sail. */
+  hull?: { kind: HullKind; home?: number; mends?: number; sail?: true };
   /** A household remembers a visit until this tick. Never a need. */
   joyUntil?: number;
   /** An aqueduct: the tiles from its spring to its tower, the tower not included. */
@@ -178,6 +193,14 @@ export interface Bld {
   effort?: number;
   /** A quarry that cuts the rock in the land: see pit.ts. */
   dig?: Dig;
+  /** Ironworks: the place in data/iron.ts whose ore they burn. */
+  ore?: string;
+  /** At the water: they go on when half of it is gone. */
+  takes?: 'all';
+  /** An oyster bed: for so many months it has been growing. */
+  grown?: number;
+  /** A sauce yard: units that it can still make with the salt in its vats. */
+  brine?: number;
   /** A bean field, a herd or a landing: how this year goes. */
   season?: Season;
   /** A farmhouse: hand-months of cutting that are done, but not enough yet for the next tile. */
@@ -196,7 +219,8 @@ export interface Bld {
   oldVegetables?: number;
   /** A home: months that its cloth still lasts. */
   cloth?: number;
-  /** A home: months that its oil, its wine and its beer still last. */
+  /** A home: months that its oil, its fish sauce, its wine and its beer still last. */
+  sauce?: number;
   oil?: number;
   wine?: number;
   beer?: number;
@@ -319,7 +343,8 @@ export type Job =
   | 'farmer' // to a field and back
   | 'boat' // to the nets and back, on the water
   | 'barge' // the merchant on the water
-  | 'stranger'; // comes to the temple of a god and is gone
+  | 'stranger' // comes to the temple of a god and is gone
+  | 'pedlar'; // sits at a shop for some days
 /** The work of a yard and its gang at the rock. All of it in ticks of one hand. */
 export interface Dig {
   /** The tile that they cut now, and the work that is in it. */
@@ -374,7 +399,13 @@ export interface Walker {
 }
 
 // ---------- trade in free play ----------
-export type Partner = 'pisae' | 'cortona' | 'mediolanum' | 'clavenna';
+/** Those of the map, who come from the first day on. */
+export type HomePartner = 'pisae' | 'cortona' | 'mediolanum' | 'clavenna';
+/** Those who come once there is a place for them: see data/posts.ts. */
+export type GuestPartner =
+  | ('volaterrae' | 'perusia' | 'luca' | 'bononia' | 'ticinum' | 'bergomum')
+  | ('puteoli' | 'massilia' | 'utica' | 'florentia' | 'raetia');
+export type Partner = HomePartner | GuestPartner;
 /** One order for each partner and good. sell: what is over so many loads. buy: when there are fewer loads than this. */
 export interface TradeOrder {
   kind: 'none' | 'sell' | 'buy';
@@ -411,6 +442,8 @@ export interface TradeTrip {
   load: Stock;
   /** The ids of the stores that this came from. They take it back if he cannot leave. */
   from?: number[];
+  /** The id of our own ship, if she sails for us. */
+  own?: number;
   /** Coins for a load of what he takes, as he named them when he set out. Only where prices move: see prices.ts. */
   pays?: Stock;
   /** The part of his load that is for the order of the year. It does not count for the limits. */
@@ -746,6 +779,25 @@ export interface FreePlay {
   favours?: FavourBook;
   /** What the temples of the eight gods remember. Not there before one of them gave something. */
   gods?: GodBook;
+  /** Goods that this town knows beside those of its first day: see data/wares.ts. */
+  wares?: Ware[];
+  /** The water lives by its own rules here: the units of fish and shells in each ground, by its first tile. A ground that is not in
+   * the list is full. "old": the town is from before these rules. It counts only the shells, from its first building at the shore on. */
+  shore?: { stock: Record<number, number>; old?: true };
+  /** Ore lies in the land of this town. By place: units that were taken, units that lie on a beach, the month of the last basket, and what
+   * the player decided about a tunnel. Set on the first day and never later. */
+  iron?: {
+    places: Record<
+      string,
+      { taken: number; lies?: number; last?: number; drained?: true; deeper?: true; closed?: number }
+    >;
+  };
+  /** Who came with an inn or a port, in that order, and what the town asks of each load. Absent until the first one. */
+  posts?: { partners: GuestPartner[]; dues?: Dues };
+  /** What the last pedlar has in his basket, in that month. "taken": somebody bought it. */
+  pedlar?: { month: number; good: Good; units: number; coins: number; taken?: true };
+  /** Ships that our yard built, the oldest one first. */
+  ships?: Ship[];
   /** One harvest year of paid work, only in new open towns. */
   trust?: WorkYear;
   /** One line for each year that has ended, the oldest one first. Its picture is not in the save: see annals.ts. */
@@ -994,6 +1046,20 @@ export interface Favour {
 export interface FavourBook {
   now?: Favour;
   past: { id: FavourId; month: number; outcome: FavourOutcome }[];
+}
+
+/** A hull that floats. The first two boats of a landing are not among them: they came with it. */
+export interface Ship {
+  id: number;
+  kind: HullKind;
+  /** The month since the start in which she was launched, or was made sound again. */
+  since: number;
+  /** The landing, the quay or the port where she lies. */
+  home: number;
+  /** She may sail in the month of the storms too. */
+  october?: true;
+  /** The wind took her sail. */
+  torn?: true;
 }
 
 export interface GodBook {

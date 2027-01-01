@@ -10,6 +10,9 @@ import {
   type EliteLevel,
   type EliteNeed,
   type EliteWare,
+  LIKED,
+  LIKED_WARES,
+  type LikedWare,
   WARES,
 } from '../data/elite';
 import { GOD_IDS } from '../data/gods';
@@ -53,7 +56,15 @@ export function houseTakes(t: Town): Record<EliteWare, number> {
     for (const good of WARES) takes[good] += (liveDef(b).pack[good] ?? 0) / ELITE.packMonths;
   return takes;
 }
-export const houseTax = (b: Bld) => (b.site ? 0 : liveDef(b).tax);
+/** Do they have this on the table now? */
+export const enjoys = (b: Bld, good: LikedWare) => liveLevel(b) > 0 && !!b.house?.left[good];
+/** Units of it that all houses use in a month, if they have it. */
+export const likedAMonth = (t: Town, good: LikedWare) =>
+  elitesOf(t).reduce((sum, b) => sum + (enjoys(b, good) ? LIKED[good].pack / ELITE.packMonths : 0), 0);
+export const houseTax = (b: Bld) =>
+  b.site
+    ? 0
+    : liveDef(b).tax + LIKED_WARES.reduce((sum, good) => sum + (enjoys(b, good) ? LIKED[good].coins : 0), 0);
 
 // ---------- the plot ----------
 /** So many people in common homes for one house more than there may be now. */

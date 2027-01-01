@@ -6,12 +6,14 @@ import { FUEL } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
 import { CART_UNITS, cartUnits, FIRING_NEEDS, FOOD_SHOP, LOAD, ROOM, SMALLEST_TRIP } from '../data/goods';
 import { BRINGS, FETCHES } from '../data/making';
+import { isPostKind } from '../data/posts';
+import { SAUCE_WAITS } from '../data/shore';
 import { SCHEDULE } from '../data/year';
 import { burnsWood } from './baths';
 import { supplyElite } from './eliteTable';
 import { layCartWays } from './errands';
 import { moveOld } from './fresh';
-import { add, countUsed, isKiln } from './goods';
+import { add, countUsed, foodMonths, isKiln } from './goods';
 import { doorsOf, dryPlaces, tilesBetween } from './ground';
 import { isPress } from './groveLand';
 import { isPicking } from './groves';
@@ -23,6 +25,7 @@ import {
   hungryFloors,
   oilWanted,
   plateFloors,
+  sauceWanted,
   wineWanted,
 } from './hawkers';
 import { isMixing } from './loaf';
@@ -32,6 +35,7 @@ import { supplyHouse } from './patronTable';
 import { send, sendRound, setOff } from './people';
 import { nearest, placesFor, storeWithRoom, type Trip } from './places';
 import { knowLoad, setOutFor } from './porters';
+import { isPost } from './posts';
 import { forgetPromises } from './promises';
 import { lastBlockSent } from './quarry';
 import { stepQuay } from './quay';
@@ -41,7 +45,8 @@ import { followOrders } from './storeCarts';
 import { availableAt, has, hasOrders, isOpenStore, roomFor, roomToReturn, spaceIn } from './stores';
 import type { Town } from './town';
 import type { Bld, Good, Stock, Walker } from './types';
-import { lackedByWorks, lackingGoods } from './works';
+import { knowsWare } from './wares';
+import { growsAtWork, lackedByWorks, lackingGoods } from './works';
 
 export const cartsOut = (t: Town, b: Bld, good: Good) =>
   t.state.walkers.filter((w) => w.job === 'cart' && w.bld === b.id && w.carry === good);
@@ -57,7 +62,7 @@ export function stepCarts(t: Town, b: Bld) {
     if (!b.paused) for (const [good, units] of lackingGoods(b)) fetch(t, b, good, units);
     // What the hunters of Diana brought goes to a granary, while her builders are at work too.
     if (b.kind === 'diana' && !b.paused && has(b, 'pork')) bring(t, b, 'pork', 1);
-    if (b.kind !== 'marketHall' || !b.work.done) return;
+    if (!growsAtWork(b) || !b.work.done) return;
   }
   if (b.kind === 'quarry') {
     if (!b.paused && has(b, 'stone')) {
@@ -82,7 +87,7 @@ export function stepCarts(t: Town, b: Bld) {
   if (!b.staffed) return;
   if (burnsWood(t, b) && !dryPlaces(t).has(b.id)) fetch(t, b, 'wood', spaceIn(t, b, 'wood'));
   if (hasOrders(t, b)) followOrders(t, b);
-  if (b.kind === 'quay') stepQuay(t, b);
+  if (isPost(b)) stepQuay(t, b);
   const brings = BRINGS[b.kind];
   if (brings) bring(t, b, brings);
   for (const good of FETCHES[b.kind] ?? []) fetch(t, b, good, wants(t, b, good));
@@ -95,6 +100,7 @@ export function stepCarts(t: Town, b: Bld) {
     fetch(t, b, 'pottery', wants(t, b, 'pottery'));
     if (t.rules.meals) fetch(t, b, 'cloth', wants(t, b, 'cloth'));
     if (t.rules.vines) fetch(t, b, 'oil', wants(t, b, 'oil'));
+    if (knowsWare(t, 'sauce')) fetch(t, b, 'sauce', wants(t, b, 'sauce'));
   }
   // A home that has nothing does not wait for the next month.
   if (homesWithNothing(t, b)) sendRound(t, b, t.month());
@@ -111,6 +117,7 @@ export function wants(t: Town, b: Bld, good: Good) {
   if (isKiln(b)) return Math.max(0, kilnWants(t, b, good));
   if (good === 'wine' && sellsFood(b)) return Math.max(0, jarsFor(t, b, good, wineWanted(t, b)));
   if (good === 'beer' && sellsFood(b)) return Math.max(0, jarsFor(t, b, good, beerWanted(t, b)));
+  if (good === 'sauce' && sellsGoods(b)) return Math.max(0, jarsFor(t, b, good, sauceWanted(t, b)));
   if (good === 'oil' && sellsGoods(b)) return Math.max(0, jarsFor(t, b, good, oilWanted(t, b)));
   if (!sellsGoods(b) || (good !== 'pottery' && good !== 'cloth')) return spaceIn(t, b, good);
   return Math.max(0, good === 'cloth' ? clothFor(t, b) : platesFor(t, b));
@@ -171,6 +178,8 @@ const comingWith = (cart: Walker) =>
 export function fetch(t: Town, b: Bld, good: Good, lacking: number) {
   const out = cartsOut(t, b, good);
   if (out.length >= mostCarts(b)) return;
+  // The tables go before the vats.
+  if (b.kind === 'sauceyard' && good === 'fish' && foodMonths(t) < SAUCE_WAITS) return;
   const wanted = lacking - out.reduce((sum, cart) => sum + comingWith(cart), 0);
   if (wanted <= 0) return;
   // A cart does not leave for a handful, unless the work stands still without it.
@@ -275,22 +284,34 @@ export function cartArrives(t: Town, w: Walker): boolean {
   const units = w.units ?? 0;
   // A hall sells some goods, and the pork of Diana's hunters found no room.
   const isOwn = owner.kind === 'marketHall' ? onSale(owner, good) : owner.kind === 'diana' && good === 'pork';
+  // An inn and a port take what their builders wait for, and the rest is for a trader.
+  if (units && isPostKind(owner.kind)) {
+    const built = Math.min(units, lackingGoods(owner).find(([lacking]) => lacking === good)?.[1] ?? 0);
+    if (!built) return unloadAtHome(t, w, owner, good);
+    buildIn(t, owner, good, built);
+    w.units = units - built;
+    return w.units ? unloadAtHome(t, w, owner, good) : true;
+  }
   if (units && owner.work && !isOwn) {
-    // What arrives at a great work is built in.
-    owner.work.got[good] = (owner.work.got[good] ?? 0) + units;
-    countUsed(t, good, units);
-    // The episodes play as they always did, so there the panel knows all but this.
-    if (t.state.freePlay) owner.work.came = { ...owner.work.came, [good]: t.month() };
     w.units = 0; // A change of crew may close a ferry and return passing carts.
-    // That was the last of it: the hands come at once, else the guide would miss them for a moment.
-    if (!lackingGoods(owner).length) {
-      layCartWays(t);
-      shareWorkers(t);
-    }
+    buildIn(t, owner, good, units);
   } else if (units && t.rules.promises) return unloadAtHome(t, w, owner, good);
   else if (units) add(owner, good, units);
   w.units = 0;
   return true;
+}
+
+/** What arrives at a great work is built in. */
+function buildIn(t: Town, owner: Bld, good: Good, units: number) {
+  const work = owner.work!;
+  work.got[good] = (work.got[good] ?? 0) + units;
+  countUsed(t, good, units);
+  // The episodes play as they always did, so there the panel knows all but this.
+  if (t.state.freePlay) work.came = { ...work.came, [good]: t.month() };
+  // That was the last of it: the hands come at once, else the guide would miss them for a moment.
+  if (lackingGoods(owner).length) return;
+  layCartWays(t);
+  shareWorkers(t);
 }
 
 /** A cart that could not bring its goods away may find its old room taken. Then it goes to another store, or waits. */
@@ -300,7 +321,8 @@ function unloadAtHome(t: Town, w: Walker, owner: Bld, good: Good): boolean {
   w.units = 0;
   const some = Math.min(units, roomToReturn(t, owner, good));
   if (good === 'vegetables') moveOld(w, some, owner);
-  add(owner, good, some);
+  // Nothing of a block of stone stays in an inn or a port, not even an empty shelf.
+  if (some || !isPostKind(owner.kind)) add(owner, good, some);
   w.units = units - some;
   forgetPromises(t);
   if (!w.units) return true;

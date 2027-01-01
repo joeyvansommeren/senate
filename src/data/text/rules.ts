@@ -3,7 +3,10 @@
 import type { Good, Kind, Partner, StaffGroup } from '../../sim/types';
 import type { PieceKind } from '../beauty';
 import { LOAD } from '../goods';
+import { IRON } from '../iron';
 import { FISHING, HERDS } from '../land';
+import { INN_REACH } from '../posts';
+import { OYSTERS, PANS, WADERS, WEIR } from '../shore';
 import { TERRAIN } from '../terrain';
 import { FIELD_NAMES } from './fieldWater';
 import { plural } from './format';
@@ -43,6 +46,15 @@ export const BUILDING_NAMES: Record<Kind, string> = {
   quay: 'Quay',
   weaver: 'Weaver',
   brewhouse: 'Brewhouse',
+  slip: 'Shipyard',
+  port: 'Port',
+  gateInn: 'Gate inn',
+  shorehut: 'Gatherers’ hut',
+  oysterbed: 'Oyster bed',
+  weir: 'Weir',
+  pans: 'Salt pans',
+  sauceyard: 'Fish sauce yard',
+  ironworks: 'Ironworks',
   conduit: 'Old conduit',
   temple: 'Temple of Ceres',
   ...TEMPLE_NAMES,
@@ -87,6 +99,10 @@ export const GOOD_NAMES: Record<Good, string> = {
   wine: 'Wine',
   oil: 'Oil',
   beer: 'Beer',
+  iron: 'Iron',
+  shellfish: 'Shellfish',
+  salt: 'Salt',
+  sauce: 'Fish sauce',
   silver: 'Silver',
 };
 export const PARTNER_NAMES: Record<Partner, string> = {
@@ -94,6 +110,17 @@ export const PARTNER_NAMES: Record<Partner, string> = {
   cortona: 'Cortona',
   mediolanum: 'Mediolanum',
   clavenna: 'Clavenna',
+  volaterrae: 'Volaterrae',
+  perusia: 'Perusia',
+  luca: 'Luca',
+  bononia: 'Bononia',
+  ticinum: 'Ticinum',
+  bergomum: 'Bergomum',
+  puteoli: 'Puteoli',
+  massilia: 'Massilia',
+  utica: 'Utica',
+  florentia: 'Florentia',
+  raetia: 'Raetia',
 };
 export const STAFF_GROUP_NAMES: Record<StaffGroup, string> = {
   food: 'Food',
@@ -161,6 +188,18 @@ export const PLACE_PROBLEMS = {
   sameGod: GOD_PLACE.same,
   dry: 'No water. Mend the Old conduit',
   bank: 'Needs a bank beside deep water',
+  shore: 'Needs open deep water before it',
+  cutsWater: 'The pier would close the way of other boats',
+  river: `Needs a river at most ${WEIR.widest} tiles wide, from bank to bank`,
+  flats: `Needs ${WADERS.tiles} tiles of low water at a bank within ${WADERS.within} tiles`,
+  seaNear: `Needs sand within ${PANS.sea} tiles of the sea`,
+  hut: `Needs a gatherers’ hut within ${OYSTERS.within} tiles`,
+  beds: `The people of this hut look after ${OYSTERS.most} beds at the most`,
+  oreRock: 'Black rock stands here. Nobody builds on it',
+  ore: `Needs ore within ${IRON.within} tiles that nobody else works`,
+  onePort: 'The town has a port already',
+  oneInn: 'The town has an inn at the gate already',
+  farFromGate: `Needs a street within ${INN_REACH} steps of the gate`,
   noExit: 'No barge route out to sea',
   fish: `No fish within ${FISHING.farSteps} steps`,
   oaks: `No free oak within ${HERDS.pigs.within} tiles`,

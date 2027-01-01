@@ -6,7 +6,7 @@ import { countPeople } from '../src/sim/homes';
 import { trouble } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
 import { bigTown } from './big-town';
-import { during, OLD_MONEY } from './switches';
+import { during, OLD_MONEY, OLD_WATER } from './switches';
 
 test('ways are right on a map with more tiles than a small number can hold', () => {
   const t = bigTown(256, 2000)!;
@@ -68,9 +68,10 @@ function yearOf(t: Town) {
 for (const pit of [false, true])
   test(`a large town in free play is the same for a year, ${pit ? 'with pits' : 'with the older quarry'}`, async () => {
     const file = Bun.file(new URL(pit ? './golden-pit.json' : './golden-big.json', import.meta.url));
-    // These towns predate favours, winter bargains, the work year, patrons and the two streets. Play them with patronage enabled.
+    // These towns predate favours, winter bargains, the work year, patrons, the two streets, and ships, guests and counted fish. Play
+    // them with patronage enabled.
     const months = during(
-      { pit, favours: false, contracts: false, trust: false, twoStreets: false, ...OLD_MONEY },
+      { pit, favours: false, contracts: false, trust: false, twoStreets: false, ...OLD_MONEY, ...OLD_WATER },
       () => {
         const old = during({ patron: false }, () => bigTown(128, 3000)!);
         return yearOf(old);

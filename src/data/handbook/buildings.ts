@@ -12,6 +12,7 @@ import { PEOPLE_PER_FLOOR } from '../homes';
 import { FISHING, HERDS, RHYTHMS, TREES, YIELDS } from '../land';
 import { BRINGS, FETCHES, MADE } from '../making';
 import { PATRON, TOWN_SHARE } from '../patron';
+import { isPostKind, POST_STAGES } from '../posts';
 import { PIT } from '../rockFields';
 import { DRY_WELL_FLOORS, HAWKER_FLOORS, ROUND_MAX_STEPS, UPKEEP_PER_YEAR, WAGE } from '../rules';
 import { QUARRY } from '../stone';
@@ -28,6 +29,7 @@ import { ALTAR, CONDUIT_WATER, SECOND_CHANNEL, SECOND_WATER, type StageDef, WORK
 import { MONTH } from '../year';
 import { godFacts, godNotes, godPictures } from './gods';
 import { building, burnsWood, enabled, keys, months, type Page, type Rules, span } from './page';
+import { waterNotes } from './water';
 
 // One question for a first visit, one check for a return visit. The cost and crew come from the tables below.
 type Notes = [use: string, tip: string, related: string];
@@ -242,6 +244,7 @@ function notes(r: Rules): Record<string, Notes> {
       'taxes',
     ],
     ...godNotes,
+    ...waterNotes,
     mint: [
       `The mint strikes the small bronze of the town, once. A full crew needs ${COIN.striking / MONTH} months. ${r.silver ? 'After that it can strike [silver|silver].' : 'After that its fire stays out.'}`,
       'You can place it only after you choose a picture. If nothing happens, check its hands.',
@@ -268,6 +271,14 @@ const art: Record<string, string> = {
   ...godPictures,
   farm: building('farm', 4),
   quay: building('quay', 3),
+  port: building('port', 5),
+  gateInn: building('gateinn', 4),
+  shorehut: building('shorehut', 2),
+  oysterbed: building('oysterbed', 3),
+  weir: building('weir', 1),
+  pans: building('pans', 4),
+  sauceyard: building('sauceyard', 2),
+  ironworks: building('ironyard', 2),
 };
 const stock = (s: Stock, r: Rules) =>
   keys(s)
@@ -279,6 +290,7 @@ function stages(k: Kind, r: Rules): StageDef[] | undefined {
   if (k === 'marketHall') return MARKET_HALL;
   if (k === 'temple') return WORKS.temple;
   if (isGod(k)) return godStages(k);
+  if (isPostKind(k)) return POST_STAGES[k];
   if (k === 'theatre') return theatreStages('north');
   // Only the fixed stages use the price here. The other bills depend on the chosen route.
   if (k === 'aqueduct') return aqueductStages(0);

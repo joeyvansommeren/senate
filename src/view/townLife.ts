@@ -1,4 +1,5 @@
 // All who are only a picture: crews at work, herds, dogs and hens, wild animals, birds. The rules know none of them.
+
 import type { Town } from '../sim/town';
 import type { Aside } from './apart';
 import { type Birds, drawBirds, newBirds } from './birds';
@@ -12,14 +13,18 @@ import { drawFlocks, type Flock } from './flocks';
 import { drawGardeners } from './gardeners';
 import { drawGoats } from './goats';
 import { drawHarbour } from './harbour';
+import { drawIron } from './iron';
 import { endLife, forgetCreatures, forgetLife } from './life';
 import { drawMoments, type Moments, newMoments } from './moments';
+import { drawMoorings } from './moorings';
 import { isFlat } from './plans';
 import { drawPloughing } from './ploughing';
+import { drawPorts } from './port';
 import { drawPriests } from './priests';
 import { drawRichPeople, newStrolls, type Strolls } from './richPeople';
 import { drawPoet } from './roadVisit';
 import { drawTents, newTents, type Tents } from './ruins';
+import { drawShore } from './shore';
 import type { View } from './view';
 import { drawVisit, type Lags, newLags, stepLags } from './visit';
 import { drawWild, newWild, type Wild } from './wild';
@@ -75,6 +80,10 @@ export function drawTownLife(v: View, t: Town, part: number) {
   drawCrews(v, t);
   drawVisit(v, t, part);
   drawHarbour(v, t, part);
+  drawPorts(v, t);
+  drawMoorings(v, t);
+  drawShore(v, t);
+  drawIron(v, t);
   drawWolf(v, t, part);
   drawPoet(v, t, part);
   drawBrewer(v, t, part);

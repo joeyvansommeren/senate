@@ -5,6 +5,7 @@ import { tileHash } from '../data/hash';
 import { CHANNEL_TONES, FEAST_TONES, GOODS_TONES, RANK_TONES } from '../data/look';
 import { COUNCIL_NAMES } from '../data/text/council';
 import { ON_STONE } from '../data/text/rank';
+import type { Ware } from '../data/wares';
 import type { CouncilMember, Good, Kind } from '../sim/types';
 import { TILE_X, TILE_Y } from './camera';
 
@@ -17,7 +18,7 @@ export interface Drawing {
 
 export function drawStandIn(name: string): Drawing {
   const [kind, first, second] = name.split('_');
-  if (kind === 'pile') return drawPile(first as Good, Number(second));
+  if (kind === 'pile') return drawPile(first as Exclude<Good, Ware>, Number(second));
   if (kind === 'garland') return drawGarland(first === 'up');
   if (kind === 'petals') return drawPetals(Number(first));
   if (kind === 'rankstone') return drawRankStone(Number(first));
@@ -118,7 +119,7 @@ function drawBlock(name: string): Drawing {
 
 // ---------- heaps of goods ----------
 // One piece of each good. 1 = light, 2 = middle, 3 = dark, 4 = line.
-const PIECES: Record<Exclude<Good, 'stone' | 'vegetables'>, string[]> = {
+const PIECES: Record<Exclude<Good, 'stone' | 'vegetables' | Ware>, string[]> = {
   grain: ['..44...', '.4114..', '.41224.', '4122234', '4122234', '4222334', '.44444.'],
   barley: ['..44...', '.4114..', '.41224.', '4122234', '4122234', '4222334', '.44444.'],
   bread: ['..4444..', '.411224.', '41212234', '42222334', '.444444.'],
@@ -155,7 +156,7 @@ const HEAPS: Record<number, [x: number, row: number][]> = {
   ],
 };
 /** "size" 1 to 3: a little, half, full. */
-function drawPile(good: Good, size: number): Drawing {
+function drawPile(good: Exclude<Good, Ware>, size: number): Drawing {
   // These two have no heap of their own yet.
   const shape = good === 'stone' ? 'clay' : good === 'vegetables' ? 'beans' : good;
   const piece = PIECES[shape];

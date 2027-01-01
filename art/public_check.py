@@ -58,6 +58,12 @@ def base(name, f, v):
         if name == 'aqwater':
             return front + half(1)
         return front + Counter((x+1, y, z) for x, y, z in front.elements())
+    if name.startswith('slip_') or name == 'portcrane':
+        import water
+        m = kit.Model(100*v+f+7)
+        views.prepare(m)
+        water.behind_hull(m, name[5:], f) if name != 'portcrane' else water.behind_crane(m)
+        return points(m)
     if name.startswith('godfeast_'):
         return points(build('god_' + name.removeprefix('godfeast_'), 4))
     if name.startswith('elite_'):
@@ -66,6 +72,12 @@ def base(name, f, v):
                  domus_open='domus', clerks_work='clerks', aqwaterbend='aqbend')
     if name in under:
         return points(build(under[name]))
+    # The grass follows its cut. What moves lies on one state.
+    if name == 'ironcutsod':
+        return points(build('ironcut', f))
+    under = dict(oldslagsod=('oldslag', 1), ironadit_out=('ironadit', 3), irondrain=('ironadit', 3), ironyard_work=('ironyard', 2))
+    if name in under:
+        return points(build(*under[name]))
 
 
 def check_water():

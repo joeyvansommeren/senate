@@ -173,7 +173,8 @@ def baths(m, f, v):
 def stock(m, what, f, high=True, w=.78):
     """One bay, f = 1 to 3. The last row comes forward on a shelf under the eaves."""
     if what == 'silver': import clerks; clerks.silver_stock(m, f, high, w); return
-    gap = {'pottery': .118, 'grain': .155, 'bread': .165, 'beans': .165, 'fish': .165, 'vegetables': .165, 'pork': .13, 'wool': .165, 'cloth': .15, 'clay': .13, 'wood': .1, 'wine': .125, 'oil': .165, 'barley': .155, 'beer': .16}[what]; n = int(w / gap); X = [(k - (n - 1) / 2) * gap for k in range(n)]
+    if what in ('iron', 'salt', 'sauce'): import wares; wares.stock(m, what, f, high, w); return
+    gap = {'pottery': .118, 'grain': .155, 'bread': .165, 'beans': .165, 'fish': .165, 'shellfish': .165, 'vegetables': .165, 'pork': .13, 'wool': .165, 'cloth': .15, 'clay': .13, 'wood': .1, 'wine': .125, 'oil': .165, 'barley': .155, 'beer': .16}[what]; n = int(w / gap); X = [(k - (n - 1) / 2) * gap for k in range(n)]
     if what == 'wood' and high: m.logs(-w / 2, .07, w / 2, *((4, 1), (4, 3), (4, 4))[f - 1], .05); return
     if what == 'wood': # in the yard it lies well inside its place, on two beams and in a dark shade, so that no cart beside it carries it away
         n = 5 if f == 1 else 6; m.box(-w / 2 + .01, .12, 0, w / 2 - .01, .19 + n * .1, .006, 'soot'); [m.box(x - .03, .13, 0, x + .03, .18 + n * .1, .035, 'woodD') for x in (-.22, .22)]; m.logs(-w / 2 + .07, .2, w / 2 - .07, n, (1, 3, 5)[f - 1], .05, 'bark', .03); return
@@ -469,7 +470,7 @@ MODELS = {
     'claypit': (claypit, 2, [1], 1),
     'forester': (forester, 2, [1], 1),
     'granary': (granary, 3, [1], 1),
-    **{f'granary_{g}': (granary_goods(g), 3, [1, 2, 3], 3) for g in ('grain', 'bread', 'beans', 'pork', 'fish', 'vegetables', 'barley')},
+    **{f'granary_{g}': (granary_goods(g), 3, [1, 2, 3], 3) for g in ('grain', 'bread', 'beans', 'pork', 'fish', 'vegetables', 'barley', 'shellfish')},
     'bakery': (bakery, 2, [1, 2], 1), 'bakery_fire': (bakery_fire, 2, [1], 1), 'bakery_work': (bakery_work, 2, [1, 2, 3, 4, 5, 6], 1), 'bakery_sign': (bakery_sign, 2, [1, 2], 1),
     'family': (family, 3, [1, 2, 3, 4], 1),
     'well': (well, 1, [1], 1),
@@ -481,6 +482,6 @@ MODELS = {
     'watch': (watch, 2, [1], 1), 'watch_top': (watch_top, 2, [1], 1),
     'baths': (baths, 3, [1], 1),
     'store': (store, 3, [1], 1),
-    **{f'store_{g}': (store_goods(g), 3, [1, 2, 3], 6) for g in ('pottery', 'wood', 'clay', 'wool', 'cloth', 'wine', 'oil', 'beer', 'silver')},
+    **{f'store_{g}': (store_goods(g), 3, [1, 2, 3], 6) for g in ('pottery', 'wood', 'clay', 'wool', 'cloth', 'wine', 'oil', 'beer', 'silver', 'iron', 'salt', 'sauce')},
     'kiln': (kiln, 2, [1, 2], 1), 'kiln_fire': (kiln_fire, 2, [1], 1), 'kiln_cover': (kiln_cover, 2, [1], 1), 'kiln_work': (kiln_work, 2, [1, 2, 3, 4, 5, 6], 1),
 }

@@ -14,6 +14,7 @@ import { giveBack } from './places';
 import type { Town } from './town';
 import { isGrown, oaksOfPigs } from './trees';
 import type { Bld } from './types';
+import { stormAtSea } from './voyages';
 import { weatherIn, yearOfTown } from './weather';
 
 /** Trees that a player plants. */
@@ -111,6 +112,7 @@ export function stepStorm(t: Town, tickOfMonth: number) {
     t.state.money -= paid;
     note(t, 'upkeep', -paid);
     Object.assign(book, { paid, trees: trees.length });
+    stormAtSea(t);
     t.revision++;
   }
 }

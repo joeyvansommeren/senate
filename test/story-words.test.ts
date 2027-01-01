@@ -18,6 +18,7 @@ import { ORDER_LINES, orderWhy } from '../src/data/text/townOrder';
 import { GROUP_NAMES } from '../src/data/text/ui';
 import { HARBOUR_WORDS, WOLF_WORDS } from '../src/data/text/visits';
 import { BUYERS, OWN_REASONS, REASONS } from '../src/data/townOrder';
+import { PARTNER_DEFS } from '../src/data/trade';
 import { BOATMAN, WOLF } from '../src/data/visits';
 import { MONTH } from '../src/data/year';
 import { annalWords, writeYear } from '../src/sim/annals';
@@ -72,6 +73,8 @@ test('a warning about the army leaves room for the soldiers to buy elsewhere', (
 test('every buyer gives one short reason beside the deadline, also in a saved request', () => {
   const town = new Town(FREE_MAPS[0], 'freePlay');
   for (const partner of Object.keys(BUYERS) as Partner[]) {
+    // Who comes to an inn or a port writes no such letter.
+    if (PARTNER_DEFS[partner].guest) continue;
     for (const good of Object.keys(REASONS) as Good[]) {
       const order = { partner, good, units: LOAD, sent: 0, due: 9, state: 'asked' } as const;
       for (const need of [...REASONS[good]!, ...(OWN_REASONS[partner] ?? [])]) {

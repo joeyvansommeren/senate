@@ -221,7 +221,8 @@ export const COINS_BALANCE: Law<Coins> = {
     let due = 0;
     let units = 0;
     for (const [id, { load, value }] of kept.leaving) {
-      if (t.state.walkers.some((w) => w.id === id)) continue;
+      // Our own ship sells at the edge of the map, and comes home.
+      if (t.state.walkers.some((w) => w.id === id && !(w.trip?.own !== undefined && w.left === 1))) continue;
       due += value;
       for (const some of Object.values(load)) units += some;
     }
@@ -406,7 +407,9 @@ export const HOMES_BALANCE: Law<Homes> = {
   }),
   *wrong(t, kept) {
     const happened = kept.watch.look(t);
-    const there = new Set(t.state.walkers.map(({ id }) => id));
+    const there = new Set(
+      t.state.walkers.flatMap((w) => (w.trip?.own !== undefined && w.left === 1 ? [] : [w.id])),
+    );
     const gone = [...kept.leaving].filter(([id]) => !there.has(id)).map(([, { load }]) => load);
     kept.leaving = leavingNow(t);
     const jars = jarsNow(t);

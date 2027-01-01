@@ -1,6 +1,15 @@
 // The panel of a rich house, the gift of the year beside the sign writer, and what the other panels say about these houses.
 import { SITE_TICKS } from '../data/buildings';
-import { BEST_HOUSE, ELITE, ELITE_LEVELS, type EliteNeed, type EliteWare, WARES } from '../data/elite';
+import {
+  BEST_HOUSE,
+  ELITE,
+  ELITE_LEVELS,
+  type EliteNeed,
+  type EliteWare,
+  LIKED,
+  LIKED_WARES,
+  WARES,
+} from '../data/elite';
 import { TOWN_SHARE } from '../data/patron';
 import { ACTIONS, MONTH_NAMES, WORKPLACE } from '../data/text';
 import { ELITE_WORDS as words } from '../data/text/elite';
@@ -11,6 +20,7 @@ import {
   asksOf,
   eliteSite,
   elitesOf,
+  enjoys,
   hasHouseNeed,
   houseGoal,
   isShut,
@@ -68,6 +78,9 @@ export function houseHtml(b: Bld) {
     title,
     level > 0 &&
       `<p class="dim">${words.people(words.levels[level], people)} ${words.tax(Math.round(monthlyTax(town, b)))}</p>`,
+    ...LIKED_WARES.map(
+      (good) => enjoys(b, good) && `<p class="dim">${words.likes[good](LIKED[good].coins)}</p>`,
+    ),
     isShut(b) && `<p class="dim">${shutLine(b)}</p>`,
     giver(town) === b && `<p>${words.gift.waits}</p>`,
     wishHtml(b),

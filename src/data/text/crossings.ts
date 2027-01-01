@@ -36,6 +36,7 @@ export const CROSSING_WORDS = {
   dry: (n: number, count: number) => `Pier ${n} of ${count} waits for low water in June.`,
   arch: (n: number, count: number) => `The masons are building arch ${n} of ${count}.`,
   quay: 'Barges no longer reach the quay.',
+  mast: 'Ships with a mast no longer reach the port.',
   landing: 'The fishing boats cannot get out.',
   cuts: 'The ramp blocks street access.',
   hands: (n: number) => `Waiting for ${n} workers.`,

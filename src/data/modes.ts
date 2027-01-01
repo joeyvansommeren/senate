@@ -4,6 +4,7 @@ import type { Good, Kind, Mode, Partner, Stock, TownStart } from '../sim/types';
 import { ALL_GOODS, LOAD } from './goods';
 import { FREE_TAX_PER_FLOOR, TAX_PER_FLOOR } from './homes';
 import { BEER_PARTNERS, EXPORT_STEPS, FIELD_PARTNERS, PARTNER_DEFS, type PartnerDef } from './trade';
+import { WARES } from './wares';
 
 export interface ModeRules {
   /** The goods that this town knows, in the order of the panels. */
@@ -102,6 +103,15 @@ export interface ModeRules {
   manyHands: boolean;
   /** Temples for eight more gods, and what they leave in the work of the town: data/gods.ts. Open towns only. */
   gods: boolean;
+  /** A yard builds ships from our own wood, and they sail for us: data/hulls.ts. Open towns only. */
+  ships: boolean;
+  /** An inn at the gate, a port, and the partners who come to them: data/posts.ts. Open towns only. */
+  posts: boolean;
+  /** Fish that can run out, people who wade, salt, oysters and pedlars: data/shore.ts. Its buildings are for all open towns, and its
+   * rules for new ones. */
+  shore: boolean;
+  /** Ore in the land and ironworks beside it: data/iron.ts. New open towns only. */
+  iron: boolean;
   /** The old conduit has a third stage. */
   secondChannel: boolean;
   /** What each partner buys and sells, and how many loads a year the town may sell to all of them. */
@@ -118,6 +128,7 @@ const FIVE_GOODS: Good[] = ['grain', 'bread', 'clay', 'wood', 'pottery'];
 /** What an open town knows: the ten old goods, stone where it may be cut, vegetables where there are ditches, barley where
  * somebody may sow it, and wine and oil where he may plant. The same list each time, so that nobody makes a new one in each
  * month. */
+const NOT_YET = Object.fromEntries(WARES.map((good) => [good, false]));
 const lists = new Map<string, Good[]>();
 export function goodsWith(
   rules: Pick<ModeRules, 'barley' | 'beer' | 'fields' | 'stone' | 'water' | 'vines' | 'minting'>,
@@ -128,6 +139,8 @@ export function goodsWith(
   const known = lists.get(key);
   if (known) return known;
   const has: Partial<Record<Good, boolean>> = {
+    // These come with the town itself: see sim/wares.ts.
+    ...NOT_YET,
     stone,
     vegetables: water,
     barley,
@@ -189,6 +202,10 @@ export const MODES: Record<Mode, ModeRules> = {
     minting: false,
     manyHands: false,
     gods: false,
+    ships: false,
+    posts: false,
+    shore: false,
+    iron: false,
     secondChannel: false,
     partners: PARTNER_DEFS,
     exports: EXPORT_STEPS,
@@ -245,6 +262,10 @@ export const MODES: Record<Mode, ModeRules> = {
     minting: false,
     manyHands: true,
     gods: true,
+    ships: true,
+    posts: true,
+    shore: true,
+    iron: true,
     secondChannel: true,
     get partners() {
       return this.beer ? BEER_PARTNERS : this.fields ? FIELD_PARTNERS : PARTNER_DEFS;
@@ -300,6 +321,10 @@ export const MODES: Record<Mode, ModeRules> = {
     minting: false,
     manyHands: false,
     gods: false,
+    ships: false,
+    posts: false,
+    shore: false,
+    iron: false,
     secondChannel: false,
     partners: PARTNER_DEFS,
     exports: EXPORT_STEPS,

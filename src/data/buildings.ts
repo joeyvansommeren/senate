@@ -2,6 +2,8 @@
 
 import type { Kind, StaffGroup } from '../sim/types';
 import { GOD_IDS, GODS, type God } from './gods';
+import { SHIPWRIGHTS } from './hulls';
+import { POST_HANDS, POST_KINDS } from './posts';
 import { THEATRE } from './theatre';
 
 export interface BuildingDef {
@@ -70,7 +72,20 @@ export const BUILDINGS: Record<Kind, BuildingDef> = {
   landing: { size: 2, cost: 100, jobs: 5 },
   quay: { size: 2, cost: 150, jobs: 6 },
   weaver: { size: 2, cost: 120, jobs: 10 },
+  /** The shipyard. While a hull grows its crew is that of the step: see hulls.ts. */
+  slip: { size: 4, cost: 200, jobs: SHIPWRIGHTS },
   brewhouse: { size: 2, cost: 60, jobs: 2 },
+  // They go up in stages and work in between: see posts.ts.
+  port: { size: 4, cost: 0, jobs: POST_HANDS.port[1] },
+  gateInn: { size: 4, cost: 0, jobs: POST_HANDS.gateInn[1] },
+  // Life from the water. The wood of stakes and vats is in the coins.
+  shorehut: { size: 2, cost: 80, jobs: 4 },
+  oysterbed: { size: 2, cost: 75, jobs: 0 },
+  weir: { size: 2, cost: 130, jobs: 3 },
+  pans: { size: 3, cost: 100, jobs: 10 },
+  sauceyard: { size: 2, cost: 170, jobs: 8, smoke: 3 },
+  // Furnaces beside the ore. Four hands for each: see iron.ts.
+  ironworks: { size: 3, cost: 420, jobs: 8, smoke: 3 },
   // Great works. Their stages are in works.ts.
   conduit: { size: 2, cost: 0, jobs: 0 },
   temple: { size: 4, cost: 0, jobs: 0 },
@@ -91,10 +106,23 @@ export const BUILDINGS: Record<Kind, BuildingDef> = {
 export const FIRST_STAFF_ORDER: StaffGroup[] = ['food', 'stores', 'works', 'workshops', 'services'];
 /** Who goes first in each group. */
 export const STAFF_GROUPS: Record<StaffGroup, Kind[]> = {
-  food: ['food', 'marketHall', 'farm', 'beans', 'landing', 'pigs', 'granary', 'bakery', 'farmhouse', 'pump'],
-  stores: ['store', 'quay'],
+  food: [
+    'food',
+    'marketHall',
+    'farm',
+    'beans',
+    'landing',
+    'pigs',
+    'granary',
+    'bakery',
+    'farmhouse',
+    'pump',
+    'weir',
+    'shorehut',
+  ],
+  stores: ['store', 'quay', ...POST_KINDS],
   // A stage takes a few months, and only when its goods are there. The workshops wait for that.
-  works: ['aqueduct', 'conduit', 'temple', ...GOD_IDS, 'theatre', 'mint'],
+  works: ['aqueduct', 'conduit', 'temple', ...GOD_IDS, 'theatre', 'mint', 'slip'],
   workshops: [
     'claypit',
     'forester',
@@ -105,6 +133,9 @@ export const STAFF_GROUPS: Record<StaffGroup, Kind[]> = {
     'kiln',
     'weaver',
     'brewhouse',
+    'pans',
+    'sauceyard',
+    'ironworks',
     'quarry',
   ],
   services: ['shrine', 'goods', 'yard', 'watch', 'baths', 'largeBaths', 'clerks'],

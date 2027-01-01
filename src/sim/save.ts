@@ -1,7 +1,9 @@
 // A town as text, and back. A text from a browser may be old or damaged, so nothing in it is taken on trust.
+
 import { mapOf } from '../data/maps';
 import { bathGrantDue, newBathGrant } from './bathStone';
 import { bronzeNote, readBronzeNote } from './bronze';
+import { mapOfTown } from './clearing';
 import { shareErrands } from './errands';
 import { fireOldTown } from './fire';
 import { foldGrowth, growthFolded } from './guideFold';
@@ -61,7 +63,7 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     settleGroves(state, map);
     settleVisits(state, map);
     settleContracts(state, map);
-    settleMoney(state, map);
+    settleMoney(state, state?.freePlay ? mapOfTown(map, state) : map);
     if (!isWhole(state, map)) return damaged;
     // A home may still point to a distant shrine after its walk was lost. Keep all other saves as they were.
     if (lostWalk) shareErrands(new Town(map, state));

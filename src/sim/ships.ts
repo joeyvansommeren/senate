@@ -1,0 +1,105 @@
+// The ships of the town: which ones there are, where each one lies, and if she is sound. The yard is in slip.ts, the way over the sea in
+// voyages.ts.
+
+import { HULLS, type HullKind, MEND, MOST_EXTRA_BOATS, MOST_OWN } from '../data/hulls';
+import { FISHING } from '../data/land';
+import { today } from './calendar';
+import { fisheryAt } from './landing';
+import { waterPost } from './posts';
+import type { Town } from './town';
+import { isWorkingQuay } from './trade';
+import type { Bld, Kind, Ship } from './types';
+import { isAway } from './voyages';
+import { wayToEdge } from './water';
+import { watersAt, waysOverWater } from './ways';
+
+const NONE: Ship[] = [];
+export const shipsOf = (t: Town): Ship[] => t.state.freePlay?.ships ?? NONE;
+/** The ships that carry goods for us. */
+export const ownShips = (t: Town) => shipsOf(t).filter(({ kind }) => HULLS[kind].loads > 0);
+
+// ---------- sound or not ----------
+const monthsLeft = (t: Town, { kind, since }: Ship) => 12 * HULLS[kind].soundYears - (t.month() - since);
+/** She leaks, or she has no sail: she stays on the bank, and nobody drowns in her. */
+export const isSound = (t: Town, ship: Ship) => !ship.torn && monthsLeft(t, ship) > 0;
+/** Everybody can hear it by now: it is her last year. */
+export const leaks = (t: Town, ship: Ship) => monthsLeft(t, ship) <= 12;
+/** The month since the start until which she is sound. */
+export const soundUntil = ({ kind, since }: Ship) => since + 12 * HULLS[kind].soundYears;
+/** She lies in the yard now. */
+export const isOnStocks = (t: Town, ship: Ship) =>
+  t.listOf('slip', ['slip']).some(({ hull }) => hull?.mends === ship.id);
+/** Is it the time of the year for that work, and does she need it? Without a sail she waits for no winter. */
+export const wantsMending = (t: Town, ship: Ship) =>
+  !!ship.torn || (leaks(t, ship) && MEND.months.includes(today(t).month));
+
+// ---------- fishing boats ----------
+const extraBoats = (t: Town, id: number) =>
+  shipsOf(t).filter((ship) => ship.kind === 'boat' && ship.home === id);
+/** The boats that go out from this landing: its first two, and each sound one from the yard. */
+export const boatsOf = (t: Town, b: Pick<Bld, 'id'>) =>
+  FISHING.boats +
+  (shipsOf(t).length ? extraBoats(t, b.id).filter((s) => isSound(t, s) && !isOnStocks(t, s)).length : 0);
+const isOrdered = (t: Town, landing: Bld) =>
+  t.listOf('slip', ['slip']).some(({ hull }) => hull?.home === landing.id && hull.mends === undefined);
+
+// ---------- a place for a new one ----------
+/** Where our own ships can lie. */
+export const HOMES: Kind[] = ['port', 'quay'];
+export const homesForShips = (t: Town) =>
+  t.listOf('homes for ships', HOMES).filter((b) => isWorkingQuay(b) && !!wayToEdge(t, b));
+
+/** The place that waits for such a hull, on the same water as this yard. The nearest landing by its number, so that the same town
+ * always gives the same answer. */
+export function homeFor(t: Town, kind: HullKind, launch: number | undefined): Bld | undefined {
+  if (launch === undefined) return undefined;
+  const water = waysOverWater(t, [launch]);
+  const reaches = (b: Bld) => watersAt(t, b).some((tile) => water.has(tile));
+  if (kind === 'boat')
+    return t
+      .listOf('landing', ['landing'])
+      .find(
+        (b) =>
+          !b.site &&
+          extraBoats(t, b.id).length < MOST_EXTRA_BOATS &&
+          !isOrdered(t, b) &&
+          !!fisheryAt(t, b) &&
+          reaches(b),
+      );
+  // They lie where the traders come: a port goes before a quay.
+  const main = waterPost(t);
+  return main && reaches(main) ? main : homesForShips(t).find(reaches);
+}
+/** Barges and coasters that float or grow. */
+const countOwn = (t: Town) =>
+  ownShips(t).length +
+  t
+    .listOf('slip', ['slip'])
+    .filter(({ hull }) => hull && hull.mends === undefined && HULLS[hull.kind].loads > 0).length;
+export const hasRoomForShip = (t: Town, kind: HullKind) => !HULLS[kind].loads || countOwn(t) < MOST_OWN;
+
+// ---------- the crew ----------
+const homeOf = (t: Town, ship: Ship) => t.bld(ship.home);
+/** Hands that a quay or a port needs for the ships that belong there. */
+export const crewsAt = (t: Town, b: Bld) =>
+  shipsOf(t).reduce(
+    (sum, ship) => sum + (ship.home === b.id && isSound(t, ship) ? HULLS[ship.kind].crew : 0),
+    0,
+  );
+
+/** Each month: a ship whose place is gone looks for another one. Until then she lies on the bank. */
+export function findHomes(t: Town) {
+  const main = waterPost(t);
+  for (const ship of shipsOf(t)) {
+    // A new port is the place of all ships that carry something.
+    if (HULLS[ship.kind].loads && main && homeOf(t, ship) !== main && !isAway(t, ship)) ship.home = main.id;
+    if (homeOf(t, ship)) continue;
+    const place =
+      ship.kind === 'boat'
+        ? t
+            .listOf('landing', ['landing'])
+            .find((b) => !b.site && extraBoats(t, b.id).length < MOST_EXTRA_BOATS)
+        : homesForShips(t)[0];
+    if (place) ship.home = place.id;
+  }
+}

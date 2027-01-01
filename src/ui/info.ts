@@ -1,4 +1,5 @@
 // The panel about the thing that you click on: a home, a building, a great work, a round or a person.
+
 import { CLOSE, WALK_ALONG } from '../data/text';
 import { crossingsOf } from '../sim/crossingLine';
 import { ruinAt } from '../sim/ruins';
@@ -19,6 +20,7 @@ import { freeMiddle, showBuilding } from './look';
 import { forgetOrder } from './orders';
 import { pumpHtml } from './pumpPanel';
 import { roundHtml } from './round';
+import { slipHtml } from './slip';
 import { tentsSay, walkerSays } from './speech';
 import { chosenPiece, pieceHtml } from './surroundings';
 import { forgetTheatre, theatreHtml } from './theatre';
@@ -192,6 +194,7 @@ function buildingHtml(b: Bld) {
   if (b.kind === 'elite') return houseHtml(b);
   if (b.kind === 'pump') return pumpHtml(b);
   if (b.kind === 'theatre') return theatreHtml(b);
+  if (b.kind === 'slip') return slipHtml(b);
   return b.work ? workHtml(b) : workplaceHtml(b);
 }
 

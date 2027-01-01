@@ -12,6 +12,7 @@ import { drained } from '../sim/ditches';
 import { cutAt, dug } from '../sim/ditchLine';
 import { inside, neighbours, tileAt, tilesIn, xyOf } from '../sim/ground';
 import { groveAt } from '../sim/groveLand';
+import { oreAt } from '../sim/ironworks';
 import { fieldAt, hasPits, isPit } from '../sim/pitLand';
 import { rankOf } from '../sim/rank';
 import { ruinAt, ruinsOf } from '../sim/ruins';
@@ -195,6 +196,8 @@ function landAt(t: Town, tile: number): Met | undefined {
   if (t.state.roads[tile]) return undefined;
   const fields = fieldWaterAt(t, tile);
   if (fields) return fields;
+  const ore = oreAt(t, tile);
+  if (ore) return { is: 'thing', what: 'ironOre', key: `ironOre ${ore.id}`, tile };
   const field = hasPits(t) ? fieldAt(t.map, tile) : undefined;
   if (field) {
     // The whole field is one thing, and so is its pit.
@@ -280,7 +283,7 @@ export function metAt(
   return exact && isWanted(exact) ? exact : undefined;
 }
 /** On these you can build, so what lies there matters more than what stands beside it. */
-const GROUND: CardThing[] = ['ground', 'hill', 'meadow', 'rockField'];
+const GROUND: CardThing[] = ['ground', 'hill', 'meadow', 'rockField', 'ironOre'];
 /** A cart that is home hands over its load, and is gone for the rules already. Then its building is asked. */
 function doorOfLastCart(v: View, t: Town, [px, py]: Point): number | undefined {
   for (const [id, { box, trip }] of v.figures) {

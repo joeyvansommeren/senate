@@ -1,11 +1,13 @@
 // What a building is doing now, in one word. The picture reads only this word, so the same state has the same sign
 // everywhere. The promise to the player: somebody there = it has workers, nobody there = it has none.
 // See docs/research/18-states-and-variations.md, section 2.
+
 import { BUILDINGS } from '../data/buildings';
 import { GOD_IDS } from '../data/gods';
 import { fireStage } from '../sim/fire';
 import { waitOf } from '../sim/goods';
 import { doorsOf } from '../sim/ground';
+import { isOpenPost } from '../sim/posts';
 import { jobsOf } from '../sim/staff';
 import type { Town } from '../sim/town';
 import type { Bld, Kind } from '../sim/types';
@@ -49,7 +51,7 @@ export function stateOf(t: Town, b: Bld): State {
   // Its people have another season: boats in winter. What lies there still stays in the picture.
   if (BUILDINGS[b.kind].jobs && !jobsOf(t, b)) return 'rests';
   // A great work between two stages.
-  if (b.work && !b.work.running) return 'rests';
+  if (b.work && !b.work.running && !isOpenPost(b)) return 'rests';
   switch (waitOf(t, b).why) {
     case 'works':
       return 'works';

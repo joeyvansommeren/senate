@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ELITE, ELITE_GIFT, ELITE_LEVELS, type EliteNeed } from '../src/data/elite';
+import { ELITE, ELITE_GIFT, ELITE_LEVELS, type EliteNeed, LIKED } from '../src/data/elite';
 import { GOD_IDS, GODS, ROOF } from '../src/data/gods';
 import { VALLEY } from '../src/data/maps';
 import { SCENARIOS } from '../src/data/scenarios';
@@ -12,6 +12,7 @@ import {
   clientsOf,
   eliteLimit,
   familyArrives,
+  houseTax,
   isShut,
   liveLevel,
   missingAt,
@@ -524,3 +525,23 @@ test('a house lives through three years with all laws of the town', () => {
   expect(ELITE_GIFT.every).toBe(12);
   expect(SCHEDULE.useUp).toBeLessThan(judgeTick(plot));
 }, 60000);
+
+test('a rich house likes salt and fish sauce, pays a little more for them, and asks for neither', () => {
+  const { t, plot, store } = lavish();
+  const wants = missingAt(t, plot, 4);
+  const tax = houseTax(plot);
+  Object.assign(store.stock, { salt: 40, sauce: 40 });
+  supplyElite(t, plot);
+  // The town has never heard of them.
+  expect(t.state.walkers.some(({ carry }) => carry === 'sauce')).toBe(false);
+  t.state.freePlay!.wares = ['salt', 'sauce'];
+  supplyElite(t, plot);
+  expect(t.state.walkers.filter(({ carry }) => carry === 'sauce' || carry === 'salt')).toHaveLength(2);
+  Object.assign(plot.stock, { salt: LIKED.salt.pack, sauce: LIKED.sauce.pack });
+  tableOf(t, plot);
+  expect(houseTax(plot)).toBe(tax + LIKED.salt.coins + LIKED.sauce.coins);
+  expect(plot.stock.sauce).toBe(0);
+  expect(missingAt(t, plot, 4)).toEqual(wants);
+  for (let i = 0; i < ELITE.packMonths; i++) tableOf(t, plot);
+  expect(houseTax(plot)).toBe(tax);
+});

@@ -3,6 +3,8 @@
 import { DESIGNS, type DesignTool, FIRST_PIECES, MEMORIALS, MORE_PIECES } from '../../data/beauty';
 import { EPISODES } from '../../data/episodes';
 import { GOD_IDS } from '../../data/gods';
+import { POST_KINDS } from '../../data/posts';
+import { SHORE_KINDS } from '../../data/shore';
 import { TOOL_GAP } from '../../data/story';
 import { THEATRE } from '../../data/theatre';
 import { honours } from '../beautySites';
@@ -12,10 +14,12 @@ import { offersElite } from '../elite';
 import { hasFields } from '../fieldLand';
 import { hasGold } from '../gold';
 import { countPeople } from '../homes';
+import { hasOre } from '../ironworks';
 import { MEASURES } from '../measures';
 import { landRequest } from '../patronHouse';
 import { hasHighBank } from '../pumpSpots';
 import { hasRock } from '../quarryPlan';
+import { hasSea } from '../shore';
 import { mayStrike } from '../silver';
 import { canHaveClerks } from '../taxes';
 import { theatreOf } from '../theatre';
@@ -35,6 +39,10 @@ const BEAUTY_TOOLS: ToolName[] = [...(Object.keys(DESIGNS) as DesignTool[]), ...
 export function freePlayTools(t: Town): ToolName[] {
   const extra: ToolName[] = LARGE_KINDS.filter((kind) => canOffer(t, kind));
   if (t.rules.gods) extra.push(...GOD_IDS);
+  if (t.rules.ships) extra.push('slip');
+  if (t.rules.posts) extra.push(...POST_KINDS);
+  if (hasOre(t)) extra.push('ironworks');
+  if (t.rules.shore) extra.push(...SHORE_KINDS.filter((kind) => kind === 'weir' || hasSea(t)));
   if (hasRock(t)) extra.push('quarry');
   if (offersTheatre(t)) extra.push('theatre');
   if (wantsMint(t) || (mayStrike(t) && !t.listOf('mint', ['mint']).length)) extra.push('mint');

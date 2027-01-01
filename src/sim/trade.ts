@@ -31,6 +31,7 @@ import { countFloors } from './homes';
 import { needsMore } from './lenders';
 import { favourRuns } from './offerings';
 import { openPlaces, placesFor, withinReach } from './places';
+import { guestWait, isGuest, isOpenPost, loadsAtPost, POSTS, postExports, visitOf, waterPost } from './posts';
 import { marketOf, mostToTake, moveShelf, priceNow, priceWanted, waitsForPrice } from './prices';
 import { comingTo } from './promises';
 import { mintLacks, silverOrder } from './silver';
@@ -39,7 +40,6 @@ import { availableAt, has, isOpenStore, roomFor } from './stores';
 import type { Town } from './town';
 import { heldForOrder, thanksOf } from './townOrder';
 import type { Bld, Good, Partner, State, Stock, Trade, TradeOrder, TradeRow, TradeTrip } from './types';
-import { wayToEdge } from './water';
 
 const forEach = <T>(partners: Partner[], one: () => T) =>
   Object.fromEntries(partners.map((partner) => [partner, one()])) as Record<Partner, T>;
@@ -67,14 +67,14 @@ const bedLoads = (t: Town, good: Good) => (BEDS.goods.includes(good) && hasBeds(
 /** The same in this town and year: who had a good order from us buys more of that good, and so does who sleeps in a hall. */
 export const saleLimit = (t: Town, partner: Partner, good: Good) =>
   Math.min(
-    mostLoads(t, partner, good, 'sell'),
+    loadsAtPost(t, partner, good, 'sell', mostLoads(t, partner, good, 'sell')),
     good === 'stone' && countFloors(t) * PEOPLE_PER_FLOOR < STONE_TRADE.people ? STONE_TRADE.small : Infinity,
   ) +
   bedLoads(t, good) +
   (mostLoads(t, partner, good, 'sell') && favourRuns(t, 'mercury') ? OFFERING.sales.each : 0);
 export const loadsWith = (t: Town, partner: Partner, good: Good, way: Way, year = today(t).year) =>
   way !== 'sell'
-    ? mostLoads(t, partner, good, way)
+    ? loadsAtPost(t, partner, good, way, mostLoads(t, partner, good, way))
     : buysElsewhere(t, partner, good, year)
       ? 0
       : mostToTake(
@@ -209,7 +209,8 @@ export function mostExports(t: Town): number {
 }
 const extraExports = (t: Town) =>
   (hasBeds(t) ? BEDS.loads * BEDS.goods.length * partnersOf(t.map).length : 0) +
-  (favourRuns(t, 'mercury') ? OFFERING.sales.all : 0);
+  (favourRuns(t, 'mercury') ? OFFERING.sales.all : 0) +
+  postExports(t, countFloors(t) * PEOPLE_PER_FLOOR);
 
 export function nextExportStep(t: Town) {
   const people = countFloors(t) * PEOPLE_PER_FLOOR;
@@ -242,9 +243,10 @@ export function ownGoods(t: Town): Good[] {
   ]);
   return t.rules.goods.filter((good) => made.has(good) && (good !== FIRED || hasClay));
 }
-export const isWorkingQuay = (b: Bld) => b.kind === 'quay' && !b.site && b.staffed && !b.paused;
+export const isWorkingQuay = (b: Bld) =>
+  (b.kind === 'quay' || (b.kind === 'port' && isOpenPost(b))) && !b.site && b.staffed && !b.paused;
 export const onQuays = (t: Town, good: Good) =>
-  t.listOf('quay', ['quay']).reduce((sum, b) => sum + has(b, good) + comingTo(t, b.id, good), 0);
+  t.listOf('posts', POSTS).reduce((sum, b) => sum + has(b, good) + comingTo(t, b.id, good), 0);
 
 /** Does this building use up the good itself? A hall feeds the same homes as a food shop.
  * Their meals are counted below, once for the town. */
@@ -254,7 +256,7 @@ const uses = (t: Town, b: Bld, good: Good) =>
     : b.work
       ? !b.paused && !(t.state.freePlay?.visits && b.kind === 'marketHall' && GOOD_DEFS[good].family)
       : b.kind === 'goods'
-        ? (good === FIRED || good === 'cloth' || good === 'oil') && !trouble(t, b)
+        ? (good === FIRED || good === 'cloth' || good === 'oil' || good === 'sauce') && !trouble(t, b)
         : (b.kind === 'food' && (good === 'wine' || good === 'beer') && !trouble(t, b)) ||
           (b.staffed && !!FETCHES[b.kind]?.includes(good));
 
@@ -344,7 +346,7 @@ export function tradeRows(t: Town): TradeRow[] {
 /** His next cart does not come, or he buys this good from somebody else in this year. */
 const isShut = (t: Town, partner: Partner, good: Good, way: Way) =>
   isNextVisitShut(t, partner, hasQuay(t)) || (way === 'sell' && buysElsewhere(t, partner, good));
-const hasQuay = (t: Town) => t.listOf('quay', ['quay']).some((b) => isWorkingQuay(b) && wayToEdge(t, b));
+const hasQuay = (t: Town) => !!waterPost(t);
 
 /** The guide needs only the offer, in page order for equal prices. No stock or trip need be counted. */
 export function goodsWithBuyers(t: Town, own: Good[]): Good[] {
@@ -375,6 +377,7 @@ function whyNoTrade(t: Town, partner: Partner, good: Good): string {
   if (kind === 'none') return '';
   const least = good === 'stone' ? LOAD : SMALLEST_TRIP;
   if (kind === 'sell' && buysElsewhere(t, partner, good)) return NEWS_WORDS.elsewhere(partner);
+  if (isGuest(partner) && isNextVisitShut(t, partner, true)) return guestWait(t, partner);
   if (t.rules.partners[partner].onlyBoat && isNextVisitShut(t, partner, hasQuay(t)))
     return hasQuay(t) ? TRADE_WAITS.winter : TRADE_WAITS.quay;
   if (isNextVisitShut(t, partner, hasQuay(t))) return NEWS_WORDS.shut(partner, opensIn(t, partner));
@@ -388,9 +391,7 @@ function whyNoTrade(t: Town, partner: Partner, good: Good): string {
   }
   if (kind === 'sell') {
     if (!JARS.includes(good) && exportsLeft(t) < least) return TRADE_WAITS.exports(mostExports(t));
-    const quay = PARTNER_DEFS[partner].hasBarge
-      ? t.listOf('quay', ['quay']).find((b) => isWorkingQuay(b) && wayToEdge(t, b))
-      : undefined;
+    const quay = visitOf(t, partner)?.post ?? (PARTNER_DEFS[partner].hasBarge ? waterPost(t) : undefined);
     if (mayLeave(t, partner, good, quay) >= least)
       return good === 'stone' && !open.some((b) => availableAt(t, b, good) >= LOAD) ? STONE.block : '';
     if (heldForOrder(t, good)) return TRADE_WAITS.order;

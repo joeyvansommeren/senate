@@ -1,4 +1,5 @@
 // The panel about a great work: its stages as a row, what the next stage takes, and what is there.
+
 import type { FirstPipe } from '../data/bigTown';
 import { BUILDINGS, SITE_TICKS } from '../data/buildings';
 import { isGod, isTemple } from '../data/gods';
@@ -21,12 +22,14 @@ import {
   WORK,
 } from '../data/text';
 import { POWER_LINES } from '../data/text/gods';
+import { POST_WORDS } from '../data/text/posts';
 import type { StageDef } from '../data/works';
 import { MONTH } from '../data/year';
 import { firstPipeSaves, pierOffers, waterAt } from '../sim/aqueduct';
 import { likesPlace } from '../sim/gods';
 import { doorsOf } from '../sim/ground';
 import { withinReach } from '../sim/places';
+import { isOpenPost } from '../sim/posts';
 import { hasRock } from '../sim/quarryPlan';
 import { countWorkers, filledJobs } from '../sim/staff';
 import type { Bld, Work } from '../sim/types';
@@ -41,6 +44,7 @@ import { asText, html, onAction } from './dom';
 import { commands, game } from './game';
 import { godHtml } from './gods';
 import { mark, svg } from './icons';
+import { postHtml } from './posts';
 import { handsHtml, lateHtml, monthsLeft } from './workHands';
 import { cartsHtml, hallShop, pauseButton, progress, stateLine } from './workplace';
 
@@ -75,11 +79,14 @@ export function workHtml(b: Bld) {
   if (!stage)
     return html(
       head,
-      isHall ? stateLine(b) : `<p class="state">${svg('check', 16)}${WORK.finished}</p>`,
+      isHall || isOpenPost(b)
+        ? stateLine(b, isOpenPost(b) ? POST_WORDS[b.kind === 'port' ? 'port' : 'open'] : undefined)
+        : `<p class="state">${svg('check', 16)}${WORK.finished}</p>`,
       waterRows(b),
       answerRow(b),
       isHall && hallShop(b),
-      isHall && pauseButton(b),
+      (isHall || isOpenPost(b)) && pauseButton(b),
+      postHtml(b),
       godHtml(b),
       work.name && `<p class="beam">${WORK.painted[work.name] ?? asText(work.name)}</p>`,
     );
@@ -106,6 +113,8 @@ export function workHtml(b: Bld) {
     cartsHtml(b),
     work.running ? pauseButton(b) : startButton(b, stage),
     isHall && hallShop(b),
+    postHtml(b),
+    !work.running && isOpenPost(b) && pauseButton(b),
     godHtml(b),
   );
 }

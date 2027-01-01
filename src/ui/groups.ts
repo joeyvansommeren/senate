@@ -30,6 +30,9 @@ export const GROUPS: Group[] = [
       'beans',
       'pigs',
       'landing',
+      'weir',
+      'shorehut',
+      'oysterbed',
       'bakery',
       'ditch',
       'pump',
@@ -40,9 +43,24 @@ export const GROUPS: Group[] = [
   },
   {
     name: 'work',
-    tools: ['claypit', 'quarry', 'goldWasher', 'forester', 'kiln', 'sheep', 'weaver', 'brewhouse'],
+    tools: [
+      'claypit',
+      'quarry',
+      'goldWasher',
+      'forester',
+      'kiln',
+      'sheep',
+      'weaver',
+      'brewhouse',
+      'pans',
+      'sauceyard',
+      'ironworks',
+    ],
   },
-  { name: 'trade', tools: ['food', 'goods', 'marketHall', 'store', 'granary', 'quay'] },
+  {
+    name: 'trade',
+    tools: ['food', 'goods', 'marketHall', 'store', 'granary', 'quay', 'gateInn', 'port', 'slip'],
+  },
   // The eight gods have a page of their own behind the row "Temples": see gods.ts.
   {
     name: 'town',

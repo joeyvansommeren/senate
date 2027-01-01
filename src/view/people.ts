@@ -16,7 +16,7 @@ import { hasPits } from '../sim/pitLand';
 import { hasWheels, isPorter } from '../sim/porters';
 import type { Town } from '../sim/town';
 import { hasTrunk, treeAtWork } from '../sim/trees';
-import type { Kind, Walker } from '../sim/types';
+import type { GuestPartner, Kind, Walker } from '../sim/types';
 import { whoStops } from '../sim/visits';
 import { isSolidAt, show, sprite } from './art';
 import { edgeAt } from './birds';
@@ -48,6 +48,7 @@ import { lookOf, memberOf } from './looks';
 import { reducedMotion } from './motion';
 import { bridgeNear, cutOnDeck, laneOnDeck } from './onDeck';
 import { showsRounds, tripAlpha } from './plans';
+import { WITH_MULES } from './port';
 import { POSES, type Pose, workBeat } from './poses';
 import { stoneOf } from './rockKinds';
 import { type Household, isOutOfSight, isTroupe, moveHousehold, newHousehold, rollsIn } from './showGoers';
@@ -381,8 +382,10 @@ function roleOf(t: Town, w: Walker, kind: Kind) {
   }
   if (isTroupe(w)) return 'troupe';
   if (w.job === 'cart') return `cart_${w.units && w.carry ? w.carry : 'empty'}`;
+  if (w.job === 'merchant' && WITH_MULES.includes(w.trip?.partner as GuestPartner)) return 'muleled';
   if (w.job === 'mover' || w.job === 'merchant') return w.job;
   if (w.job === 'stranger') return isGod(kind) ? STRANGERS[kind] : 'resident';
+  if (w.job === 'pedlar') return 'pedlar';
   if (w.job === 'herder') return kind === 'sheep' ? 'shepherd' : 'pigboy';
   // He carries the trunk home. Before that he has only his axe, which is too small to see.
   if (w.job === 'woodman' && hasPits(t) && !treeAtWork(w)) return hasTrunk(t, w) ? OX_TRUNK : 'oxled';
@@ -635,7 +638,7 @@ function drawBoat(v: View, t: Town, w: Walker, figure: Figure, part: number, scr
     hideStrips(figure);
     return;
   }
-  setPicture(figure, boatPose(v, w, heading, isLow));
+  setPicture(figure, boatPose(v, t, w, heading, isLow));
   box.position.set(px, py);
   box.zIndex = depth;
   box.alpha = tripAlpha(v, w) * edgeAt(t, x, y);

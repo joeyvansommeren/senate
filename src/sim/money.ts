@@ -10,6 +10,7 @@ import { CLAY_PER_MONTH, FARM, FIRING, LOAD, POTTERY_MONTHS, WOOD_PER_MONTH } fr
 import { FISHING } from '../data/land';
 import { LEVELS } from '../data/levels';
 import { LEAN_SEASON, RUIN, UPKEEP_PER_YEAR, WAGE } from '../data/rules';
+import { SHORE_MONTHS } from '../data/shore';
 import { annualHands } from '../data/stone';
 import { MONTH } from '../data/year';
 import { tendGardens } from './beautyCare';
@@ -153,8 +154,9 @@ function wagesEvenedOut(t: Town) {
         (BUILDINGS.brewhouse.jobs * BREW.months.length * wage) / 12
       );
     const season = SEASONS[b.kind];
-    if (!season || b.site || b.paused) return sum;
-    const partOfYear = (season[1] - season[0] + 1) / 12;
+    const shore = SHORE_MONTHS[b.kind];
+    if (!(season || shore) || b.site || b.paused) return sum;
+    const partOfYear = (shore ? shore.length : season![1] - season![0] + 1) / 12;
     const now = (b.staffed ? jobsOf(t, b) : 0) + (b.crop?.hands ?? 0);
     return sum + (now - BUILDINGS[b.kind].jobs * partOfYear) * wage;
   }, 0);

@@ -20,7 +20,7 @@ caches = {group: {} for group in LIGHTS}
 def set_light(sky, sun, name, owner):
     if owner == 'home' or name in ('domus', 'domus_open', 'domussite') or str(name).startswith('elite'):
         group = 'home'
-    elif name in works_views.TRADES:
+    elif name in works_views.TRADES or name in public_views.SHORE:
         group = 'works'
     elif name in public_views.DEPTH:
         group = 'garden' if name in public_views.GARDEN else 'public'

@@ -49,7 +49,7 @@ export function setSnow(depth: number) {
 
 /** People, animals, carts and boats shake it off, and it never lies on a shade, a fire, smoke or somebody at work. */
 const WITHOUT =
-  /^(P|puff|glint|ash|bathers|bathfire|falling|hew|troupe|loose|pile|winetread|winelids)|^(store|granary|food|fold|pighut|elite)_[a-z]|_(s|cloth|fire|work|sign|weeds)(_|$)/;
+  /^(P|puff|glint|ash|bathers|bathfire|falling|hew|troupe|loose|pile|ironadit_out|winetread|winelids)|^(store|granary|food|fold|pighut|elite)_[a-z]|_(s|cloth|fire|work|sign|weeds)(_|$)/;
 export const takesSnow = (name: string) => !WITHOUT.test(name);
 const chanceOf = `
 float snowDice(int x, int y) {

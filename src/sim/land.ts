@@ -5,9 +5,11 @@ import { BUILDINGS } from '../data/buildings';
 import { FARM, FORESTER, LOAD } from '../data/goods';
 import { WATER } from '../data/irrigation';
 import { FISHING, HERDS, MEADOW_TO_SPARE, YIELDS } from '../data/land';
+import { isShoreKind, SHORE_MONTHS } from '../data/shore';
 import { TERRAIN } from '../data/terrain';
-import { LAND } from '../data/text';
+import { GOOD_NAMES, LAND, MONTH_NAMES, SHORE_WORDS } from '../data/text';
 import { GOLD_WORDS } from '../data/text/gold';
+import { IRON_WORDS } from '../data/text/iron';
 import { STONE } from '../data/text/stone';
 import { SCHEDULE } from '../data/year';
 import { today } from './calendar';
@@ -20,6 +22,7 @@ import { noRoom, type Wait } from './goods';
 import { doorsAt, doorsOf, tilesIn } from './ground';
 import { isPress, pressWait } from './groves';
 import { herderArrives, planLand, sendHerder, shareLand } from './herds';
+import { isBelowIron, stepIron } from './ironworks';
 import { atTrough } from './irrigation';
 import { boatArrives, fillGrounds, fisheryAt, isFishingTime, shareFish, stepLanding } from './landing';
 import { oxArrives, reachOf } from './pit';
@@ -27,6 +30,7 @@ import { hasPits } from './pitLand';
 import { nearest, storeWithRoom } from './places';
 import { loadsWith, quarryAt, quarryBank, quarryWait, rocksIn, yearsOf } from './quarry';
 import { harvestMonths, isHerd, isSeasonal, landPart, partLeft, stepSeason, workedPart } from './seasons';
+import { shoreWait, stepShore } from './shore';
 import { siteTicks } from './sites';
 import { winterHelpers } from './staff';
 import { has, hasOrders, isOpenStore, keepersOf, orderOf } from './stores';
@@ -57,13 +61,15 @@ export function stepLand(t: Town, tickOfMonth: number) {
   if (tickOfMonth === SCHEDULE.taxes) {
     if (growTrees(t) || t.state.freePlay.irrigation?.troughs.length) shareLand(t);
     fillGrounds(t);
+    stepShore(t);
+    stepIron(t);
   }
   if (!tickOfMonth && t.rules.water && t.state.freePlay.irrigation) drainMonth(t);
   for (const b of t.listOf('landing', ['landing'])) if (!b.site) stepLanding(t, b);
   // Everything else on the land goes on only some times a month.
   if (tickOfMonth % SCHEDULE.fieldEvery !== SCHEDULE.fieldAt) return;
   const timesPassed = Math.floor(tickOfMonth / SCHEDULE.fieldEvery);
-  for (const b of t.listOf('land', ['forester', 'beans', 'pigs', 'sheep'])) {
+  for (const b of t.listOf('land', ['forester', 'beans', 'pigs', 'sheep', 'weir', 'shorehut', 'pans'])) {
     if (b.site) continue;
     const share = shareWorked(t, b, SCHEDULE.fieldEvery);
     if (b.kind === 'forester') stepForester(t, b, PART_OF_MONTH * share);
@@ -317,6 +323,8 @@ export function landWaiting(t: Town, b: Bld): Wait | undefined {
   if (isBlocked) return { why: 'room', text: noRoom(t, good) };
   if (b.kind === 'landing' && !isFishingTime(today(t).month) && fisheryAt(t, b))
     return { why: 'rest', text: LAND.winter };
+  const shore = shoreWait(t, b);
+  if (shore) return shore;
   const text = landLacks(t, b);
   return { why: text ? 'land' : 'works', text };
 }
@@ -351,6 +359,7 @@ export function landYear(t: Town, b: Bld): string {
     const fishery = isBrown(t) && fisheryAt(t, b);
     if (fishery && isBelowGold(t, fishery.ground.tiles)) return GOLD_WORDS.brown;
   }
+  if (b.kind === 'landing' && isBelowIron(t, fisheryAt(t, b)?.ground.tiles ?? [])) return IRON_WORDS.redFish;
   if (b.kind === 'quarry') {
     const bank = quarryBank(t, b);
     if (!bank?.left) return '';
@@ -362,6 +371,7 @@ export function landYear(t: Town, b: Bld): string {
     return LAND.fishing(units, FISHING.months[0], FISHING.months[1]);
   }
   if (!isSeasonal(b)) return '';
+  if (isShoreKind(b.kind)) return shoreYear(t, b);
   const { good, units } = YIELDS[b.kind]!;
   const tiles = b.land?.length ?? 0;
   const aYear = Math.floor(units * landPart(b.kind, tiles, atTrough(t, b)) + NEARLY);
@@ -374,4 +384,12 @@ export function landYear(t: Town, b: Bld): string {
         : 'hands';
   if (b.kind === 'beans') return LAND.field(good, aYear, months, missed);
   return LAND.herd(b.kind, tiles, atTrough(t, b) ? WATER.meadow : HERDS[b.kind].tiles, aYear, months, missed);
+}
+/** A weir, a hut or pans: what a year gives as the water is now. */
+function shoreYear(t: Town, b: Bld): string {
+  const { good, units } = YIELDS[b.kind]!;
+  const months = SHORE_MONTHS[b.kind]!;
+  const name = GOOD_NAMES[good].toLowerCase();
+  const all = b.kind === 'weir' ? (shareFish(t).get(b.id)?.units ?? units) : units;
+  return SHORE_WORDS.year(all, name, MONTH_NAMES[months[0] - 1], MONTH_NAMES[months.at(-1)! - 1]);
 }

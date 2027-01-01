@@ -1,6 +1,7 @@
 // Goods: how much is made, stored, carried and sold.
 import type { FoodFamily, Good, Kind, Stock, StoreOrder } from '../sim/types';
 import { ELITE_ROOM } from './elite';
+import { WARES } from './wares';
 
 /** Units in one load. */
 export const LOAD = 20;
@@ -41,10 +42,16 @@ export const GOOD_DEFS: Record<Good, GoodDef> = {
   beer: { keepers: ['store'], sells: 80, share: 3 },
   // Only for the mint of a town whose own bronze is out. Nobody buys it from us.
   silver: { keepers: ['store'], costs: 250, share: 2 },
+  // Bars. A town knows it from its first shipyard or ironworks on: see wares.ts.
+  iron: { keepers: ['store'], sells: 45, costs: 60, share: 3 },
+  // From the shore. Shells do not keep, so no partner fetches them from far.
+  shellfish: { family: 'shellfish', keepers: ['granary'], sells: 26, costs: 35, share: 2 },
+  salt: { keepers: ['store'], sells: 36, costs: 50, share: 3 },
+  sauce: { keepers: ['store'], sells: 78, costs: 105, share: 3 },
 };
 export const ALL_GOODS = Object.keys(GOOD_DEFS) as Good[];
 /** Goods that came later. Each opens its books on first use. */
-const LATER: Good[] = ['stone', 'vegetables', 'barley', 'wine', 'oil', 'beer', 'silver'];
+const LATER: Good[] = [...WARES, 'stone', 'vegetables', 'barley', 'wine', 'oil', 'beer', 'silver'];
 /** The ten original goods keep their order in all old towns and saves. */
 export const GOODS: Good[] = ALL_GOODS.filter((good) => !LATER.includes(good));
 /** A block fills an ox cart. */
@@ -59,7 +66,12 @@ export const HUNGRY_TOWN = { months: 2, loads: 3 };
 /** Units that one farm hand carries at the harvest. */
 export const SACK = 10;
 /** Part of the food in a granary or in the family house that spoils each month. */
-export const SPOILS: Partial<Record<Good, number>> = { grain: 0.01 };
+export const SPOILS: Partial<Record<Good, number>> = { grain: 0.01, shellfish: 0.5 };
+/** The same of fish that lay there in one of these months, in a town that counts its fish. Salt keeps it: see shore.ts. Only the
+ * heat does it: with a loss in all months a small landing had one home less in its second March, too few hands for the kiln, and
+ * so nobody wrote for the first order. */
+export const FISH_SPOILS = 0.05;
+export const HOT_MONTHS = [6, 7, 8];
 /** A home takes one unit of pottery for each floor, and that lasts so many months. */
 export const POTTERY_MONTHS = 4;
 /** A food shop keeps at least so many units of grain, and food for so many months for the homes on its round. */
@@ -76,6 +88,11 @@ export const OLD_QUAY: Stock = {
   oil: 80,
   beer: 80,
 };
+
+/** What may wait in an inn or a port. */
+const POST_SHELF: Stock = Object.fromEntries(
+  ALL_GOODS.filter((good) => !['stone', 'vegetables'].includes(good)).map((good) => [good, 12 * LOAD]),
+);
 
 /** The most units of each good that a building keeps. */
 export const ROOM: Partial<Record<Kind, Stock>> = {
@@ -99,8 +116,9 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
     beans: 60,
     pork: 60,
     fish: 60,
+    shellfish: 40,
   },
-  goods: { pottery: 60, cloth: 40, oil: 20 },
+  goods: { pottery: 60, cloth: 40, oil: 20, sauce: 20 },
   marketHall: {
     wine: 40,
     oil: 40,
@@ -112,8 +130,10 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
     beans: 120,
     pork: 120,
     fish: 120,
+    shellfish: 80,
     pottery: 120,
     cloth: 80,
+    sauce: 40,
   },
   baths: { wood: 12 },
   largeBaths: { wood: 24 },
@@ -123,6 +143,11 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
   pigs: { pork: 40 },
   sheep: { wool: 60 },
   landing: { fish: 60 },
+  weir: { fish: 40 },
+  shorehut: { shellfish: 60 },
+  pans: { salt: 60 },
+  sauceyard: { fish: 40, salt: 20, sauce: 40 },
+  ironworks: { wood: 60, iron: 40 },
   weaver: { wool: 40, cloth: 40 },
   mint: { silver: 2 * LOAD, wood: LOAD },
   brewhouse: { barley: 80, wood: 8, beer: 60 },
@@ -131,7 +156,10 @@ export const ROOM: Partial<Record<Kind, Stock>> = {
   olivePress: { oil: 80 },
   // What her hunters bring waits in her yard for a cart.
   diana: { pork: 20 },
-  quay: { ...OLD_QUAY, beans: 80, pork: 80, wood: 80, silver: 80 },
+  quay: { ...OLD_QUAY, beans: 80, pork: 80, wood: 80, silver: 80, iron: 80, salt: 80, sauce: 80 },
+  // By stages, see POST_ROOM: here stand the goods. Blocks of stone go straight from the store.
+  port: { ...POST_SHELF, grain: 24 * LOAD },
+  gateInn: POST_SHELF,
 };
 
 /** Units a month with all workers. */

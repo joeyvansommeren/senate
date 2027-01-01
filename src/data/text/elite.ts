@@ -1,6 +1,6 @@
 // Words about the houses of rich families. "Elite" is a word of the code: a player reads the name of the family.
 import type { Kind } from '../../sim/types';
-import { ELITE, ELITE_GIFT, type EliteNeed, type EliteWare } from '../elite';
+import { ELITE, ELITE_GIFT, type EliteNeed, type EliteWare, type LikedWare } from '../elite';
 import { familyName } from '../families';
 import { TOWN_SHARE } from '../patron';
 import { number, plural } from './format';
@@ -88,6 +88,10 @@ export const ELITE_WORDS = {
   title: (name: number) => `House of the ${familyName(name)}`,
   people: (level: string, people: number) => `${level}. ${people} people, no hands.`,
   tax: (coins: number) => `They pay ${coins} ${plural(coins, 'coin', 'coins')} a month.`,
+  likes: {
+    salt: (coins: number) => `White salt stands on the table. That is ${coins} of them.`,
+    sauce: (coins: number) => `They have fish sauce, and speak of it. That is ${coins} of them.`,
+  } as Record<LikedWare, (coins: number) => string>,
   notFree: (n: number, people: number) =>
     `About ${n} of these ${people} people are not free. The family owns them.`,
   plot: 'A family will come within a month.',

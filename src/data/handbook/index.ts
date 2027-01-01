@@ -11,6 +11,7 @@ import { people } from './people';
 import { quarry } from './quarry';
 import { start } from './start';
 import { town } from './town';
+import { water } from './water';
 
 const scopes: [string, string[]][] = [
   [
@@ -70,6 +71,22 @@ const scopes: [string, string[]][] = [
       'Town ranks',
       'gods',
       'p-stranger',
+      'ships',
+      'posts',
+      'p-pedlar',
+      'b-slip',
+      'b-port',
+      'b-gateInn',
+      'shore',
+      'b-weir',
+      'b-shorehut',
+      'b-oysterbed',
+      'b-pans',
+      'b-sauceyard',
+      'iron',
+      'b-ironworks',
+      't-ironOre',
+      'g-iron',
       ...GOD_IDS.map((god) => `b-${god}`),
       'council',
       'favours',
@@ -135,6 +152,7 @@ export function handbook(r: Rules = MODES.freePlay): Page[] {
     ...guides(r),
     ...quarry(r),
     ...gods(r),
+    ...water(r),
     ...buildings(r),
     ...people(r),
     ...town(r),

@@ -52,6 +52,7 @@ export const PRICE_WORDS = {
   },
   news: (event: EventId | undefined) => (event && NEWS_SAYS[event]) ?? '',
   building: 'They know that we build.',
+  ship: 'It goes by ship, and a ship eats no hay.',
   mercury: 'Mercury has his roof here.',
   /** At which price the order trades. */
   when: 'At which price?',

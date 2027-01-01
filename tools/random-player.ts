@@ -10,13 +10,17 @@ import { RETURN } from '../src/data/episodes/four';
 import { EVENTS, type EventId } from '../src/data/events';
 import { FIELD_CROPS } from '../src/data/fields';
 import { isGod } from '../src/data/gods';
+import { HULL_KINDS } from '../src/data/hulls';
+import { IRON } from '../src/data/iron';
 import { LENDS, LOANS } from '../src/data/lenders';
 import { COMUM, FREE_MAPS } from '../src/data/maps';
 import { MODES } from '../src/data/modes';
 import { TOWN_SHARE } from '../src/data/patron';
 import { PORTER_UNITS } from '../src/data/porters';
+import { DUES, POST_KINDS } from '../src/data/posts';
 import { REFUND, UNDO_STEPS } from '../src/data/rules';
 import { BOOKS, hasLocalGoals, scenarioOf } from '../src/data/scenarios';
+import { OYSTERS, SHORE_KINDS } from '../src/data/shore';
 import { MIXES } from '../src/data/silver';
 import { PAVING } from '../src/data/stone';
 import { RATES, TAX_CLASSES } from '../src/data/taxes';
@@ -75,6 +79,7 @@ import {
 } from '../src/sim/ground';
 import { layPress } from '../src/sim/groves';
 import { isLampOffered, lightLamp } from '../src/sim/harbour';
+import { doIronAct, ironAsks, oreLeft, oreOf, workAt } from '../src/sim/ironworks';
 import { borrow, lend, payAll } from '../src/sim/lenders';
 import { answerLoaf, loafAsked } from '../src/sim/loaf';
 import { callMasons } from '../src/sim/masons';
@@ -83,8 +88,10 @@ import { giveOffering } from '../src/sim/offerings';
 import { answerWalk, walkRequest } from '../src/sim/patron';
 import { landRequest, patronOf, refuseLand } from '../src/sim/patronHouse';
 import { paveWithStone, pavingOffer } from '../src/sim/paving';
+import { buyFromPedlar, pedlarOffer } from '../src/sim/pedlar';
 import { hasLostGround, hasPieceLostGround, hasPits, landAt, rockFieldsOf } from '../src/sim/pitLand';
 import { isPorter } from '../src/sim/porters';
+import { asksDues, duesNow, POSTS, setDues } from '../src/sim/posts';
 import { marketOf } from '../src/sim/prices';
 import { moreStone } from '../src/sim/quarry';
 import { buildQuarry, facesNow, knowsStone, proposeQuarry, yardNear } from '../src/sim/quarryPlan';
@@ -95,8 +102,12 @@ import { buildAgain, ruinsOf } from '../src/sim/ruins';
 import { loadTown, saveTown } from '../src/sim/save';
 import { letterNow, whyNotAnswer } from '../src/sim/scenario';
 import { buildScenario } from '../src/sim/scenarioTown';
+import { shipsOf } from '../src/sim/ships';
+import { isFullBed, mayChoose, setTakes, takeAllOysters } from '../src/sim/shore';
+import { needsShore, shoreSpots } from '../src/sim/shoreSide';
 import { setShow, showToday } from '../src/sim/shows';
 import { startRun, stopRun, takeBack } from '../src/sim/silver';
+import { orderHull, stepsOf } from '../src/sim/slip';
 import { hasOrders, storeRows } from '../src/sim/stores';
 import { isStormJustOver, windNow } from '../src/sim/storm';
 import { tools } from '../src/sim/story';
@@ -108,6 +119,7 @@ import { answerOrder, canAnswer, orderOfYear, smallerPledge } from '../src/sim/t
 import { tradeRows } from '../src/sim/trade';
 import { hirePotters, winterWork } from '../src/sim/trust';
 import type { BeautyBuilding, Bld, Good, Kind, MapDef, State, TownEvent } from '../src/sim/types';
+import { setOctober } from '../src/sim/voyages';
 import { snowNow } from '../src/sim/weather';
 import { areBucketsOffered, callNeighbours, wolfOf } from '../src/sim/wolf';
 import { runningStage, stagesOf } from '../src/sim/works';
@@ -323,6 +335,11 @@ function checkBack(t: Town, stack: Back[], auto: number, index: number) {
   }
   const burnt = new Set(ruinsOf(t).map((r) => r.id));
   expected.orders = expected.orders.filter(([id]) => !burnt.has(Number(id)));
+  // Who came to the inn or the port since then stays, and so does his page.
+  const book = expected.trade as Record<string, unknown> | undefined;
+  for (const partner of t.state.freePlay?.posts?.partners ?? [])
+    if (book && !before.freePlay!.posts?.partners.includes(partner))
+      book[partner] = t.state.freePlay!.trade.orders[partner];
   for (const key of Object.keys(expected) as (keyof typeof expected)[]) {
     if (Bun.deepEquals(expected[key], actual[key])) continue;
     const a = expected[key],
@@ -516,6 +533,16 @@ export function randomPlayer(
           // The street is a step of its own. The hut follows when the turn comes round again.
           if (gap.length ? t.pave(gap) : t.place(kind, x, y)) return `goldWasher ${x},${y} ${gap.length}`;
         }
+        return;
+      }
+      if (needsShore(kind)) {
+        // Few places on a bank are wide enough, so it chooses one of them. The street is a step of its own here too.
+        const spot = pick(shoreSpots(t, kind));
+        const why = spot && placeProblem(t, kind, ...spot);
+        if (!spot || (why && why !== 'street')) return;
+        const gap = why ? gapTo(t, new Set(tilesIn(t, ...spot, width))) : [];
+        if (gap && (gap.length ? t.pave(gap) : t.place(kind, ...spot)))
+          return `${kind} ${spot} ${gap.length}`;
         return;
       }
       const spring = kind === 'aqueduct' ? pick(freeSprings(t))?.tile : undefined;
@@ -805,6 +832,111 @@ export function randomPlayer(
       if (open.length && !roll(10)) {
         const temple = pick(open);
         if (!giveOffering(t, temple.id)) return `offering ${temple.id}`;
+      }
+      const pedlar = pedlarOffer(t);
+      if (pedlar && !roll(3) && buyFromPedlar(t)) return 'pedlar';
+      // An inn fits only near the gate, and a port only on some banks. Without this most towns would never see one.
+      const post = pick([...POST_KINDS]);
+      if (!t.listOf(post, [post]).length && !roll(25)) {
+        const [x, y] = xyOf(t, t.map.gate);
+        const near = Array.from(
+          { length: 40 },
+          () => [x - 12 + roll(24), y - 12 + roll(24)] as [number, number],
+        );
+        const spot = pick(
+          (post === 'port' ? shoreSpots(t, post) : near).filter((at) => {
+            const why = placeProblem(t, post, ...at);
+            return !why || why === 'street';
+          }),
+        );
+        const gap = spot && (placeProblem(t, post, ...spot) ? gapTo(t, new Set(tilesIn(t, ...spot, 4))) : []);
+        if (gap?.length && t.pave(gap)) return `pave post ${gap.length}`;
+        if (gap && !gap.length && t.place(post, ...spot!)) return `build ${post}`;
+      }
+      const atWater = pick(t.listOf('takers', ['landing', 'weir', 'shorehut']));
+      if (atWater && !roll(20) && mayChoose(t, atWater)) {
+        setTakes(t, atWater.id, !atWater.takes);
+        return `takes ${atWater.id}`;
+      }
+      const bed = pick(t.listOf('oysterbed', ['oysterbed']));
+      if (bed && !bed.site && !roll(10)) {
+        // Eighteen months are longer than most of these games.
+        if (!isFullBed(bed)) {
+          bed.grown = OYSTERS.months;
+          return 'grow';
+        }
+        if (!takeAllOysters(t, bed.id)) return 'oysters';
+      }
+      const mine = pick(t.listOf('ironworks', ['ironworks']));
+      const asks = !!mine && ironAsks(t, mine).length > 0;
+      if (mine && !mine.site && !roll(asks ? 3 : 8)) {
+        const [act] = ironAsks(t, mine);
+        if (act && doIronAct(t, mine.id, act)) return `mine ${act}`;
+        // A mine grows old in years.
+        const ore = oreOf(t, mine)!;
+        const work = workAt(t, ore) ?? { taken: 0, last: t.month() };
+        t.state.freePlay!.iron!.places[ore.id] = work;
+        if (ore.kind !== 'beach' && oreLeft(t, ore) > 100) {
+          // To the water in the tunnel, or to the last basket.
+          const isDry = ore.kind === 'tunnel' && work.taken < IRON.water.at && !roll(2);
+          work.taken = isDry ? IRON.water.at : work.taken + oreLeft(t, ore);
+          work.last = t.month();
+          return 'years';
+        }
+      }
+      const wet = pick([...SHORE_KINDS, 'ironworks' as const]);
+      if (!roll(12)) {
+        // Sand at the sea and a narrow river are rare, so it looks at the whole map, from another tile each time.
+        const { size } = t.map;
+        const first = roll(size * size);
+        const isRare = wet === 'pans' || wet === 'weir' || wet === 'ironworks';
+        const spots = Array.from({ length: isRare ? size * size : 60 }, (_, i) =>
+          isRare ? xyOf(t, (first + i) % (size * size)) : ([roll(size), roll(size)] as [number, number]),
+        );
+        const near = pick(t.listOf('shorehut', ['shorehut']));
+        const tries =
+          wet === 'oysterbed' && near
+            ? spots.map(([x, y]) => [near.x - 9 + (x % 19), near.y - 9 + (y % 19)] as [number, number])
+            : spots;
+        const spot = tries.find((at) => [undefined, 'street'].includes(placeProblem(t, wet, ...at)));
+        const width = BUILDINGS[wet].size;
+        const gap =
+          spot && (placeProblem(t, wet, ...spot) ? gapTo(t, new Set(tilesIn(t, ...spot, width))) : []);
+        if (gap?.length && t.pave(gap)) return `pave shore ${gap.length}`;
+        if (gap && !gap.length && t.place(wet, ...spot!)) return `${wet} built`;
+      }
+      const posts = t.listOf('posts', POSTS).filter((b) => b.work && !b.site);
+      if (posts.length && !roll(12)) {
+        const b = pick(posts);
+        // A stage takes months, and this player has weeks.
+        if (b.work!.running && b.work!.ticksLeft > 200) {
+          b.work!.got = { ...runningStage(b)!.goods };
+          b.work!.ticksLeft = 1 + roll(200);
+          return 'post soon';
+        }
+        const dues = pick([...DUES]);
+        if (asksDues(t, b) && dues !== duesNow(t)) {
+          setDues(t, dues);
+          return `dues ${dues}`;
+        }
+      }
+      // No roll without a yard, for the same reason.
+      const yards = t.listOf('slip', ['slip']).filter((b) => !b.site);
+      if (yards.length && !roll(10)) {
+        const ship = pick(shipsOf(t));
+        if (ship && !roll(3)) {
+          setOctober(t, ship.id, !ship.october);
+          return `october ${ship.id}`;
+        }
+        const yard = pick(yards);
+        const kind = pick([...HULL_KINDS]);
+        if (!orderHull(t, yard.id, kind)) {
+          // A hull takes months, and this player has only weeks: its goods lie there already.
+          if (!roll(2)) return `hull ${kind}`;
+          Object.assign(yard.work!, { running: true, ticksLeft: 1 + roll(200) });
+          yard.work!.done = stepsOf(yard).length - 1;
+          return `hull ${kind} soon`;
+        }
       }
       if (hasFields(t) && !roll(8)) return workLand();
       const what = roll(t.rules.theatre ? 50 : t.rules.stone ? 46 : 40);
@@ -1152,6 +1284,12 @@ export function randomPlayer(
           'call',
           'refuse',
           'loaf',
+          'pedlar',
+          'post',
+          'grow',
+          'mine',
+          'years',
+          'oysters',
           'wish',
           'favour',
           'patron',
@@ -1163,7 +1301,9 @@ export function randomPlayer(
           // still open. That records a vote only. The site already has its own Undo.
           !(key === 'council' && now.next === last.next && !started) &&
           changed &&
-          (!started || isGod(started.kind) || ['aqueduct', 'marketHall', 'theatre'].includes(started.kind))
+          (!started ||
+            isGod(started.kind) ||
+            ['aqueduct', 'marketHall', 'theatre', ...POST_KINDS].includes(started.kind))
         ) {
           stack.push({
             index: total,

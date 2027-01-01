@@ -22,6 +22,7 @@ const FROM_STAGE: Partial<Record<Good, number>> = {
   wine: 1,
   beer: 1,
   oil: 4,
+  sauce: 4,
 };
 export const onSale = (b: Bld, good: Good) =>
   b.kind !== 'marketHall' || stagesOfHall(b) >= (FROM_STAGE[good] ?? Number.POSITIVE_INFINITY);

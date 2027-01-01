@@ -18,6 +18,7 @@ import {
   WITH_BEER_AND_SILVER,
   WITH_SILVER,
 } from '../data/modes';
+import { isPostKind } from '../data/posts';
 import { CREDIT, REFUND, ROUND_MAX_STEPS, START_MONEY, STREET_COST, UNDO_STEPS } from '../data/rules';
 import { FIRST_PROGRAMME, theatreStages } from '../data/theatre';
 import { WEATHER_AT } from '../data/weather';
@@ -26,7 +27,7 @@ import { aqueductLine, outsideArches } from './aqueduct';
 import { newBathGrant } from './bathStone';
 import { removePieceAt } from './beautyBuildings';
 import { hasBrewer } from './brewer';
-import { clearGround, groundOf } from './clearing';
+import { clearGround, mapOfTown } from './clearing';
 import { note } from './coins';
 import { currentDeal } from './contracts';
 import { crossingAt, syncDecks } from './crossingLine';
@@ -50,10 +51,12 @@ import { canPave, doorsOf, placeProblem, priceAt, tilesOf } from './ground';
 import { isPress, shareGroves } from './groveLand';
 import { clearGrove, passPress, stepGroves } from './groves';
 import { comfortablePeople, stepHome } from './homes';
+import { claimOre, rockTiles } from './ironworks';
 import { shareLand, stepLand } from './land';
 import { setDouble } from './manyHands';
 import { closeMonth, countWork } from './money';
 import { grantLand } from './patronHouse';
+import { stepPedlar } from './pedlar';
 import {
   inviteFamily,
   sendCart,
@@ -71,7 +74,9 @@ import { stepRank } from './rank';
 import { checkRounds, improveRounds, planRounds, roundSteps, shareRounds, turnsOnFerry } from './rounds';
 import { afterFire, clearRuin, ruinsOf } from './ruins';
 import { answerLetter, buyStreet, payLoan, rulesOfScenario } from './scenario';
+import { openShore } from './shore';
 import { siteTicks, stepSites } from './sites';
+import { stepShips } from './slip';
 import { isUnneeded, setStaffOrder, shareWorkers, trouble } from './staff';
 import { setOrder } from './stores';
 import { stepStorm } from './storm';
@@ -101,6 +106,7 @@ import type {
   Trade,
   TradeOrder,
 } from './types';
+import { openWaresOf, rulesWithWares } from './wares';
 import { startStage, stepWorks } from './works';
 
 /** What the player built or removed. */
@@ -193,7 +199,7 @@ export class Town {
     const tiles = map.size * map.size;
     const saved = typeof start === 'string' ? undefined : start;
     this.state = typeof start === 'string' ? newState(map, start, level) : start;
-    if (saved?.cleared) this.map = groundOf(map, saved.cleared);
+    if (saved?.cleared || saved?.freePlay?.posts) this.map = mapOfTown(map, saved);
     this.buildingAt = new Int32Array(tiles);
     this.busy = new Uint8Array(tiles);
     if (!saved) {
@@ -267,6 +273,7 @@ export class Town {
     }
     if (kind === 'aqueduct') b.line = aqueductLine(this, x, y, spring)!;
     b.site = siteTicks(this, kind);
+    claimOre(this, b);
     if (kind === 'granary' && hasFields(this))
       b.orders = { beans: { kind: 'takes', loads: FIELDS.beanShelf } };
     this.act(
@@ -277,6 +284,8 @@ export class Town {
       },
       kind === 'patron' ? grantLand(this, b) : undefined,
     );
+    openWaresOf(this, kind);
+    openShore(this, kind);
     this.rebuild();
     return b;
   }
@@ -681,7 +690,8 @@ export class Town {
       // Undo may go back past a bargain that has become final. It cannot reopen a grain sale.
       if (currentDeal(this))
         for (const orders of Object.values(trade)) if (orders.grain?.kind === 'sell') delete orders.grain;
-      freePlay.trade.orders = trade;
+      // Who joined after that day keeps his orders.
+      freePlay.trade.orders = { ...before, ...trade };
       rememberOrders(this, before);
       freePlay.staffOrder = staffOrder;
     }
@@ -736,6 +746,7 @@ export class Town {
     this.buildingAt.fill(0);
     for (const tile of Object.keys(this.state.freePlay?.pit?.floors ?? {}))
       this.buildingAt[Number(tile)] = PIT_IN_LAND;
+    for (const tile of rockTiles(this).keys()) this.buildingAt[tile] = PIT_IN_LAND;
     for (const r of ruinsOf(this)) for (const tile of tilesOf(this, r)) this.buildingAt[tile] = r.id;
     this.homesAt.clear();
     for (const b of this.state.blds) {
@@ -793,6 +804,8 @@ export class Town {
     stepGroves(this, tick);
     stepTrade(this, tick);
     stepWorks(this, tick);
+    stepShips(this, tick);
+    stepPedlar(this, tick);
     stepWalkers(this);
     stepStory(this, tick);
     if (!state.won && comfortablePeople(this) >= this.map.comfortGoal) state.won = state.tick;
@@ -808,7 +821,11 @@ export class Town {
   }
 }
 
-export function rulesOf({ mode, freePlay }: Pick<State, 'mode' | 'freePlay'>): ModeRules {
+/** The rules of its mode and of its first day, and the goods that it met since then. */
+export function rulesOf(state: Pick<State, 'mode' | 'freePlay'>): ModeRules {
+  return rulesWithWares(firstRulesOf(state), state.freePlay?.wares);
+}
+function firstRulesOf({ mode, freePlay }: Pick<State, 'mode' | 'freePlay'>): ModeRules {
   if (freePlay?.scenario) return rulesOfScenario(freePlay.scenario.id);
   // A town keeps the land that it was begun with: farmhouses and ditches come only with a new town.
   if (!freePlay || !MODES.freePlay.fields) return MODES[mode];
@@ -854,6 +871,8 @@ export function newBuilding(id: number, kind: Kind, x: number, y: number): Bld {
     kind === 'aqueduct' ||
     kind === 'marketHall' ||
     kind === 'theatre' ||
+    kind === 'slip' ||
+    isPostKind(kind) ||
     isGod(kind)
   )
     b.work = { done: 0, running: false, ticksLeft: 0, got: {} };

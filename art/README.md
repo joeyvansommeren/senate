@@ -3,8 +3,8 @@
 `art/make.sh` draws everything and packs it on the sheets in `art/out`. With names it draws only those: `art/make.sh kiln sheep_walk`.
 
 - `unpack.py` fills the work folder from the present sheets, in seconds. Then a named draw is enough and all other pictures stay the same: `python3 art/unpack.py && art/make.sh kiln`. Use it after a merge.
-- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, gods, elite, elite_life` hold the models. `models.py` is their table.
-- `people, work, animals, boats` hold the figures. `elite_people` holds the rich houses, their staff and the priests. `figures.py` is their table. `sizes.py` says how large they are.
+- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, water, gods, elite, elite_life, iron` hold the models. `models.py` is their table.
+- `people, work, animals, boats, water` hold the figures. `figures.py` is their table. `sizes.py` says how large they are.
 - `ground.py` draws kerbs, smoke and fish. The ground itself, cliffs, walls and mountains have no pictures: the page works them out (`src/view/groundPatches.ts`, `groundNoise.ts`, `height.ts`, `rocks.ts`, `relief.ts`). `reduce.py` makes pixels, `pack.py` the sheets, `sheet.py` a page to judge.
 
 ## A new picture, step by step
@@ -32,7 +32,7 @@ Run `python3 art/detail_views.py` to list the workshop, nature and public jobs o
 | --- | ---: | --- |
 | [Works](works_views.py) | 124 | Market sections and shadows, landing, quay, watchtowers, yard, fires, wood, clay and stone piles |
 | [Nature](nature_finish.py) | 67 | Olive bench, garden trough and its water |
-| [Public](public_views.py) | 138 | The temples of [gods.py](gods.py) with their shared sites, altars and feast layers, gate piers and arch, pool edges and corners, plus the raft figure |
+| [Public](public_views.py) | 168 | Iron from the land, the port, the slip, the gate inn and the works of the shore, see [water.py](water.py), the temples of [gods.py](gods.py) with their shared sites, altars and feast layers, gate piers and arch, pool edges and corners, plus the raft figure |
 
 [detail_views.py](detail_views.py) builds the same shape for the picture, the [sunlight check](detail_light.py) and [snow](roofs.py). Use [detail_street.py](detail_street.py) for tiles, gutters and weathered plaster, [detail_fittings.py](detail_fittings.py) for chipped stone, joints and fittings, and [detail_finish.py](detail_finish.py) for palette and exposure. Keep each material rule with its owner.
 
@@ -515,6 +515,10 @@ The shared table keeps the three grape colours from `GRAPES` in `reduce.py` at t
 
 Figures: `clerk` (walk, 8) with a boy who carries rolls, one picture, and `clerk_stand` (4, 900 ms), where he counts the tiles of a roof. Silver is a good like all others: `cart_`, `cartless_`, `carrier_`, `piece_`, `pile_` and `store_`. The man who carries it is C. The two signs `clerks` and `silver` are in `icons/more.py`.
 
+## Iron, salt, sauce and shellfish
+
+`wares.py` draws them, and `people.py` and `town.py` ask for them there. Each has `cart_`, `cartless_`, `carrier_`, `piece_` and `pile_`. Iron, salt and sauce have `store_`, and shellfish, which is food, has `granary_shellfish`. Who carries them on foot: A iron, sauce and shellfish, B salt. `ironbar`, `salt_basket` and `amphora_porter` are other men, for the yard and the pier. The signs of the four goods and of the buildings at the water are in `icons/more.py`.
+
 ## The town house and the covered walk
 
 `domus.py`, theme `patron`. A family that pays for the town has a house on 4 x 4 tiles. What it gives is a covered walk before a fountain, a shrine or the small baths.
@@ -525,6 +529,53 @@ Figures: `clerk` (walk, 8) with a boy who carries rolls, one picture, and `clerk
 | `domus_open_1` | 4 | Lies on it when there is wine and oil in the house: open shutters and door, lamps, jars, flowers |
 | `domussite_1..3` | 4 | Pegs, footings, walls with the first rafters. Only sides 0 and 1: opposite sides look alike |
 | `walk_1..2` | 1 | One tile of the walk, 2 with the board of the family. Its middle lies on the front line of the building, so three in a row fit the baths. `src/view/coveredWalk.ts` puts them there and cuts them into strips, so that people can stand between the walk and the building |
+
+## The water, the port and the gate inn
+
+[water.py](water.py). Themes `port`, `shore` and `inn`.
+
+**Under water.** The water lies at z = 0. `sea(m)` lays a sheet just below it that cuts out everything under water. So a man wades with his whole legs, and one hull serves the stocks and the sea: `deep` says how low it lies. `wader()` pulls up the skirt and gives the hands back in the outer model.
+
+**Lines on the water.** Rings, a wake, a net, a fishing line and the ropes of a ship are one pixel wide. `reduce.py` gives each edge of a figure a dark contour and would draw them black. So they are painted in the five materials of [water_lines.py](water_lines.py): a signal colour in the raw picture, which only the camera sees. `sprite()` takes it out before the reduction, and the true colour comes back last, where nothing else is drawn. This happens inside `reduce.py`, so a warm cache cannot lay old lines on a new picture. Only the names in `water_lines.py` ask for it, and `water_check.py` compares that list with the models.
+
+| Name | Size | Stages |
+|---|---|---|
+| `slip_1..2` | 4 | The yard at rest, the pitch oven burns |
+| `slip_boat_1..4` | 4 | Lies on `slip`: keel, planks, pitch, launch |
+| `slip_barge_1..5` | 4 | Lies on `slip`: floor, sides, ribs, pitch, launch |
+| `slip_coaster_1..6` | 4 | Lies on `slip`: keel, planks low, planks high, ribs, pitch, launch. The mast comes on the water: `coaster_rig` |
+| `port_1..5` | 4 | Works, pier shed, warehouse, foot of the crane, harbour office. The water lies at -y |
+| `portcrane_1..9` | 4 | Lies on `port` from stage 4, **8 pixels higher**. 1 rest, 2 to 9 the wheel turns |
+| `pier_1..2` | 3 | Two tiles wide, three long: piles, ready. Its middle lies 3.5 tiles before that of the port |
+| `breakwater_1..2` | 2 | Forms, ready. Variant 0 a piece of the wall along y, 1 its head at -y. The open sea is at -x |
+| `gateinn_1..4` | 4 | Works, inn, stable, weigh house. The gate looks to the street |
+| `pans_1..5` | 3 | Flooded, drying, white, heaps, winter. Only sides 0 and 1 |
+| `oysterbed_1..4` | 2 | Stakes, twigs, full, low water. All in the water |
+| `weir_1..2` | 2 | Trap in the water, trap full. The river runs along y |
+| `shorehut_1..3` | 2 | No, some, many baskets |
+| `sauceyard_1..3` | 2 | Lids on, open, full |
+
+| Figure | Frames | What | Speed |
+|---|---|---|---|
+| `wade` | 8 | Gathers mussels, basket on the hip | half a walk |
+| `rake_wade` `feel_wade` `oyster_wade` | 6, 4, 4 | Rakes the bed, feels with the hands, ties twigs to a stake | 330, 600, 420 ms |
+| `castnet` | 6 | Gathers, turns away, swings, lets go, falls, waits. 3 is the net in the air | 900, 600, 200, 300, 700, 1300 ms |
+| `angler` | 4 | Sits. The float lies .8 tile before him | 700 ms |
+| `haulnet` | 6 | Two on one rope. Its end lies 1.3 tiles before them | 300 ms |
+| `panrake` `saucestir` | 6, 4 | Rakes salt, stirs a vat | 280, 420 ms |
+| `adze` `pegs` `tarbrush` `sawpair` | 6, 6, 4, 6 | Shipwrights. `pegs` and `tarbrush` work on a hull .35 tile before them. `sawpair` brings its own pit and lies exactly on that of `slip` | 150, 130, 260, 160 ms |
+| `launchpull` `launchpullB` `launchpullC` | 6 | Pull at the launch: mix all three | 220 ms |
+| `coaster` `coaster_full` | 4 | Under sail, 2.5 tiles long. Full is the same ship, lower in the water | 220 ms |
+| `coaster_pier` `coaster_rig` | 2, 1 | Unloads at the pier, gets its mast and sail | 900 ms |
+| `grainship` `grainship_anchor` | 4, 2 | The grain ship of Africa, 3.6 tiles long | 260, 900 ms |
+| `pedlar` `salt_basket` `amphora_porter` `mulepack` `muleled` | 8 | Walk. `muleled` has its driver | walk |
+| `portclerk` | 2 | Writes | 900 ms |
+
+`ground.py` draws `shoalthin_0..3`, the last fish of a ground that is half empty, and `stir_0..3`, mud that a rake lifts: once through, 250 ms each.
+
+A hull and the crane are layers. `behind_hull()` and `behind_crane()` say what stands before them and cuts them, without the ground, so that their shade falls on it. `public_check.py` compares both.
+
+[water_points.py](water_points.py) writes `src/view/waterPoints.json`: smoke, lamps, where people stand, where ships lie, the hook of the crane, and `floor`, the height of the quay and of the breakwater. The lamps in the pictures are not lit. Run it after a change of one of these buildings.
 
 ## A new model or figure
 
@@ -580,6 +631,26 @@ A plot without a family is `domussite_1`, a house that gets a level more is `dom
 [roof_steps.py](roof_steps.py) is the one table. `ROOFS` names the family of each building, and `FAMILIES` holds the colours, the make and the moss of a family. Food has gold roofs, craft and stores brown ones, the watch oxblood, the gods dark red with a pale rim, water and baths apricot with a blue rim, the market the palest. The common homes climb from straw over shingle and sun-pale tiles to terracotta and an even deep red.
 
 Two kinds must also differ in lightness or in shape. After a change of a family, draw every name that has it, then run `art/roofs.py` again: it also tells the snow which colours are straw.
+
+## Iron from the land
+
+[iron.py](iron.py) draws the ore, the open cut, the tunnel and the yard of the smelters. The front looks to -y. Lay the pictures on each other with the same anchor and side:
+
+| Place | Pictures, from below | Tiles |
+| --- | --- | ---: |
+| Signs in the land | `ironrock_1..2` in three shapes, `oldslag_1` with `oldslagsod_1`. Flat, on the ground: `ironearth_1` and `ironbeach_1` in three shapes from one side, `ironseep_1` (0 straight, 1 a bend, 2 where it dries up) | 2, 2, 2, 1, 1 |
+| Open cut, step 1 to 3 | `ironcut_<step>`, `ironcutsod_<step>` | 3 |
+| Tunnel | `ironadit_1` found, `_2` timber, `_3` old with red water, `_4` closed with boards. `irondrain_1` lies on 3 or 4 | 3 |
+| Who comes out of the dark | `ironadit_out_1..8` on `ironadit_2` or `_3`: one tile of the way. After the last one the walker `ironcarry` begins at `path` | 3 |
+| Yard | `ironyard_1` at rest, `ironyard_2` at work with `ironyard_work_1..12` | 3 |
+| Beside it | `ironslag_1..4` grows with the years, `ironore_1..2` waits | 1 |
+| In the store | `ironstack_1..3`: 1, 2, 3 loads | 1 |
+
+`ironcutsod` and `oldslagsod` are grass in grey. The game gives them the colour of the ground in this season (`grassTint`), as `quarrysod`. The tunnel has no grass of its own: it is a toe of the mountain, with the same grey rock and scree, and it also stands alone at the foot of a slope.
+
+Figures: `ironpick` and `ironrake` have 6 pictures on the spot, `ironcarry` (ore and a lamp), `ironload` (ore), `ironback` (empty) and `ironbar` walk with 8.
+
+`iron_points.py` writes `src/view/ironPoints.json`: smoke, glow and lamps, where the pick men stand, where the red water leaves the tunnel. Run it after a change of a model.
 
 ## Snow on roofs
 

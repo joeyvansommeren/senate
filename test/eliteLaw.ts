@@ -1,4 +1,4 @@
-import { ELITE, ELITE_ROOM, HOUSE_FAMILIES, WARES } from '../src/data/elite';
+import { ELITE, ELITE_ROOM, HOUSE_FAMILIES, LIKED_WARES, WARES } from '../src/data/elite';
 import { MONTH } from '../src/data/year';
 import { elitesOf, isShut, liveLevel } from '../src/sim/elite';
 import { monthlyTax } from '../src/sim/money';
@@ -34,7 +34,10 @@ export const RICH_HOUSES: Law<{ tick: number; levels: ReturnType<typeof levels> 
         if (!(units >= 0 && units <= (ELITE_ROOM[good as keyof typeof ELITE_ROOM] ?? 0)))
           yield `house ${b.id} holds ${units} ${good}`;
       for (const [good, months] of Object.entries(house.left))
-        if (!WARES.some((one) => one === good) || !(months > 0 && months <= ELITE.packMonths))
+        if (
+          ![...WARES, ...LIKED_WARES].some((one) => one === good) ||
+          !(months > 0 && months <= ELITE.packMonths)
+        )
           yield `house ${b.id} has ${months} months of ${good}`;
       for (const [kind, month] of Object.entries(house.ate))
         if (!HOUSE_FAMILIES.some((one) => one === kind) || month > now)

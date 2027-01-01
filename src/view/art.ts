@@ -1,7 +1,11 @@
 // Loads the sprite sheets that art/make.sh draws. Each sprite knows where its middle stands on the ground.
+
 import { ImageSource, Rectangle, Sprite, Texture, type WebGLRenderer } from 'pixi.js';
 import themes from '../../art/out/sheets.json';
 import table from '../../art/out/sprites.json';
+import { SHORE_KINDS } from '../data/shore';
+import { hasOre } from '../sim/ironworks';
+import { knowsWare } from '../sim/wares';
 import '../boot/pageParts';
 import { isGod } from '../data/gods';
 import { eventOf } from '../sim/events';
@@ -52,6 +56,12 @@ type Theme =
   | 'elite'
   | 'gods'
   | 'water'
+  | 'port'
+  | 'shore'
+  | 'inn'
+  | 'iron'
+  | 'ironbars'
+  | 'catch'
   | 'theatre'
   | 'stone'
   | `stone${number}`;
@@ -158,6 +168,14 @@ export async function loadArtOf(t: Town) {
     wanted.push('patron');
   // Its first rich plot calls for them itself: the houses, and the people at their doors.
   if (state.blds.some(({ kind }) => kind === 'elite')) wanted.push('elite');
+  // The yards and the port at the water, the inn, the shore, the ore in the land, and the goods that they bring.
+  const stands = (kinds: readonly Kind[]) => state.blds.some(({ kind }) => kinds.includes(kind));
+  if (stands(['slip', 'port']) || state.freePlay?.ships) wanted.push('port');
+  if (stands(SHORE_KINDS)) wanted.push('shore');
+  if (stands(['gateInn'])) wanted.push('inn');
+  if (hasOre(t)) wanted.push('iron');
+  if (knowsWare(t, 'iron')) wanted.push('ironbars');
+  if ((['salt', 'sauce', 'shellfish'] as const).some((good) => knowsWare(t, good))) wanted.push('catch');
   // Its first temple for one of the eight calls for these: most towns have none for years.
   if (state.blds.some(({ kind }) => isGod(kind))) wanted.push('gods');
   // The card gives the others back. If one comes into sight all the same, it goes there again.

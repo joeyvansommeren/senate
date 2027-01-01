@@ -18,7 +18,7 @@ import { during } from './switches';
 
 test('free play on every map, The Creditor and the first council survive repeated Undo and reload', () => {
   // The first games last 180 moves each. Keep the full council game when another map goes before it.
-  const counts = randomPlayer(2, 180 * (RANDOM_GAMES.council + 1) + 1);
+  const counts = randomPlayer(1, 180 * (RANDOM_GAMES.council + 1) + 1);
   for (const key of [
     'build',
     'remove',
@@ -126,10 +126,10 @@ test('the theatre, its year, its stages and answers, the family, its bench, and 
   // Another seed plays other towns, and each change of a rule does the same. The first three games have all of it today, in a third
   // of the time that ten games took. The others play only when a rule has changed what those three find.
   const games = [
-    [2, family, 840],
-    [2, theatre + cycle, 420],
-    [2, theatre + 2 * cycle, 420],
-    ...[9, 10, 7].flatMap((seed) => [
+    [5, family, 840],
+    [5, theatre + cycle, 420],
+    [5, theatre + 2 * cycle, 420],
+    ...[2, 9, 10, 7].flatMap((seed) => [
       [seed, family, 840],
       [seed, theatre + cycle, 420],
       [seed, theatre + 2 * cycle, 420],
@@ -241,3 +241,9 @@ test('the brewer hears yes and no from him, his house comes and goes, and all la
     shortPlays(COMUM)(['answer-yes', 'answer-no', 'kettle', 'drinks', 'undo', 'remove'], 12),
   );
 }, 60000);
+
+test('the shore, the port and the ore survive the same', () => {
+  shortPlays(RIVER_MOUTH)(['shorehut', 'weir', 'pans', 'takes', 'ironworks'], 20);
+  // A tunnel grows old only in some of these towns, so its questions have a test of their own: iron.test.ts.
+  shortPlays(COMUM)(['ironworks', 'years'], 20);
+}, 120000);

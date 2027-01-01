@@ -82,13 +82,14 @@ export const JOB_TOPICS: Record<Job | 'porter', Voice[]> = {
   porter: ['porterEmpty', 'porterFull'],
   mover: ['arrives', 'leavesTown'],
   merchant: ['merchantComes', 'merchantBrings', 'merchantLeaves'],
-  barge: ['barge'],
+  barge: ['barge', 'ownShip'],
   hand: ['toField', 'fromField'],
   herder: ['sheep', 'shearing', 'pigs', 'pigsInWinter'],
   woodman: ['toTree', 'fromTree'],
   ox: ['oxToRock', 'oxWithBlock'],
   boat: ['boatOut', 'boatFull', 'boatEmpty'],
   stranger: ['godStranger'],
+  pedlar: ['pedlar'],
   resident: [
     'toWater',
     'withJar',
@@ -254,7 +255,10 @@ function councilLines() {
 
 function orderLines() {
   const lines = new Set(labels(words.TOWN_ORDER));
-  for (const partner of Object.keys(FIELD_PARTNERS) as Partner[])
+  // Who comes to an inn or a port asks for no order.
+  for (const partner of (Object.keys(FIELD_PARTNERS) as Partner[]).filter(
+    (one) => !FIELD_PARTNERS[one].guest,
+  ))
     for (const good of Object.keys(FIELD_PARTNERS[partner].buys) as Good[])
       for (const need of [...(OWN_REASONS[partner] ?? []), ...(REASONS[good] ?? [])])
         for (const [id, line] of Object.entries(words.ORDER_LINES)) {

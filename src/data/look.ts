@@ -1,5 +1,7 @@
 // Colours and times of the picture. The pixel art has its own colours in art/.
+
 import type { Good } from '../sim/types';
+import type { Ware } from './wares';
 
 /** One colour for each round. After the last one they start again. */
 export const ROUND_COLOURS = [0x873d33, 0x346072, 0x53375e, 0x6b4a26, 0x3d5530, 0x703949, 0x305953, 0x5a3c29];
@@ -372,7 +374,7 @@ export const WINTER_REED = 0xf4cf9c;
 
 /** The small heaps of goods beside a building and on a cart: light, middle, dark and the line round them. */
 export const GOODS_TONES: Record<
-  Exclude<Good, 'stone' | 'vegetables'>,
+  Exclude<Good, 'stone' | 'vegetables' | Ware>,
   [light: string, middle: string, dark: string, line: string]
 > = {
   grain: ['#e2bb9e', '#c49d70', '#8f6747', '#4a3520'],

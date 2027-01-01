@@ -9,6 +9,7 @@ import { KNOT } from '../scenarios/knot';
 import { FLOOD, STORM } from '../weather';
 import { GOD_CARDS } from './godCards';
 import { KNOT_GATE } from './knot';
+import { WATER_CARDS } from './waterCards';
 
 /** When a line fits. "any" fits always. The others follow the states of buildings (view/states.ts), the seasons, and how the
  * town is doing. */
@@ -145,6 +146,7 @@ export type CardThing =
   | 'rocks'
   /** Stone in the land that a yard can cut, and what is left of it. */
   | 'rockField'
+  | 'ironOre'
   | 'pit'
   | 'oak'
   | 'pine'
@@ -196,6 +198,7 @@ export type CardThing =
 
 export const BUILDING_CARDS: Partial<Record<Kind, CardText>> = {
   ...GOD_CARDS,
+  ...WATER_CARDS,
   plot: {
     about:
       'A family needs a street to the gate, water and a food seller at the door. Pin a named family to follow them in the annals.',
@@ -4758,6 +4761,11 @@ export const PEOPLE_CARDS: Partial<Record<Job | 'porter', CardText>> = {
     truth: 'A painting found at Ostia shows workers loading the grain ship Isis Geminiana.',
     says: {},
   },
+  pedlar: {
+    about:
+      'He comes on foot in May and in October, with half a load of something that the town lacks. Buy it from his notice, or let him go on.',
+    says: {},
+  },
   stranger: {
     about: 'Nobody here knows this person. The road from the gate leads past some work and on to a temple.',
     says: {},
@@ -5784,6 +5792,41 @@ export const THING_CARDS: Partial<Record<CardThing, CardText>> = {
         'I warm a lump between both hands.',
         'The top comes off in stiff flat pieces.',
         'A cold thumb leaves a shallow mark.',
+      ],
+    },
+  },
+  ironOre: {
+    about:
+      'Dark, heavy and shiny: this is iron ore. Ironworks within 10 tiles dig and melt it. Nobody can build on the black rock.',
+    who: 'A shepherd with a stone in his hand',
+    says: {
+      any: [
+        'A child can lift most stones of this size. Not this one.',
+        'Lay it in the rain and come back. It bleeds a little.',
+        'The dog does not like to sleep on it.',
+        'I threw one at a fox. The fox looked at me with pity.',
+        'It shines where it broke. Turn it to the sun.',
+        'Grass goes round it, not over it.',
+      ],
+      spring: [
+        'The red earth sticks to my shoes until May.',
+        'Water comes out of it as brown as old wine.',
+        'Broom grows here, and nothing that you can eat.',
+      ],
+      summer: [
+        'You could fry an egg on the black ones.',
+        'Lizards know which side is warm.',
+        'The red dust gets into the wool. They ask me about it.',
+      ],
+      autumn: [
+        'After rain the whole slope looks rusty.',
+        'I found one as round as an apple. It holds my door open.',
+        'The sheep come home with red knees.',
+      ],
+      winter: [
+        'Snow goes first from the black stones.',
+        'It is so cold that my hand stays on it.',
+        'Nobody is up here. The rock hums in the wind.',
       ],
     },
   },

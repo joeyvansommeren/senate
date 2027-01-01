@@ -934,7 +934,9 @@ export function drawGlints(v: View, now: number) {
 export function drawMoving(v: View, now: number) {
   for (const block of v.ground.blocks) {
     if (!block.isAwake) continue;
-    for (const { sprite: thing, frames, time, start } of block.moving)
+    for (const { sprite: thing, frames: usual, time, start, other } of block.moving) {
+      const frames = other?.when() ? other.frames : usual;
       show(thing, frames[Math.floor(now / time + start) % frames.length]);
+    }
   }
 }

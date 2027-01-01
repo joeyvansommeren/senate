@@ -9,7 +9,13 @@ import type { Town } from './town';
 import type { Bld, Kind } from './types';
 
 /** Workshops with goods that come in or go out. Fields, herds and boats have their seasons, and shops wait for people. */
-export const WORKSHOPS: Kind[] = ['family', 'kiln', 'brewhouse', ...(Object.keys(MADE) as Kind[])];
+export const WORKSHOPS: Kind[] = [
+  'family',
+  'kiln',
+  'brewhouse',
+  'ironworks',
+  ...(Object.keys(MADE) as Kind[]),
+];
 /** Places that can work between cart trips. */
 export const DAILY_WORK = new Set<Kind>([
   ...WORKSHOPS,
@@ -37,7 +43,18 @@ export function isCutOff(t: Town, b: Bld) {
 
 const PRODUCERS: Kind[] = [
   ...(Object.keys(MADE) as Kind[]),
-  ...(['farm', 'farmhouse', 'beans', 'pigs', 'sheep', 'landing'] as const),
+  ...([
+    'farm',
+    'farmhouse',
+    'beans',
+    'pigs',
+    'sheep',
+    'landing',
+    'weir',
+    'shorehut',
+    'pans',
+    'ironworks',
+  ] as const),
   ...(['winePress', 'olivePress'] as const),
 ];
 /** On the day of a show nobody goes to the fields. */

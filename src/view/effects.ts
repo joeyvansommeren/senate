@@ -33,6 +33,8 @@ interface Chimney {
 const CHIMNEYS: Partial<Record<Kind, Chimney>> = {
   kiln: { x: -0.43, y: 0.42, up: 0.8, puffs: 7, scale: 1, thick: 0.94 },
   family: { x: -0.82, y: 0.72, up: 0.74, puffs: 7, scale: 1, thick: 0.94 },
+  // Two furnaces under one wind.
+  ironworks: { x: -0.33, y: 0.4, up: 0.8, puffs: 9, scale: 1.2, thick: 0.94 },
   bakery: { x: 0.58, y: 0.67, up: 0.82, puffs: 4, scale: 0.54, steam: true },
   brewhouse: { x: -0.5, y: 0.33, up: 1.4, puffs: 7, scale: 0.86, steam: true },
   food: { x: 0.26, y: 0.16, up: 0.84, puffs: 3, scale: 0.54, steam: true },

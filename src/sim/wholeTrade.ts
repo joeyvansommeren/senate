@@ -1,10 +1,12 @@
 // Is the trade of a saved town whole? The totals of the year, the traders on the road and the orders belong together: each part
 // alone may look good, and still open a way around the limits.
+
 import { BEDS } from '../data/bigTown';
 import { OFFERING } from '../data/gods';
 import { ALL_GOODS, LOAD } from '../data/goods';
 import { LENDS } from '../data/lenders';
 import { FREE_PLAY_START, type ModeRules } from '../data/modes';
+import { LAKE_PORT, OWN_SCALES, POST_EXPORTS } from '../data/posts';
 import { PRICES } from '../data/prices';
 import { scenarioOf } from '../data/scenarios';
 import { ORDERS } from '../data/townOrder';
@@ -73,7 +75,10 @@ export function isTradeWhole({ freePlay, walkers, tick }: State, map: MapDef, ru
     const beds = way === 'sell' && rules.bigTown && BEDS.goods.includes(good) ? BEDS.loads : 0;
     const usual = mostLoads({ rules }, partner, good, way);
     const favour = way === 'sell' && usual && isMercurys ? OFFERING.sales.each : 0;
-    const need = usual + (isThanked ? ORDERS.thanks : 0) + beds + favour;
+    // An inn and a port move the limits, and they may be gone by now.
+    const isLake = rules.posts && partner === LAKE_PORT.partner;
+    const posts = (isLake ? usual * (LAKE_PORT.times - 1) : 0) + (usual && freePlay!.posts ? OWN_SCALES : 0);
+    const need = usual + posts + (isThanked ? ORDERS.thanks : 0) + beds + favour;
     // Where prices move he takes more than he uses, at a low price.
     const takesMore = way === 'sell' && rules.prices && freePlay!.market;
     return units >= active && units <= (takesMore ? need * PRICES.takes * LENDS.needs : need) * LOAD;
@@ -98,6 +103,8 @@ export function isTradeWhole({ freePlay, walkers, tick }: State, map: MapDef, ru
     partners.every((partner) =>
       ALL_GOODS.every((good) => fits(partner, good, 'sell') && fits(partner, good, 'buy')),
     ) &&
-    exports.reduce((sum, units) => sum + units, 0) <= (rules.exports.at(-1)!.loads + beds + favour) * LOAD
+    exports.reduce((sum, units) => sum + units, 0) <=
+      (rules.exports.at(-1)!.loads + beds + favour + (rules.posts ? POST_EXPORTS.port.at(-1)!.loads : 0)) *
+        LOAD
   );
 }

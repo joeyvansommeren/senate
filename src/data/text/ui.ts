@@ -7,6 +7,7 @@ import { TEMPLE_HARVEST } from '../works';
 import { BIG_STAGES } from './bigTown';
 import { number, plural } from './format';
 import { GOD_STAGES } from './gods';
+import { POST_STAGE_WORDS } from './posts';
 
 const steps = (kind: Kind) => BUILDINGS[kind].reach;
 
@@ -351,6 +352,7 @@ export const CLOSE = 'Close';
 export const STAGES: Record<string, { name: string; gives: string }> = {
   ...BIG_STAGES,
   ...GOD_STAGES,
+  ...POST_STAGE_WORDS,
   channel: { name: 'Clear the channel', gives: 'The channel is wet again.' },
   tower: { name: 'Mend the tower', gives: 'Water for 3 fountains.' },
   second: { name: 'The second channel', gives: 'Water for 10 fountains, or for 7 and the baths.' },
@@ -603,6 +605,10 @@ export const GOOD_ICONS: Record<Good, string> = {
   beer: 'beerBarrel',
   silver: 'coinBlank',
   oil: 'oil',
+  iron: 'iron',
+  shellfish: 'shellfish',
+  salt: 'salt',
+  sauce: 'sauce',
 };
 
 // ---------- notices and deeds ----------

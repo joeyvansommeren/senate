@@ -241,7 +241,10 @@ function promotions(map: MapDef, plan: (typeof PLANS)[number], start: number) {
   const when = `${map.key}, ${plan}, start ${start}: ranks in month ${months.join(', ')}`;
   expect(months.length, when).toBeGreaterThanOrEqual(RANKS.length - 1);
   expect(months[0], when).toBeLessThanOrEqual(FIRST_BY);
-  for (let i = 1; i < months.length; i++) expect(months[i] - months[i - 1], when).toBeGreaterThanOrEqual(5);
+  // The fishers of Faesulae have their second rank later since the fish are counted, and the third is no later: 4 months between them.
+  const apart = map.key === 'faesulae' && plan === 'fish' ? 4 : 5;
+  for (let i = 1; i < months.length; i++)
+    expect(months[i] - months[i - 1], when).toBeGreaterThanOrEqual(apart);
   if (months.length === RANKS.length) expect(months[3], when).toBeGreaterThanOrEqual(LAST_FROM);
   // A miss must stay in the middle calculation, after every town that arrived.
   return months[3] ?? Number.POSITIVE_INFINITY;

@@ -1,10 +1,12 @@
 // The great works. They go up in stages.
+
 import { aqueductStages, MARKET_HALL } from '../data/bigTown';
 import { EPISODES } from '../data/episodes';
 import { RETURN } from '../data/episodes/four';
 import { GOD_IDS, godStages, isGod, isTemple, ROOF } from '../data/gods';
 import { ALL_GOODS } from '../data/goods';
 import type { ModeRules } from '../data/modes';
+import { isPostKind, POST_KINDS, POST_STAGES } from '../data/posts';
 import { STAGE_PROBLEMS, WORK } from '../data/text';
 import { THEATRE_WORDS } from '../data/text/theatre';
 import { THEATRE, theatreStages } from '../data/theatre';
@@ -17,7 +19,9 @@ import { layCartWays, shareErrands } from './errands';
 import { godStageDone } from './gods';
 import { doorsOf } from './ground';
 import { holdFeast, recallBuilders } from './people';
+import { postStageDone } from './posts';
 import { stepShows } from './shows';
+import { hullStepDone, stepsOf } from './slip';
 import { shareWorkers } from './staff';
 import { oldChannel } from './streetWater';
 import { lacksPeople, markTheatreStage, theatreChoice } from './theatre';
@@ -34,6 +38,8 @@ function stagesOfKind(b: Bld): StageDef[] {
   if (b.kind === 'conduit') return CONDUIT;
   if (b.kind === 'aqueduct') return aqueductStages(b.line!.length, b.work?.stone);
   if (b.kind === 'marketHall') return MARKET_HALL;
+  if (b.kind === 'slip') return stepsOf(b);
+  if (isPostKind(b.kind)) return POST_STAGES[b.kind];
   if (b.theatre) return theatreStages(b.theatre.back, b.theatre.seats);
   if (isGod(b.kind)) return godStages(b.kind);
   return b.kind === 'temple' ? WORKS.temple : [];
@@ -72,10 +78,22 @@ export function lackingGoods(b: Bld): [good: Good, units: number][] {
 
 /** Hands that the running stage wants now. They come when all its goods are there. */
 export const buildersOf = (b: Bld) => (lackingGoods(b).length ? 0 : (runningStage(b)?.hands ?? 0));
-export const hasBuilders = (b: Bld) => (b.kind === 'marketHall' ? !!b.work!.crew : b.staffed);
+/** These serve the town while their next part goes up. So their builders are counted apart from the people who work there. */
+export const GROWS_AT_WORK: Kind[] = ['marketHall', ...POST_KINDS];
+export const growsAtWork = ({ kind }: Pick<Bld, 'kind'>) => GROWS_AT_WORK.includes(kind);
+export const hasBuilders = (b: Bld) => (growsAtWork(b) ? !!b.work!.crew : b.staffed);
 
 const worksOf = (t: Town) =>
-  t.listOf('great works', ['conduit', 'temple', 'aqueduct', 'marketHall', 'theatre', ...GOD_IDS]);
+  t.listOf('great works', [
+    'conduit',
+    'temple',
+    'aqueduct',
+    'marketHall',
+    'theatre',
+    ...GOD_IDS,
+    'slip',
+    ...POST_KINDS,
+  ]);
 /** Units of this good that all running stages still wait for. */
 export const lackedByWorks = (t: Town, good: Good) =>
   worksOf(t).reduce(
@@ -98,7 +116,7 @@ export function runningGoods(t: Town, month = t.month()): Set<Good> {
 export const isWorkOpen = ({ state: { story } }: Town, b: Bld) =>
   !story || !EPISODES[story.episode].closed.includes(b.kind);
 
-const LARGE_WORKS: Kind[] = ['aqueduct', 'marketHall', 'theatre', ...GOD_IDS];
+const LARGE_WORKS: Kind[] = ['aqueduct', 'marketHall', 'theatre', ...GOD_IDS, ...POST_KINDS];
 /** The player takes back that he began a stage: coins and goods come back, and a hall goes on selling. What is finished
  * stays. Then there is nothing to take back, and false tells that. */
 function takeBackStage(t: Town, id: number, stage: StageDef): boolean {
@@ -172,6 +190,7 @@ export function stepWorks(t: Town, tickOfMonth: number) {
     // Two crews do in one day what one does in two.
     work.ticksLeft -= work.second ? 2 : 1;
     if (work.ticksLeft > 0) continue;
+    const ready = runningStage(b)!;
     work.done++;
     work.running = false;
     work.ticksLeft = 0;
@@ -179,11 +198,14 @@ export function stepWorks(t: Town, tickOfMonth: number) {
     delete work.second;
     delete work.came;
     if (work.done === stagesOf(t, b).length) delete work.double;
-    if (b.kind !== 'marketHall') b.staffed = false;
+    if (!growsAtWork(b)) b.staffed = false;
     t.revision++;
+    // Before the hands are shared: its next step wants others.
+    if (b.kind === 'slip') hullStepDone(t, b, ready);
     t.news.push({ what: 'stage', id: b.id });
     // The hands go home, and people come to the new altar or fountain, at once.
-    if (b.kind === 'marketHall') t.rebuild();
+    if (isPostKind(b.kind)) postStageDone(t, b);
+    if (growsAtWork(b)) t.rebuild();
     else {
       shareWorkers(t);
       shareErrands(t);

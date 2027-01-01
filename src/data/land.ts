@@ -27,6 +27,9 @@ export const YIELDS: Partial<Record<Kind, { good: Good; units: number }>> = {
   pigs: { good: 'pork', units: 100 },
   sheep: { good: 'wool', units: 120 },
   landing: { good: 'fish', units: 140 },
+  weir: { good: 'fish', units: 60 },
+  shorehut: { good: 'shellfish', units: 75 },
+  pans: { good: 'salt', units: 100 },
 };
 
 /** A herd can lose this part of a full year to a building or a garden before somebody looks for another place. */
@@ -49,7 +52,26 @@ export interface Rhythm {
   /** Units in each of these months. */
   gives: [month: number, units: number][];
 }
-export const RHYTHMS: Record<'beans' | 'pigs' | 'sheep', Rhythm[]> = {
+export const RHYTHMS: Record<'beans' | 'pigs' | 'sheep' | 'weir' | 'shorehut' | 'pans', Rhythm[]> = {
+  // When the eels go down to the sea.
+  weir: [{ from: 9, gives: [9, 10, 11].map((month) => [month, 20]) }],
+  shorehut: [
+    {
+      from: 9,
+      gives: [9, 10, 11, 12, 1, 2, 3, 4, 5, 6].map((month) => [month, month > 7 || month === 1 ? 8 : 7]),
+    },
+  ],
+  // Three months of sun before the first heap.
+  pans: [
+    {
+      from: 4,
+      gives: [
+        [7, 30],
+        [8, 35],
+        [9, 35],
+      ],
+    },
+  ],
   // Two sowings. So a field of June still gives a full picking in October.
   beans: [
     { from: 11, gives: [[5, 60]] },

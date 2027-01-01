@@ -1,11 +1,12 @@
 // What a hawker gives at the door. His goods stay in the stock of his shop until a home takes them.
+
 import { BEER_MONTHS } from '../data/beer';
 import { BUILDINGS } from '../data/buildings';
 import { BREAD_KEPT, POTTERY_MONTHS } from '../data/goods';
 import { CLOTH_MONTHS, COMES_ALONG, HANDSOME, HANDSOME_WANTS, MEALS } from '../data/homes';
 import { TABLE } from '../data/text';
 import { PRESS_GOODS } from '../data/vines';
-import { houseTakes } from './elite';
+import { houseTakes, likedAMonth } from './elite';
 import { moveOld } from './fresh';
 import { add, countUsed, onTheWay } from './goods';
 import { hasNeed, needsOf } from './homes';
@@ -26,6 +27,7 @@ import { trouble } from './staff';
 import { availableAt, has, isOpenStore } from './stores';
 import type { Town } from './town';
 import type { Bld, Good, Need } from './types';
+import { knowsWare } from './wares';
 
 const DECENT = 2;
 const COMFORTABLE = 3;
@@ -113,9 +115,15 @@ const needsCloth = (t: Town, home: Bld) =>
   takesCloth(t, home);
 
 /** Oil is for a house that is Handsome, or that lacks only what comes to the door for it. */
-const needsOil = (t: Town, home: Bld) => t.rules.vines && (home.oil ?? 0) <= 1 && livesFinely(t, home);
+const needsOil = (t: Town, home: Bld) =>
+  t.rules.vines && !home.sauce && (home.oil ?? 0) <= 1 && livesFinely(t, home);
 export const oilWanted = (t: Town, shop: Bld) =>
   homesOf(t, shop).reduce((sum, home) => sum + (needsOil(t, home) ? home.floors : 0), 0);
+/** Fish sauce does on such a table what oil does. Who has one of the two does not ask for the other. */
+const needsSauce = (t: Town, home: Bld) =>
+  knowsWare(t, 'sauce') && !home.oil && (home.sauce ?? 0) <= 1 && livesFinely(t, home);
+export const sauceWanted = (t: Town, shop: Bld) =>
+  homesOf(t, shop).reduce((sum, home) => sum + (needsSauce(t, home) ? home.floors : 0), 0);
 /** Wine is for a street that has what it needs, from Decent on. */
 const needsWine = (t: Town, home: Bld) => t.rules.vines && (home.wine ?? 0) <= 1 && home.q >= DECENT;
 export const wineWanted = (t: Town, shop: Bld) =>
@@ -125,6 +133,13 @@ const needsBeer = (t: Town, home: Bld) =>
   t.rules.beer && (home.beer ?? 0) <= 1 && !home.wine && home.q > 0 && home.q <= DECENT;
 export const beerWanted = (t: Town, shop: Bld) =>
   homesOf(t, shop).reduce((sum, home) => sum + Number(needsBeer(t, home)), 0);
+/** Units of fish sauce and salt that Handsome homes and rich houses use in a month, if they have it. */
+export const seasoningAMonth = (t: Town) => ({
+  salt: likedAMonth(t, 'salt'),
+  sauce:
+    likedAMonth(t, 'sauce') +
+    t.state.blds.reduce((sum, b) => sum + (b.sauce ? b.floors / PRESS_GOODS.oilMonths : 0), 0),
+});
 /** Units of wine, oil and beer that homes use in a month, if the shops have them. */
 export function jarsAMonth(t: Town) {
   const { wine, oil } = houseTakes(t);
@@ -137,8 +152,14 @@ export function jarsAMonth(t: Town) {
   }
   return use;
 }
-function sellJar(t: Town, shop: Bld, home: Bld, good: 'wine' | 'oil' | 'beer', months: number): boolean {
-  const units = good === 'oil' ? home.floors : 1;
+function sellJar(
+  t: Town,
+  shop: Bld,
+  home: Bld,
+  good: 'wine' | 'oil' | 'beer' | 'sauce',
+  months: number,
+): boolean {
+  const units = good === 'oil' || good === 'sauce' ? home.floors : 1;
   if (has(shop, good) < units) return false;
   take(t, shop, good, units);
   home[good] = (home[good] ?? 0) + months;
@@ -216,6 +237,7 @@ export function sellAtDoor(t: Town, shop: Bld, home: Bld): boolean {
   if (sellsFood(shop) && needsWine(t, home)) sellJar(t, shop, home, 'wine', PRESS_GOODS.wineMonths);
   if (sellsFood(shop) && needsBeer(t, home)) sellJar(t, shop, home, 'beer', BEER_MONTHS);
   if (sellsGoods(shop) && needsOil(t, home)) sellJar(t, shop, home, 'oil', PRESS_GOODS.oilMonths);
+  if (sellsGoods(shop) && needsSauce(t, home)) sellJar(t, shop, home, 'sauce', PRESS_GOODS.oilMonths);
   if (!sellsGoods(shop)) return meal;
   const hasPlates = sellPlates(t, shop, home);
   return sellCloth(t, shop, home) || hasPlates || meal;

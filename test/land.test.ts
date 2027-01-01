@@ -16,7 +16,10 @@ import type { Bld, Good, State } from '../src/sim/types';
 import { wayToEdge } from '../src/sim/water';
 import { at, BANK, COAST, coast, collect, feed, live, put, ready, SIZE, sum } from './small-coast';
 import { Books } from './small-valley';
-import { inOldTown } from './switches';
+import { inOldTown, playWith } from './switches';
+
+// The fish of a town from before they were counted: 210 a year, whatever happens. For the counted ones see shore.test.ts.
+playWith({ shore: false });
 
 const copyOf = (t: Town) => new Town(t.map, JSON.parse(JSON.stringify(t.state)) as State);
 const text = (t: Town) => JSON.stringify(t.state);

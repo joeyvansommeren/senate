@@ -1,6 +1,8 @@
 // What a card says now. The lines are in src/data/text/cards.ts, each for the moments in which it is true. Something that
 // stands still, burns or waits speaks only about that: a line about the busy life of a shut bakery would not be true.
+
 import { isGod } from '../data/gods';
+import { isPostKind } from '../data/posts';
 import type { CardMoment, CardText, CardThing } from '../data/text/cards';
 import { conditionOf } from '../sim/beauty';
 import { today } from '../sim/calendar';
@@ -11,6 +13,7 @@ import { isHarvest } from '../sim/farms';
 import { floodRisk, lowTiles } from '../sim/flood';
 import { isOpenTemple } from '../sim/gods';
 import { FOODS } from '../sim/meals';
+import { isOpenPost } from '../sim/posts';
 import { has, sharedSpace, spaceIn } from '../sim/stores';
 import { windNow } from '../sim/storm';
 import type { Town } from '../sim/town';
@@ -128,6 +131,8 @@ export function momentsOfPlot(t: Town, home: Bld): CardMoment[] {
 export function momentsOfCard(t: Town, b: Bld): CardMoment[] {
   const own = momentOfBuilding(t, b);
   if (isGod(b.kind) && !isOpenTemple(b)) return [own ?? 'site'];
+  // Before the first part stands nobody comes, and nobody sleeps there.
+  if (isPostKind(b.kind) && !isOpenPost(b)) return [own && own !== 'works' ? own : 'site'];
   if (b.kind === 'diana' && !spaceIn(t, b, 'pork')) return ['full'];
   return momentsNow(t, own);
 }

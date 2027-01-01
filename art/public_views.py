@@ -23,12 +23,19 @@ decklow deckhigh raillow railhigh pierlow pierhigh pierhead pierfoam plank plank
 ramp deckworn bank bankrail bar stonelow stonehigh stonepier stonepierlow stonedeck stonewall
 stoneramp stonerampwall centrehigh
 """.split()
+IRON = """
+ironrock ironearth ironseep ironbeach oldslag oldslagsod ironcut ironcutsod ironadit ironadit_out irondrain
+ironyard ironyard_work ironslag ironore ironstack
+""".split()
+# The port, the slip, the gate inn and the works of the shore, see water.py. They have the sun of the workshops: street_light.py.
+SHORE = 'slip slip_boat slip_barge slip_coaster port portcrane pier breakwater gateinn pans oysterbed weir shorehut sauceyard'.split()
 GOD = 'jupiter minerva venus mercury vulcan diana hercules portunus'.split()
 TEMPLES = ([f'god_{name}' for name in GOD] + [f'godaltar_{name}' for name in GOD] +
            [f'godfeast_{name}' for name in GOD] + ['godsite2', 'godsite3', 'godsite4', 'godsite5'])
 ELITE_LAYERS = 'elite_open elite_shut elite_water elite_bloom elite_lamps elite_birds elite_litter'.split()
-NAMES = tuple(STREET + WORKS + TEMPLES + WATER + ['elite'] + ELITE_LAYERS)
-LAYERS = set('clerks_work bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn'.split()) | {f'godfeast_{name}' for name in GOD} | set(ELITE_LAYERS)
+NAMES = tuple(STREET + WORKS + TEMPLES + IRON + WATER + SHORE + ['elite'] + ELITE_LAYERS)
+LAYERS = set('clerks_work bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn slip_boat slip_barge slip_coaster portcrane '
+             'ironearth ironseep ironbeach oldslagsod ironcutsod ironadit_out irondrain ironyard_work'.split()) | {f'godfeast_{name}' for name in GOD} | set(ELITE_LAYERS)
 SHADE_ONLY = {'thshade'}
 FIGURES = ('raft',)
 
@@ -39,7 +46,7 @@ hall hallsite hallcourt hallyard hallwing hallupper hallround hallsign hallraw h
 watch watch_top watchfine watchfine_top watch_burns troupecart
 """.split())
 GARDEN = frozenset(GARDENS) | {'garden', 'bench'}
-DEPTH = (frozenset(NAMES) - {'domus', 'domus_open', 'elite', *ELITE_LAYERS}) | FROM_WORKS | GARDEN | {'fieldplanks'}
+DEPTH = (frozenset(NAMES) - {'domus', 'domus_open', 'elite', *ELITE_LAYERS} - set(SHORE)) | FROM_WORKS | GARDEN | {'fieldplanks'}
 
 
 def body(name):

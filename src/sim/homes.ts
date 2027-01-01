@@ -95,8 +95,8 @@ export function hasNeed(t: Town, home: Bld, need: Need): boolean {
     case 'fine':
       return beautyOf(t, home) >= BEAUTY.fine;
     case 'thirdFood':
-      // Oil takes the place of one of them. So whoever has three foods today never needs any.
-      return foodsOf(home) + (home.oil ? OIL_FOR_FOODS : 0) >= HANDSOME_WANTS.foods;
+      // Oil takes the place of one of them, or a jar of fish sauce. So whoever has three foods today never needs any.
+      return foodsOf(home) + (home.oil || home.sauce ? OIL_FOR_FOODS : 0) >= HANDSOME_WANTS.foods;
     case 'newCloth':
       return (home.cloth ?? 0) >= CLOTH_MONTHS - HANDSOME_WANTS.clothMonths;
     case 'moreWater':
@@ -151,6 +151,7 @@ export function stepHome(t: Town, home: Bld, tickOfMonth: number) {
         missedMeal(t, home);
       home.cloth = Math.max(0, (home.cloth ?? 0) - Number(!clothRests(t, home)));
       if (home.oil) home.oil--;
+      if (home.sauce) home.sauce--;
       if (home.wine) home.wine--;
       if (home.beer) home.beer--;
     } else home.got.bread = Math.max(0, home.got.bread - 1);
@@ -270,6 +271,7 @@ export function emptyHome(home: Bld) {
     'invited',
     'joyUntil',
     'oil',
+    'sauce',
     'wine',
     'beer',
   ] as const)

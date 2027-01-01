@@ -428,6 +428,8 @@ test('a partner buys beans where there are farmhouses, and nowhere else', () => 
         buys: own?.buys ?? buys,
         sells: own?.sells ?? sells,
       });
+      // Who comes to an inn or a port comes to no scenario.
+      if (PARTNER_DEFS[name as Partner].guest) continue;
       expect(rules.partners[name as Partner].buys.beans).toBe(own?.buys?.beans);
     }
   }

@@ -1,5 +1,6 @@
 // A cart belongs to the rules only until it has delivered. Keep the last trip in the picture long
 // enough to see the goods change hands. Nothing here writes to a walker or to a building.
+
 import { Container } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { BRINGS } from '../data/making';

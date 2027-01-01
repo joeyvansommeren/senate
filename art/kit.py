@@ -49,7 +49,10 @@ def mat(k):
         sp = n.new('ShaderNodeSeparateColor'); l.new(vo.outputs['Color'], sp.inputs[0]); q = n.new('ShaderNodeValToRGB'); q.color_ramp.elements[0].color = (.87, .86, .85, 1); q.color_ramp.elements[1].color = (1, 1, 1, 1); q.color_ramp.interpolation = 'CONSTANT'; q.color_ramp.elements[1].position = .5; l.new(sp.outputs[0], q.inputs[0]); plain = n.new('ShaderNodeRGB'); plain.outputs[0].default_value = lin(a); col = mul(plain.outputs[0], q.outputs[0])
         ed = n.new('ShaderNodeTexVoronoi'); ed.feature = 'DISTANCE_TO_EDGE'; ed.inputs['Scale'].default_value = 3.4; l.new(bend.outputs[0], ed.inputs['Vector']); w = n.new('ShaderNodeValToRGB'); w.color_ramp.elements[0].position = .02; w.color_ramp.elements[1].position = .05; w.color_ramp.elements[0].color = (.72, .7, .66, 1); l.new(ed.outputs[0], w.inputs[0]); col = mul(col, w.outputs[0])
         du = n.new('ShaderNodeTexNoise'); du.inputs['Scale'].default_value = 1.5; du.inputs['Detail'].default_value = 2; l.new(co.outputs['Object'], du.inputs['Vector']); f = n.new('ShaderNodeValToRGB'); f.color_ramp.elements[0].position = .47; f.color_ramp.elements[1].position = .56; l.new(du.outputs[0], f.inputs[0]); x = n.new('ShaderNodeMix'); x.data_type = 'RGBA'; l.new(f.outputs[0], x.inputs[0]); l.new(col, x.inputs[6]); x.inputs[7].default_value = lin(b); col = x.outputs[2]
-    if kind == 'glow': e = n.new('ShaderNodeEmission'); e.inputs[1].default_value = 1.1; l.new(col, e.inputs[0]); l.new(e.outputs[0], out.inputs[0])
+    if kind == 'signal': # a line on the water, that only the camera sees: see water_lines.py
+        from water_lines import LINES
+        e, mix = n.new('ShaderNodeEmission'), n.new('ShaderNodeMixShader'); e.inputs[0].default_value = (*LINES[k][0], 1); l.new(n.new('ShaderNodeLightPath').outputs['Is Camera Ray'], mix.inputs[0]); l.new(n.new('ShaderNodeBsdfTransparent').outputs[0], mix.inputs[1]); l.new(e.outputs[0], mix.inputs[2]); l.new(mix.outputs[0], out.inputs[0])
+    elif kind == 'glow': e = n.new('ShaderNodeEmission'); e.inputs[1].default_value = 1.1; l.new(col, e.inputs[0]); l.new(e.outputs[0], out.inputs[0])
     else: d = n.new('ShaderNodeBsdfDiffuse'); l.new(col, d.inputs[0]); l.new(d.outputs[0], out.inputs[0])
     _m[k] = m; return m
 

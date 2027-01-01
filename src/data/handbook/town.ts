@@ -15,10 +15,18 @@ import { type CardText, CROSSING_CARDS, PIECE_CARDS, THING_CARDS } from '../text
 import { PAVING_TOOL } from '../text/stone';
 import { exactLoads, loadsOf } from '../text/ui';
 import { BARGE, BARGE_MONTHS, OX_CART } from '../trade';
+import { WARES } from '../wares';
 import { building, burnsWood, enabled, keys, type Page, person, type Rules, span } from './page';
+import { waterGoods } from './water';
 
 const voice = (card: CardText | undefined) => ({ quote: card?.says.any?.[0], speaker: card?.who });
-const goodsArt: Record<string, string> = { beer: 'beermule' };
+const goodsArt: Record<string, string> = {
+  beer: 'beermule',
+  iron: 'ironbar',
+  shellfish: 'wade',
+  salt: 'salt_basket',
+  sauce: 'amphora_porter',
+};
 function goods(r: Rules): Page[] {
   const notes: Record<string, string> = {
     grain:
@@ -39,10 +47,13 @@ function goods(r: Rules): Page[] {
     beer: 'Plain and Decent homes drink it when they have no wine. After a cup, a home waits a month longer before it loses its level. One load lasts twenty homes half a year.',
     silver: `Only for a [b-mint|mint] whose own bronze is out. One partner brings ${r.partners.pisae.sells.silver ?? 2} loads a year in a small heavy box. Nobody here buys it back.`,
     oil: 'Comes from an [b-olivePress|olive press] in winter. The [b-goods|pottery shop] carries it to Handsome homes. A jar lasts half a year.',
+    ...waterGoods,
     wine: 'Comes from a [b-winePress|wine press], and the jars open in April. The [b-food|food shop] pours it for Decent homes. One jar lasts a home a year.',
   };
   const later = (['beer', 'silver'] as const).filter((good) => enabled(r, good) && !r.goods.includes(good));
-  const all = later.length ? [...r.goods, ...later] : r.goods;
+  const known = later.length ? [...r.goods, ...later] : r.goods;
+  // A town meets these later, and may read about them before.
+  const all = [...known, ...WARES.filter((ware) => !known.includes(ware))];
   return all
     .filter((g) => enabled(r, g))
     .map((g) => {
@@ -62,6 +73,7 @@ function goods(r: Rules): Page[] {
       const users = keys(FETCHES).filter((k) => enabled(r, k) && FETCHES[k]?.includes(g));
       if (d.family) users.push('food');
       if (g === 'beer') users.push('food');
+      if (g === 'iron') users.push('slip');
       if (g === 'pottery' || g === 'cloth') users.push('goods');
       if (r.bigTown) {
         if (d.family || g === 'pottery' || g === 'cloth') users.push('marketHall');
@@ -288,6 +300,7 @@ const topics: Record<string, string> = {
   pine: 'b-forester',
   ox: 'trade',
   rockField: 'quarry',
+  ironOre: 'iron',
   vineRow: 'vines',
   oliveTree: 'vines',
   poet: 'story-the-poet',

@@ -1,5 +1,6 @@
 // Saves of an older version get the present shape before anything else looks at them. Nothing in them is trusted yet:
 // whole.ts comes after this.
+
 import { FIRST_PIPES, TOWER_STAGE } from '../data/bigTown';
 import { EVENTS, type EventId } from '../data/events';
 import { FAVOUR_HONOUR } from '../data/favours';
@@ -26,6 +27,7 @@ import type { FreePlay, Good, State, TownEvent } from './types';
 import { weddingGifts } from './wedding';
 import { canResumeFavour, isFavourBook, isFavourRecord } from './wholeFavours';
 import { dropStrangeGods } from './wholeGods';
+import { dropStrangeShips } from './wholeShips';
 import { dropStaleWork } from './wholeTrust';
 import { wholeTwoStreets } from './wholeTwoStreets';
 
@@ -68,6 +70,8 @@ function withVoice(state: State): State {
     visits: _visits,
     pit: _pit,
     gold: _gold,
+    shore: _shore,
+    iron: _iron,
     ...fresh
   } = newFreePlay(mapOf(state.map));
   return { ...state, freePlay: { ...fresh, ...state.freePlay } };
@@ -310,7 +314,11 @@ export const upgrade = (state: State, version: number): State =>
     : dropStaleWork(
         dropStrangeGods(
           dropStrangeFavours(
-            dropStrangeLevel(dropStrangeOrders(closeOldNews(mendUndo(dropStrangeWeather(withVoice(state)))))),
+            dropStrangeLevel(
+              dropStrangeOrders(
+                dropStrangeShips(closeOldNews(mendUndo(dropStrangeWeather(withVoice(state))))),
+              ),
+            ),
           ),
         ),
       );

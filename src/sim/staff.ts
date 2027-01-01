@@ -5,6 +5,8 @@ import { PUMP } from '../data/fields';
 import { GOLD } from '../data/gold';
 import { FARM } from '../data/goods';
 import { WORKERS_PER_FLOOR } from '../data/homes';
+import { isPostKind } from '../data/posts';
+import { OYSTERS } from '../data/shore';
 import { QUARRY } from '../data/stone';
 import { TROUBLE } from '../data/text';
 import { PRESSES } from '../data/vines';
@@ -26,14 +28,19 @@ import { isKiln, waiting } from './goods';
 import { doorsOf, dryPlaces, isJoined } from './ground';
 import { isPress, pressHands } from './groves';
 import { countFloors } from './homes';
+import { ironHands } from './ironworks';
 import { isFishingTime } from './land';
 import { sendSecondCrews } from './manyHands';
 import { hallOf } from './market';
+import { handsAtPost } from './posts';
 import { isQuarrySeason, quarryJobs } from './quarry';
+import { crewsAt } from './ships';
+import { bedsOf, isShoreTime } from './shore';
 import { mintStrikes } from './silver';
+import { handsAtSlip } from './slip';
 import type { Town } from './town';
 import type { Bld, Kind, StaffGroup, StaffRow } from './types';
-import { buildersOf } from './works';
+import { buildersOf, GROWS_AT_WORK, growsAtWork } from './works';
 
 export const countWorkers = (t: Town) => countFloors(t) * WORKERS_PER_FLOOR;
 
@@ -44,19 +51,25 @@ export function jobsOf(t: Town, b: Bld): number {
   if (b.kind === 'mint') return wantsMint(t) || mintStrikes(t, b) ? BUILDINGS.mint.jobs : 0;
   if (b.kind === 'farm' && !farmNeedsWorkers(today(t).month)) return 0;
   if (b.kind === 'landing' && !isFishingTime(today(t).month)) return 0;
+  if (!isShoreTime(t, b.kind)) return 0;
+  if (b.kind === 'shorehut')
+    return BUILDINGS.shorehut.jobs + Math.ceil(bedsOf(t, b).length / OYSTERS.bedsForOne);
+  if (b.kind === 'ironworks') return ironHands(t, b);
   if (b.kind === 'farmhouse') return farmHands(t, b);
   if (b.kind === 'brewhouse' && !isBrewing(t) && !b.fire) return 0;
   if (isPress(b)) return pressHands(t, b);
   if (b.kind === 'pump' && !PUMP.months.includes(today(t).month)) return 0;
+  if (b.kind === 'slip') return handsAtSlip(b);
   // The hands come to a great work when its goods are there.
+  if (isPostKind(b.kind)) return handsAtPost(t, b);
   if (b.work) return b.kind === 'marketHall' ? hallOf(b).hands : buildersOf(b);
-  return handsWithHercules(t, b);
+  return handsWithHercules(t, b) + (b.kind === 'quay' ? crewsAt(t, b) : 0);
 }
 /** A hall sells while its next stage is built. So its builders are counted apart, with the great works, and too few hands
  * for the building never close the shop. */
 const hallBuilders = (t: Town, filled = false) =>
   t
-    .listOf('marketHall', ['marketHall'])
+    .listOf('grows at work', GROWS_AT_WORK)
     .reduce((sum, b) => sum + (b.paused || (filled && !b.work!.crew) ? 0 : buildersOf(b)), 0);
 /** Without the extra hands at the harvest. */
 export const countJobs = (t: Town) =>
@@ -195,7 +208,7 @@ function assignWorkers(t: Town, waiting: ReadonlySet<number>): StaffPlan {
     }
     // Crossings follow the great works in the player's order of work.
     if (kind === STAFF_GROUPS.works.at(-1)) {
-      for (const b of t.listOf('marketHall', ['marketHall'])) {
+      for (const b of t.listOf('grows at work', GROWS_AT_WORK)) {
         const jobs = b.paused ? 0 : buildersOf(b);
         if (!jobs || free < jobs) continue;
         plan.crews.add(b.id);
@@ -382,11 +395,12 @@ export function trouble(t: Town, b: Bld): string {
   if (b.kind === 'plot') return b.live || isJoined(t, [t.map.gate], doorsOf(t, b)) ? '' : TROUBLE.gate;
   if (b.site) return TROUBLE.site;
   if (t.rules.bigTown && BUILDINGS[b.kind].water && dryPlaces(t).has(b.id)) return TROUBLE.dry;
+  if (b.kind === 'oysterbed') return '';
   if (!doorsOf(t, b).length) return TROUBLE.street;
   if (b.paused) return TROUBLE.paused;
   const jobs = jobsOf(t, b);
   if (!b.staffed && jobs) return isLent(t, b) ? TROUBLE.fields : TROUBLE.workers(jobs);
-  if (b.kind === 'marketHall' && !b.work!.done) return '';
+  if (growsAtWork(b) && !b.work!.done) return '';
   if (rounds && !b.beats.length) return TROUBLE.round;
   if (fetch && b.kind !== 'marketHall' && b.src === undefined)
     return b.kind === 'food' && !t.isTest ? TROUBLE.granary(fetch) : TROUBLE.store(fetch);

@@ -1,4 +1,5 @@
 // The questions for a street drag. A choice is checked again when it is bought.
+
 import {
   bridgeTicks,
   buildingTicks,
@@ -33,6 +34,8 @@ import {
 import { dug } from './ditchLine';
 import { canPave, doorsOf, neighbours } from './ground';
 import { landingsBehind, landingsCutOff } from './landing';
+import { portOf } from './posts';
+import { closedWater } from './shoreSide';
 import { availableAt, isOpenStore } from './stores';
 import { Distances, netOf } from './streetNet';
 import type { Town } from './town';
@@ -83,7 +86,7 @@ function lineProblem(t: Town, from: number, to: number, step: number, width: num
   if (width < 1) return words.water;
   for (let tile = from + step; tile !== to; tile += step) {
     if (!DEEP.includes(t.map.terrain[tile])) return words.water;
-    if (crossingAt(t, tile)) return words.taken;
+    if (crossingAt(t, tile) || closedWater(t).has(tile)) return words.taken;
   }
   return '';
 }
@@ -183,7 +186,7 @@ function cartDemand(t: Town, from: number, to: number) {
 const crosses = (water: number[], path?: number[] | null) => path?.some((tile) => water.includes(tile));
 const usedByBoats = (t: Town, water: number[]) =>
   t.state.walkers.some((w) => (w.job === 'boat' || w.job === 'barge') && crosses(water, w.path)) ||
-  t.listOf('quay', ['quay']).some((q) => crosses(water, wayToEdge(t, q))) ||
+  t.listOf('quays and ports', ['port', 'quay']).some((q) => crosses(water, wayToEdge(t, q))) ||
   landingsBehind(t, water).length > 0;
 
 /** A garden wall across the way over a ramp. Beside it a wall may stand. */
@@ -255,6 +258,9 @@ export function crossingOffers(t: Town, from: number, to: number, street: number
     const landings = line && stops === 'boats' ? landingsCutOff(t, line.water) : [];
     const warnings: string[] = [];
     if (lost.length) warnings.push(words.quay);
+    // A mast does not pass under timber. Barges still do.
+    else if (line && stops === 'ships' && portOf(t) && quaysCutOff(t, line.water, true).length)
+      warnings.push(words.mast);
     if (landings.length) warnings.push(words.landing);
     const closes = line ? closedBy(t, line) : [];
     if (closes.length) warnings.push(words.cuts);

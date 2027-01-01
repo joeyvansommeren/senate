@@ -3,6 +3,7 @@
 import numpy as np
 from draw import cube, grapes, icon, leaf, sheet, soil, wheel
 from kit import (
+    BLUE,
     CLAY,
     EARTH,
     FIRE,
@@ -442,12 +443,203 @@ def silver(i):
         ingot(i, x, y)
 
 
+# ---- the shore, the port and the smelters
+def waves(i, y, x0=1, x1=23):  # calm water at the foot of a sign
+    i.put(i.rect(x0, y, x1, 22.6), WATER, 0.42)
+    i.put(i.rect(x0, y, x1, y + 1), WATER, 0.8)
+    for x in (4, 13):
+        i.put(i.rect(x, y + 2, x + 5, y + 3), WATER, 0.68)
+
+
+def flatBar(i, x, y, ramp, light):  # one iron bar: long, low and dark, with a bright line where the hammer went
+    i.put(i.poly((x, y + 1.6), (x + 13, y + 8.1), (x + 13, y + 10.7), (x, y + 4.2)), ramp, light)
+    i.put(i.poly((x + 13, y + 8.1), (x + 16.6, y + 6.3), (x + 16.6, y + 8.9), (x + 13, y + 10.7)), ramp, 0.1)
+    i.put(i.poly((x, y + 1.6), (x + 3.6, y - 0.2), (x + 16.6, y + 6.3), (x + 13, y + 8.1)), ramp, light + 0.24)
+
+
+@icon
+def iron(i):
+    for x, y, ramp, light in ((5.4, 8.6, STEEL, 0.24), (0.8, 10.9, CLAY, 0.24), (3.2, 4, STEEL, 0.24)):
+        flatBar(i, x, y, ramp, light)
+    i.put(i.line(6.4, 5, 15.6, 9.6, 1), STEEL, 0.9)
+
+
+@icon
+def salt(i):
+    i.put(i.poly((12, 1.4), (15, 5), (21, 14), (3, 14), (9, 5)), WALL, 1.12 - 0.034 * i.X)
+    i.put(i.poly((12.6, 2.4), (15, 5), (21, 14), (15.4, 14)), STONE, 0.6)
+    i.put(i.poly((2, 13), (22, 13), (18.6, 22.4), (5.4, 22.4)), WOOD, 0.95 - 0.034 * i.X)
+    i.put(i.rect(1.4, 12.6, 22.6, 15), STRAW, 0.9 - 0.02 * i.X)
+    for x in (8, 12, 16):
+        i.put(i.rect(x - 0.5, 15.6, x + 0.5, 22), WOOD, 0.24)
+    i.put(i.rect(5, 18.4, 19, 19.4), WOOD, 0.24)
+
+
+@icon
+def sauce(i):
+    # Two slim jars without handles. Black pitch over the mouth, a white band round the body.
+    for x, y, light in ((16.4, 1, 0), (7.6, 2.4, 0)):
+        i.jar(x, y + 2, y + 19.6, [(0, 1.5), (0.16, 1.6), (0.36, 4.4), (0.6, 4.7), (0.84, 2.7), (1, 1.2)], CLAY[:5], (0.44, 0.62, WALL))
+        i.put(i.rect(x - 2.1, y, x + 2.1, y + 4), LINE)
+
+
+@icon
+def shellfish(i):
+    # A mussel, dark and long, before a pale oyster shell with its pearl inside.
+    m = i.ell(14.4, 9.4, 8.6, 8)
+    i.put(m, STONE, i.ball(14.4, 9.4, 9, 8.4) + 0.24)
+    i.put(m & i.arc(14.4, 9.4, 6.6, 6, 1, 0, 360), STONE, 0.45)
+    i.put(i.ell(14.2, 9, 5, 4.4), WALL, 0.99)
+    i.put(i.ell(15.6, 7.6, 1.9), STEEL, i.ball(15.6, 7.6, 2) + 0.2)
+    m = i.poly((1.4, 21.4), (2, 15.4), (6.6, 11.6), (13, 12.8), (16.8, 17.4), (12, 21.4), (5, 22.6))
+    i.put(m, BLUE, 0.62 - 0.05 * (i.Y - 12))
+    i.put(m & i.arc(1.4, 21.4, 8, 6.4, 1, 270, 360), BLUE, 0.02)
+    i.put(m & i.arc(1.4, 21.4, 12, 9, 0.9, 270, 360), BLUE, 0.8)
+    i.edge(m, LINE)
+
+
+@icon
+def slip(i):
+    # A hull on the stocks: planked below, and above it the ribs still stand free.
+    for x, top, foot in ((5.6, 5.4, 13), (9.6, 4, 15), (13.8, 4, 15), (17.8, 5.4, 13)):
+        i.put(i.rect(x - 0.9, top, x + 0.9, foot), WOOD, 0.92 - 0.02 * x)
+    hull = i.poly((0.8, 5), (3, 4.4), (5.4, 9.6), (12, 11.2), (18.6, 9.6), (21, 2.6), (23.2, 3.2), (20.6, 14), (15.6, 18.2), (8.4, 18.2), (3.2, 14))
+    i.put(hull, STRAW, 0.98 - 0.05 * (i.Y - 6) - 0.01 * i.X)
+    for r in (3.4, 6):
+        i.put(hull & (abs(i.Y - (11.2 + r - ((i.X - 12) / 7.4) ** 2 * 2.2)) < 0.5), WOOD, 0.4)
+    for x, y in ((6.4, 16), (17.4, 16)):
+        i.put(i.line(x + (x - 12) * 0.5, 21, x, y, 1.5), WOOD, 0.55)
+    i.put(i.rect(10.6, 18, 13.4, 21), WOOD, 0.4)
+    i.put(i.rect(1.4, 20.6, 22.6, 22.6), WOOD, 0.3)
+
+
+@icon
+def port(i):
+    # A round sail that comes in, seen from the pier.
+    waves(i, 18.4)
+    i.put(i.line(12, 1.4, 12, 16, 1.6), WOOD, 0.4)
+    m = i.poly((3.4, 4), (20.6, 4), (22, 9), (19.6, 14), (4.4, 14), (2, 9))
+    i.put(m, WALL, 1.02 - 0.03 * i.X)
+    for x in (6.4, 14.6):
+        i.put(m & i.rect(x, 0, x + 3, 24), RED, 0.72)
+    i.put(i.line(2.4, 3.8, 21.6, 3.8, 1.6), WOOD, 0.62)
+    i.put(i.poly((0.8, 14.4), (3.6, 15.4), (20.4, 15.4), (23.2, 13.4), (20, 20), (4.6, 20)), WOOD, 0.7 - 0.02 * i.X)
+    i.put(i.rect(3, 15.6, 21, 16.6), GOLD, 0.7)
+
+
+@icon
+def gateInn(i):
+    # The arch of the yard, wide enough for a mule, and a jug that hangs out.
+    i.put(i.rect(2, 8, 18, 22), WALL, 0.95 - 0.02 * i.X)
+    i.put(i.rect(2, 19, 18, 22), RED, 0.55)
+    i.put(i.poly((0.4, 8.6), (3.4, 2.6), (16.6, 2.6), (19.6, 8.6)), CLAY, 0.6)
+    for x in (4.4, 8, 11.6, 15.2):
+        i.put(i.line(x, 3, x - (10 - x) * 0.16, 8.4, 0.9), CLAY, 0.3)
+    i.put(i.ell(10, 14.4, 4.6, 4.6) | i.rect(5.4, 14.4, 14.6, 22), WOOD[0])
+    i.put(i.rect(16, 10, 23, 11.4), WOOD, 0.5)
+    i.put(i.rect(20, 11, 21, 13), LINE)
+    i.jar(20.4, 12.6, 20, [(0, 1.2), (0.2, 1.3), (0.45, 2.8), (0.8, 2.4), (1, 1.3)], GOLD)
+    i.put(i.ell(10, 18.8, 1.6, 2), GOLD, 0.9)
+
+
+@icon
+def weir(i):
+    # Two rows of stakes that come together, and a fish that goes the wrong way.
+    water = i.ell(12, 12, 11, 10.8)
+    i.put(water, WATER, 0.42)
+    for x, y in ((8.6, 3.4), (4, 17.6), (15.6, 19)):
+        i.put(water & i.rect(x, y, x + 5, y + 1), WATER, 0.75)
+    for k in range(5):
+        y = 4 + k * 3.4
+        for s in (-1, 1):
+            x = 12 + s * (10 - k * 1.9)
+            i.put(i.line(x, y, x - s * 1.9, y + 3.4, 1.6), STRAW, 0.6 if s < 0 else 0.4)
+            i.put(i.rect(x - 1, y - 2.6, x + 1, y + 2), WOOD, 0.8 if s < 0 else 0.45)
+    i.put(i.poly((9.6, 18.4), (14.4, 18.4), (13.4, 23), (10.6, 23)), STRAW, 0.7)
+    i.put(i.ell(12, 10, 2.8, 4.6), STEEL, 1.2 - 0.045 * i.Y)
+    i.put(i.poly((12, 6.6), (9.4, 2.6), (14.6, 2.6)), STEEL, 0.8)
+    i.put(i.ell(11, 12.4, 0.8), LINE)
+
+
+@icon
+def shorehut(i):
+    # A hut of reed on the sand, and a basket before it.
+    i.put(i.ell(12, 20.4, 11, 2.4), STRAW, 0.95)
+    i.put(i.rect(5, 11, 17, 20), WOOD, 0.62)
+    for x in (7, 9.4, 14.6):
+        i.put(i.rect(x, 11, x + 0.9, 20), WOOD, 0.35)
+    i.put(i.rect(10.6, 13, 14, 20), LINE)
+    i.put(i.poly((11, 1.4), (20.6, 13), (1.4, 13)), STRAW, 0.86 - 0.02 * i.X)
+    for x in (4.6, 8, 11.4, 14.8, 17.6):
+        i.put(i.line(11 + (x - 11) * 0.3, 5, x, 12.8, 0.9), STRAW, 0.24)
+    i.put(i.poly((14.8, 16.6), (23, 16.6), (21.6, 22), (16.2, 22)), WOOD, 0.45)
+    for x, c in ((16.4, BLUE), (18.8, STONE), (21.2, BLUE)):
+        i.put(i.ell(x, 16.2, 1.6, 1.4), c, 0.6 if c is BLUE else 0.95)
+
+
+@icon
+def oysterbed(i):
+    # Stakes in the water with a rope between them, and the shells that hang on it.
+    waves(i, 14.6)
+    for x, y in ((4, 3.4), (12, 1.6), (20, 3.4)):
+        i.put(i.rect(x - 1.1, y, x + 1.1, 20), WOOD, 0.85 - 0.02 * x)
+    i.put(i.arc(8, 5, 4, 3, 1, 0, 180), STRAW, 0.8)
+    i.put(i.arc(16, 5, 4, 3, 1, 0, 180), STRAW, 0.8)
+    for x, y in ((8, 10.4), (16, 10.4)):
+        i.put(i.rect(x - 0.4, y - 3, x + 0.4, y), STRAW, 0.6)
+        i.put(i.ell(x, y + 0.8, 3, 3.4), STONE, i.ball(x, y + 0.8, 3.2, 3.6) + 0.26)
+        i.put(i.ell(x + 0.3, y + 1, 1.4, 1.7), STONE, 0.42)
+
+
+@icon
+def pans(i):
+    # Shallow pans on the ground: water in two of them, salt in the others.
+    i.put(i.poly((12, 6), (23.4, 13.4), (12, 21), (0.6, 13.4)), EARTH, 0.95)
+    i.put(i.poly((0.6, 13.4), (12, 21), (23.4, 13.4), (23.4, 15.2), (12, 22.8), (0.6, 15.2)), EARTH, 0.4)
+    for x, y, ramp, light in ((12, 7.6, WATER, 0.75), (6.2, 11.4, WALL, 0.99), (17.8, 11.4, WALL, 0.92), (12, 15.2, WATER, 0.62)):
+        i.put(i.poly((x, y), (x + 4.7, y + 2.6), (x, y + 5), (x - 4.7, y + 2.6)), ramp, light)
+    for x, y, s in ((6.2, 13.8, 1), (17.8, 13.8, 1)):
+        i.put(i.poly((x, y - 7.6), (x + 3.4, y), (x - 3.4, y)), WALL, 0.99)
+        i.put(i.poly((x, y - 7.6), (x + 3.4, y), (x + 0.4, y)), WALL, 0.45)
+
+
+@icon
+def sauceyard(i):
+    # A stone vat with dark sauce and a fish in it, and the pole that stirs.
+    cube(i, 12, 7.4, 10.8, 5.4, WALL, 0.98, 0.76, 0.4)
+    i.put(i.poly((12, 9), (19.8, 12.8), (12, 16.6), (4.2, 12.8)), CLAY[:3], 0.2)
+    i.put(i.poly((12, 10.6), (17, 12.9), (12, 15.4), (7, 12.9)), CLAY[:3], 0.5)
+    i.put(i.ell(9.8, 12.8, 2.6, 1.2), STEEL, 0.85)
+    i.put(i.poly((11.8, 12.8), (14, 11.6), (14, 14)), STEEL, 0.6)
+    i.put(i.line(15.4, 13.4, 20.6, 1.6, 1.7), WOOD, 0.9)
+
+
+@icon
+def ironworks(i):
+    # The clay furnace, with fire at its foot and iron that runs out.
+    for x, y, r in ((13.6, 3.2, 2.4), (16.6, 1.8, 1.7)):
+        i.put(i.ell(x, y, r), STONE, 0.5)
+    m = i.poly((8, 5), (15.4, 5), (19.6, 20.4), (3.8, 20.4))
+    i.put(m, CLAY, 0.98 - 0.05 * (i.X - 3))
+    i.put(i.ell(11.7, 5, 3.8, 1.3), LINE)
+    for y in (9.4, 14):
+        i.put(m & i.rect(0, y, 24, y + 1), CLAY, 0.16)
+    i.put(i.ell(11.7, 17.6, 3.6, 3.8) & (i.Y < 20.4), LINE)
+    i.put(i.ell(11.7, 18.2, 2.5, 2.8) & (i.Y < 20.4), FIRE, 0.62)
+    i.put(i.ell(11.7, 19, 1.3, 1.7) & (i.Y < 20.4), FIRE, 0.99)
+    i.put(i.rect(1.4, 20.4, 22.6, 22.6), EARTH, 0.3)
+    i.put(i.line(11.7, 20.6, 19.6, 21.6, 1.7), FIRE, 0.7)
+
+
 ROWS = [
     ["rockField", "greatBlock", "wedge", "oxCart", "crane", "ladder", "crackedWall"],
     ["vine", "oliveTree", "winePress", "olivePress", "coinBlank", "die", "mint"],
     ["snakeSkin", "lamp", "wolf", "beerBarrel", "kettle", "goldPan"],
     ["letterClosed", "letterOpen", "letterWon", "stake", "gateBoard", "townHouse"],
     ["clerks", "silver"],
+    ["iron", "salt", "sauce", "shellfish"],
+    ["slip", "port", "gateInn", "weir", "shorehut"],
+    ["oysterbed", "pans", "sauceyard", "ironworks"],
 ]
 
 if __name__ == "__main__":

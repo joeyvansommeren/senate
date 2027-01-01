@@ -16,6 +16,7 @@ import { isPress } from './groveLand';
 import { nearest, usualPartner } from './places';
 import type { Town } from './town';
 import type { Bld, Errand, Kind } from './types';
+import { growsAtWork } from './works';
 
 /** An empty plot already asks for room for one floor. */
 const floorsToServe = (home: Bld) => Math.max(1, home.floors);
@@ -239,7 +240,7 @@ export function markCartWay(t: Town, way: number[]) {
  * loads for an aqueduct cost ten good homes their level at once. A hall that sells has its own carts. The episodes keep the
  * ways that they always had. */
 export const hasUsualWay = (t: Town, b: Bld) =>
-  !t.state.freePlay || !b.work || (b.kind === 'marketHall' && b.work.done > 0);
+  !t.state.freePlay || !b.work || (growsAtWork(b) && b.work.done > 0);
 
 /** A hall has one receiving yard but two usual suppliers. Both streets carry carts, and this is the one of its food. */
 export function markHallFood(t: Town) {

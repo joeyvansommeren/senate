@@ -6,6 +6,7 @@ import { OFFERING } from '../data/gods';
 import { LOAD } from '../data/goods';
 import { LENDS, LOANS } from '../data/lenders';
 import { MODES } from '../data/modes';
+import { LAKE_PORT, OWN_SCALES } from '../data/posts';
 import { PRICES } from '../data/prices';
 import { MIXES, SILVER } from '../data/silver';
 import { RATES, TAX_CLASSES, TAXES } from '../data/taxes';
@@ -32,9 +33,15 @@ function isMarket(state: State, map: MapDef, market: FreePlay['market']): boolea
       ([partner, stock]) =>
         isFields(stock) &&
         (Object.entries(stock as Stock) as [Good, number][]).every(([good, units]) => {
-          const need = mostLoads({ rules }, partner as Partner, good, way);
+          // A port on the lake doubles the need of one partner, and it may be gone by now.
+          const times = rules.posts && partner === LAKE_PORT.partner ? LAKE_PORT.times : 1;
+          const need = mostLoads({ rules }, partner as Partner, good, way) * times;
           const most =
-            (need + ORDERS.thanks + BEDS.loads + OFFERING.sales.each) * PRICES.takes * LENDS.needs * 2 * LOAD;
+            (need + ORDERS.thanks + BEDS.loads + OFFERING.sales.each + (rules.posts ? OWN_SCALES : 0)) *
+            PRICES.takes *
+            LENDS.needs *
+            2 *
+            LOAD;
           return need > 0 && Number.isFinite(units) && units > 0 && units <= most;
         }),
     );

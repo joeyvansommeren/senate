@@ -1,0 +1,309 @@
+// The inn at the gate and the port: who comes, by which way, what lies ready for him, and what the town may ask.
+
+import { expect, test } from 'bun:test';
+import { LOAD } from '../src/data/goods';
+import { FREE_MAPS, RIVER_MOUTH } from '../src/data/maps';
+import { DUES_OF, GUESTS, PEDLAR, PORT, POST_STAGES, type PostKind } from '../src/data/posts';
+import { EXPORT_STEPS, partnersOf } from '../src/data/trade';
+import { MONTH } from '../src/data/year';
+import { today } from '../src/sim/calendar';
+import { onTheWay, stockOf } from '../src/sim/goods';
+import { placeProblem, xyOf } from '../src/sim/ground';
+import { buyFromPedlar, pedlarOffer } from '../src/sim/pedlar';
+import {
+  asksDues,
+  duesAt,
+  duesNow,
+  innOf,
+  joinPartner,
+  portOf,
+  postStageDone,
+  setDues,
+  visitOf,
+  waterPost,
+} from '../src/sim/posts';
+import { priceParts } from '../src/sim/prices';
+import { loadTown, saveTown } from '../src/sim/save';
+import { berthOf, closedWater, shoreSpots } from '../src/sim/shoreSide';
+import { jobsOf } from '../src/sim/staff';
+import { Town } from '../src/sim/town';
+import { mostExports, mostLoads, saleLimit, setTrade, tradeRows } from '../src/sim/trade';
+import type { Bld, Good } from '../src/sim/types';
+import { wayToEdge } from '../src/sim/water';
+import { isWhole as isWholeTown } from '../src/sim/whole';
+import { type FreeLog, followGuide } from './players/free';
+import { GUEST_HARBOUR, harbour, live, MAIN, ready, SEA } from './water-town';
+
+/** A finished stage, without its price. */
+function stage(t: Town, kind: PostKind, x: number, y: number, done: number, answer?: string): Bld {
+  const b = ready(t, kind, x, y);
+  for (let i = 0; i < done; i++) {
+    b.work!.done++;
+    postStageDone(t, b);
+  }
+  if (answer) b.work!.answer = answer;
+  t.rebuild();
+  return b;
+}
+const isWhole = (t: Town, good: Good) => {
+  const { made, used } = t.state.flows[good]!;
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  return Math.abs(sum(made) - sum(used) - stockOf(t, good) - onTheWay(t, good)) < 1e-6;
+};
+const trader = (t: Town, partner: string) => t.state.walkers.find(({ trip }) => trip?.partner === partner);
+
+test('a port wants the sea, a street, and no other port, and its pier closes the water', () => {
+  const t = harbour();
+  expect(placeProblem(t, 'port', 30, 21)).toBe('shore');
+  const port = ready(t, 'port', 30, SEA - 4);
+  expect(closedWater(t).size).toBe(6);
+  const way = wayToEdge(t, port)!;
+  expect(way[0]).toBe(berthOf(t, port)!.tile);
+  expect(way.some((tile) => closedWater(t).has(tile))).toBe(false);
+  expect(placeProblem(t, 'port', 40, SEA - 4)).toBe('onePort');
+  // Nothing serves before its first stage.
+  expect(jobsOf(t, port)).toBe(0);
+  expect(portOf(t)).toBeUndefined();
+});
+
+test('the inn stands near the gate', () => {
+  const t = harbour();
+  expect(placeProblem(t, 'gateInn', 40, MAIN + 1)).toBe('farFromGate');
+  expect(placeProblem(t, 'gateInn', 4, MAIN + 1)).toBeUndefined();
+});
+
+test('builders take their loads, and the port works while its next part goes up', () => {
+  const t = harbour();
+  ready(t, 'store', 12, 23, { wood: 8 * LOAD, clay: 8 * LOAD });
+  const store = t.listOf('store', ['store'])[0];
+  store.stock.stone = 2 * LOAD;
+  const port = ready(t, 'port', 30, SEA - 4);
+  expect(t.startStage(port.id)).toBe('');
+  live(t, 8, () => port.work!.done === 1);
+  expect(port.work!.done).toBe(1);
+  expect(isWhole(t, 'wood')).toBe(true);
+  live(t, 0.1);
+  expect(port.staffed).toBe(true);
+  expect(t.startStage(port.id)).toBe('');
+  live(t, 0.2);
+  expect(portOf(t)).toBe(port);
+  live(t, 8, () => port.work!.done === 2);
+  expect(port.work!.done).toBe(2);
+  expect(isWhole(t, 'clay')).toBe(true);
+});
+
+test('every map has places for its port and its inn, and its guests are known there', () => {
+  for (const map of FREE_MAPS) {
+    const t = new Town(map, 'freePlay');
+    const spots = shoreSpots(t, 'port').filter(([x, y]) => !!wayToEdge(t, { id: 1, kind: 'port', x, y }));
+    expect(spots.length, map.key).toBeGreaterThan(0);
+    for (const { partner, post, stage: from } of GUESTS[map.key]) {
+      expect(partnersOf(map)).not.toContain(partner);
+      expect(from).toBeLessThanOrEqual(POST_STAGES[post].length);
+    }
+    expect(xyOf(t, map.gate).some((n) => n === 0 || n === map.size - 1)).toBe(true);
+  }
+});
+
+/** The harbour with the guests of the river mouth. */
+const withGuests = () => harbour(24, GUEST_HARBOUR);
+
+test('the first stage of an inn brings one partner, and all who come by land stop there', () => {
+  const t = withGuests();
+  const store = ready(t, 'store', 12, 23, { pottery: 8 * LOAD });
+  expect(partnersOf(t.map)).toHaveLength(2);
+  const inn = stage(t, 'gateInn', 4, MAIN + 1, 1);
+  expect(partnersOf(t.map)).toEqual(['pisae', 'cortona', 'volaterrae']);
+  expect(innOf(t)).toBe(inn);
+  expect(setTrade(t, 'volaterrae', 'pottery', { kind: 'sell', loads: 0 })).toBe('');
+  expect(visitOf(t, 'cortona')).toMatchObject({ by: 'land', post: inn, room: 2 * LOAD });
+  live(t, 3, () => !!trader(t, 'volaterrae'));
+  const man = trader(t, 'volaterrae')!;
+  expect(man.trip!.stops.every(({ place }) => place === inn.id)).toBe(true);
+  live(t, 6);
+  expect(t.state.freePlay!.trade.done.volaterrae.sold.pottery).toBeGreaterThan(0);
+  expect(isWhole(t, 'pottery')).toBe(true);
+  expect(store.stock.pottery).toBeLessThan(8 * LOAD);
+  // He waits while it is shut, and his orders stay.
+  t.pause(inn.id, true);
+  expect(visitOf(t, 'volaterrae')).toBeUndefined();
+  expect(visitOf(t, 'cortona')).toMatchObject({ by: 'land', room: 2 * LOAD });
+  expect(
+    tradeRows(t).find(({ partner, good }) => partner === 'volaterrae' && good === 'pottery')?.why,
+  ).toBeTruthy();
+  expect(t.state.freePlay!.trade.orders.volaterrae.pottery?.kind).toBe('sell');
+});
+
+test('Undo of an older order does not send a new partner away', () => {
+  const t = withGuests();
+  t.setTrade('cortona', 'cloth', { kind: 'sell', loads: 2 });
+  joinPartner(t, 'volaterrae');
+  t.undo();
+  expect(t.state.freePlay!.trade.orders.cortona.cloth).toBeUndefined();
+  expect(Object.keys(t.state.freePlay!.trade.orders)).toEqual(['pisae', 'cortona', 'volaterrae']);
+  expect(setTrade(t, 'volaterrae', 'pottery', { kind: 'sell', loads: 0 })).toBe('');
+});
+
+test('a stable doubles what comes by land', () => {
+  const t = withGuests();
+  stage(t, 'gateInn', 4, MAIN + 1, 2);
+  expect(visitOf(t, 'cortona')?.room).toBe(4 * LOAD);
+  expect(visitOf(t, 'volaterrae')?.room).toBe(4 * LOAD);
+});
+
+test('ships of Puteoli come from April to October, and behind the breakwater two months more', () => {
+  const t = withGuests();
+  const port = stage(t, 'port', 30, SEA - 4, PORT.crane);
+  expect(partnersOf(t.map)).toEqual(['pisae', 'cortona', 'puteoli', 'massilia', 'utica']);
+  const months = (partner: 'puteoli' | 'utica' | 'pisae') =>
+    Array.from({ length: 12 }, (_, i) => i)
+      .filter((after) => visitOf(t, partner, after)?.by === 'water')
+      .map((after) => ((today(t).month - 1 + after) % 12) + 1)
+      .sort((a, b) => a - b);
+  expect(months('puteoli')).toEqual([4, 5, 6, 7, 8, 9, 10]);
+  expect(months('utica')).toEqual([6, 8]);
+  expect(months('pisae')).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
+  expect(visitOf(t, 'puteoli', 2)?.room).toBe(8 * LOAD);
+  port.work!.done = PORT.wall;
+  expect(months('puteoli')).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11]);
+});
+
+test('the grain ship feeds a town, as far as there is room', () => {
+  const t = withGuests();
+  ready(t, 'granary', 16, 23);
+  ready(t, 'granary', 20, 23);
+  stage(t, 'port', 30, SEA - 4, PORT.crane);
+  expect(setTrade(t, 'utica', 'grain', { kind: 'buy', loads: 20 })).toBe('');
+  live(t, 6);
+  const { grain = 0 } = t.state.freePlay!.trade.done.utica.bought;
+  expect(grain).toBeGreaterThan(8 * LOAD);
+  expect(grain).toBeLessThanOrEqual(48 * LOAD);
+});
+
+test('dues bring coins only where somebody counts, and more or less trade', () => {
+  const t = withGuests();
+  const port = stage(t, 'port', 30, SEA - 4, PORT.crane);
+  expect(asksDues(t, port)).toBe(false);
+  expect(duesAt(t, port)).toBe(0);
+  // From the office on the usual dues are asked, and nobody has to find the page first.
+  port.work!.done = PORT.office;
+  expect(duesNow(t)).toBe('usual');
+  expect(duesAt(t, port)).toBe(DUES_OF.usual.coins);
+  const usual = saleLimit(t, 'puteoli', 'pottery');
+  setDues(t, 'heavy');
+  expect(duesAt(t, port)).toBe(DUES_OF.heavy.coins);
+  expect(saleLimit(t, 'puteoli', 'pottery')).toBeLessThan(usual);
+  t.undo();
+  expect(duesAt(t, port)).toBe(DUES_OF.usual.coins);
+  setDues(t, 'none');
+  expect(duesAt(t, port)).toBe(0);
+  expect(saleLimit(t, 'puteoli', 'pottery')).toBeGreaterThan(usual);
+});
+
+test('who moors at the port pays more, and from the warehouse on it fills in winter for the first sail', () => {
+  const t = withGuests();
+  ready(t, 'store', 12, 23, { pottery: 8 * LOAD });
+  const port = stage(t, 'port', 30, SEA - 4, PORT.store);
+  while (today(t).month !== 1) live(t, 1);
+  t.listOf('store', ['store'])[0].stock.pottery = 8 * LOAD;
+  expect(setTrade(t, 'puteoli', 'pottery', { kind: 'sell', loads: 0 })).toBe('');
+  // The first coaster sails in April.
+  live(t, 1.5);
+  expect(today(t).month).toBeLessThan(4);
+  expect(port.stock.pottery ?? 0).toBeGreaterThanOrEqual(4 * LOAD);
+  const why = (after: number) =>
+    priceParts(t, 'puteoli', 'pottery', 'sell', t.month() + after).some((part) => part.why === 'ship');
+  expect(why(0)).toBe(false);
+  expect(why(3)).toBe(true);
+});
+
+test('with their own scales each partner by land takes two loads more of one good', () => {
+  const t = withGuests();
+  const inn = stage(t, 'gateInn', 4, MAIN + 1, 3, 'theirs');
+  expect(saleLimit(t, 'volaterrae', 'pottery')).toBe(mostLoads(t, 'volaterrae', 'pottery', 'sell') + 2);
+  expect(saleLimit(t, 'volaterrae', 'cloth')).toBe(mostLoads(t, 'volaterrae', 'cloth', 'sell'));
+  expect(asksDues(t, inn)).toBe(false);
+  inn.work!.answer = 'ours';
+  expect(asksDues(t, inn)).toBe(true);
+});
+
+test('a town without an inn or a port sells no more than before', () => {
+  const t = harbour();
+  const before = mostExports(t);
+  expect(EXPORT_STEPS.some(({ loads }) => loads === before)).toBe(true);
+  expect(visitOf(t, 'cortona')).toEqual({ by: 'land', room: 2 * LOAD });
+  expect(visitOf(t, 'pisae')).toEqual({ by: 'land', room: 2 * LOAD });
+  const quay = ready(t, 'quay', 30, SEA - 2);
+  expect(waterPost(t)).toBe(quay);
+  expect(visitOf(t, 'pisae')).toMatchObject({ by: 'water', room: 4 * LOAD });
+});
+
+test('a pedlar comes in May, sits at a shop, sells once and goes', () => {
+  const t = harbour();
+  ready(t, 'food', 20, MAIN + 1);
+  ready(t, 'store', 12, 23);
+  live(t, 3, () => !!pedlarOffer(t));
+  expect(today(t).month).toBe(5);
+  const { good, units, coins } = pedlarOffer(t)!;
+  const { money } = t.state;
+  const there = stockOf(t, good);
+  expect(buyFromPedlar(t)).toBe(true);
+  expect(t.state.money).toBe(money - coins);
+  expect(stockOf(t, good)).toBe(there + units);
+  expect(buyFromPedlar(t)).toBe(false);
+  live(t, 2);
+  expect(t.state.walkers.some(({ job }) => job === 'pedlar')).toBe(false);
+});
+
+test('who buys nothing of the pedlar has the same town as without him, and it opens again while he sits there', () => {
+  const play = (people: number) => {
+    const before = PEDLAR.people;
+    PEDLAR.people = people;
+    try {
+      const t = new Town(FREE_MAPS.find(({ key }) => key === 'faesulae')!, 'freePlay', 'roman');
+      const log: FreeLog = { tasks: [], built: [] };
+      const months: string[] = [];
+      let seen = 0;
+      for (let i = 0; i < 24 * MONTH; i++) {
+        followGuide(t, 2, log);
+        t.step();
+        t.news.length = 0;
+        if (pedlarOffer(t) && t.state.tick % MONTH === PEDLAR.comes + 60) {
+          seen++;
+          expect(isWholeTown(JSON.parse(JSON.stringify(t.state)), t.map)).toBe(true);
+        }
+        const { tick, blds, beats, money, next } = t.state;
+        const walkers = t.state.walkers.filter(({ job }) => job !== 'pedlar');
+        if (tick % MONTH === 0) months.push(JSON.stringify([next, money, blds, beats, walkers]));
+      }
+      return { months, seen };
+    } finally {
+      PEDLAR.people = before;
+    }
+  };
+  const [with_, without] = [play(PEDLAR.people), play(Number.POSITIVE_INFINITY)];
+  expect([with_.seen, without.seen]).toEqual([3, 0]);
+  expect(with_.months.every((month, i) => month === without.months[i])).toBe(true);
+});
+
+test('a town with guests opens again and goes on the same, and a page without its partner goes', () => {
+  const t = new Town(RIVER_MOUTH, 'freePlay');
+  t.state.freePlay!.card = -1;
+  joinPartner(t, 'puteoli');
+  joinPartner(t, 'volaterrae');
+  setTrade(t, 'puteoli', 'pottery', { kind: 'sell', loads: 2 });
+  const text = saveTown(t);
+  const { town } = loadTown(text);
+  expect(town && saveTown(town)).toBe(text);
+  expect(partnersOf(town!.map)).toEqual(['pisae', 'cortona', 'puteoli', 'volaterrae']);
+  for (let i = 0; i < MONTH; i++) {
+    t.step();
+    town!.step();
+  }
+  expect(saveTown(town!)).toBe(saveTown(t));
+  const strange = JSON.parse(text);
+  strange.state.freePlay.posts.partners = ['puteoli', 'gades'];
+  const again = loadTown(JSON.stringify(strange)).town!;
+  expect(partnersOf(again.map)).toEqual(['pisae', 'cortona', 'puteoli']);
+  expect(Object.keys(again.state.freePlay!.trade.done)).not.toContain('volaterrae');
+});

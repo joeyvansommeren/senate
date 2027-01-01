@@ -3,7 +3,7 @@
 import type { Good } from '../sim/types';
 
 /** Why a price is not the usual one. Each has its sentence in text/money.ts. */
-export type PriceWhy = 'shelf' | 'season' | 'news' | 'building' | 'coin' | 'mercury';
+export type PriceWhy = 'shelf' | 'season' | 'news' | 'building' | 'coin' | 'ship' | 'mercury';
 
 export const PRICES = {
   /** All reasons together never move a price further than this. */

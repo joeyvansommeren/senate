@@ -1,38 +1,57 @@
 // The quay: its carts bring together what the next barge will buy, and carry away what the last one brought.
-import { BARGE, PARTNER_DEFS, partnersOf } from '../data/trade';
+
+import { COLLECTS, isPostKind, PORT } from '../data/posts';
+import { PARTNER_DEFS, partnersOf } from '../data/trade';
 import { MONTH } from '../data/year';
 import { bringAway, fetch } from './carts';
 import { doorsOf, isJoined } from './ground';
-import { bargeSails } from './harbour';
 import { roomPlan } from './places';
+import { visitOf } from './posts';
 import { comingTo } from './promises';
 import { availableAt, has, isOpenStore } from './stores';
 import type { Town } from './town';
 import { takenOrder } from './townOrder';
 import { goodsToTrade, leftThisYear, mayLeave, mayLeaveForOrder } from './trade';
-import { quayOfBarge } from './traders';
-import type { Bld, Good, Stock } from './types';
+import type { Bld, Good, Partner, Stock } from './types';
+import { lackingGoods } from './works';
 
-/** Does another barge come within a month from now? */
-const isBargeNear = (t: Town, comes: number) => bargeSails(t, t.state.tick % MONTH < comes ? 0 : 1);
-
-/** Units of each good that should lie ready for the next barge. */
+/** He comes only over the water, and only to a port. */
+const isShipped = (partner: Partner) => PARTNER_DEFS[partner].guest === 'port';
+/** From its warehouse on a port collects for the ships of so many months. */
+const monthsAhead = (port: Bld) => ((port.work?.done ?? 0) >= PORT.store ? COLLECTS : 1);
+/** Units of each good that should lie ready for the next traders who stop here. */
 function readyFor(t: Town, quay: Bld): Stock {
   const ready: Stock = {};
-  if (quayOfBarge(t) !== quay) return ready;
-  for (const partner of partnersOf(t.map)) {
-    const { hasBarge, comes } = PARTNER_DEFS[partner];
-    if (!hasBarge || !isBargeNear(t, comes)) continue;
-    const order = takenOrder(t, partner);
-    const ordered = order ? Math.min(BARGE, mayLeaveForOrder(t, order.good, quay)) : 0;
-    if (order) ready[order.good] = ordered;
-    let free = BARGE - ordered;
+  const tick = t.state.tick % MONTH;
+  /** What lies there for one partner, over all his visits. */
+  let forHim: Stock = {};
+  // The ships come first: they pay more, and what lies ready for them no ox takes away.
+  const partners = [...partnersOf(t.map)].sort((a, b) => Number(isShipped(b)) - Number(isShipped(a)));
+  for (const partner of partners) {
+    const next = tick < PARTNER_DEFS[partner].comes ? 0 : 1;
+    forHim = {};
+    const ahead = quay.kind === 'port' && isShipped(partner) ? monthsAhead(quay) : 1;
+    for (let after = next; after < next + ahead; after++) prepare(partner, after, after === next);
+  }
+  function prepare(partner: Partner, after: number, isNext: boolean) {
+    const visit = visitOf(t, partner, after);
+    if (visit?.post !== quay) return;
+    const order = isNext ? takenOrder(t, partner) : undefined;
+    const ordered = order ? Math.min(visit.room, mayLeaveForOrder(t, order.good, quay)) : 0;
+    if (order) ready[order.good] = (ready[order.good] ?? 0) + ordered;
+    let free = visit.room - ordered;
     for (const good of goodsToTrade(t, partner, 'sell')) {
-      const units = Math.min(free, leftThisYear(t, partner, 'sell', good), mayLeave(t, partner, good, quay));
+      // What lies ready for one cannot wait for the next one too.
+      const may = mayLeave(t, partner, good, quay) - (ready[good] ?? 0);
+      const mine = forHim[good] ?? 0;
+      const units = Math.max(0, Math.min(free, leftThisYear(t, partner, 'sell', good) - mine, may));
       ready[good] = (ready[good] ?? 0) + units;
+      forHim[good] = mine + units;
       free -= units;
     }
   }
+  // The builders of the next stage take what they wait for from every cart.
+  if (isPostKind(quay.kind)) for (const [good] of lackingGoods(quay)) delete ready[good];
   return ready;
 }
 

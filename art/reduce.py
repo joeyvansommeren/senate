@@ -1,6 +1,8 @@
 # Large pictures -> small pixel sprites with one palette. Use: python3 art/reduce.py RENDERS OUT
 import sys, os, glob, json, re, base64, zlib, numpy as np
 from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import water_lines
 RAMPS = {
  'tile':   '40241e 5c3229 784535 925843 aa6e54 be8668 d09f81 e2bb9e', 'plaster': '5e4f42 7f6b57 a08a6f bda687 d3bf9c e4d4b2 f1e6cb fbf5e4', 'ochre': '6b4a26 8c6330 ad7f3e c99a50 ddb569 ecd08e',
  'red':    '4a2020 692e29 873d33 a25244 ba6c5a', 'rose': '7c4a40 9c6352 b87f69 d09a80', 'stone': '3b3936 55524c 6f6b62 89847a a39d90 bcb5a5 d3ccba e6e0cf', 'cool': '3a4048 525b66 6f7985 8f99a2 b0b8bc',
@@ -94,8 +96,14 @@ def finish_face(out, skin, cells, tip, eye):
     for x, y in sorted(rim, key=lambda p: (-p[1], p[0]))[:accents]:
         out[y, x, :3] = COOL[skin]
 
+# The light lines that sprite() took out of a raw picture. They go back on top of the finished one: see water_lines.py.
+LINES = {}
 def sprite(path, *, sharpen=.55, finish_colour=None, edge=.74):
     image = Image.open(path)
+    stem = os.path.splitext(os.path.basename(path))[0]
+    lines = None
+    if water_lines.asks(stem):
+        image, lines = water_lines.take(image, 6 if stem[0] == 'P' else 4)
     inside = bool(INSIDE.search(os.path.basename(path))); big = 6 if os.path.basename(path)[0] == 'P' else 4; rgb, A = shrink(image, big); on = A > (.42 if big == 6 else .5)
     if inside: on = whole(on)
     rgb = np.clip(rgb + (rgb - blur(rgb, on)) * sharpen, 0, 255); g = rgb.mean(2, keepdims=True); rgb = np.clip(g + (rgb - g) * .97, 0, 255)
@@ -123,6 +131,7 @@ def sprite(path, *, sharpen=.55, finish_colour=None, edge=.74):
         out[on, :3] = snap(rgb[on], *more, *(lab(p) * [1, 1.35, 1.35] for p in more))
     out[on, 3] = 255
     for face in face_notes(image): finish_face(out, *face)
+    if lines is not None: LINES[path] = lines
     return out
 
 
@@ -177,7 +186,7 @@ if __name__ == '__main__':
         inputs = ('reduce.py', 'home_finish.py', 'home_views.py', 'paint.py', 'home_light.json', 'detail_palette256.json')
         inputs += ('works_finish.py', 'works_views.py', 'works_light.json', 'works_stock.json', 'rocks.py', 'nature_finish.py')
         inputs += ('public_finish.py', 'public_views.py', 'public_light.json', 'detail_views.py', 'detail_finish.py')
-        inputs += ('surface_map.py', 'surface_grain.py', 'tile_finish.py', 'roof_steps.py', 'figure_colour.py')
+        inputs += ('surface_map.py', 'surface_grain.py', 'tile_finish.py', 'roof_steps.py', 'figure_colour.py', 'water_lines.py')
         updated = max(os.stat(os.path.join(os.path.dirname(__file__), n)).st_mtime_ns for n in inputs)
         def stale(f):
             if not os.path.exists(target(f)):
@@ -222,6 +231,8 @@ if __name__ == '__main__':
         if not f.endswith(('_s.png', '_o.png')):
             import figure_colour
             figure_colour.apply(a, Path(f), name)
+        if f in LINES:
+            water_lines.lay(a, LINES.pop(f))
         Image.fromarray(a).save(target(f) + '.tmp', format='PNG')
         os.replace(target(f) + '.tmp', target(f))
     import multiprocessing as mp; mp.set_start_method('fork', force=True)

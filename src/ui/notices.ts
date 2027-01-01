@@ -24,6 +24,7 @@ import { EVENT_WORDS, NEWS_WORDS } from '../data/text/events';
 import { FAVOUR } from '../data/text/favours';
 import { CROP_NAMES, FIELD_TOOL, LOAF_WORDS } from '../data/text/fields';
 import { PLATE } from '../data/text/plate';
+import { POST_WORDS } from '../data/text/posts';
 import { councilOf, isCouncilNotice } from '../sim/council';
 import { deckOf, repairOf } from '../sim/crossingSites';
 import { isNewsNotice, offerOf } from '../sim/events';
@@ -31,6 +32,7 @@ import { isFavourNotice, isKilnReminder } from '../sim/favours';
 import { idleAfterHarvest } from '../sim/fields';
 import { tileAt } from '../sim/ground';
 import { answerLoaf, loafAsked } from '../sim/loaf';
+import { buyFromPedlar, pedlarOffer } from '../sim/pedlar';
 import type { Town } from '../sim/town';
 import type { Notice } from '../sim/types';
 import { answerButtons } from './answers';
@@ -154,6 +156,7 @@ export function ageNotice(time: number, isCovered: boolean) {
     isFavourNotice(key) ||
     isKilnReminder(key) ||
     key.startsWith('order-asked-') ||
+    key.startsWith('pedlar-') ||
     key.startsWith('trust-warn-') ||
     key.startsWith('news-boatman-') ||
     key.startsWith('news-wolf-') ||
@@ -237,6 +240,14 @@ function loafButtons(key: string): string {
   return `<button class="main" data-do="mix-loaf">${LOAF_WORDS.yes}</button><button data-do="refuse-loaf">${LOAF_WORDS.no}</button>`;
 }
 
+/** What the pedlar has is told once, and he takes an answer until he goes. */
+function pedlarButtons(key: string): string {
+  const offer = key.startsWith('pedlar-') && pedlarOffer(game.town);
+  if (!offer) return '';
+  const isPoor = game.town.state.money < offer.coins;
+  return `<button class="main" data-do="buy-pedlar"${isPoor ? ' disabled' : ''}>${POST_WORDS.pedlar.buy(offer.coins)}</button><button data-do="close-notice">${POST_WORDS.pedlar.no}</button>`;
+}
+
 /** A street writes, or Hilarus sends a cart. That is good news, but nobody earned a milestone with it. */
 const isPost = (key: string) => key === 'street-return' || /^river-\d+$/.test(key);
 
@@ -262,6 +273,7 @@ function noticeHtml(notice: Notice) {
     deckButton(notice.key),
     cropButton(notice.key),
     loafButtons(notice.key),
+    pedlarButtons(notice.key),
     place !== undefined &&
       `<button data-do="${notice.key.startsWith('fire-') ? 'show-fire' : isNewsNotice(notice.key) ? 'show-visit' : 'show-place'}" data-place="${place}">${svg('pin')}${GUIDE_WORDS.show}</button>`,
     `<button class="flat icon close" data-do="close-notice" aria-label="${CLOSE}">${svg('close')}</button></div>`,
@@ -277,6 +289,11 @@ onAction({
   'close-notice': closeNotice,
   'mix-loaf': answer(true),
   'refuse-loaf': answer(false),
+  'buy-pedlar': () => {
+    buyFromPedlar(game.town);
+    closeNotice();
+    commands.refresh();
+  },
 });
 export function wireNotices() {
   $('notice').addEventListener('pointermove', () => {
