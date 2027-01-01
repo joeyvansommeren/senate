@@ -19,7 +19,7 @@ Your towns stay in your browser. A build never touches them.
 
 - **A calm game about a town.** Somebody wants something, the ground is in the way, and there is more than one answer.
 - **Rome as people lived it,** 30 BCE to about 200 CE. Streets, bread, water, work and weather before emperors and battles.
-- **Your own work.** The old city-builders are loved here. Learn from how they feel. Copy no picture, text, name, map, table or sound from them, and trace nothing.
+- **Your own work.** The old city-builders are loved here. Learn from how they feel. Copy no picture, text, name, map, table or sound from them, and trace nothing. Do not read the source of engines that rebuild them: play the games and read their manuals.
 
 What does not fit: ads, payments, accounts, anything that calls a server, timers that push a player, and changes that make an older town stop working.
 

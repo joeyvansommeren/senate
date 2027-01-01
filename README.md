@@ -37,6 +37,6 @@ When the game stops: [debugging](docs/debugging.md).
 
 ## Licence
 
-Code [MIT](LICENSE). Pictures, texts, music and stories [CC BY 4.0](LICENSE-ART.md).
+Code [MIT](LICENSE). Pictures, texts, music and stories [CC BY 4.0](LICENSE-ART.md). The libraries inside the game have [their own](THIRD-PARTY.md).
 
 Some comments in the code point to notes in `docs/plan`, `docs/review` or `docs/research` that are not in the public copy.
