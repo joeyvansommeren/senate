@@ -5,6 +5,7 @@ import { BUILDINGS } from '../data/buildings';
 import { FORESTER } from '../data/goods';
 import { YIELDS } from '../data/land';
 import { TERRAIN } from '../data/terrain';
+import { ALTAR } from '../data/works';
 import { isAlongArches } from './aqueduct';
 import { streetStep } from './crossingLine';
 import { coversPit } from './faesulae';
@@ -143,7 +144,9 @@ export function newStreetTo(t: Town, ways: Paths, end: number): number[] {
 
 /** Would it be of use to the home that asks for it? */
 function servesHome(t: Town, kind: Kind, home: Bld | undefined): (x: number, y: number) => boolean {
-  const { reach, rounds, size } = BUILDINGS[kind];
+  const { rounds, size } = BUILDINGS[kind];
+  // The altar of Ceres is a shrine, for homes that can walk there.
+  const reach = kind === 'temple' ? ALTAR.reach : BUILDINGS[kind].reach;
   // A watch must actually pass a door of the threatened roof, including a shop or store.
   if (kind === 'watch' && home) {
     const doors = doorsOf(t, home);

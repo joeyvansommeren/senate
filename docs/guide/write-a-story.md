@@ -114,6 +114,6 @@ moments:
 ```
 
 - `when`: `date` (not before), `until` (not after), `at least`, `at most`, `after: offer + 3 months`, `chosen: offer/pay`, `not chosen: offer/pay`.
-- `does`: `coins`, `loan`, `food` (loads), `families`, `street: free`, `ends` (an earlier last day). A minus takes away. The button shows what it costs, and is off when the town cannot pay. So one answer must cost nothing.
+- `does`: `coins`, `loan`, `food` (loads), `families`, `street: free`, `ends` (an earlier last day; a letter that waits for something needs an `until` before it). A minus takes away. The button shows what it costs, and is off when the town cannot pay. So one answer must cost nothing.
 - `again after: 12 months` brings the letter back until the first answer is given.
 - `then` is what the sign writer says about the answer.

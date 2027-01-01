@@ -8,8 +8,8 @@ import {
   MANY_HANDS,
   MONTH_NAMES,
 } from '../data/text';
-import { MONTH } from '../data/year';
 import { today } from '../sim/calendar';
+import { monthsLeft as monthsToGo } from '../sim/greatWorks';
 import { type Late, lateGoods, secondCrewAt } from '../sim/manyHands';
 import type { Bld } from '../sim/types';
 import { lackingGoods } from '../sim/works';
@@ -36,7 +36,7 @@ function lateSays({ coming, goesTo, isNowhere, came }: Late) {
     .join(' ');
 }
 /** Of the running stage, with the hands that are there now. */
-export const monthsLeft = ({ work }: Bld) => Math.ceil(work!.ticksLeft / (work!.second ? 2 : 1) / MONTH);
+export const monthsLeft = (b: Bld) => monthsToGo(game.town, b);
 
 /** One line for each good of which there is something to say. The rows say how much is there. An episode has its guide. */
 export const lateHtml = (b: Bld) =>

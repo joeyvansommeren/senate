@@ -2,7 +2,7 @@
 
 import { familyName } from '../data/families';
 import { LOAD } from '../data/goods';
-import { CAMP, GREAT_ARCH, type Great, type GreatStage, PEACE } from '../data/greatWorks';
+import { GREAT_ARCH, type Great, type GreatStage, PEACE } from '../data/greatWorks';
 import {
   ACTIONS,
   BUILDING_NAMES,
@@ -21,7 +21,6 @@ import { GOD_NAMES } from '../data/text/gods';
 import { GREAT_FOR, GREAT_WORDS, GREAT_PANEL as words } from '../data/text/greatWorks';
 import { STONE } from '../data/text/stone';
 import { partnersOf } from '../data/trade';
-import { MONTH } from '../data/year';
 import { wayBelowArch } from '../sim/arch';
 import { floorsServed, loadOf } from '../sim/errands';
 import { bidsSaved, shareOfForum } from '../sim/forum';
@@ -33,6 +32,7 @@ import {
   greatStages,
   isFinished,
   isStaked,
+  monthsLeft,
   nextPlace,
   notHereYet,
   peopleAt,
@@ -196,7 +196,6 @@ function rows(b: Bld, stage: GreatStage) {
     `<div><dt>${svg(icon)}${name}</dt><dd>${value}</dd>${isDone === undefined ? '' : mark(isDone ? 'done' : 'open')}</div>`;
   const all = Math.max(1, stage.loads.length);
   const paid = Math.round((stage.coins * (work.paid ?? 0)) / all);
-  const people = work.running ? peopleAt(town, b) || Math.min(CAMP.builders, stage.hands) : stage.hands;
   return html(
     row(
       work.running ? words.paid : words.price,
@@ -215,7 +214,7 @@ function rows(b: Bld, stage: GreatStage) {
     row(words.hands, String(stage.hands), 'hand'),
     row(
       work.running ? words.left : words.lasts,
-      months(work.running ? Math.ceil(work.ticksLeft / people / MONTH) : stage.months),
+      months(work.running ? monthsLeft(town, b) : stage.months),
       'month',
     ),
   );

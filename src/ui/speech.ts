@@ -199,7 +199,8 @@ export function topicOf(t: Town, w: Walker, turn = asked): Voice {
 const last = new Map<Voice, number>();
 function nextLine(topic: Voice, walker: number): string {
   const lines = VOICES[topic];
-  const next = ((last.get(topic) ?? walker) + 1) % lines.length;
+  // Only the pedlar has a number below zero: see pedlar.ts.
+  const next = ((last.get(topic) ?? Math.abs(walker)) + 1) % lines.length;
   last.set(topic, next);
   return lines[next];
 }

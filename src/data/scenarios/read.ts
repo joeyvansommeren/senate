@@ -549,5 +549,16 @@ export function readScenario(raw: unknown): ScenarioFile {
   for (const { id: name, when: at } of def.moments)
     if ((at.from ?? 0) >= months)
       say(`moments, ${name}`, 'This date is after the end, so nobody ever sees it.');
+  for (const { id: name, when: at, does, choices } of def.moments) {
+    const ends = Math.min(...[does, ...choices.map((one) => one.does)].map((one) => one.ends ?? Infinity));
+    // One with only a date comes on that day. All others wait for something, and nobody knows how long.
+    const waits = at.river || at.least || at.most || at.after || at.chosen || at.notChosen;
+    const latest = at.until ?? (waits ? Infinity : (at.from ?? 0));
+    if (ends !== Infinity && latest >= ends)
+      say(
+        `moments, ${name}, when`,
+        'This letter can come after the last day that it names. Give it an "until" before that day.',
+      );
+  }
   return { def: problems.length ? null : def, draft: def, problems };
 }

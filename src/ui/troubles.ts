@@ -3,18 +3,8 @@
 import { isFountain } from '../data/fountains';
 import { isTemple } from '../data/gods';
 import { MAX_FLOORS } from '../data/homes';
-import {
-  CROSSING_NAMES,
-  DECK_TROUBLE,
-  FIRE_TROUBLE,
-  LAND,
-  NEED_NAMES,
-  TROUBLE,
-  TROUBLES,
-  WAITING,
-} from '../data/text';
+import { CROSSING_NAMES, DECK_TROUBLE, FIRE_TROUBLE, NEED_NAMES, TROUBLE, TROUBLES } from '../data/text';
 import { ELITE_WORDS } from '../data/text/elite';
-import { MARBLE, STONE } from '../data/text/stone';
 import { MONTH } from '../data/year';
 import { crossingsOf } from '../sim/crossingLine';
 import { crossingJobs, monthsOfDeck } from '../sim/crossingSites';
@@ -25,10 +15,9 @@ import { fireStage } from '../sim/fire';
 import { tileAt } from '../sim/ground';
 import { countPeople, missingNeeds } from '../sim/homes';
 import { inTents, ruinsOf } from '../sim/ruins';
-import { jobsOf, trouble } from '../sim/staff';
+import { jobsOf } from '../sim/staff';
 import type { Bld, Crossing } from '../sim/types';
 import { bestQuality, wantedBy } from '../view/plans';
-import { ask } from './ask';
 import { nameOfBuilding } from './buildingName';
 import { countOf, joinedTrouble, lower } from './conclusions';
 import { html, onAction } from './dom';
@@ -36,6 +25,7 @@ import { game } from './game';
 import { svg } from './icons';
 import { showInfo } from './info';
 import { showBuilding, showPlace } from './look';
+import { standsStill } from './standsStill';
 
 export interface Trouble {
   key: string;
@@ -52,18 +42,6 @@ export interface Trouble {
   why: string;
 }
 
-/** These are no trouble: it is being built, the player stopped it, or it is not its time of the year. */
-const FINE: string[] = [
-  TROUBLE.site,
-  TROUBLE.paused,
-  TROUBLE.fields,
-  WAITING.field,
-  WAITING.bread,
-  LAND.winter,
-  STONE.store,
-  MARBLE.store,
-];
-
 const LAST_MONTHS = 3;
 function findTroubles(): Trouble[] {
   const { town } = game;
@@ -78,8 +56,6 @@ function findTroubles(): Trouble[] {
     else groups.set(key, { name, why, about, ids: [id] });
   };
   for (const b of town.state.blds) {
-    // A great work that waits for goods is no trouble. It has its own line in the ledger.
-    if (b.work) continue;
     const home = b.kind === 'plot' && b.live;
     const falls = b.kind === 'elite' && !b.site ? houseGoal(town, b) : undefined;
     if (falls?.falls && b.house!.bad) {
@@ -91,10 +67,9 @@ function findTroubles(): Trouble[] {
       );
       continue;
     }
-    const why = home ? homeLoses(b, best) : b.kind === 'plot' ? trouble(town, b) : ask.waiting(town, b);
+    const why = home ? homeLoses(b, best) : standsStill(town, b);
     if (isEmpty && why === TROUBLE.workers(jobsOf(town, b))) continue;
-    if (why && !FINE.includes(why))
-      add(home ? 'home' : 'building', home ? TROUBLES.home : nameOfBuilding(game.town, b), why, b.id);
+    if (why) add(home ? 'home' : 'building', home ? TROUBLES.home : nameOfBuilding(game.town, b), why, b.id);
   }
   const lines = [...groups].map(([key, { name, why, about, ids }]): Trouble => {
     const text = about === 'home' ? homesText(why, ids.length) : joinedTrouble(name, ids.length, why);

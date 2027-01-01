@@ -1,6 +1,7 @@
 // "Continue": the sign writer says in one line where the player was: what goes on in the town, and what comes next.
 // To add something, put it in one of the two lists. The first one that has something to say is heard.
 import { LOAD } from '../data/goods';
+import { isGreat } from '../data/greatWorks';
 import { FISHING, RHYTHMS } from '../data/land';
 import { FOOD_WARNING } from '../data/story';
 import {
@@ -16,8 +17,8 @@ import {
   WAITING,
   WHEAT_IN,
 } from '../data/text';
-import { MONTH } from '../data/year';
 import { today } from '../sim/calendar';
+import { monthsLeft } from '../sim/greatWorks';
 import { countPeople } from '../sim/homes';
 import type { Town } from '../sim/town';
 import type { Kind } from '../sim/types';
@@ -52,9 +53,10 @@ const isWorking: Say = (t) => {
   // First what the player can change: a street, or hands.
   const why = ask.waiting(t, b);
   if (why && why !== WAITING.stage(lackingGoods(b))) return BACK_NOW.stopped(place, why);
-  return goods.length
+  // The loads of a great work come one by one. If one of them stopped it, that is the reason above.
+  return goods.length && !isGreat(b.kind)
     ? BACK_NOW.waits(place, listOf(goods))
-    : BACK_NOW.stage(place, Math.max(1, Math.ceil(b.work!.ticksLeft / MONTH)));
+    : BACK_NOW.stage(place, Math.max(1, monthsLeft(t, b)));
 };
 const isBuilding: Say = (t) => {
   const kinds = new Map<Kind, number>();

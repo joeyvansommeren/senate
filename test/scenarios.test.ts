@@ -63,6 +63,40 @@ test('every scenario is right, stands on a town that can exist, and is in the on
   }
 });
 
+test('The Creditor: who empties the sunny side late hears nothing of a last day that is over', () => {
+  const t = begin('creditor');
+  const sunny = () =>
+    t.state.blds.filter((b) => b.kind === 'plot' && b.y >= 21 && b.y <= 23 && b.x >= 13 && b.x <= 30);
+  // April 22 BCE: one month after the day that Cominius would write.
+  goTo(t, 61);
+  while (letterNow(t)) answerLetter(t, letterNow(t)!.choices.at(-1)?.id);
+  expect(book(t).state).toBe('open');
+  const { ends } = book(t);
+  for (const { id } of sunny()) t.state.blds = t.state.blds.filter((b) => b.id !== id);
+  t.rebuild();
+  for (let i = 0; i < 2 * MONTH; i++) {
+    expect(letterNow(t)?.id).not.toBe('empty');
+    t.step();
+  }
+  expect(book(t).ends).toBe(ends);
+  expect(book(t).state).toBe('open');
+}, 60000);
+
+test('no letter of a story can name a last day that is over when it comes', () => {
+  const moments = (file: Record<string, unknown>) =>
+    file.moments as { id: string; when: Record<string, unknown> }[];
+  const without = (name: string) =>
+    changed((file) => {
+      delete moments(file).find(({ id }) => id === name)!.when.until;
+    }).problems.join('\n');
+  for (const name of ['empty', 'sold'])
+    expect(without(name)).toContain('This letter can come after the last day that it names.');
+  const late = changed((file) => {
+    moments(file).find(({ id }) => id === 'empty')!.when.until = 'April 22 BCE';
+  });
+  expect(late.problems.join('\n')).toContain('This letter can come after the last day that it names.');
+});
+
 test('the check says each mistake in plain words, and where it stands', () => {
   const problemsOf = (change: (file: Record<string, unknown>) => void) => changed(change).problems.join('\n');
   expect(problemsOf(() => {})).toBe('');

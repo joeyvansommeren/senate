@@ -118,7 +118,8 @@ moments:
     says: I remember the street before the paving and the fountain. I was born behind the fourth door, when it was a shed with a goat. You will understand that I am in no hurry to be paid.
 
   - id: empty
-    when: { at most: { homes in his street: 2 }, at least: { street is his: 1 } }
+    # After that his own last day, 1 March 22 BCE, would be too near or over.
+    when: { until: November 23 BCE, at most: { homes in his street: 2 }, at least: { street is his: 1 } }
     from: cominius
     says: "My street is very quiet. Doors with people behind them, {streetHomes}. I still own the shade. My father would have laughed. I am not my father. I want the balance by {lastDay}."
     does: { ends: March 22 BCE }
@@ -211,7 +212,7 @@ moments:
         then: He nodded. He has said no to many people in just that way.
 
   - id: sold
-    when: { after: offer + 4 months, chosen: offer/wait, at least: { loan left: 1 } }
+    when: { until: June 22 BCE, after: offer + 4 months, chosen: offer/wait, at least: { loan left: 1 } }
     from: cluvii
     says: We have bought your debt from Cominius. There are three of us, and none of us was born in your street. The last day is {lastDay}. We hope that this is no trouble. It is no trouble for us.
     does: { ends: September 22 BCE, lender: cluvii }

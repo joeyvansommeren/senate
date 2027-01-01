@@ -123,12 +123,21 @@ const burdenOf = (t: Town, { hands, months, goods }: StageDef) =>
 
 // ---------- the temple ----------
 const templeOf = (t: Town) => t.state.blds.find((b) => b.kind === 'temple');
-/** Near the middle of the homes. */
-function middleHome(t: Town): Bld | undefined {
+/** The home in the middle first. */
+function homesFromMiddle(t: Town): Bld[] {
   const homes = homesOf(t);
   const sum = (side: 'x' | 'y') => homes.reduce((all, b) => all + b[side], 0) / homes.length;
   const [x, y] = [sum('x'), sum('y')];
-  return homes.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  return homes.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+}
+/** Around the middle home all ground may be taken. Then the next ones ask, each for a place to which it can walk. */
+const ASK_FOR_TEMPLE = 24;
+function templePlace(t: Town): number | undefined {
+  for (const home of homesFromMiddle(t).slice(0, ASK_FOR_TEMPLE)) {
+    const place = placeFor(t, 'temple', tileAt(t, home.x, home.y));
+    if (place !== undefined) return place;
+  }
+  return undefined;
 }
 /** Is it there, or does the town make enough of it in a year? What it has to buy it could wait for in vain. */
 const hasGoods = (t: Town, b: Bld | undefined, goods: Stock) =>
@@ -138,8 +147,7 @@ const hasGoods = (t: Town, b: Bld | undefined, goods: Stock) =>
 const temple: WorkDef = {
   find: (t) => {
     const b = templeOf(t);
-    const home = b ? undefined : middleHome(t);
-    const place = b ? tileAt(t, b.x, b.y) : home && placeFor(t, 'temple', tileAt(t, home.x, home.y));
+    const place = b ? tileAt(t, b.x, b.y) : templePlace(t);
     if (place === undefined) return [];
     return bestOf(t, [{ work: 'temple', place, stage: b?.work?.done ?? 0 }], temple.offer);
   },

@@ -776,8 +776,8 @@ function pointerDown(e: PointerEvent) {
     from: tile,
     x: e.clientX,
     y: e.clientY,
-    worldX: view.world.x,
-    worldY: view.world.y,
+    lastX: e.clientX,
+    lastY: e.clientY,
     moved: false,
     rightButton: isRight,
   };
@@ -920,7 +920,9 @@ function pointerMove(e: PointerEvent) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > DRAG_START) drag.moved = true;
     if (drag.moved) {
       showTip('');
-      view.world.position.set(drag.worldX + e.clientX - drag.x, drag.worldY + e.clientY - drag.y);
+      view.world.position.set(view.world.x + e.clientX - drag.lastX, view.world.y + e.clientY - drag.lastY);
+      drag.lastX = e.clientX;
+      drag.lastY = e.clientY;
     }
     return;
   }

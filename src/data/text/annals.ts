@@ -196,6 +196,12 @@ export const BACK_NEXT = {
 export const WHEAT_IN = { little: 'A little', half: 'Half', most: 'Most' };
 /** The stages of the great works in the middle of a sentence, by the ids in src/data/works.ts. */
 export const STAGE_PLACES: Record<string, string> = {
+  keel: 'the keel of a ship',
+  planks: 'the planks of a ship',
+  ribs: 'the ribs of a ship',
+  pitch: 'the pitch of a ship',
+  launch: 'the launch of a ship',
+  mast: 'the mast of a ship',
   channel: 'the Old conduit',
   tower: 'the Old conduit',
   second: 'the second channel',

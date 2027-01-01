@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "bun install --frozen-lockfile",
-  "buildCommand": "bun run build && bun web/build.ts /senate/ --release=first",
+  "buildCommand": "bun run build && bun web/build.ts /senate/ --release=next",
   "outputDirectory": "dist/web",
   "cleanUrls": true,
   "redirects": [

@@ -78,11 +78,15 @@ function timed(name: string, body: Body, limit = usual) {
       );
   };
 }
+/** One that is known to fail: see test.failing of Bun. */
+const failing = (name: string, body: Body, limit?: number) =>
+  real.test.failing(name, timed(name, body, limit), HANGS);
 const test = Object.assign(
   (name: string, body: Body, limit?: number) => real.test(name, timed(name, body, limit), HANGS),
-  // Bun keeps its other forms, such as test.skip and test.failing, to itself.
-  Object.fromEntries(['skip', 'todo', 'only', 'failing'].map((form) => [form, Reflect.get(real.test, form)])),
+  { failing, skip: real.test.skip, todo: real.test.todo },
 );
+// On GitHub, Bun stops at the first look at test.only, also when no test uses it. So nobody looks before a test asks for it.
+Object.defineProperty(test, 'only', { get: () => real.test.only });
 const hook = (of: typeof real.beforeAll) => (body: Body, limit?: number) => of(timed('', body, limit), HANGS);
 
 real.mock.module('bun:test', () => ({

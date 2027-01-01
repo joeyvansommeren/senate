@@ -255,6 +255,14 @@ export function peopleAt(t: Town, b: Bld): number {
   return Math.min(CAMP.builders, stage.hands) + (b.staffed ? moreHands(b) : (b.work!.hands ?? 0));
 }
 
+/** Months until the running stage is ready, for all who work there now. The time of a great work is counted for one hand. */
+export function monthsLeft(t: Town, b: Bld): number {
+  const { ticksLeft, second } = b.work!;
+  const stage = isGreat(b.kind) && stageNow(b);
+  const people = stage ? peopleAt(t, b) || Math.min(CAMP.builders, stage.hands) : second ? 2 : 1;
+  return Math.ceil(ticksLeft / people / MONTH);
+}
+
 // ---------- to begin ----------
 const begun = (t: Town) => greatsOf(t).filter((b) => !isStaked(b)).length;
 /** The next place for a great work: which one it is, and how many people open it. Undefined when this land has no other work, or when

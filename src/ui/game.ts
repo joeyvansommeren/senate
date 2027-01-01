@@ -40,9 +40,9 @@ export interface Drag {
   x: number;
   y: number;
   moved: boolean;
-  /** Where the camera was. */
-  worldX: number;
-  worldY: number;
+  /** Where the pointer was when the map last moved with it. The wheel and a turn move the map too, in between. */
+  lastX: number;
+  lastY: number;
   rightButton: boolean;
   /** A street: it goes along x first. Undefined while the player has not shown it. */
   alongX?: boolean;

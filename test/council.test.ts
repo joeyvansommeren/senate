@@ -9,7 +9,7 @@ import { FREE_MAPS } from '../src/data/maps';
 import { STORY_EVERY } from '../src/data/story';
 import { COUNCIL_NAMES, COUNCIL_NOTICES, councilAsk } from '../src/data/text';
 import { ORDERS } from '../src/data/townOrder';
-import { WORKS } from '../src/data/works';
+import { ALTAR, WORKS } from '../src/data/works';
 import { MONTH } from '../src/data/year';
 import { beautyOf, beautyWord } from '../src/sim/beauty';
 import { buildDesign } from '../src/sim/beautyBuildings';
@@ -30,7 +30,7 @@ import { COUNCIL_WORKS } from '../src/sim/councilWorks';
 import { crossingsOf } from '../src/sim/crossingLine';
 import { warningOf } from '../src/sim/fire';
 import { isFreeNoticeTrue } from '../src/sim/freePlay';
-import { doorsOf, gapTo, tileAt, tilesIn, xyOf } from '../src/sim/ground';
+import { doorsAt, doorsOf, gapTo, stepsAround, tileAt, tilesIn, xyOf } from '../src/sim/ground';
 import { losersOf } from '../src/sim/land';
 import { loadTown, saveTown } from '../src/sim/save';
 import { spotFor } from '../src/sim/spots';
@@ -358,6 +358,19 @@ test('a bridge is for carts that go around, and one that stops boats is never as
     Array.from({ length: 9 }, (_, i) => at(8 + i, 16)),
   );
   expect(COUNCIL_WORKS.bridge.isDone(t, best, [bridge.id])).toBe(true);
+});
+
+test('the council asks for a temple only where homes can walk to it', () => {
+  for (const start of [START, PLAIN]) {
+    const t = copyOf(start);
+    t.state.money = 5000;
+    t.state.blds = t.state.blds.filter(({ kind }) => kind !== 'temple');
+    t.rebuild();
+    const [ask] = COUNCIL_WORKS.temple.find(t);
+    const near = stepsAround(t, doorsAt(t, ...xyOf(t, ask.place), BUILDINGS.temple.size), ALTAR.reach);
+    const homes = t.state.blds.filter((b) => b.kind === 'plot' && b.live);
+    expect(homes.filter((b) => doorsOf(t, b).some((door) => near.has(door))).length).toBeGreaterThan(5);
+  }
 });
 
 test('each stage of the temple is asked for once, and only when its goods can be there', () => {

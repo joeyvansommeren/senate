@@ -70,7 +70,18 @@ export function showScreen(screen: Screen) {
     box.showModal();
     box.focus();
   });
-  if (screen.light) box.addEventListener('pointerdown', (e) => isBeside(box, e) && screen.escape?.());
+  if (screen.light) {
+    // A finger presses first and clicks when it goes up. A sheet that is gone by then lets that click through to what lies under it.
+    let isPressed = false;
+    box.addEventListener('pointerdown', (e) => {
+      isPressed = isBeside(box, e);
+    });
+    box.addEventListener('click', (e) => {
+      const closes = isPressed && isBeside(box, e);
+      isPressed = false;
+      if (closes) screen.escape?.();
+    });
+  }
   document.body.appendChild(box);
   stack.push({ screen, box });
   paint(box, screen.html());
@@ -78,7 +89,7 @@ export function showScreen(screen: Screen) {
   box.focus(); // the screen itself takes the keyboard, so that no button looks chosen before you do anything
   markPage();
 }
-function isBeside(box: HTMLElement, e: PointerEvent) {
+function isBeside(box: HTMLElement, e: MouseEvent) {
   const { left, right, top, bottom } = box.getBoundingClientRect();
   return e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom;
 }

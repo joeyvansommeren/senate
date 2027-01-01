@@ -37,6 +37,7 @@ import { eveningChecks, height, width } from './check-evenings';
 import { godChecks } from './check-gods';
 import { greatChecks } from './check-great';
 import { fullItaly, ITALY_SIZES } from './check-italy';
+import { mendedChecks } from './check-mended';
 import { patronChecks } from './check-patron';
 import { twoStreetChecks } from './check-two-streets';
 
@@ -4049,6 +4050,7 @@ Object.assign(
   checks,
   eveningChecks(() => newTown({ viewport: { width, height } })),
   patronChecks(() => newTown({ viewport: { width, height } })),
+  mendedChecks(newTown),
   godChecks(() => newTown({ viewport: { width, height } })),
   eliteChecks(() => newTown({ viewport: { width, height } })),
   greatChecks(() => newTown({ viewport: { width, height } })),
