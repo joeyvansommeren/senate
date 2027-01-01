@@ -17,7 +17,7 @@ import {
 } from '../data/text';
 import type { Proposal } from '../sim/beautyPlans';
 import { today } from '../sim/calendar';
-import { fireDetails, firePrices, fireStage, hasRoof, roofsSaved, watchSite } from '../sim/fire';
+import { fireDetails, firePrices, fireStage, hasRoof, helpInTime, roofsSaved, watchSite } from '../sim/fire';
 import { doorsOf } from '../sim/ground';
 import {
   buildAgain,
@@ -60,11 +60,17 @@ export function fireHtml(b: Bld) {
   if (!roof.stage) return '';
   const prices = firePrices(town, b);
   const site = watchSite(town, b);
-  const tool = roof.round === undefined && hasTool('watch');
+  const inTime = helpInTime(town, b);
+  const isLate = roof.round === undefined && !inTime.watch;
+  const tool = roof.round === undefined && inTime.watch && hasTool('watch');
+  const fountain = isLate && hasTool('fountain') ? inTime.fountain : undefined;
   return html(
     `<p class="cause warn">${stageSays(roof)}</p>`,
-    `<p>${roof.reason} ${roof.help}</p>`,
-    prices.watch && `<p>${prices.watch}${site === undefined ? ` ${FIRE_PANEL.noSite}` : ''}</p>`,
+    // The next line says what comes too late, so this one does not recommend it.
+    `<p>${isLate ? roof.reason : `${roof.reason} ${roof.help}`}</p>`,
+    isLate
+      ? `<p>${FIRE_PANEL.late}${fountain === undefined ? '' : ` ${FIRE_PANEL.fountain}`}</p>`
+      : prices.watch && `<p>${prices.watch}${site === undefined ? ` ${FIRE_PANEL.noSite}` : ''}</p>`,
     `<p>${prices.repair}</p>`,
     '<div class="buttons">',
     tool &&
@@ -73,6 +79,8 @@ export function fireHtml(b: Bld) {
     tool &&
       site === undefined &&
       `<button class="main" data-do="take" data-tool="watch">${svg('watch')}${ACTIONS.take(nameOf('watch'))}</button>`,
+    fountain !== undefined &&
+      `<button class="main" data-do="fountain-site" data-id="${b.id}">${svg('fountain')}${FIRE_PANEL.fountainSite}</button>`,
     `<button data-do="lens" data-lens="safety" aria-pressed="${game.view.lens === 'safety'}">${svg('pin')}${ACTIONS.show}</button>`,
     '</div>',
     bucketsHtml(b),
@@ -167,6 +175,14 @@ onAction({
     const site = watchSite(town, roof);
     if (site === undefined) return;
     commands.setTool('watch');
+    showPlace(site);
+  },
+  'fountain-site': (button) => {
+    const { town } = game;
+    const roof = town.bld(Number(button.dataset.id));
+    const site = roof && helpInTime(town, roof).fountain;
+    if (site === undefined) return;
+    commands.setTool('fountain');
     showPlace(site);
   },
   /** From the news: the camera goes there, and the panel says what helps. */

@@ -32,6 +32,7 @@ import {
   xyOf,
 } from './ground';
 import { planRounds, roundSteps, turnsOnFerry } from './rounds';
+import { isMooring } from './shoreSide';
 import { siteTicks } from './sites';
 import { newBuilding, type Town } from './town';
 import type { Bld, FieldCrop, Kind } from './types';
@@ -240,6 +241,7 @@ export function buildBlock(t: Town, plan: BlockPlan) {
       t.act(() => {
         for (const { kind, x, y } of buildings) {
           const b = newBuilding(t.state.next++, kind, x, y);
+          if (t.rules.coast && isMooring(kind)) b.roomy = true;
           fresh.push(b);
           b.site = siteTicks(t, kind);
           t.state.blds.push(b);

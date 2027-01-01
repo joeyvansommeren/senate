@@ -372,6 +372,7 @@ async function play(browser: Browser, size: string, initial: ReturnType<typeof o
         'build-crossing',
         'answer-order',
         'watch-site',
+        'fountain-site',
         'pin-family',
         'read-plate',
         'give-bench',

@@ -9,9 +9,9 @@ export type WaterKind = Extract<Kind, 'slip' | 'port' | 'gateInn' | 'ironworks' 
 export const WATER_CARDS: Record<WaterKind, CardText> = {
   slip: {
     about:
-      'Shipwrights build one hull at a time from the wood of the stores. The skin comes first, and the ribs go into it. In winter they mend ships that leak.',
+      'Shipwrights build one hull at a time, beside a river, a lake or the sea. A coaster needs the sea or a wide river. In winter they mend old ships.',
     who: 'Hordonius, the shipwright',
-    truth: 'Under the streets of Pisa lay a Roman ship whose planks were joined before her ribs went in.',
+    truth: 'Near Pisa lay a Roman ship whose planks went up before most of her ribs.',
     says: {
       any: [
         'First the skin, then the bones. With people it goes the other way.',
@@ -85,7 +85,7 @@ export const WATER_CARDS: Record<WaterKind, CardText> = {
   },
   port: {
     about:
-      'Ships and barges moor at its pier. It grows in five parts, and each of them works alone. Its people bring goods from the stores before a ship comes.',
+      'It stands half in the water, and ships moor at its pier. It grows in five parts. Its people fetch goods from the stores before a ship comes.',
     who: 'A porter on the pier',
     truth: 'Seneca saw the people of Puteoli crowd the pier when ships from Alexandria came into sight.',
     says: {
@@ -318,7 +318,7 @@ export const WATER_CARDS: Record<WaterKind, CardText> = {
     about:
       'Oysters settle on stakes and twigs, and need eighteen months. The hut takes the large ones each winter, or all of them once.',
     who: 'A man with a knife and a stake',
-    truth: 'Sergius Orata made oyster beds in the Lucrine lake and grew rich with them.',
+    truth: 'Sergius Orata made the first oyster beds, near the Lucrine lake, and grew rich.',
     says: {
       any: [
         'An oyster does nothing, very slowly.',
@@ -711,5 +711,83 @@ export const WATER_CARDS: Record<WaterKind, CardText> = {
         'I have a knife now that I did not make.',
       ],
     },
+  },
+};
+
+/** The port of a town that has only a river. */
+export const WHARF_CARD: CardText = {
+  about:
+    'Barges lie along its stage, because the river is too narrow for ships. It grows in three parts. Its people fetch goods from the stores before a barge comes.',
+  who: 'A bargeman',
+  truth: 'At Ostia the grain of the sea ships went on in river boats.',
+  says: {
+    any: [
+      'The river does half the work. It never asks for a share.',
+      'I know this bend by its frogs.',
+      'The sea? I have heard of it. It sounds wet.',
+      'A barge has no front. Ask the man who fell off the other end.',
+      'Put the jars in the middle. The river likes a flat boat.',
+      'My father poled here. The bank still has his heel in it.',
+    ],
+    works: [
+      'Take the rope. No, the other end of it.',
+      'One plank, two men, and a jar that wants to see the water.',
+      'Left a little. The stage was here before you.',
+    ],
+    waits: [
+      'The store waits for its clay. I sit on the first load.',
+      'We have the beams, and a duck has the beams.',
+      'The cart is late. The river came on time.',
+    ],
+    site: [
+      'We drive a pile, and the river pushes it back. I can wait.',
+      'The string shows where the stage ends. My foot found out.',
+      'Long wood first. It came down the river by itself.',
+    ],
+    nobody: [
+      'I tied up and called. The willow answered.',
+      'Somebody left a rope here. Nobody left a hand.',
+      'The shed is dry and empty. So am I.',
+    ],
+    paused: [
+      'Closed, they say. The river did not hear it.',
+      'I turn my boat and take the silence home.',
+      'They stacked the planks. That looks like a long pause.',
+    ],
+    cutOff: [
+      'By boat you get here at once. By cart you do not get here.',
+      'The jars stand in the grass. No street comes for them.',
+      'I asked where the street is. He pointed at the town.',
+    ],
+    spring: [
+      'High water. The stage is lower than last week, or I am taller.',
+      'Whole trees come by now. I greet the large ones.',
+      'The snow of the hills goes past my boat today.',
+    ],
+    summer: [
+      'The river is thin. I carry my barge over the stones with words.',
+      'I sleep under the willow. The boat knows where I am.',
+      'Children jump from the stage. The fish moved out.',
+    ],
+    autumn: [
+      'Leaves on the water. You cannot see what is a stone.',
+      'One more trip, I said. That was three trips ago.',
+      'Mist until noon. I sing, so that nobody rows into me.',
+    ],
+    winter: [
+      'The boat lies on the bank with her belly up.',
+      'I mend rope by the fire. It smells of June.',
+      'Ice at the edge. The river keeps the middle for itself.',
+    ],
+    hungry: [
+      'They look at my sacks before they look at me.',
+      'I bring plates down the river. Nobody brings soup up.',
+      'I caught one small fish. We were six at table.',
+    ],
+    rich: [
+      'A cushion came on my boat today. I did not sit on it.',
+      'They painted the shed. Now my barge looks old.',
+      'Somebody tipped me with a whole cheese. I rowed faster.',
+    ],
   },
 };

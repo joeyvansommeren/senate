@@ -18,7 +18,9 @@ export function growthStep(t: Town, step: GuideStep | null) {
 /** A lack of hands can change the name of a hunger task. The warning still belongs to it. */
 export function urgentStep(step: GuideStep | null) {
   return (
-    !!step && (['hunger', 'earn', 'debt', 'poor', 'cutOff'].includes(step.id) || step.say === FREE_HUNGER.say)
+    !!step &&
+    (['hunger', 'earn', 'debt', 'poor', 'cutOff', 'build-again'].includes(step.id) ||
+      step.say === FREE_HUNGER.say)
   );
 }
 

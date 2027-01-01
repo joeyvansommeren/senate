@@ -26,7 +26,7 @@ import { surfaceAt } from './height';
 import { chance, place } from './life';
 import { someResident } from './looks';
 import { landingKind } from './pictures';
-import { isOnPortFloor, PORT_FLOOR, postCrew } from './port';
+import { portFloorAt, postCrew } from './port';
 import { beatOfPose, type Pose } from './poses';
 import {
   BEAN_PICKERS,
@@ -462,7 +462,8 @@ const DOORSTEP = 0.25;
 function groundBeside(t: Town, b: Bld, x: number, y: number, post: Post) {
   const [wide, deep] = sidesOf(b);
   const floor = floorOf(t, b);
-  if (b.kind === 'port' && isOnPortFloor(post)) return floor + PORT_FLOOR;
+  const boards = b.kind === 'port' ? portFloorAt(t, b, post) : undefined;
+  if (boards !== undefined) return boards;
   const outside = Math.max(b.x - x, x - b.x - wide, b.y - y, y - b.y - deep);
   const [tileX, tileY] = [Math.floor(x), Math.floor(y)];
   if (outside <= 0 || !inside(t, tileX, tileY) || !t.state.roads[tileAt(t, tileX, tileY)]) return floor;

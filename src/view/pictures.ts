@@ -21,13 +21,14 @@ import { hasPeople } from '../sim/homes';
 import { boatsAshore } from '../sim/land';
 import { hasPits } from '../sim/pitLand';
 import { workedPart } from '../sim/seasons';
-import { needsShore, shoreSide } from '../sim/shoreSide';
+import { isWharf, needsShore, shoreSide } from '../sim/shoreSide';
 import { siteStage } from '../sim/sites';
 import { trouble } from '../sim/staff';
 import { familyStage } from '../sim/story';
 import { theatreBack } from '../sim/theatreLand';
 import type { Town } from '../sim/town';
 import type { Bld, Good, Kind } from '../sim/types';
+import { hasWideWater } from '../sim/waters';
 import { SIDES } from './camera';
 import type { EliteLayer as MovingLayer } from './elitePictures';
 import { ELITE_SITE, eliteLook } from './elitePictures';
@@ -135,6 +136,10 @@ export const WORK_BEHIND: Partial<Record<Kind, { pictures: number; time: number 
 /** Enough to draw a building that may not exist yet. */
 export type Drawable = { kind: Kind; x: number; y: number } & Partial<Bld>;
 
+/** In the hand a port looks as what this map can have, also over a river that is too narrow for it. */
+const isRiverForm = (t: Town, b: Drawable) =>
+  b.kind === 'port' && (b.id === undefined ? !hasWideWater(t.map) : isWharf(t, b));
+
 /** A front door looks to a street, and keeps that street as long as it exists. */
 function frontOf(v: View, t: Town, b: Drawable) {
   // Nobody goes through the door of a yard, and from two sides its roof hides the great block.
@@ -207,7 +212,7 @@ function look(t: Town, b: Drawable, state: State): [name: string, floors: number
     return work.running ? ['templew', work.done + 1] : ['temple', work.done];
   }
   if (isGod(b.kind)) return godLook(b, b.id === undefined);
-  const water = waterLook(b, b.id === undefined);
+  const water = waterLook(b, b.id === undefined, isRiverForm(t, b));
   if (water) return water;
   // In water and on wet sand nobody lays out a building site.
   const shore = b.site && !IN_WATER.includes(b.kind) ? undefined : shoreStage(t, b, b.id === undefined);

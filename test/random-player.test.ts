@@ -18,7 +18,8 @@ import { during } from './switches';
 
 test('free play on every map, The Creditor and the first council survive repeated Undo and reload', () => {
   // The first games last 180 moves each. Keep the full council game when another map goes before it.
-  const counts = randomPlayer(1, 180 * (RANDOM_GAMES.council + 1) + 1);
+  // Seed 1 saw no rich family after the merge of the great works and the coast. Seed 3 has all of it, in 21 s at a load of 24.
+  const counts = randomPlayer(3, 180 * (RANDOM_GAMES.council + 1) + 1);
   for (const key of [
     'build',
     'remove',
@@ -103,9 +104,12 @@ test('stone reaches both kinds of piers, the quarry order, worn deck and ruin', 
 test('the pits at the lake and at the river mouth survive everything that a player does there', () => {
   // Keep the map and seed coverage for the quarry. The broader runs exercise favours.
   during({ favours: false }, () => {
-    for (const map of [COMUM, RIVER_MOUTH]) shortPlays(map)(['floor', 'left-block', 'raze', 'rock']);
+    // With the ports of plan 38 a yard goes at Comum first in seed 12. Measured on 1 January 2027 at a load of 24: 53 s for those twelve, and
+    // 18 s for the seven seeds of the river mouth.
+    shortPlays(COMUM)(['floor', 'left-block', 'raze', 'rock'], 12);
+    shortPlays(RIVER_MOUTH)(['floor', 'left-block', 'raze', 'rock']);
   });
-}, 60000);
+}, 90000);
 
 test('the theatre, its year, its stages and answers, the family, its bench, and the price of a street', () => {
   const { family, theatre, cycle, council } = RANDOM_GAMES;

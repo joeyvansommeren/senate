@@ -1,4 +1,5 @@
 // The start of the page: the title, the loop, and the way from one town to the next.
+
 import { box } from '../blackbox/box';
 import { isId, REPORT_KEY } from '../blackbox/report';
 import { BUILDINGS } from '../data/buildings';
@@ -11,6 +12,7 @@ import { BUILDING_NAMES, DISK, GOOD_ICONS, GOOD_NAMES, MONTH_NAMES } from '../da
 import * as cards from '../data/text/cards';
 import { MONTH, TICK_MS } from '../data/year';
 import { today } from '../sim/calendar';
+import { prepareCoast } from '../sim/coast';
 import { beginFreePlay } from '../sim/freePlay';
 import { tileAt, xyOf } from '../sim/ground';
 import { countPeople } from '../sim/homes';
@@ -514,6 +516,11 @@ const speedNow = () => {
   return isTitle() ? 1 : hasCard() ? Math.min(1, game.speed) : game.speed;
 };
 
+/** Milliseconds: a frame with less work than the first is quiet, and then the coast gets the second. */
+const QUIET_FRAME = 8;
+const COAST_TIME = 2;
+const COAST_TOOLS = ['port', 'slip'] as const;
+
 function frame(now: number) {
   if (!box.stopped) box.guard('frame', () => playFrame(now));
 }
@@ -541,6 +548,8 @@ function playFrame(now: number) {
   )
     return;
   if (!box.guard('draw', () => draw(town, now, speed))) return;
+  // A quiet frame looks at a piece of the coast, so that a port or a yard in the hand glows at once.
+  if (performance.now() - view.begun < QUIET_FRAME) prepareCoast(town, COAST_TOOLS, COAST_TIME);
   if (now - panelsAt > PANEL_TIME) {
     panelsAt = now;
     box.guard('refresh', () => refreshPanels(now));

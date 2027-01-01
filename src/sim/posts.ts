@@ -33,6 +33,7 @@ import { quayDues } from './gods';
 import { tileAt } from './ground';
 import { bargeSails } from './harbour';
 import { crewsAt } from './ships';
+import { isFromBefore, isWharf } from './shoreSide';
 import { addNotice } from './story/wall';
 import type { Town } from './town';
 import { isWorkingQuay, tradeOrder } from './trade';
@@ -216,12 +217,13 @@ export function postExports(t: Town, people: number): number {
 
 // ---------- dues ----------
 export const duesNow = (t: Town): Dues => t.state.freePlay?.posts?.dues ?? 'usual';
-/** Has this place somebody who counts for the town: the office of a port, or an inn with the scales of the town? */
+/** Has this place somebody who counts for the town: the office of a port, the scales beside the crane of a new wharf, or an inn with the scales of
+ * the town? */
 export const asksDues = (t: Town, b: Bld | undefined) =>
   !!b &&
   !!t.state.freePlay &&
   (b.kind === 'port'
-    ? doneOf(b) >= PORT.office
+    ? doneOf(b) >= (isWharf(t, b) && !isFromBefore(t, b) ? PORT.crane : PORT.office)
     : b.kind === 'gateInn' && doneOf(b) >= INN.scales && b.work!.answer === 'ours');
 /** Coins for each load that goes over this place, in or out: for Portunus at the water, and for the town where it counts. */
 export const duesAt = (t: Town, b: Bld | undefined) =>

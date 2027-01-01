@@ -12,7 +12,7 @@ import { GUEST_HARBOUR, harbour, live, MAIN, ready, SEA } from './water-town';
 
 const SPOT: Record<string, [x: number, y: number]> = {
   quay: [30, SEA - 2],
-  port: [30, SEA - 4],
+  port: [30, SEA - 2],
   gateInn: [4, MAIN + 1],
 };
 
@@ -42,7 +42,7 @@ for (const kind of ['quay', ...POST_KINDS] as const)
 
 test('a town that sells wine by ship opens again on every day of two years', () => {
   const t = harbour(24, GUEST_HARBOUR);
-  const port = ready(t, 'port', 30, SEA - 4);
+  const port = ready(t, 'port', 30, SEA - 2);
   port.work!.done = 3;
   postStageDone(t, port);
   joinPartner(t, 'puteoli');

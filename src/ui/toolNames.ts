@@ -3,10 +3,13 @@ import { BUILDING_NAMES, DESIGN_NAMES, PIECE_NAMES, TOOL_ACTIONS, TOOL_NAMES } f
 import { QUARTER } from '../data/text/blocks';
 import { FIELD_TOOL } from '../data/text/fields';
 import { FIELD_NAMES } from '../data/text/fieldWater';
-import type { Tool } from './game';
+import { WHARF_WORDS } from '../data/text/posts';
+import { hasWideWater } from '../sim/waters';
+import { game, type Tool } from './game';
 
-export const nameOf = (tool: Tool) =>
-  ({
+export function nameOf(tool: Tool) {
+  if (tool === 'port' && game.town && !hasWideWater(game.town.map)) return WHARF_WORDS.name;
+  return {
     ...PIECE_NAMES,
     ...DESIGN_NAMES,
     ...BUILDING_NAMES,
@@ -17,4 +20,5 @@ export const nameOf = (tool: Tool) =>
     copy: TOOL_ACTIONS.copy,
     district: QUARTER.draw,
     field: FIELD_TOOL.name,
-  })[tool];
+  }[tool];
+}

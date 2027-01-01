@@ -1,7 +1,8 @@
 // The shipyard: one hull at a time, from the keel to the day on which she floats. Each step takes goods from the stores and hands of the
 // town, as a stage of a great work does, and the next one begins by itself. In winter the same people look after the ships that leak.
+
 import { HULLS, type HullKind, isLaunch, LAUNCH, MEND, NEW_SAIL, SHIPWRIGHTS } from '../data/hulls';
-import { TERRAIN } from '../data/terrain';
+import { SHIP_WATER } from '../data/shore';
 import { MONTH_NAMES } from '../data/text';
 import { SHIP_NAMES, SHIP_WORDS } from '../data/text/ships';
 import type { StageDef } from '../data/works';
@@ -14,13 +15,14 @@ import { doorsOf, tileAt } from './ground';
 import { recallBuilders } from './people';
 import { withinReach } from './places';
 import { findHomes, hasRoomForShip, homeFor, isOnStocks, leaks, shipsOf, wantsMending } from './ships';
-import { launchTile } from './shoreSide';
+import { launchTile, watersBefore } from './shoreSide';
 import { shareWorkers } from './staff';
 import { addNotice } from './story/wall';
 import type { Town } from './town';
 import type { Bld, Good, Ship } from './types';
 import { isAway } from './voyages';
 import { wayToEdge } from './water';
+import { bestWater, waterAt, watersOn } from './waters';
 import { buildersOf } from './works';
 
 // ---------- the steps ----------
@@ -54,21 +56,28 @@ function begin(t: Town, b: Bld) {
 }
 
 // ---------- an order ----------
-/** Is there salt water behind the way of the ships from here? A coaster goes nowhere on a lake. */
+/** Is there salt water behind the way of the ships from here, or a large river that goes there? A coaster goes nowhere on a lake. */
 export function sailsToSea(t: Town, quay: Bld | undefined) {
-  const last = quay && wayToEdge(t, quay, true)?.at(-1);
-  return last !== undefined && t.map.terrain[last] === TERRAIN.sea;
+  const last = quay && wayToEdge(t, quay, t.rules.coast ? 'coaster' : 'mast')?.at(-1);
+  return last !== undefined && SHIP_WATER.includes(waterAt(t.map, last)!);
 }
 /** Any water of this map that leads to the sea. */
-export const hasSea = (t: Town) => t.map.terrain.includes(TERRAIN.sea);
+export const hasSea = (t: Town) => SHIP_WATER.some((water) => watersOn(t.map).has(water));
+
+/** A coaster goes down only where she can sail away. */
+const isAtSea = (t: Town, yard: Bld) => SHIP_WATER.includes(bestWater(t.map, watersBefore(t, yard))!);
 
 /** Why nobody can order this hull now. Empty if somebody can. */
 export function hullProblem(t: Town, b: Bld, kind: HullKind): string {
   if (b.site) return SHIP_WORDS.site;
   if (b.hull) return SHIP_WORDS.busy;
   if (kind === 'coaster' && !hasSea(t)) return SHIP_WORDS.noSea;
+  if (t.rules.coast) {
+    if (bestWater(t.map, watersBefore(t, b)) === 'closed') return SHIP_WORDS.pool;
+    if (kind === 'coaster' && !isAtSea(t, b)) return SHIP_WORDS.yardAtSea;
+  }
   if (!hasRoomForShip(t, kind)) return SHIP_WORDS.enough;
-  const home = homeFor(t, kind, launchTile(t, b));
+  const home = homeFor(t, kind, launchTile(t, b), true);
   if (!home) return kind === 'boat' ? SHIP_WORDS.noLanding : SHIP_WORDS.noQuay;
   if (kind === 'coaster' && !sailsToSea(t, home)) return SHIP_WORDS.noSea;
   if (t.state.money - HULLS[kind].coins < t.creditLimit) return SHIP_WORDS.coins;
@@ -81,7 +90,7 @@ export function orderHull(t: Town, id: number, kind: HullKind): string {
   const problem = hullProblem(t, b, kind);
   if (problem) return problem;
   const { coins } = HULLS[kind];
-  const home = homeFor(t, kind, launchTile(t, b))!;
+  const home = homeFor(t, kind, launchTile(t, b), true)!;
   const pay = (sign: 1 | -1) => {
     t.state.money -= sign * coins;
     note(t, 'building', -sign * coins);

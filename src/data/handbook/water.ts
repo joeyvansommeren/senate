@@ -96,7 +96,7 @@ export function water(r: Rules): Page[] {
       intro:
         'A [b-slip|shipyard] builds a third boat for a landing, a barge, or a coaster for the open sea. The wood comes from your own stores.',
       paragraphs: [
-        'The skin grows first, plank after plank from the keel. The ribs go into it. Then pitch, the launch, and for a coaster a mast and a sail. A step waits until its loads are there.',
+        'The skin grows first, plank after plank from the keel. The ribs go into it. Then pitch, the launch, and for a coaster a mast and a sail. Only a yard at the sea or at a wide river builds her. A step waits until its loads are there.',
         `A barge or a coaster takes the place of the boat that a partner would send. She leaves from a [b-quay|quay], and you save ${CARRIAGE} coins on each load, both ways. Her crew belongs to the quay. A quay has room for ${MOST_OWN}.`,
         `Autumn storms are hard. She stays at home in ${MONTH_NAMES[VOYAGE.stormMonth - 1]}, unless you tell her to sail. A storm at sea costs half of the cargo and the sail. The people always come home.`,
         `In her last sound year she leaks. The yard mends her from ${MONTH_NAMES[MEND.months[0] - 1]} to ${MONTH_NAMES[MEND.months.at(-1)! - 1]} if the stores have what she needs. Without that she stays on the bank.`,
@@ -124,6 +124,7 @@ function posts(): Page {
     intro:
       'The partners of your map buy only so much. An [b-gateInn|inn at the gate] and a [b-port|port] bring new ones, and a place where goods wait for them.',
     paragraphs: [
+      'A port stands half in the water, at the sea, a lake or a wide river. Where the land has only a narrow river, the same button builds a wharf in three parts, and barges come to it.',
       'New partners stand in Goods and trade beside the old ones. The town buys a good or sells it, never both.',
       `Coasters sail from ${span([4, 10])}. The grain ship of Africa comes in June and in August with ${VESSELS.grainship.loads} loads. A timber bridge below the port stops every ship with a mast.`,
       `With a harbour office, or with the scales of the town at the inn, you ask dues. The usual ones are ${DUES_OF.usual.coins} coins a load. Heavy dues bring ${DUES_OF.heavy.coins} and send a quarter of the trade away. Without dues they take a tenth more.`,

@@ -26,12 +26,14 @@ import { buildQuarry, proposeQuarry, yardNear } from '../../src/sim/quarryPlan';
 import { remedyFor, sendersPast } from '../../src/sim/quiet';
 import { sideStreet, wayOut } from '../../src/sim/rankActs';
 import { homesOn, planRounds } from '../../src/sim/rounds';
+import { buildAgain } from '../../src/sim/ruins';
 import { newStreetTo, streetWays } from '../../src/sim/spots';
 import { guide } from '../../src/sim/story';
 import type { Town } from '../../src/sim/town';
 import { answerOrder, orderOfYear } from '../../src/sim/townOrder';
 import { tradeRows } from '../../src/sim/trade';
 import type { Bld, Good, Kind } from '../../src/sim/types';
+import { stagesOf } from '../../src/sim/works';
 import { fillFarm, followLesson } from './farmer';
 import { whoSells } from './steward';
 
@@ -232,6 +234,23 @@ export function followGuide(t: Town, offer: number, log: FreeLog, buildGarden?: 
     if (b) log.built.push(kind);
     log.failed = b ? undefined : now.task;
   };
+  if (now.id === 'build-again') {
+    const b = buildAgain(t, t.buildingAt[now.place!]);
+    if (b) log.built.push(b.kind);
+    else log.failed = now.task;
+    return;
+  }
+  if (now.id === 'street-water') {
+    // One fountain less is a choice between homes: he leaves that to the town.
+    const tower = now.tool ? t.place('aqueduct', ...xyOf(t, now.place!)) : t.bld(t.buildingAt[now.place!]);
+    if (tower?.kind !== 'aqueduct') {
+      log.failed = now.task;
+      return;
+    }
+    const { asks } = stagesOf(t, tower)[tower.work!.done];
+    if (t.startStage(tower.id, undefined, asks && 'baths')) log.failed = now.task;
+    return;
+  }
   if (now.id === 'street-fetch' && now.place !== undefined && now.good) {
     t.setOrder(t.buildingAt[now.place], now.good, { kind: 'fetches', loads: 2 });
     return;

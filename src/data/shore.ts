@@ -9,6 +9,27 @@ export const isShoreKind = (kind: Kind | undefined): kind is ShoreKind =>
 /** What stands in the water itself, and closes it for boats. */
 export const IN_WATER: Kind[] = ['weir', 'oysterbed'];
 
+/** Kinds of water, from the least to the most. "closed": no boat leaves it, as a pool or a brook on a hill. sim/waters.ts tells which is which. */
+export const WATERS = ['closed', 'stream', 'river', 'wideRiver', 'lake', 'sea'] as const;
+export type Water = (typeof WATERS)[number];
+/** Water in which the ships of other towns have room: there a port stands half in it. */
+export const WIDE_WATER: readonly Water[] = ['wideRiver', 'lake', 'sea'];
+/** Water that leads a ship with a deep hull out into the world. */
+export const SHIP_WATER: readonly Water[] = ['wideRiver', 'sea'];
+/** The water that each of them asks before its front. What has no row stands where its own rule says. The lighthouse and the ship shed take a
+ * row here when they come. */
+export const COAST: Partial<Record<Kind, readonly Water[]>> = {
+  // On a map with narrow rivers only it is a wharf: see WHARF_STAGES in posts.ts.
+  port: WIDE_WATER,
+  slip: ['river', ...WIDE_WATER],
+  quay: ['river', ...WIDE_WATER],
+  landing: ['river', ...WIDE_WATER],
+};
+/** So many steps over the water one looks for the best of it: a small bay beside a lake is no stream. */
+export const LOOKS_OUT = 2;
+/** Oysters live in salt water, and so many steps up the river it is still salt. */
+export const SALT_STEPS = 6;
+
 /** Months in which they need their people. In all others they pay nobody. */
 export const SHORE_MONTHS: Partial<Record<Kind, number[]>> = {
   // In July and August nobody eats them.

@@ -10,7 +10,6 @@ import {
   BEAM_NAMES,
   type BeamName,
   BIG_QUESTIONS,
-  BUILDING_NAMES,
   coins,
   GOOD_ICONS,
   GOOD_NAMES,
@@ -24,7 +23,7 @@ import {
 } from '../data/text';
 import { POWER_LINES } from '../data/text/gods';
 import { GREAT_QUESTIONS } from '../data/text/greatWorks';
-import { POST_WORDS } from '../data/text/posts';
+import { POST_WORDS, WHARF_WORDS } from '../data/text/posts';
 import type { StageDef } from '../data/works';
 import { MONTH } from '../data/year';
 import { firstPipeSaves, pierOffers, waterAt } from '../sim/aqueduct';
@@ -33,6 +32,7 @@ import { doorsOf } from '../sim/ground';
 import { withinReach } from '../sim/places';
 import { isOpenPost } from '../sim/posts';
 import { hasRock } from '../sim/quarryPlan';
+import { isFromBefore, isWharf } from '../sim/shoreSide';
 import { countWorkers, filledJobs } from '../sim/staff';
 import type { Bld, Work } from '../sim/types';
 import { isWorkOpen, stagesOf } from '../sim/works';
@@ -42,6 +42,7 @@ import { godLayers } from '../view/gods';
 import { pictureOfHall } from '../view/halls';
 import { sideOf, spriteName } from '../view/pictures';
 import { ask } from './ask';
+import { nameOfBuilding } from './buildingName';
 import { asText, html, onAction } from './dom';
 import { commands, game } from './game';
 import { godHtml } from './gods';
@@ -72,14 +73,14 @@ export function workHtml(b: Bld) {
   const work = b.work!;
   // A town from before this rule may have begun already, and may finish that stage.
   if (!isWorkOpen(game.town, b) && !work.running)
-    return `<h1>${BUILDING_NAMES[b.kind]}</h1><p>${WORK.closed}</p>`;
+    return `<h1>${nameOfBuilding(game.town, b)}</h1><p>${WORK.closed}</p>`;
   const stages = stagesOf(game.town, b);
   const shown = looksAt ?? work.done;
   const stage = stages[shown];
   const head = html(
-    `<h1>${BUILDING_NAMES[b.kind]}</h1>`,
+    `<h1>${nameOfBuilding(game.town, b)}</h1>`,
     `<ol class="stages" style="--n:${stages.length}" aria-label="${WORK.stageOf(Math.min(work.done + 1, stages.length), stages.length)}">`,
-    ...stages.map(({ id }, i) => stageMark(i, STAGES[id].name, work, i === shown)),
+    ...stages.map(({ id }, i) => stageMark(i, wordsOf(b, id).name, work, i === shown)),
     '</ol>',
   );
   const isHall = b.kind === 'marketHall' && work.done > 0;
@@ -87,7 +88,7 @@ export function workHtml(b: Bld) {
     return html(
       head,
       isHall || isOpenPost(b)
-        ? stateLine(b, isOpenPost(b) ? POST_WORDS[b.kind === 'port' ? 'port' : 'open'] : undefined)
+        ? stateLine(b, isOpenPost(b) ? openWords(b) : undefined)
         : `<p class="state">${svg('check', 16)}${WORK.finished}</p>`,
       waterRows(b),
       answerRow(b),
@@ -102,11 +103,11 @@ export function workHtml(b: Bld) {
     return html(
       head,
       `<figure data-key="${stage.id}">${stagePicture(b, shown, 1)}</figure>`,
-      `<div class="stage"><h2>${STAGES[stage.id].name}</h2><p>${givesOf(b, stage)}</p></div>`,
+      `<div class="stage"><h2>${wordsOf(b, stage.id).name}</h2><p>${givesOf(b, stage)}</p></div>`,
     );
   return html(
     head,
-    `<div class="stage now"><h2>${STAGES[stage.id].name}</h2><p>${givesOf(b, stage)}</p>${stagePicture(b, shown, SMALL)}</div>`,
+    `<div class="stage now"><h2>${wordsOf(b, stage.id).name}</h2><p>${givesOf(b, stage)}</p>${stagePicture(b, shown, SMALL)}</div>`,
     work.running && stateLine(b, WORK.works),
     work.running && progress(1 - work.ticksLeft / (stage.months * MONTH)),
     // The question comes first: in a low window it would lie below the edge.
@@ -125,9 +126,19 @@ export function workHtml(b: Bld) {
     godHtml(b),
   );
 }
+/** A wharf at a river has its own words for the first stages of a port. */
+function wordsOf(b: Bld, id: string) {
+  if (!isWharf(game.town, b)) return STAGES[id];
+  if (id === 'portCrane' && isFromBefore(game.town, b)) return WHARF_WORDS.oldCrane;
+  return WHARF_WORDS.stages[id] ?? STAGES[id];
+}
+function openWords(b: Bld) {
+  if (b.kind !== 'port') return POST_WORDS.open;
+  return isWharf(game.town, b) ? WHARF_WORDS.open : POST_WORDS.port;
+}
 /** What the town gets. A roof for a god gives what his own power is, as whole as it would be here today. */
 function givesOf(b: Bld, { id }: StageDef) {
-  if (id !== 'godRoof' || !isGod(b.kind)) return STAGES[id].gives;
+  if (id !== 'godRoof' || !isGod(b.kind)) return wordsOf(b, id).gives;
   return POWER_LINES[b.kind](likesPlace(game.town, b.kind, b) ? 1 : 0.5);
 }
 // ---------- the large works ----------

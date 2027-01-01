@@ -85,6 +85,15 @@ export const isLaunch = ({ id }: StageDef) => id === LAUNCHED;
 /** Only a hull with a mast can lose its sail, and it passes under no timber bridge. */
 export const hasMast = (kind: HullKind) => HULLS[kind].steps.some(({ id }) => id === 'mast');
 
+/** What a vessel needs of the water. "room": the side of the square of water in which she can turn. "clear": so many tiles of water on all
+ * sides of her middle, so that bow and stern stay over it in each bend. A barge goes wherever a boat goes. */
+export const SAILS = {
+  mast: { mast: true, room: 1, clear: 0 },
+  coaster: { mast: true, room: 4, clear: 1 },
+  grainship: { mast: true, room: 4, clear: 2 },
+} as const;
+export type Sail = keyof typeof SAILS;
+
 /** Months in which a hull goes into the water. */
 export const LAUNCH = [3, 10];
 /** Months in which the yard looks after ships that begin to leak, and what one of them takes in hands and time. */

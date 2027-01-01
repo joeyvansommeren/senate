@@ -16,6 +16,7 @@ import { goodAtRest } from './greatWorks';
 import { doorsOf, pathBetween } from './ground';
 import { sailsForPortunus } from './harbour';
 import { markUsed } from './offerings';
+import { wayFromAnchor } from './offshore';
 import { send, setOff } from './people';
 import { giveBack, nearest, placesFor, storeWithRoom } from './places';
 import { duesAt, visitOf, WATER_POSTS, waterPost } from './posts';
@@ -23,6 +24,7 @@ import { marketOf, priceNow, stepMarket, waitsForPrice } from './prices';
 import { forgetPromises } from './promises';
 import { roomBehind } from './quay';
 import { countByBoat, countFoodSent } from './scenario';
+import { isFromBefore } from './shoreSide';
 import { availableAt, has, isOpenStore, roomFor, spaceIn } from './stores';
 import { merchantComes } from './story/merchant';
 import type { Town } from './town';
@@ -41,7 +43,7 @@ import {
 } from './trade';
 import type { Bld, Good, Partner, Stock, TradeStop, TradeTrip, Walker } from './types';
 import { helpOwnShip, ownShipArrives, sailOut } from './voyages';
-import { wayToEdge } from './water';
+import { wayToEdge, wayUnderSail } from './water';
 import { canSail } from './ways';
 
 export function stepTrade(t: Town, tickOfMonth: number) {
@@ -76,12 +78,17 @@ function partnerComes(t: Town, partner: Partner) {
   if (!trip.stops.length || !goOn(t, trader)) removeTrader(t, trader);
   else trader.wait = 0;
 }
-/** A grain ship is too deep for the pier, and lies at anchor so many tiles before it. Boats bring the sacks in. */
+/** A grain ship is too deep for the pier, and lies at anchor. Boats bring the sacks in. At a port from before plan 38 she stops
+ * so many tiles before it, and only the picture shows her farther out. */
 const ANCHOR = 4;
 function wayFor(t: Town, partner: Partner, post: Bld): number[] {
   const { vessel } = PARTNER_DEFS[partner];
-  const way = wayToEdge(t, post, !!vessel) ?? wayToEdge(t, post)!;
-  return vessel === 'grainship' && way.length > 2 * ANCHOR ? way.slice(ANCHOR) : way;
+  const isShip = vessel === 'coaster' || vessel === 'grainship';
+  const way = (isShip && wayUnderSail(t, post, vessel)) || wayToEdge(t, post)!;
+  if (vessel !== 'grainship') return way;
+  return (
+    (!isFromBefore(t, post) && wayFromAnchor(t, post)) || (way.length > 2 * ANCHOR ? way.slice(ANCHOR) : way)
+  );
 }
 
 // ---------- the plan ----------
@@ -314,6 +321,7 @@ export function trade(t: Town, trip: TradeTrip, stop: TradeStop, place: Bld): nu
   const dues = (some * (duesAt(t, place) + (isByRoad ? roadToll(t) : 0))) / LOAD;
   t.state.money += dues;
   note(t, 'sold', dues);
+  if (way === 'out' && dues) trip.dues = (trip.dues ?? 0) + dues;
   trip.stops = trip.stops.filter((one) => one !== stop);
   countStop(t, trip, stop, some - units);
   forgetPromises(t);
@@ -346,6 +354,7 @@ export function payForLoad(t: Town, w: Walker) {
   }
   w.trip!.load = {};
   delete w.trip!.ordered;
+  delete w.trip!.dues;
   if (!coins) return;
   t.state.money += coins;
   note(t, 'sold', coins);
@@ -364,8 +373,13 @@ function loseLoad(t: Town, w: Walker) {
     const forOrder = trip.ordered?.good === good ? trip.ordered.units : 0;
     countTrade(t, trip, 'sell', good, forOrder - units);
   }
+  if (trip.dues) {
+    t.state.money -= trip.dues;
+    note(t, 'sold', -trip.dues);
+  }
   trip.load = {};
   delete trip.ordered;
+  delete trip.dues;
 }
 function removeTrader(t: Town, w: Walker) {
   loseLoad(t, w);

@@ -9,7 +9,7 @@ import { LOAD } from '../src/data/goods';
 import { HULLS, type HullKind } from '../src/data/hulls';
 import { FREE_MAPS } from '../src/data/maps';
 import { MODES } from '../src/data/modes';
-import { POST_STAGES, type PostKind } from '../src/data/posts';
+import type { PostKind } from '../src/data/posts';
 import { OYSTERS } from '../src/data/shore';
 import { partnersOf } from '../src/data/trade';
 import { MONTH, SCHEDULE } from '../src/data/year';
@@ -23,6 +23,7 @@ import { countWorkers, filledJobs } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
 import { keptAtHome, ownGoods, setTrade } from '../src/sim/trade';
 import type { Bld, Good, Kind } from '../src/sim/types';
+import { stagesOf } from '../src/sim/works';
 import { Mayor } from '../test/players/mayor';
 import { varied } from '../test/players/starts';
 import { Steward, TRADES } from '../test/players/steward';
@@ -78,25 +79,28 @@ function live(player: Steward, months: number, sells = false) {
   const years = months / 12;
   return { coins: Math.round(coins / years), sold: Math.round(sold / years), people: countPeople(t) };
 }
-/** The first place that a street can reach, ready at once and without its price. */
+/** The place with the shortest new street from the gate, ready at once and without its price. */
 function put(t: Town, kind: Kind): Bld | undefined {
   const width = BUILDINGS[kind].size;
   const { money } = t.state;
   t.state.money += 100000;
   try {
+    const spots: { x: number; y: number; gap: number[] }[] = [];
     for (let y = 0; y <= map.size - width; y++)
       for (let x = 0; x <= map.size - width; x++) {
         const why = placeProblem(t, kind, x, y);
         if (why && why !== 'street') continue;
         const gap = why ? gapTo(t, new Set(tilesIn(t, x, y, width))) : [];
-        if (!gap) continue;
-        t.pave(gap);
-        const b = t.place(kind, x, y);
-        if (!b) continue;
-        b.site = 0;
-        t.rebuild();
-        return b;
+        if (gap) spots.push({ x, y, gap });
       }
+    for (const { x, y, gap } of spots.sort((one, other) => one.gap.length - other.gap.length)) {
+      t.pave(gap);
+      const b = t.place(kind, x, y);
+      if (!b) continue;
+      b.site = 0;
+      t.rebuild();
+      return b;
+    }
   } finally {
     t.state.money = money;
   }
@@ -145,7 +149,7 @@ function posts(player: Steward) {
     for (const kind of kinds) {
       const b = put(t, kind);
       if (!b) return;
-      while (b.work!.done < POST_STAGES[kind].length) {
+      while (b.work!.done < stagesOf(t, b).length) {
         b.work!.done++;
         postStageDone(t, b);
       }

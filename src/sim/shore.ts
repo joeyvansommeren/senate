@@ -1,5 +1,6 @@
 // Fish, shells, salt and oysters: what lies in the water, what comes back each month, and who may take it. A town from before these
 // rules keeps its fish as it was (freePlay.shore is absent, or "old"), and may build at the shore all the same.
+
 import { BUILDINGS } from '../data/buildings';
 import { FISHING } from '../data/land';
 import {
@@ -24,6 +25,7 @@ import { weirLine } from './shoreSide';
 import { roomFor } from './stores';
 import type { Town } from './town';
 import type { Bld, FreePlay, Kind, MapDef } from './types';
+import { hasLake } from './waters';
 
 type Spot = Pick<Bld, 'x' | 'y'> & { kind: Kind };
 type Book = NonNullable<FreePlay['shore']>;
@@ -81,7 +83,7 @@ export function waterOf(t: Town, { tiles }: Pick<FishGround, 'tiles'>): FishWate
       terrain.some(
         (kind, one) => kind === TERRAIN.water && tiles.some((tile) => near(t, tile, one) <= within),
       );
-    if (!isAtSea) water = t.map.key === 'comum' ? 'lake' : 'river';
+    if (!isAtSea) water = hasLake(t.map) ? 'lake' : 'river';
     else water = hasRiver(3) ? 'lagoon' : hasRiver(6) ? 'river' : 'sea';
     known.set(tiles[0], water);
   }

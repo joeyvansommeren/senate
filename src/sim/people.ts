@@ -63,8 +63,28 @@ function chance(t: Town) {
 }
 const pickOne = <T>(t: Town, list: T[]) => list[Math.floor(chance(t) * list.length)];
 
-const isOnTheWay = (t: Town, job: Job, bld: number) =>
-  t.state.walkers.some((w) => w.job === job && w.bld === bld);
+const byHome = new WeakMap<Walker[], { count: number; from: Map<number, Walker[]> }>();
+const NOBODY: Walker[] = [];
+/** Everybody of this building who is out. Each shop asks this for each of its goods, many times a month, and in a large town
+ * hundreds walk. The list of walkers only grows at its end, or is a new one, so what was counted stays true. Traders are not in
+ * it: they go on to another building, and nobody asks for them here. */
+export function walkersOf(t: Town, bld: number): readonly Walker[] {
+  const { walkers } = t.state;
+  let book = byHome.get(walkers);
+  if (!book || book.count > walkers.length) {
+    book = { count: 0, from: new Map() };
+    byHome.set(walkers, book);
+  }
+  for (; book.count < walkers.length; book.count++) {
+    const w = walkers[book.count];
+    if (w.trip || w.job === 'merchant') continue;
+    const list = book.from.get(w.bld);
+    if (list) list.push(w);
+    else book.from.set(w.bld, [w]);
+  }
+  return book.from.get(bld) ?? NOBODY;
+}
+const isOnTheWay = (t: Town, job: Job, bld: number) => walkersOf(t, bld).some((w) => w.job === job);
 
 export function send(t: Town, job: Job, bld: number, path: number[], more: Partial<Walker> = {}): Walker {
   const walker: Walker = { id: t.state.next++, job, bld, path, i: 0, t: 0, wait: 0, ...more };

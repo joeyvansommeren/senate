@@ -2,6 +2,7 @@
 // src/data/bigTown.ts. The rules for the voice are those of freePlay.ts: dry, warm, short.
 
 import type { FirstPipe, UpperFloor } from '../bigTown';
+import { BUILDINGS } from '../buildings';
 import type { SCALES } from '../posts';
 import { number, plural } from './format';
 import { SCALES_QUESTION } from './posts';
@@ -106,6 +107,8 @@ export const LARGE_TIPS = {
   bathers: (homes: number) => `${homes} of them want baths`,
   wood: (n: number) => `Burns ${n} wood a month`,
   water: (n: number, left: number) => `Takes ${n} of ${left} water`,
+  /** Before a fountain in a town without baths. */
+  noBaths: (left: number) => `Leaves ${left} water. Baths need ${BUILDINGS.baths.water}`,
 };
 
 export const LARGE_PANEL = {

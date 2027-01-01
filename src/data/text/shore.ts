@@ -1,4 +1,6 @@
 // Words about the weir, the people who wade, oysters, salt pans and fish sauce. They follow docs/voice/tone-of-voice.md.
+import { number, plural } from './format';
+
 export const SHORE_WORDS = {
   rests: {
     shorehut: 'Nobody gathers shells in July and August',
@@ -28,4 +30,8 @@ export const SHORE_WORDS = {
   year: (units: number, good: string, first: string, last: string) =>
     `${units} ${good} a year, from ${first} to ${last}.`,
   salted: 'Salt keeps the fish',
+};
+/** At the edge of the screen, with a port or a yard in the hand. */
+export const COAST_WORDS = {
+  way: (tiles: number) => `Good water, ${number(tiles)} ${plural(tiles, 'tile', 'tiles')} away`,
 };

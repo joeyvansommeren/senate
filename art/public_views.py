@@ -28,7 +28,8 @@ ironrock ironearth ironseep ironbeach oldslag oldslagsod ironcut ironcutsod iron
 ironyard ironyard_work ironslag ironore ironstack
 """.split()
 # The port, the slip, the gate inn and the works of the shore, see water.py. They have the sun of the workshops: street_light.py.
-SHORE = 'slip slip_boat slip_barge slip_coaster port portcrane pier breakwater gateinn pans oysterbed weir shorehut sauceyard'.split()
+SHORE = ('slip slip_boat slip_barge slip_coaster port portcrane pier breakwater gateinn pans oysterbed weir shorehut sauceyard '
+         'portwet portcorner portfoam slipfoot slipfoam wharf wharfstage wharflow wharfsteps wharfcrane').split()
 BUILDERS = 'brickyard brickyard_fire brickyard_work brickyard_cover brickyard_burns camp camp_fire camp_work camp_sleep'.split() # see bricks.py. They have the sun of the workshops too
 SHORE += BUILDERS
 GOD = 'jupiter minerva venus mercury vulcan diana hercules portunus'.split()
@@ -36,7 +37,7 @@ TEMPLES = ([f'god_{name}' for name in GOD] + [f'godaltar_{name}' for name in GOD
            [f'godfeast_{name}' for name in GOD] + ['godsite2', 'godsite3', 'godsite4', 'godsite5'])
 ELITE_LAYERS = 'elite_open elite_shut elite_water elite_bloom elite_lamps elite_birds elite_litter'.split()
 NAMES = tuple(STREET + WORKS + TEMPLES + IRON + WATER + SHORE + ['elite'] + ELITE_LAYERS)
-LAYERS = set('clerks_work bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn slip_boat slip_barge slip_coaster portcrane '
+LAYERS = set('portfoam slipfoam clerks_work bathdry bathfire bathers templebay domus_open thmoss aqleak pierfoam deckworn slip_boat slip_barge slip_coaster portcrane wharfcrane '
              'brickyard_fire brickyard_work brickyard_cover camp_fire camp_work camp_sleep ironearth ironseep ironbeach oldslagsod ironcutsod ironadit_out irondrain ironyard_work'.split()) | {f'godfeast_{name}' for name in GOD} | set(ELITE_LAYERS)
 SHADE_ONLY = {'thshade'}
 FIGURES = ('raft',)

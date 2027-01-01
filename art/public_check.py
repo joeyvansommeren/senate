@@ -64,6 +64,12 @@ def base(name, f, v):
         views.prepare(m)
         water.behind_hull(m, name[5:], f) if name != 'portcrane' else water.behind_crane(m)
         return points(m)
+    if name == 'wharfcrane':
+        import coast
+        m = kit.Model(100*v+f+7)
+        views.prepare(m)
+        coast.behind_swing(m)
+        return points(m)
     if name.startswith('godfeast_'):
         return points(build('god_' + name.removeprefix('godfeast_'), 4))
     if name.startswith('elite_'):

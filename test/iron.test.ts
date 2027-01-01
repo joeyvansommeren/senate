@@ -137,14 +137,20 @@ test('a tunnel wants props, gets water, asks for a drain, goes deeper once and c
   const wet = burn(t, b, 12).iron;
   expect(wet).toBeLessThan(iron * 0.85);
   const { money } = t.state;
+  // On Calm January forgives the costs of the year, and these belong to them: see forgiveMonth().
+  const upkeep = () => t.state.coins!.upkeep!.at(-1)!;
+  const before = upkeep();
   expect(doIronAct(t, b.id, 'drain')).toBe(true);
   expect(t.state.money).toBe(money - IRON.water.coins);
+  expect(upkeep()).toBe(before - IRON.water.coins);
   expect(doIronAct(t, b.id, 'drain')).toBe(false);
   expect(burn(t, b, 12).iron).toBeGreaterThan(wet * 1.15);
   work.taken = tunnel.units;
   expect(ironAsks(t, b)).toEqual(['deeper', 'close']);
   expect(jobsOf(t, b)).toBe(0);
+  const shallow = upkeep();
   expect(doIronAct(t, b.id, 'deeper')).toBe(true);
+  expect(upkeep()).toBe(shallow - IRON.deeper.coins);
   expect(oreLeft(t, tunnel)).toBe(IRON.deeper.units);
   work.taken += IRON.deeper.units;
   expect(ironAsks(t, b)).toEqual(['close']);

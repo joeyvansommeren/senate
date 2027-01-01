@@ -120,6 +120,11 @@ export interface ModeRules {
   shore: boolean;
   /** Ore in the land and ironworks beside it: data/iron.ts. New open towns only. */
   iron: boolean;
+  /** Large buildings stand in deep water, none at a brook, and no ship goes where she has no room: data/shore.ts. */
+  coast: boolean;
+  /** Smoke reaches equally far on all sides of a building, whatever its size. New open towns only: an older one has built its homes by
+   * the old measure. */
+  evenSmoke: boolean;
   /** The old conduit has a third stage. */
   secondChannel: boolean;
   /** What each partner buys and sells, and how many loads a year the town may sell to all of them. */
@@ -220,6 +225,8 @@ export const MODES: Record<Mode, ModeRules> = {
     posts: false,
     shore: false,
     iron: false,
+    coast: false,
+    evenSmoke: false,
     secondChannel: false,
     partners: PARTNER_DEFS,
     exports: EXPORT_STEPS,
@@ -285,6 +292,8 @@ export const MODES: Record<Mode, ModeRules> = {
     posts: true,
     shore: true,
     iron: true,
+    coast: true,
+    evenSmoke: true,
     secondChannel: true,
     get partners() {
       const own = this.beer ? BEER_PARTNERS : this.fields ? FIELD_PARTNERS : PARTNER_DEFS;
@@ -348,6 +357,8 @@ export const MODES: Record<Mode, ModeRules> = {
     posts: false,
     shore: false,
     iron: false,
+    coast: false,
+    evenSmoke: false,
     secondChannel: false,
     partners: PARTNER_DEFS,
     exports: EXPORT_STEPS,

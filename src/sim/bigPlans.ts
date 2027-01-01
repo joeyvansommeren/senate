@@ -1,8 +1,8 @@
 // The aqueduct, the market hall and the large baths: when they make sense, and what they would change. The tools, the ghosts,
 // the sign writer and the town council ask here.
-import { HALL } from '../data/bigTown';
+import { FIRST_PIPE_TAKES, HALL } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
-import { freeSprings } from './aqueduct';
+import { freeSprings, waterFor } from './aqueduct';
 import { publicWater } from './beautyCare';
 import { doorsAt } from './ground';
 import { countFloors, hasNeed } from './homes';
@@ -27,6 +27,19 @@ const BATH_FLOORS = 100;
 
 const standsThere = (t: Town, kind: Kind) => t.state.blds.some((b) => b.kind === kind);
 export const waterLeft = (t: Town) => waterSupply(t) - publicWater(t);
+/** What this kind takes at the best place of the town. Beside a tower whose first pipe is for it that is less than usual. */
+export function leastWater(t: Town, kind: 'fountain' | 'baths'): number {
+  const pipe = kind === 'baths' ? 'baths' : 'streets';
+  const hasPipe = t.rules.bigTown && t.listOf('aqueduct', ['aqueduct']).some((b) => b.work!.answer === pipe);
+  return BUILDINGS[kind].water! * (hasPipe ? FIRST_PIPE_TAKES[pipe] : 1);
+}
+/** A town without baths has the water for them, and after a fountain here it has not. Gives what would be left then. */
+export function leftForBaths(t: Town, x: number, y: number): number | undefined {
+  if (!t.state.freePlay || standsThere(t, 'baths') || standsThere(t, 'largeBaths')) return undefined;
+  const left = waterLeft(t) - waterFor(t, 'fountain', x, y);
+  const wants = leastWater(t, 'baths');
+  return waterLeft(t) >= wants && left < wants ? left : undefined;
+}
 const DECENT = 2;
 export const wantsBaths = (t: Town, b: Bld) => b.live && b.q >= DECENT && !hasNeed(t, b, 'baths');
 /** Homes that would use baths, and have none. */

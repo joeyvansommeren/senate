@@ -1,10 +1,12 @@
 // What lies on the buildings of the water: a hull on its stocks, and later the crane of the port. Each part is a picture of its own with
 // the anchor of its building: see "The water, the port and the gate inn" in art/README.md.
+
 import type { HullKind } from '../data/hulls';
 import { isLaunch } from '../data/hulls';
 import { MONTH } from '../data/year';
 import { stepsOf } from '../sim/slip';
 import type { Bld } from '../sim/types';
+import { hasArt } from './art';
 
 /** The pictures of a hull on the stocks, by its steps. Two where the planks climb: low first, and high from the middle of the step
  * on. */
@@ -39,10 +41,16 @@ function hullStage({ hull, work }: Bld): number | undefined {
 export const burnsPitch = (b: Bld) =>
   !!b.hull && (b.hull.mends !== undefined || stepsOf(b)[b.work!.done]?.id === 'pitch') && !!b.work?.running;
 
+/** The wharf has pictures of its own. Until they are packed, the first stages of the port stand in for them: here, and nowhere else. */
+export const hasWharfArt = () => hasArt('wharf_1_0_0');
+const wharfLook = (stage: number): [string, number] => [hasWharfArt() ? 'wharf' : 'port', stage];
+
 /** The first two parts of the name of the picture. "isHeld": it is in the hand, and shows what it will be. */
 export function waterLook(
   b: Partial<Bld> & Pick<Bld, 'kind'>,
   isHeld: boolean,
+  /** A port at a river: see isWharf(). */
+  isRiver = false,
 ): [string, number] | undefined {
   const done = b.work?.done ?? 0;
   switch (b.kind) {
@@ -50,6 +58,7 @@ export function waterLook(
     case 'slip':
       return b.site ? ['gateinn', 1] : undefined;
     case 'port':
+      if (isRiver) return wharfLook(isHeld ? 3 : b.site ? 1 : Math.min(3, done + 1));
       return ['port', isHeld ? 5 : b.site ? 1 : Math.min(5, done + 1)];
     case 'gateInn':
       return ['gateinn', isHeld ? 4 : b.site ? 1 : done + 1];

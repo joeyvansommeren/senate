@@ -176,10 +176,10 @@ test('a weir goes from bank to bank, closes the river, and gives eels in autumn'
 
 test('people wade from September to June, and look after the oysters', () => {
   const t = shore();
-  expect(placeProblem(t, 'oysterbed', 24, 36)).toBe('hut');
+  expect(placeProblem(t, 'oysterbed', 21, 39)).toBe('hut');
   const hut = put(t, 'shorehut', 26, 33);
   expect(t.rules.goods).toContain('shellfish');
-  const bed = put(t, 'oysterbed', 24, 36);
+  const bed = put(t, 'oysterbed', 21, 39);
   expect(hutOf(t, bed)).toBe(hut);
   let shells = 0;
   const months = new Set<number>();
@@ -269,7 +269,7 @@ test('inland only a weir can be built, and a town at the shore opens again as it
     if (kind !== 'weir') expect(placeProblem(inland, kind, 20, 20)).toBe('closed');
   const t = shore();
   put(t, 'shorehut', 26, 33, { takes: 'all' });
-  put(t, 'oysterbed', 24, 36, { grown: 7 });
+  put(t, 'oysterbed', 21, 39, { grown: 7 });
   put(t, 'weir', 26, 15);
   put(t, 'pans', 10, 44);
   put(t, 'sauceyard', 31, 36, { stock: { fish: LOAD, salt: LOAD } });

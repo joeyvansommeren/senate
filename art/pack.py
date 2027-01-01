@@ -40,7 +40,7 @@ THEMES = {
     'theatre': r'th(seats|shade|site|moss|arches|stage|screen|wall|statue|plank|chair)_|troupecart_|propdoor_|P(seated[01]|lawn[01]|mime|tragic|comic|piper|reader|troupe|rowsweeper|warmcat|playchild\w*)_', # see theatre.py and troupe.py
     'gods': r'god(_|site|altar_|feast_)|P(priest|priestess)(_stand)?_', # the eight temples and who serves them, see gods.py
     # The port, the yard with its ships, and who works there, see water.py.
-    'port': r'port(crane)?_|pier_|breakwater_|slip_|P(coaster|grainship)_|P(coaster_(full|pier|rig)|grainship_anchor|adze|pegs|tarbrush|sawpair|launchpull[BC]?|amphora_porter|portclerk)_',
+    'port': r'port(crane|wet|corner|foam)?_|pier_|breakwater_|slip(foot|foam)?_|wharf(stage|low|steps|crane)?_|P(coaster|grainship)_|P(coaster_(full|pier|rig)|grainship_anchor|adze|pegs|tarbrush|sawpair|launchpull[BC]?|amphora_porter|portclerk)_',
     'shore': r'pans_|oysterbed_|weir_|shorehut_|sauceyard_|shoalthin_|stir_|P(wade|rake_wade|feel_wade|oyster_wade|castnet|angler|haulnet|panrake|saucestir|salt_basket)_',
     'inn': r'gateinn_|P(pedlar|mulepack|muleled)_',
     # The goods of the shore and the iron in bars, see wares.py.

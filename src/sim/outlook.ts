@@ -24,7 +24,7 @@ import {
 import { CARRIAGE } from '../data/hulls';
 import { FISHING, YIELDS } from '../data/land';
 import { MADE } from '../data/making';
-import { BRINE, OYSTERS } from '../data/shore';
+import { BRINE, OYSTERS, SALTED } from '../data/shore';
 import { ORDERS } from '../data/townOrder';
 import {
   exportRoom,
@@ -711,10 +711,18 @@ function forecast(
     outlook.missing.push(missing);
     outlook.isPlain.push(isPlain);
     if (!isDryStore)
-      // With salt in the stores hardly any fish spoils.
-      for (const [good, lost] of Object.entries(spoilsOf(t, month)) as [Good, number][])
-        if (t.rules.goods.includes(good) && (good !== 'fish' || !stock.salt))
+      for (const [good, lost] of Object.entries(spoilsOf(t, month)) as [Good, number][]) {
+        if (!t.rules.goods.includes(good)) continue;
+        if (good !== 'fish' || !stock.salt) {
           stock[good] = Math.max(0, stock[good]) * (1 - lost * part);
+          continue;
+        }
+        // Salt keeps fish and is gone then, by the handful as in the stores: see salted() in goods.ts.
+        const bad = Math.max(0, stock.fish) * lost * part;
+        const salt = Math.min(Math.floor(stock.salt), Math.ceil(bad / SALTED));
+        stock.salt -= salt;
+        stock.fish -= Math.max(0, bad - salt * SALTED);
+      }
     outlook.food.push(food());
     outlook.purse.push(purse + t.creditLimit);
     part = 1;

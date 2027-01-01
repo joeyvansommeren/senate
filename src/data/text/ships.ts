@@ -26,6 +26,8 @@ export const SHIP_WORDS = {
   site: 'The yard is not ready yet',
   busy: 'There is a hull on the stocks',
   noSea: 'She needs a way to the sea',
+  yardAtSea: 'Only a yard at the sea or at a wide river can build her',
+  pool: 'No boat can leave this pool',
   enough: 'The quay has no room for one more',
   noLanding: 'No landing here waits for a boat',
   noQuay: 'She needs a working quay on this water',
@@ -47,6 +49,8 @@ export const SHIP_WORDS = {
   rests: 'She stays on the bank until she is mended',
   onStocks: 'In the yard',
   away: 'At sea',
+  /** There is no room to show her beside her quay. */
+  outOfSight: 'Round the bend. The quay has no room',
 
   news: {
     launch: {

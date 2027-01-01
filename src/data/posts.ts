@@ -41,6 +41,11 @@ export const POST_STAGES: Record<PostKind, StageDef[]> = {
     stage('innScales', 200, { wood: 3, stone: 2 }, 8, 2, SCALES),
   ],
 };
+/** A town that has only a narrow river builds the first three of these, and that is its wharf. See isWharf() in sim/shoreSide.ts. With two a
+ * town of 900 people lost a quarter of what the port had brought it. */
+export const WHARF_STAGES = 3;
+/** A port in the current of a large river has no breakwater. */
+export const RIVER_PORT_STAGES = 4;
 /** By the number of finished stages. */
 export const PORT = { pier: 1, store: 2, crane: 3, office: 4, wall: 5 };
 export const INN = { yard: 1, stable: 2, scales: 3 };

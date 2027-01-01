@@ -610,7 +610,24 @@ Figures: `clerk` (walk, 8) with a boy who carries rolls, one picture, and `clerk
 
 `ground.py` draws `shoalthin_0..3`, the last fish of a ground that is half empty, and `stir_0..3`, mud that a rake lifts: once through, 250 ms each.
 
-A hull and the crane are layers. `behind_hull()` and `behind_crane()` say what stands before them and cuts them, without the ground, so that their shade falls on it. `public_check.py` compares both.
+### The foot in the water
+
+[coast.py](coast.py). `port_1..5` is dry stone on all sides, so it may stand on sand too. All that is wet is a layer, and the game lays it only along tiles of the wall that have water before them. A piece of wall has its anchor in the middle of its tile on the edge of the plot, and its water at -y.
+
+| Name | Size | What |
+|---|---|---|
+| `portwet_1_0..3` | 1 | One tile of wall in the water: 0 arches, 1 a ladder, 2 a mooring stone, 3 stairs. Only sides 0 and 3, because a wall that looks away hides its own foot |
+| `portcorner_1` | 1 | Where two wet walls meet. Its anchor is the corner, its water at -y and at +x |
+| `portfoam_1..4_0..1` | 1 | 420 ms. 0 on `portwet`, 1 against the boards of stage 1. Only sides 0 and 3 |
+| `slipfoot_1`, `slipfoam_1..4` | 3 | The end of the slipway, on the water before it: `foot` in `waterPoints.json` |
+| `wharf_1..3` | 4 | The port of a river town: works, shed, store. On the ground, without a floor |
+| `wharfstage_1..2` | 3 | Its stage: piles, ready. On the water at `stage` in `waterPoints.json` |
+| `wharflow_1..2`, `wharfsteps_1` | 3 | The same stage below a bank one level high, and the stairs that lie on it. The bank hides what one cannot see. Both take the shade of `wharfstage` |
+| `wharfcrane_1` | 4 | The crane that a river town makes itself: a pole in the fork of a trunk, stones in a net, and a sack over the barge. A layer of `wharf_3` with the same anchor, on the height of the bank. Its shade is in the picture, and only on the bank |
+
+The foot of a wall and of the pier goes down to `LOW`, ten pixels below the water of the map. A quay of eight pixels would float on the sea like a tray.
+
+A hull and the crane are layers. `behind_hull()`, `behind_crane()` and `behind_swing()` say what stands before them and cuts them, without the ground, so that their shade falls on it. `public_check.py` compares both.
 
 [water_points.py](water_points.py) writes `src/view/waterPoints.json`: smoke, lamps, where people stand, where ships lie, the hook of the crane, and `floor`, the height of the quay and of the breakwater. The lamps in the pictures are not lit. Run it after a change of one of these buildings.
 

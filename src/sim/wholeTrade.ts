@@ -99,7 +99,12 @@ export function isTradeWhole({ freePlay, walkers, tick }: State, map: MapDef, ru
         done[partner].bought.vegetables === undefined,
     ) &&
     // He goes to the first of his stops, or home when there is none.
-    trips.every(({ trip, place }) => trip.year <= year && trip.stops[0]?.place === place) &&
+    trips.every(
+      ({ trip, place }) =>
+        (trip.dues === undefined || (trip.dues >= 0 && trip.dues < 1e6)) &&
+        trip.year <= year &&
+        trip.stops[0]?.place === place,
+    ) &&
     partners.every((partner) =>
       ALL_GOODS.every((good) => fits(partner, good, 'sell') && fits(partner, good, 'buy')),
     ) &&

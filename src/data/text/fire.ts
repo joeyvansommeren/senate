@@ -1,5 +1,6 @@
 // What the sign writer tells about smoke and fire, and the words for a panel. No alarm: he says what is, and what helps.
 import type { Kind } from '../../sim/types';
+import { FIRE } from '../fire';
 import { number, plural } from './format';
 import { BUILDING_NAMES, loads } from './rules';
 
@@ -38,7 +39,11 @@ export const FIRE_PANEL = {
   site: 'Show Watch post site',
   smell: (left: number) => `It smells of smoke here. In ${months(left)} this roof burns.`,
   smoke: (left: number) => `This roof smokes. In ${months(left)} it burns.`,
-  burning: 'This roof burns. For one month the Watch post can still save the walls.',
+  burning: 'This roof burns. The walls fall at the end of this month.',
+  /** A post that is built now comes after the flames. */
+  late: 'A new Watch post comes too late for this roof.',
+  fountain: `A fountain within ${FIRE.waterReach} tiles can still save it.`,
+  fountainSite: 'Show fountain site',
   /** Beside the hatched roofs in the plan. */
   open: 'Nobody watches',
   firstVisit:
@@ -73,6 +78,16 @@ export const RUIN = {
   rises: 'The builders are back. The family sleeps in the tents until the roof is on.',
 };
 
+/** What the guide says when the fire took a workplace that the town cannot do without. */
+export const BURNT_PLACE = {
+  say: {
+    granary: 'The carts of the food shops still stop where the granary was. They go home with nothing.',
+    store: 'Wood and clay had one place to lie here. The carts still stop there and look at the beams.',
+    bakery: 'That corner smells of smoke, and never of bread. Somebody asked me where to queue now.',
+  },
+  task: (kind: Kind, coins: number) =>
+    `Click the burnt ${BUILDING_NAMES[kind].toLowerCase()}. Build again costs ${number(coins)} coins.`,
+};
 /** The notices on the wall. */
 export const FIRE_DEADLINE = {
   smoke: (date: string, two: boolean) => `${two ? 'Two roofs smoke' : 'Smoke'}. Fire in ${date}.`,
@@ -90,7 +105,7 @@ export const FIRE_NEWS = {
   smell: (left: number, isTwo: boolean) =>
     `Smoke ${isTwo ? 'over two roofs' : 'in this street'}. Fire in ${months(left)}.`,
   smoke: 'One month before the roof burns. Open Fire risk. Give the Watch post a round past this door.',
-  burning: 'The roof burns. Everyone is out. Give the Watch post a round past this door to save the walls.',
+  burning: `The roof burns. Everyone is out. Running water within ${FIRE.waterReach} tiles can still save the walls this month.`,
   jumped: 'The next roof burns too. They stood wall to wall, and shared everything.',
   out: 'The smoke is gone. The watchman washed his hands and went on with his round.',
   outByWater: 'The smoke is gone. There was water close by, and enough hands.',

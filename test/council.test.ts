@@ -297,6 +297,44 @@ test('fountains, baths and the watch go where homes miss them, and those homes g
   }
 });
 
+test('they ask for a food shop only where a cart can fill it, and thank for it when food lies in it', () => {
+  const t = freeTown(VALLEY!, PLAN);
+  t.setAuto(true);
+  for (const b of [...t.state.blds]) if (b.kind === 'food') t.remove(b.y * t.map.size + b.x);
+  for (const b of t.state.blds) {
+    Object.assign(b, { site: 0, staffed: true });
+    if (b.kind === 'plot') Object.assign(b, { live: true, floors: 3, q: 2, hungry: 1 });
+    // The house of the family is at the far end, and has enough for everybody.
+    if (b.kind === 'family') b.stock = { grain: 2000 };
+  }
+  const granary = t.state.blds.find((b) => b.kind === 'granary')!;
+  granary.stock = { bread: 400 };
+  t.rebuild();
+  const food = COUNCIL_WORKS.food;
+  granary.paused = true;
+  expect(food.find(t)).toEqual([]);
+  granary.paused = false;
+  granary.stock = {};
+  expect(food.find(t)).toEqual([]);
+  granary.stock = { bread: 400 };
+  const [ask] = food.find(t);
+  expect(ask).toBeDefined();
+  const ids = food.build(t, ask);
+  expect(ids).toHaveLength(1);
+  const shop = t.bld(ids[0])!;
+  Object.assign(shop, { site: 0, staffed: true });
+  t.rebuild();
+  // Nobody has brought anything yet.
+  granary.paused = true;
+  expect([food.isDone(t, ask, ids), food.isIdle!(t, ask, ids)]).toEqual([false, false]);
+  granary.paused = false;
+  for (let i = 0; i < MONTH && !shop.stock.bread; i++) {
+    for (const b of [shop, granary]) b.staffed = true;
+    t.step();
+  }
+  expect(food.isDone(t, ask, ids)).toBe(true);
+});
+
 test('a bridge is for carts that go around, and one that stops boats is never asked for', () => {
   const { t, from, to, at } = river(3);
   const wanted = () => COUNCIL_WORKS.bridge.find(t);

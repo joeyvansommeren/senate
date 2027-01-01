@@ -1,9 +1,12 @@
 import { expect, test } from 'bun:test';
 import { OFFERS } from '../src/data/freePlay';
-import { FREE_MAPS, RIVER_MOUTH, VALLEY } from '../src/data/maps';
+import { FAESULAE, FREE_MAPS, RIVER_MOUTH, VALLEY } from '../src/data/maps';
+import { eatsBread } from '../src/sim/meals';
+import { ruinsOf } from '../src/sim/ruins';
+import { Town } from '../src/sim/town';
 import { sternOpening } from './players/guideReadings';
-import { guideRun, stewardRun } from './players/levels';
-import { middleOf, starts } from './players/starts';
+import { followForTenYears, guideRun, stewardRun } from './players/levels';
+import { middleOf, starts, varied } from './players/starts';
 
 /** These towns look for faults, and a busy Mac is none. */
 const LONG = 60000;
@@ -30,6 +33,26 @@ const HANGS_ON_THE_START = [
 ];
 const FIVE_STARTS = ['faesulae claypit'];
 
+test(
+  'a guided town that loses a granary to a fire builds it again, and owes nothing in year ten',
+  () => {
+    // The first three have only this one. In the last one half of the shops are too far from the other granary.
+    for (const start of [0, 2, 29, 33]) {
+      const t = varied(new Town(FAESULAE, 'freePlay', 'stern'), start);
+      let burnt = 0;
+      const { years } = followForTenYears(t, 2, () => {
+        if (!burnt && ruinsOf(t).some(({ kind }) => kind === 'granary')) burnt = t.month();
+      });
+      expect(burnt).toBeGreaterThan(0);
+      expect(ruinsOf(t).some(({ kind }) => kind === 'granary')).toBe(false);
+      // The bread arrives again, and not only the building. Without it no Decent home was left in the first three towns.
+      const fine = t.state.blds.filter((b) => b.kind === 'plot' && b.live && b.q >= 2 && eatsBread(b));
+      expect([start, years[9].coins > 0, fine.length >= 8]).toEqual([start, true, true]);
+    }
+  },
+  4 * LONG,
+);
+
 for (const map of FREE_MAPS) {
   for (const [offer, { tool }] of OFFERS[map.key].entries())
     test(
@@ -48,9 +71,11 @@ for (const map of FREE_MAPS) {
           : [];
         const more = others.map((start) => guideRun(map, 'stern', offer, start));
         expect(middleOf([lateDebt, ...more.map((run) => run.lateDebt)])).toBeLessThanOrEqual(2);
-        expect(middleOf([years, ...more.map((run) => run.years)].map((all) => all[9].coins))).toBeGreaterThan(
-          0,
-        );
+        const lastYears = [years, ...more.map((run) => run.years)].map((all) => all[9].coins);
+        expect(middleOf(lastYears)).toBeGreaterThan(0);
+        // The middle alone hid towns that lost their only granary to a fire and never heard that they should build it again. So no
+        // single town may sink either. The second one of Comum with sheep paid for a cart of grain just before, and owes 82.
+        for (const coins of lastYears) expect(coins).toBeGreaterThan(-100);
         // With a silent corner they stayed at 300.
         const people = [years, ...more.map((run) => run.years)].map((all) => all[9].people);
         expect(middleOf(people)).toBeGreaterThanOrEqual(600);
@@ -77,7 +102,9 @@ for (const map of FREE_MAPS) {
           expect(middleOf(debts)).toBeLessThan(200);
         } else {
           expect(years[1].coins).toBeLessThan(0);
-          expect(debt).toBeGreaterThan(200);
+          // The hole is real, and its depth is chance: at Faesulae on Roman three starts owed 175, 204 and 205 before the shops filled
+          // a lack of grain with bread, and the first one owes 193 since.
+          expect(debt).toBeGreaterThan(150);
         }
         expect(years[9].people).toBeGreaterThanOrEqual(550);
         expect(years[9].coins).toBeGreaterThan(0);

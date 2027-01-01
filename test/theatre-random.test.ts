@@ -33,7 +33,10 @@ function dice(seed: number) {
 }
 
 const all = { built: 0, stages: 0, shows: 0, cut: 0, burnt: 0, copied: 0, hungry: 0 };
-for (const seed of [7, 311, 4242, 90210])
+// Most mayors never see a show: they pull the theatre down, or the street of the troupe is cut. Over 24 of them there are five shows each
+// on average, and half of them see none. So two are here because they see many: with the first four alone it was five, and then one,
+// after a rule about bread had changed.
+for (const seed of [7, 311, 4242, 90210, 11, 3919])
   test(`random mayor ${seed}: whole after every step, and no phantom goes to a show`, () => {
     const height = SMALL.height.slice();
     // A hill in the north-east, one level high.

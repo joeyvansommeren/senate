@@ -338,6 +338,9 @@ test('a shop with supplies but no occupied door is no answer to the council', ()
   t.addBeat([18, 19, 20, 21, 22, 21, 20, 19].map((x) => tileAt(t, x, 24)));
   expect(food.own(t, ask, shop.id)).toEqual([shop.id]);
   expect(councilPlace(t, [shop.id])).toBe(tileAt(t, 19, 25));
+  // Doors alone are no answer either: the council waits until the first cart has filled the shelf.
+  expect(food.isDone(t, ask, [shop.id])).toBe(false);
+  shop.stock.grain = 20;
   expect(food.isDone(t, ask, [shop.id])).toBe(true);
   for (const h of homes) h.live = false;
   expect(food.isDone(t, ask, [shop.id])).toBe(false);

@@ -56,13 +56,14 @@ const trader = (t: Town, partner: string) => t.state.walkers.find(({ trip }) => 
 
 test('a port wants the sea, a street, and no other port, and its pier closes the water', () => {
   const t = harbour();
-  expect(placeProblem(t, 'port', 30, 21)).toBe('shore');
-  const port = ready(t, 'port', 30, SEA - 4);
-  expect(closedWater(t).size).toBe(6);
+  expect(placeProblem(t, 'port', 30, 21)).toBe('frontDry');
+  const port = ready(t, 'port', 30, SEA - 2);
+  // Its pier, and its own front half.
+  expect(closedWater(t).size).toBe(6 + 8);
   const way = wayToEdge(t, port)!;
   expect(way[0]).toBe(berthOf(t, port)!.tile);
   expect(way.some((tile) => closedWater(t).has(tile))).toBe(false);
-  expect(placeProblem(t, 'port', 40, SEA - 4)).toBe('onePort');
+  expect(placeProblem(t, 'port', 40, SEA - 2)).toBe('onePort');
   // Nothing serves before its first stage.
   expect(jobsOf(t, port)).toBe(0);
   expect(portOf(t)).toBeUndefined();
@@ -79,7 +80,7 @@ test('builders take their loads, and the port works while its next part goes up'
   ready(t, 'store', 12, 23, { wood: 8 * LOAD, clay: 8 * LOAD });
   const store = t.listOf('store', ['store'])[0];
   store.stock.stone = 2 * LOAD;
-  const port = ready(t, 'port', 30, SEA - 4);
+  const port = ready(t, 'port', 30, SEA - 2);
   expect(t.startStage(port.id)).toBe('');
   live(t, 8, () => port.work!.done === 1);
   expect(port.work!.done).toBe(1);
@@ -180,7 +181,7 @@ test('a stable doubles what comes by land', () => {
 
 test('ships of Puteoli come from April to October, and behind the breakwater two months more', () => {
   const t = withGuests();
-  const port = stage(t, 'port', 30, SEA - 4, PORT.crane);
+  const port = stage(t, 'port', 30, SEA - 2, PORT.crane);
   expect(partnersOf(t.map)).toEqual(['pisae', 'cortona', 'puteoli', 'massilia', 'utica']);
   const months = (partner: 'puteoli' | 'utica' | 'pisae') =>
     Array.from({ length: 12 }, (_, i) => i)
@@ -199,7 +200,7 @@ test('the grain ship feeds a town, as far as there is room', () => {
   const t = withGuests();
   ready(t, 'granary', 16, 23);
   ready(t, 'granary', 20, 23);
-  stage(t, 'port', 30, SEA - 4, PORT.crane);
+  stage(t, 'port', 30, SEA - 2, PORT.crane);
   expect(setTrade(t, 'utica', 'grain', { kind: 'buy', loads: 20 })).toBe('');
   live(t, 6);
   const { grain = 0 } = t.state.freePlay!.trade.done.utica.bought;
@@ -209,7 +210,7 @@ test('the grain ship feeds a town, as far as there is room', () => {
 
 test('dues bring coins only where somebody counts, and more or less trade', () => {
   const t = withGuests();
-  const port = stage(t, 'port', 30, SEA - 4, PORT.crane);
+  const port = stage(t, 'port', 30, SEA - 2, PORT.crane);
   expect(asksDues(t, port)).toBe(false);
   expect(duesAt(t, port)).toBe(0);
   // From the office on the usual dues are asked, and nobody has to find the page first.
@@ -230,7 +231,7 @@ test('dues bring coins only where somebody counts, and more or less trade', () =
 test('who moors at the port pays more, and from the warehouse on it fills in winter for the first sail', () => {
   const t = withGuests();
   ready(t, 'store', 12, 23, { pottery: 8 * LOAD });
-  const port = stage(t, 'port', 30, SEA - 4, PORT.store);
+  const port = stage(t, 'port', 30, SEA - 2, PORT.store);
   while (today(t).month !== 1) live(t, 1);
   t.listOf('store', ['store'])[0].stock.pottery = 8 * LOAD;
   expect(setTrade(t, 'puteoli', 'pottery', { kind: 'sell', loads: 0 })).toBe('');

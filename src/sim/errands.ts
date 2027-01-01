@@ -207,19 +207,48 @@ function share(
       home.at[errand] = place.id;
       room.set(place.id, left - floorsToServe(home));
     }
-    if (!t.isTest) moveToRoom(pairs, room, errand);
+    // The episodes play as they always did, with their wells and their empty plots.
+    if (t.state.freePlay) makeRoom(pairs, room, errand);
+    if (!t.isTest) moveToRoom(t, pairs, room, errand);
     if (isFountain(kind) && t.rules.handsome) moveToSecondRoom(t, pairs, room);
   }
 }
 
+/** Every place that this home can walk to is full. But some neighbours there can walk to another one that has room, and nothing
+ * tells them that somebody stands at the door for nothing. So they go there, and only if that makes room enough. */
+function makeRoom(pairs: Pair[], room: Map<number, number>, errand: Errand) {
+  if (![...room.values()].some((left) => left > 0)) return;
+  for (const { home, place } of pairs) {
+    if (home.at[errand] !== undefined) continue;
+    const left = new Map(room);
+    const moves = new Map<Bld, number>();
+    for (const { home: other, place: next } of pairs) {
+      if (left.get(place.id)! >= floorsToServe(home)) break;
+      const floors = floorsToServe(other);
+      if (other.at[errand] !== place.id || next === place || moves.has(other) || left.get(next.id)! < floors)
+        continue;
+      moves.set(other, next.id);
+      left.set(next.id, left.get(next.id)! - floors);
+      left.set(place.id, left.get(place.id)! + floors);
+    }
+    if (left.get(place.id)! < floorsToServe(home)) continue;
+    moves.set(home, place.id);
+    left.set(place.id, left.get(place.id)! - floorsToServe(home));
+    for (const [one, id] of moves) one.at[errand] = id;
+    for (const [id, units] of left) room.set(id, units);
+  }
+}
+
 /** A home that could grow, but uses a full place, goes to another one of the same kind that has room. */
-function moveToRoom(pairs: { home: Bld; place: Bld }[], room: Map<number, number>, errand: Errand) {
+function moveToRoom(t: Town, pairs: Pair[], room: Map<number, number>, errand: Errand) {
   for (const { home, place } of pairs) {
     const now = home.at[errand];
     if (now === undefined || now === place.id || room.get(now) !== 0) continue;
-    if (home.floors >= MAX_FLOORS[home.q] || room.get(place.id)! <= home.floors) continue;
-    room.set(now, home.floors);
-    room.set(place.id, room.get(place.id)! - home.floors);
+    // An empty plot has no floors yet and asks for one. Counted as nothing, whole rows of plots moved to and fro.
+    const floors = t.state.freePlay ? floorsToServe(home) : home.floors;
+    if (home.floors >= MAX_FLOORS[home.q] || room.get(place.id)! <= floors) continue;
+    room.set(now, floors);
+    room.set(place.id, room.get(place.id)! - floors);
     home.at[errand] = place.id;
   }
 }

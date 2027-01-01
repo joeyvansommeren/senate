@@ -13,6 +13,7 @@ import { springsOf } from '../src/sim/aqueduct';
 import { overStreet } from '../src/sim/beautyLayout';
 import { COIN_KINDS } from '../src/sim/coins';
 import { crossingsOf, stride } from '../src/sim/crossingLine';
+import { tilesOf } from '../src/sim/ground';
 import { loadTown, saveTown } from '../src/sim/save';
 import type { Town } from '../src/sim/town';
 import { coinsForLoad } from '../src/sim/traders';
@@ -63,7 +64,8 @@ export function* thingsOn(t: Town): Generator<OnLand> {
       for (let i = 0; i < side; i++) yield { tile: tile + j * size + i, is, what };
   };
   for (const b of blds) {
-    yield* cover(b.y * size + b.x, BUILDINGS[b.kind].size, 'building', `${b.kind} ${b.id}`);
+    // Some of the great works are longer than wide.
+    for (const tile of tilesOf(t, b)) yield { tile, is: 'building', what: `${b.kind} ${b.id}` };
     for (const tile of b.line ?? []) yield { tile, is: 'arches', what: `the arches of ${b.id}` };
     if (b.dig?.loose !== undefined)
       yield { tile: b.dig.loose, is: 'block', what: `the block of yard ${b.id}` };
@@ -287,7 +289,12 @@ interface Income {
   loads: Map<number, number>;
   used: Partial<Record<Good, Line>>;
   usedBefore: Partial<Record<Good, number>>;
+  /** Drains and deeper tunnels. The player pays them as upkeep, and they have no Undo. */
+  mines: number;
 }
+const minesOf = (t: Town) =>
+  Object.values(t.state.freePlay?.iron?.places ?? {}).filter(({ drained }) => drained).length +
+  Object.values(t.state.freePlay?.iron?.places ?? {}).filter(({ deeper }) => deeper).length;
 function valueOfLoads(t: Town) {
   const values = new Map<number, number>();
   for (const { id, trip } of t.state.walkers) {
@@ -316,8 +323,12 @@ export const COINS_FROM: Law<Income> = {
       STALL.map(([good]) => [good, new Line(t.state.tick, (s) => s.flows[good]?.used, t.state)]),
     ),
     usedBefore: {},
+    mines: minesOf(t),
   }),
   *wrong(t, kept) {
+    const mines = minesOf(t);
+    const isMineAct = mines > kept.mines;
+    kept.mines = mines;
     const happened = kept.watch.look(t);
     const loads = valueOfLoads(t);
     let mayCome = 0.01 + mostDues(t);
@@ -334,9 +345,11 @@ export const COINS_FROM: Law<Income> = {
       kept.before[kind] = now;
       if (Math.abs(more) < 0.001) continue;
       // Undo has no entry for the stage of a great work, a council or a letter. But these four only come with time.
-      if (happened === 'nothing' && BY_TIME.includes(kind))
+      if (happened === 'nothing' && BY_TIME.includes(kind) && !(kind === 'upkeep' && isMineAct))
         yield `${more} coins of ${kind}, and nobody did anything`;
-      else if (kind === 'sold' && happened !== 'time') yield `${more} coins of sales by an act of the player`;
+      // A bridge in his way sends a trader home without his load, and then his dues go back.
+      else if (kind === 'sold' && happened !== 'time' && more > 0)
+        yield `${more} coins of sales by an act of the player`;
       else if (kind === 'sold' && more > mayCome) yield `${more} coins of sales for loads of ${mayCome}`;
     }
   },

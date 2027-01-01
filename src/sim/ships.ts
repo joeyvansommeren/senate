@@ -1,16 +1,17 @@
 // The ships of the town: which ones there are, where each one lies, and if she is sound. The yard is in slip.ts, the way over the sea in
 // voyages.ts.
 
-import { HULLS, type HullKind, MEND, MOST_EXTRA_BOATS, MOST_OWN } from '../data/hulls';
+import { HULLS, type HullKind, hasMast, MEND, MOST_EXTRA_BOATS, MOST_OWN } from '../data/hulls';
 import { FISHING } from '../data/land';
 import { today } from './calendar';
 import { fisheryAt } from './landing';
 import { waterPost } from './posts';
+import { launchTile } from './shoreSide';
 import type { Town } from './town';
 import { isWorkingQuay } from './trade';
 import type { Bld, Kind, Ship } from './types';
 import { isAway } from './voyages';
-import { wayToEdge } from './water';
+import { reachOf, wayToEdge } from './water';
 import { watersAt, waysOverWater } from './ways';
 
 const NONE: Ship[] = [];
@@ -50,8 +51,13 @@ export const homesForShips = (t: Town) =>
   t.listOf('homes for ships', HOMES).filter((b) => isWorkingQuay(b) && !!wayToEdge(t, b));
 
 /** The place that waits for such a hull, on the same water as this yard. The nearest landing by its number, so that the same town
- * always gives the same answer. */
-export function homeFor(t: Town, kind: HullKind, launch: number | undefined): Bld | undefined {
+ * always gives the same answer. "isOrder": she is not built yet, so a large one also needs room on the whole way. */
+export function homeFor(
+  t: Town,
+  kind: HullKind,
+  launch: number | undefined,
+  isOrder = false,
+): Bld | undefined {
   if (launch === undefined) return undefined;
   const water = waysOverWater(t, [launch]);
   const reaches = (b: Bld) => watersAt(t, b).some((tile) => water.has(tile));
@@ -67,8 +73,15 @@ export function homeFor(t: Town, kind: HullKind, launch: number | undefined): Bl
           reaches(b),
       );
   // They lie where the traders come: a port goes before a quay.
+  // With a mast she passes below no bridge.
+  const sails = (b: Bld) => {
+    if (!hasMast(kind) || !t.rules.coast) return reaches(b);
+    const berths = watersAt(t, b);
+    const way = reachOf(t, launch, isOrder ? 'coaster' : 'mast', [launch, ...berths]);
+    return berths.some((tile) => way.has(tile));
+  };
   const main = waterPost(t);
-  return main && reaches(main) ? main : homesForShips(t).find(reaches);
+  return main && sails(main) ? main : homesForShips(t).find(sails);
 }
 /** Barges and coasters that float or grow. */
 const countOwn = (t: Town) =>
@@ -92,7 +105,10 @@ export function findHomes(t: Town) {
   const main = waterPost(t);
   for (const ship of shipsOf(t)) {
     // A new port is the place of all ships that carry something.
-    if (HULLS[ship.kind].loads && main && homeOf(t, ship) !== main && !isAway(t, ship)) ship.home = main.id;
+    const home = homeOf(t, ship);
+    // A new one that could not leave her yard waits there until a way is open.
+    if (home?.kind === 'slip' && !homeFor(t, ship.kind, launchTile(t, home))) continue;
+    if (HULLS[ship.kind].loads && main && home !== main && !isAway(t, ship)) ship.home = main.id;
     if (homeOf(t, ship)) continue;
     const place =
       ship.kind === 'boat'

@@ -3,15 +3,20 @@
 
 import { BUILDINGS } from '../data/buildings';
 import { FISHING } from '../data/land';
+import type { Vessel } from '../data/posts';
 import { DEEP } from '../data/terrain';
 import { PARTNER_DEFS } from '../data/trade';
 import { TILE_TICKS } from '../data/year';
-import { inside, tileAt, xyOf } from '../sim/ground';
+import { inside, neighbours, tileAt, xyOf } from '../sim/ground';
+import { wayFromAnchor } from '../sim/offshore';
 import { berthOf } from '../sim/shoreSide';
 import type { Town } from '../sim/town';
 import type { Bld, Walker } from '../sim/types';
 import { shipOf } from '../sim/voyages';
+import { hasRoomOn, wayFrom, wayToEdge } from '../sim/water';
+import { waterKey } from '../sim/ways';
 import { headingTo, type Point, project, SIDES } from './camera';
+import { CARES, freeWater, type Hull, hasWall, PARTS, smooth, steer } from './pilot';
 import { berthInPicture } from './port';
 import { allOver, hitsPier, hullUnderDeck, isUnderDeck, keepInBay, roundPiers } from './underDeck';
 import type { View } from './view';
@@ -44,8 +49,9 @@ interface Way {
   moored?: { bow: Point; isStart: boolean };
   /** Tiles from the start to each eighth part of a step, if a bridge changed the way. Then the boat goes at one pace. */
   far?: number[];
+  /** What the pilot found: where the bow looks on each part of the way, from its first point on. */
+  bows?: number[];
 }
-const PARTS = 8;
 /** The length of the curve, and not of the points: a detour has long steps and short ones. */
 function lengthsOf(points: Point[], wide: number) {
   const far = [0];
@@ -95,30 +101,133 @@ function midstream(t: Town, path: number[]): Point[] {
 }
 
 /** The way over the water, for each path and each side of the quay in the picture. */
-const known = new WeakMap<number[], { side: string; over: unknown; way: Way }>();
+const known = new WeakMap<number[], { key: string; over: unknown; water: unknown; way: Way }>();
 export function wayOf(v: View, t: Town, w: Walker): Way {
-  // A grain ship lies at anchor before the pier.
-  const quay = w.job === 'barge' && vesselOf(t, w) !== 'grainship' ? t.bld(w.bld) : undefined;
+  const { vessel, path } = sailingOf(t, w);
+  // A grain ship lies at anchor, and not at the pier.
+  const at = w.job === 'barge' ? t.bld(w.bld) : undefined;
+  const quay = at && (isAtQuay(t, path[0], at) || isAtQuay(t, path[path.length - 1], at)) ? at : undefined;
   const mooring = quay && mooringOf(v, t, quay);
-  const side = String(mooring?.at);
-  let one = known.get(w.path);
+  const key = `${vessel} ${mooring?.at} ${path.length}`;
   const over = allOver(t);
-  if (one?.side !== side || one.over !== over) {
-    const way = quay && mooring && mooredWay(t, w.path, quay, mooring);
-    one = { side, over, way: way ?? freeWay(t, w) };
-    if (streams.get(w.path)?.isChanged) one.way.far = lengthsOf(one.way.points, one.way.wide);
+  const water = waterKey(t);
+  let one = known.get(w.path);
+  if (one?.key !== key || one.over !== over || one.water !== water) {
+    const way = pilotOnce(t, path, vessel, at, quay && mooring) ?? plainWay(t, w, path, quay, mooring);
+    if (way.bows || streams.get(path)?.isChanged) way.far = lengthsOf(way.points, way.wide);
+    one = { key, over, water, way };
     known.set(w.path, one);
   }
   return one.way;
 }
+const isAtQuay = (t: Town, tile: number, quay: Bld) =>
+  quay.kind === 'port' ? tile === berthOf(t, quay)?.tile : isBeside(t, tile, quay);
+
+/** The same trip comes each month, and he has to find its line only once. */
+const lines = new WeakMap<object, Map<string, Way | undefined>>();
+function pilotOnce(...[t, path, vessel, home, mooring]: Parameters<typeof pilotedWay>) {
+  const water = waterKey(t);
+  const all = lines.get(water) ?? new Map<string, Way | undefined>();
+  lines.set(water, all);
+  const walls = t.listOf('port', ['port']).filter(hasWall).length;
+  const key = [vessel, home?.id, mooring?.at, allOver(t).length, walls, path.join(' ')].join();
+  if (!all.has(key)) all.set(key, pilotedWay(t, path, vessel, home, mooring));
+  const way = all.get(key);
+  return way && { ...way };
+}
+/** The line of the pilot. Undefined where not even he finds room for the whole hull. */
+function pilotedWay(
+  t: Town,
+  path: number[],
+  vessel: Vessel | 'boat',
+  home: Bld | undefined,
+  mooring?: { at: Point; out: Point },
+): Way | undefined {
+  if (path.length < 2) return lyingOnly(t, path, vessel, mooring);
+  // He thinks from the quay outwards. A ship at anchor has the end that is nearest to her port.
+  const isStart = !home || stepsTo(t, path[0], home) <= stepsTo(t, path[path.length - 1], home);
+  const outward = isStart ? path : [...path].reverse();
+  const hull = HULLS_AT_WATER[vessel];
+  const berths = mooring ? crookedBerths(mooring) : [undefined];
+  for (const care of CARES)
+    for (const at of berths) {
+      const tiles = at ? fromBerth(t, outward, at) : outward;
+      const course =
+        tiles && steer(t, midstream(t, tiles), hull, care, at && { at, alongX: !mooring!.out[0] });
+      // Stuck far from the quay: another berth does not help, only a closer look.
+      if (typeof course === 'number' && course > NEAR_BERTH) break;
+      if (!course || typeof course === 'number') continue;
+      const { points, wide, fore, leave } = course;
+      if (isStart) return { points, wide, bows: home ? leave : fore };
+      // Each bow is that of the part that follows it, so the other way round it belongs to the part before.
+      const back = [...fore.slice(0, -1).reverse(), fore[0]].map((bow) => (bow + 2) % 4);
+      return { points: [...points].reverse(), wide, bows: back };
+    }
+  return undefined;
+}
+/** The rules let her start on any side of the quay. Where the picture shows her on another one she takes the way from there. */
+function fromBerth(t: Town, outward: number[], [x, y]: Point): number[] | undefined {
+  const [a, b] = [Math.floor(x), Math.floor(y)];
+  if (!inside(t, a, b)) return undefined;
+  const berth = tileAt(t, a, b);
+  const at = outward.slice(0, NEAR_BERTH).indexOf(berth);
+  if (at >= 0) return at < outward.length - 1 ? outward.slice(at) : undefined;
+  if (neighbours(t, outward[0]).includes(berth)) return [berth, ...outward];
+  const way = wayFrom(t, [berth]);
+  return way && way.length > 1 ? way : undefined;
+}
+const NEAR_BERTH = 4;
+/** The quay stands at the edge of the map: she is there, and then she is gone. */
+function lyingOnly(
+  t: Town,
+  [tile]: number[],
+  vessel: Vessel | 'boat',
+  mooring?: { at: Point; out: Point },
+): Way | undefined {
+  const isFree = freeWater(t, HULLS_AT_WATER[vessel]);
+  const [x, y] = xyOf(t, tile);
+  const spots: [Point, boolean][] = mooring ? crookedBerths(mooring).map((at) => [at, !mooring.out[0]]) : [];
+  for (const [at, alongX] of [
+    ...spots,
+    [[x + 0.5, y + 0.5], true],
+    [[x + 0.5, y + 0.5], false],
+  ] as typeof spots)
+    if (isFree(...at, alongX)) return { points: [at], wide: 0, bows: [alongX ? 3 : 0] };
+  return undefined;
+}
+const stepsTo = (t: Town, tile: number, { x, y }: Bld) => {
+  const [a, b] = xyOf(t, tile);
+  return Math.abs(a - x - 1) + Math.abs(b - y - 1);
+};
+/** Half of the quay may lie on dry land: then the barge lies before the other half. */
+function berthsAt(t: Town, { at, out }: { at: Point; out: Point }, tile: number): Point[] {
+  const [x, y] = xyOf(t, tile);
+  return [at, out[0] ? [at[0], y + 0.5] : [x + 0.5, at[1]]];
+}
+/** On a crooked bank she lies a little along the quay, or a little before it. The nearest place first. */
+const SHIFTS = [0, 0.35, 0.7, 1.1]
+  .flatMap((off) => [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2].map((along) => ({ along, off })))
+  .sort((a, b) => Math.abs(a.along) + 2 * a.off - Math.abs(b.along) - 2 * b.off);
+const crookedBerths = ({ at, out }: { at: Point; out: Point }): Point[] =>
+  SHIFTS.map(({ along, off }) => [
+    at[0] + Math.abs(out[1]) * along + out[0] * off,
+    at[1] + Math.abs(out[0]) * along + out[1] * off,
+  ]);
 
 /** Tiles before and after a corner in which a barge turns, if there is less water. */
 const NARROW = [WIDE.barge, 1, 0.5];
-/** Without a quay the boat keeps to the middle of its tiles, and cuts a corner only where that is water. */
-function freeWay(t: Town, { path, job }: Walker): Way {
+/** Where a hull has no room at all, as on a brook that an old quay stands at, only her middle keeps over the water. */
+function plainWay(
+  t: Town,
+  { job }: Walker,
+  path: number[],
+  quay?: Bld,
+  mooring?: { at: Point; out: Point },
+): Way {
+  const moored = quay && mooring && mooredWay(t, path, quay, mooring);
+  if (moored) return moored;
   const points = midstream(t, path);
-  const wides = job === 'barge' ? NARROW : [WIDE.boat, 0.5];
-  return { points, wide: widest(t, points, wides) ?? 0 };
+  return { points, wide: widest(t, points, job === 'barge' ? NARROW : [WIDE.boat, 0.5]) ?? 0 };
 }
 
 /** Places beside the quay for the point after the mooring: so far along it, and so far away from it. */
@@ -130,15 +239,12 @@ const LEAVES = [
 function mooredWay(t: Town, path: number[], quay: Bld, mooring: { at: Point; out: Point }): Way | undefined {
   const points = [...midstream(t, path)];
   if (points.length < 4) return undefined;
-  const isStart = quay.kind === 'port' ? path[0] === berthOf(t, quay)?.tile : isBeside(t, path[0], quay);
+  const isStart = isAtQuay(t, path[0], quay);
   if (!isStart) points.reverse();
-  const { at: middle, out } = mooring;
+  const { out } = mooring;
   const along: Point = [Math.abs(out[1]), Math.abs(out[0])];
-  // Half of the quay may lie on dry land: then the barge lies before the other half.
-  const [berthX, berthY] = xyOf(t, isStart ? path[0] : path[path.length - 1]);
-  const beside: Point = [along[0] ? berthX + 0.5 : middle[0], along[1] ? berthY + 0.5 : middle[1]];
   const [, second, , to] = points;
-  for (const at of [middle, beside]) {
+  for (const at of berthsAt(t, mooring, isStart ? path[0] : path[path.length - 1])) {
     // It comes along the quay from the side where the way leads.
     const side = Math.sign((to[0] - at[0]) * along[0] + (to[1] - at[1]) * along[1]) || 1;
     const leaves = LEAVES.map(
@@ -163,11 +269,17 @@ function widest(t: Town, points: Point[], wides: number[]) {
   if (afloat.length < 2 || !allOver(t).length) return afloat[0];
   return afloat.find((wide) => isClear(t, points, wide)) ?? afloat[afloat.length - 1];
 }
-/** Half the length and half the width of a barge at the water. */
-const HULL = [1.05, 0.3] as const;
+/** A hull overhangs the water a little at both ends, so these are shorter than the pictures. */
+export const HULLS_AT_WATER = {
+  boat: [0.45, 0.2],
+  barge: [0.95, 0.28],
+  coaster: [1.25, 0.35],
+  grainship: [1.8, 0.5],
+} as const satisfies Record<string, Hull>;
 export function isClear(t: Town, points: Point[], wide: number) {
   for (let at = 0; at < points.length - 1; at += 1 / 8)
-    if (hitsPier(t, ...smooth(points, at, wide), isAlongX(points, at, wide), ...HULL)) return false;
+    if (hitsPier(t, ...smooth(points, at, wide), isAlongX(points, at, wide), ...HULLS_AT_WATER.barge))
+      return false;
   return true;
 }
 /** Is every point of the curved way over water? */
@@ -184,28 +296,6 @@ function isBeside(t: Town, tile: number, { kind, x, y }: Bld) {
   const [a, b] = xyOf(t, tile);
   const last = BUILDINGS[kind].size;
   return a >= x - 1 && b >= y - 1 && a <= x + last && b <= y + last;
-}
-
-/** The middle of the way around this moment. At both ends it is exactly the first or the last point. */
-function smooth(points: Point[], at: number, wide: number): Point {
-  const last = points.length - 1;
-  const reach = Math.min(wide, at, last - at);
-  const point = (n: number): Point => {
-    const i = Math.min(last, Math.max(0, Math.floor(n)));
-    const next = points[Math.min(last, i + 1)];
-    const part = n - i;
-    return [points[i][0] + (next[0] - points[i][0]) * part, points[i][1] + (next[1] - points[i][1]) * part];
-  };
-  if (reach <= 0) return point(at);
-  const sum: Point = [0, 0];
-  const parts = 8;
-  for (let k = 0; k <= parts; k++) {
-    const [x, y] = point(at - reach + (2 * reach * k) / parts);
-    const weight = k === 0 || k === parts ? 0.5 : 1;
-    sum[0] += (x * weight) / parts;
-    sum[1] += (y * weight) / parts;
-  }
-  return sum;
 }
 
 /** A boat on a slanting way keeps to the longer side of its trip, so that the bow does not go to and fro. */
@@ -236,8 +326,10 @@ const ACROSS = 2.2;
 const TURNS = 0.35;
 
 /** Where the bow looks. A boat never turns about in one moment. */
-function bowOf(v: View, w: Walker, { points, moored }: Way, at: number, wide: number) {
-  const forward = headingAt(v, points, at, wide);
+function bowOf(v: View, w: Walker, { points, moored, bows }: Way, at: number, wide: number) {
+  const forward = bows
+    ? (bows[Math.min(bows.length - 1, Math.floor(at * PARTS + 1e-6))] + v.turn) % 4
+    : headingAt(v, points, at, wide);
   if (moored) {
     const bow = headingTo(v, ...moored.bow);
     const far = moored.isStart ? at : points.length - 1 - at;
@@ -252,8 +344,11 @@ function bowOf(v: View, w: Walker, { points, moored }: Way, at: number, wide: nu
 export function placeOfBoat(v: View, t: Town, w: Walker, part: number) {
   const way = wayOf(v, t, w);
   const last = way.points.length - 1;
-  const isMoving = w.i < last && w.wait <= 0;
-  const at = atPace(way, Math.min(last, w.i + (isMoving ? Math.min(1, (w.t + part) / TILE_TICKS) : 0)));
+  // The picture may take another way than the rules. Then an equal part of it is another place.
+  const steps = w.path.length - 1;
+  const isMoving = w.i < steps && w.wait <= 0;
+  const gone = Math.min(steps, w.i + (isMoving ? Math.min(1, (w.t + part) / TILE_TICKS) : 0));
+  const at = atPace(way, steps ? (gone * last) / steps : 0);
   const { wide } = way;
   const [x, y] = smooth(way.points, at, wide);
   return {
@@ -266,11 +361,36 @@ export function placeOfBoat(v: View, t: Town, w: Walker, part: number) {
   };
 }
 
-/** What sails there: a ship of our own, or what the partner sends. */
-function vesselOf(t: Town, w: Walker) {
+/** What sails there, a ship of our own or what the partner sends, and on which tiles one sees her. */
+function sailingOf(t: Town, w: Walker): { vessel: Vessel | 'boat'; path: number[] } {
+  if (w.job === 'boat') return { vessel: 'boat', path: w.path };
   const own = shipOf(t, w.trip)?.kind;
-  if (own) return own === 'coaster' ? 'coaster' : 'barge';
-  return (w.trip && PARTNER_DEFS[w.trip.partner].vessel) ?? 'barge';
+  const vessel = own
+    ? own === 'coaster'
+      ? 'coaster'
+      : 'barge'
+    : ((w.trip && PARTNER_DEFS[w.trip.partner].vessel) ?? 'barge');
+  if (vessel === 'barge') return { vessel, path: w.path };
+  const path = roomyPath(t, w, vessel);
+  // An older town may have its port at a river. Her ships wait at the sea then, and barges bring the goods up.
+  return path ? { vessel, path } : { vessel: 'barge', path: w.path };
+}
+const roomy = new WeakMap<number[], { water: object; path: number[] | undefined }>();
+/** The tiles on which a large ship has room for her whole way: her own, or beside an older port those that a new one would give her. */
+function roomyPath(t: Town, { path, bld }: Walker, vessel: 'coaster' | 'grainship') {
+  const water = waterKey(t);
+  let known = roomy.get(path);
+  if (known?.water !== water) {
+    const quay = t.bld(bld);
+    known = { water, path: quay && hasRoomOn(t, path, vessel, quay) ? path : undefined };
+    if (quay && !known.path) {
+      const way = (vessel === 'grainship' ? wayFromAnchor(t, quay) : wayToEdge(t, quay, vessel)) ?? undefined;
+      const isOut = stepsTo(t, path[0], quay) <= stepsTo(t, path[path.length - 1], quay);
+      known.path = way && !isOut ? [...way].reverse() : way;
+    }
+    roomy.set(path, known);
+  }
+  return known.path;
 }
 /** Which picture of the boat. Fishers haul the net while they wait at the fish. */
 export function boatPose(v: View, t: Town, w: Walker, heading: number, isLow = false) {
@@ -282,7 +402,7 @@ export function boatPose(v: View, t: Town, w: Walker, heading: number, isLow = f
     return isAtNets ? pose('boat_net', TIMES.boat_net, 4) : pose('boat_row', TIMES.boat_row, 4);
   }
   const full = w.units ? '_full' : '';
-  const vessel = vesselOf(t, w);
+  const { vessel } = sailingOf(t, w);
   // Beyond the edge of the map she waits too, and nobody sees her there.
   const lies = w.wait > 0;
   if (vessel === 'grainship')

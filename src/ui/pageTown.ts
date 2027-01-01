@@ -27,6 +27,7 @@ import type { Town } from '../sim/town';
 import type { Bld } from '../sim/types';
 import { stagesOf, waterSupply } from '../sim/works';
 import { ask } from './ask';
+import { nameOfBuilding } from './buildingName';
 import { coinRow } from './coin';
 import { LITTLE_FOOD, townSays } from './conclusions';
 import { councilRow } from './council';
@@ -158,7 +159,7 @@ function worksTable() {
     const stage = WORK.stageOf(b.work!.done + 1, stagesOf(game.town, b).length);
     const why = b.work!.running && !b.paused && ask.waiting(game.town, b);
     const state = why ? `<span class="waits">${svg('wait', 16)}${why}</span>` : workState(b);
-    return placeRow(BUILDING_NAMES[b.kind], [`<td>${stage}</td>`, `<td>${state}</td>`], b);
+    return placeRow(nameOfBuilding(game.town, b), [`<td>${stage}</td>`, `<td>${state}</td>`], b);
   });
   return `<table class="works"><thead><tr><th colspan="4">${LEDGER.works}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }

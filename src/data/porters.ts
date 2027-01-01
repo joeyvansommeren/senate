@@ -22,7 +22,7 @@ export const CARRIERS: Partial<Record<Good, 'A' | 'B' | 'C'>> = {
   ...{ fish: 'A', clay: 'A', pottery: 'A' },
   ...{ beans: 'C', wool: 'C', cloth: 'C', oil: 'C', wine: 'A', beer: 'A' },
   // One man lifts a sack of tiles, or two bars.
-  ...{ brick: 'B', bronze: 'C' },
+  ...{ brick: 'A', bronze: 'B' },
   iron: 'A',
   ...{ shellfish: 'A', salt: 'B', sauce: 'A' },
   // A small heavy box.

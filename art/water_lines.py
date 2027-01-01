@@ -23,7 +23,7 @@ NAMES = tuple("""
 wade rake_wade feel_wade oyster_wade castnet angler
 coaster coaster_full coaster_pier coaster_rig grainship grainship_anchor
 """.split())
-MODELS = ('pier', 'breakwater', 'oysterbed', 'weir')
+MODELS = ('pier', 'breakwater', 'oysterbed', 'weir', 'portwet', 'portcorner', 'portfoam', 'slipfoot', 'slipfoam', 'wharfstage', 'wharflow', 'slip_boat', 'slip_barge', 'slip_coaster')
 ASKS = re.compile(rf'^(P({"|".join(NAMES)})|{"|".join(MODELS)})(_\d+){{2,3}}$')
 
 

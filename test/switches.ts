@@ -20,6 +20,8 @@ type Switches = Partial<
     | 'posts'
     | 'shore'
     | 'iron'
+    | 'coast'
+    | 'evenSmoke'
     | 'favours'
     | 'gold'
     | 'handsome'
@@ -52,7 +54,10 @@ type Switches = Partial<
 export const OLD_MONEY: Switches = { prices: false, taxes: false, lenders: false, silver: false };
 
 /** Boats, partners, fish and ore as they were before 2027. */
-export const OLD_WATER: Switches = { ships: false, posts: false, shore: false, iron: false };
+export const OLD_WATER: Switches = { ships: false, posts: false, shore: false, iron: false, coast: false };
+
+/** Smoke that counts from the corner of a building, as before 2027. */
+export const OLD_SMOKE: Switches = { evenSmoke: false };
 
 /** Free play has these rules now. Gives the way back. */
 export function setRules(rules: Switches): () => void {

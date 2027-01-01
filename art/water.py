@@ -433,7 +433,7 @@ def mulepack(m, p, man=None): # two tall baskets and what still fits between the
 
 # ---------- buildings: one unit is one tile. The water lies before the front ----------
 S.update({
-    'wtQuayS': ('#cbbfa4', '#ada088', 6, 'calm'), 'wtQuayW': ('#7e7a66', '#5f5e4e', 7, 'calm'), 'wtWeedS': ('#4c5840', '#3d4a35', 9, ''), 'wtMortarP': ('#b9ac93', '#9c907a', 8, ''), 'wtTarB': ('#4f4036', '#3d312a', 11, ''), 'wtLimeP': ('#e6dcc4', '#d3c5a8', 4, 'wall'), 'wtOchreP': ('#d8b47a', '#c29a60', 4, 'wall'), 'wtRedP': ('#8f4839', '#7a3b30', 6, ''), 'wtBoardW': ('#e9dfc9', '#dacdb0', 5, ''),
+    'wtQuayS': ('#cbbfa4', '#ada088', 6, 'calm'), 'wtQuayD': ('#aba084', '#958a70', 7, 'calm'), 'wtQuayW': ('#7e7a66', '#5f5e4e', 7, 'calm'), 'wtWeedS': ('#4c5840', '#3d4a35', 9, ''), 'wtMortarP': ('#b9ac93', '#9c907a', 8, ''), 'wtTarB': ('#4f4036', '#3d312a', 11, ''), 'wtLimeP': ('#e6dcc4', '#d3c5a8', 4, 'wall'), 'wtOchreP': ('#d8b47a', '#c29a60', 4, 'wall'), 'wtRedP': ('#8f4839', '#7a3b30', 6, ''), 'wtBoardW': ('#e9dfc9', '#dacdb0', 5, ''),
     'wtFlatM': ('#8d8067', '#786c57', 8, ''), 'wtClayP': ('#a98f6d', '#93795a', 8, ''), 'wtBrineD': ('#7fb0ae', '#6fa0a2', 4, ''), 'wtBrineL': ('#b9d2c6', '#a9c4ba', 5, ''), 'wtCrust': ('#ece3cf', '#d8ccb2', 14, ''), 'wtGreenP': ('#8c9a86', '#7a8976', 6, ''),
 })
 def under(m, family): # the roof of this part of the building, from the table in roof_steps.py
@@ -494,25 +494,41 @@ def slip(m, f=1, v=0, floor=True): # f: 1 at rest, 2 the pitch oven burns. Witho
 def rollers(m): [m.rod((WAY - .36, y, .1), (WAY + .36, y + .03 * (-1) ** k, .1), .038, None, ('bark', 'wtOldB')[k % 2], 8) for k, y in enumerate((-1.8, -1.35, -.9, -.5, .0, .5, 1.0))]
 def behind_hull(m, kind, f): # what stands before a hull and cuts it, without the ground
     slip(m, 1, 0, False)
-    if f > len(STEPS[kind]): shoreline(m)
+    if f > len(STEPS[kind]): import coast; shoreline(m, EDGE); coast.guide_posts(m, coast.FOOT[0], coast.FOOT[1])
+EDGE = -2.5 # so far before the plot the water begins: a beach never ends on the line of a tile
+LAUNCH = {'boat': -2.5, 'barge': -2.44, 'coaster': -2.38} # the middle of the hull, half on the ways and half in the water
+def splash(m, h, y): # she pushes the water aside for the first time
+    wet = [i / 16 for i in range(17) if y + h.y(i / 16) < EDGE + .06]
+    for s in (-1, 1):
+        P = [(WAY + s * (h.half(t) * .84 + .012), y + h.y(t)) for t in wet]
+        for k, (a, b) in enumerate(zip(P, P[1:])): detail_strip(m, [a, b], .03 if k < 3 else .02, 'waterWhite' if k % 4 != 3 else 'waterCalm', .003)
+        x, b = P[0]; [detail_strip(m, [(WAY + s * (.03 + .05 * k), b - .05 - .05 * k), (WAY + s * (.14 + .07 * k), b + .02 - .03 * k), (WAY + s * (.26 + .08 * k), b + .16)], .024 - .005 * k, 'waterWhite' if k < 2 else 'waterCalm', .003) for k in range(3)]
 def on_slip(kind):
     def draw(m, f, v):
         behind_hull(m, kind, f); m.cover('shade')
         if f <= len(STEPS[kind]): put(m, stocks, WAY, .12, .06, kind=kind, step=STEPS[kind][f - 1])
         else: # the launch: over rollers, bow first
-            rollers(m); sprawl(m, stocks, WAY, -1.28 if kind == 'coaster' else -1.4, -.04, .085, kind=kind, step='black', slide=1); y = 1.3
-            for s in (-1, 1): detail_line(m, [(WAY + s * .16, -.2, .5), (WAY + s * .3, .5, .2), (WAY + s * .34, 1.5, .1)], .013, 'rope', 5)
+            rollers(m); y = LAUNCH[kind]; h = KIND[kind]; sprawl(m, stocks, WAY, y, -.11, .085, kind=kind, step='black', slide=1); end = y + h.long * .43
+            for s in (-1, 1): detail_line(m, [(WAY + s * .16, end, .2 + h.edge(.93) * .5), (WAY + s * .3, end + (1.5 - end) * .4, .14), (WAY + s * .34, 1.5, .1)], .013, 'rope', 5)
+            splash(m, h, y)
             for x in (-.07, .08): m.box(WAY + x - .02, -1.95, .062, WAY + x + .02, 1.2, .067, 'fat')
     return draw
 
 # ---------- the port ----------
 Q = .17
-def quayside(m, done=1): # stone at the water, with the green line of the tide, and paving behind it
-    m.box(-1.98, -1.98, 0, 1.98, 1.98, Q - .03, 'wtQuayW'); m.box(-1.985, -1.985, 0, 1.985, 1.5, .035, 'wtWeedS')
+def quayside(m, done=1): # blocks on all sides down to the ground, dry as on a beach. What the sea does to them is a layer: see coast.py
+    R = (-1.98, -1.98, 1.98, 1.98); m.box(*R[:2], 0, *R[2:], Q - .03, 'wtQuayD' if done else 'gravel')
+    for s in 'flrb' if done else 'b':
+        for k in range(13): u = .02 + 3.92 * (k + (.5 if k % 2 else .32)) / 13; m.on(R, s, u, u + .011, .0, Q - .05, -.002, .004, 'wtQuayW')
+        m.on(R, s, 0, 3.96, .0, .03, 0, .022, 'wtQuayW')
+    if not done: # boards between piles hold the rubble, in the water and on the sand
+        for s in 'flr': boarded(m, R, s, 0, Q - .01, FRESH[:3], .13); [m.on(R, s, u - .035, u + .035, 0, Q + .1 + .05 * (k % 2), .016, .075, 'wtOldC') for k, u in enumerate((.3, 1.15, 2.0, 2.85, 3.66))]; m.on(R, s, 0, 3.96, Q - .07, Q - .03, .016, .045, 'wtOldB')
+        m.box(-1.95, -1.95, Q - .03, 1.95, 1.97, Q - .004, 'gravel'); return
+    for s in (-1, 1): [m.box(s * 1.99, -1.72 + .3 * k, Q - .05, s * 1.88, -1.43 + .3 * k, Q + .002 * (k % 2), ('wtQuayS', 'travA', 'travL')[k % 3]) for k in range(12)]
     n = 9
     for i in range(n):
         x0, x1 = -1.99 + 3.98 * i / n, -1.99 + 3.98 * (i + .975) / n; m.box(x0, -1.99, Q - .05, x1, -1.72, Q + .002 * (i % 2), ('travA', 'wtQuayS', 'travL')[i * 2 % 3])
-    m.box(-1.97, -1.72, Q - .03, 1.97, 1.97, Q - .004, 'pave' if done else 'gravel')
+    m.box(-1.89, -1.72, Q - .03, 1.89, 1.97, Q - .004, 'pave')
 def pier_shed(m): # a roof on posts, where the first cargo waited
     R = (.74, -1.5, 1.86, -.68); z = Q + .52
     for x in (R[0], (R[0] + R[2]) / 2, R[2]):
@@ -561,16 +577,20 @@ def port(m, f, v): # f: 1 the works, 2 pier and shed, 3 warehouse, 4 foot of the
     if f >= 5: office(m); [m.jar(1.18 + .11 * k, .06 + .05 * (k % 2), Q, 1.35, ('clay', 'samian')[k % 2]) for k in range(3)]
     detail.prints(m, (.45, -1.5), (-.5, .1), Q, 10); detail.coil(m, .3, -1.5, Q, .1); m.rod((.5, -1.8, Q + .08), (.66, -1.99, .1), .013, None, 'rope', 6)
 def pier(m, f, v): # two tiles wide and three long. f: 1 piles, 2 ready. The land is at +y
-    sea(m, 4); m.r.seed(4)
+    import coast; low = coast.LOW; coast.low_sea(m, 4); m.r.seed(4)
     P = [(x, y) for y in (-1.38, -.7, 0, .7, 1.38) for x in (-.9, .9)]
     if f == 1:
-        for k, (x, y) in enumerate(P): m.cyl(x, y, -.02, .34 + .05 * (k * 3 % 4), .055, .05, 'wtOldC', 8); m.cyl(x, y, 0, .05, .058, None, 'wtWeedS', 8); m.cyl(x, y, .34 + .05 * (k * 3 % 4), .347 + .05 * (k * 3 % 4), .044, None, 'cut', 8); arc(m, x, y, .1, .4, 3.6, .014)
+        for k, (x, y) in enumerate(P): m.cyl(x, y, low - .02, .34 + .05 * (k * 3 % 4), .055, .05, 'wtOldC', 8); m.cyl(x, y, low, low + .09, .058, None, 'postWet', 8); m.cyl(x, y, low + .08, low + .12, .06, None, 'tideA', 8); m.cyl(x, y, .34 + .05 * (k * 3 % 4), .347 + .05 * (k * 3 % 4), .044, None, 'cut', 8); arc(m, x, y, .1, pi * .9, tau * .98, .015, z=low + .002)
         [m.box(-.95, y - .035, .13, .95, y + .035, .19, 'wtOldB') for y in (.7, 1.38)]; planks(m, -.92, .9, .92, 1.48, .22, FRESH[:3]); return
-    m.box(-.86, -1.4, 0, .86, 1.5, Q - .06, 'wtQuayW'); m.box(-.87, -1.41, 0, .87, 1.49, .04, 'wtWeedS'); planks(m, -.98, -1.48, .98, 1.5, Q, step=.085, thick=.045); [m.box(s * .98 - .035, -1.48, Q - .05, s * .98 + .035, 1.5, Q + .035, 'wtWale') for s in (-1, 1)]; m.box(-1.0, -1.5, Q - .05, 1.0, -1.44, Q + .035, 'wtWale')
-    for x, y in P: m.cyl(x * 1.1, y, -.02, Q + .02, .05, .046, 'wtTarB', 8)
+    # Under the boards it is dark, and the sea goes through. Five pairs of piles and a beam on each pair carry it.
+    m.add([(-1.02, -1.5, low + .001), (1.02, -1.5, low + .001), (1.02, 1.5, low + .001), (-1.02, 1.5, low + .001)], [(0, 1, 2, 3)], 'waterDeep'); m.box(-.7, -1.2, low, .7, 1.5, Q - .07, 'quayMouth'); [m.box(-.97, y - .04, Q - .12, .97, y + .04, Q - .05, 'wtOldC') for y in (-1.38, -.7, 0, .7, 1.38)]
+    planks(m, -.98, -1.48, .98, 1.5, Q, step=.085, thick=.045); [m.box(s * .98 - .035, -1.48, Q - .05, s * .98 + .035, 1.5, Q + .035, 'wtWale') for s in (-1, 1)]; m.box(-1.0, -1.5, Q - .05, 1.0, -1.44, Q + .035, 'wtWale')
+    for x, y in P: coast.post(m, x * 1.04, y, Q - .02, .052, False, low)
+    for s in (-1, 1): [m.rod((s * .95, y, low + .1), (s * .95, y + .68, Q - .1), .022, None, 'postWet', 6) for y in (-1.38, .0)]
+    for x in (-.45, .45): coast.post(m, x, -1.42, Q - .02, .048, False, low)
     for x, y in ((-.86, -1.34), (.86, -1.34), (-.86, .1), (.86, .1)): bollard(m, x, y, Q)
-    for s in (-1, 1): [arc(m, s * 1.02, y, .07, -.8 if s > 0 else 2.3, .8 if s > 0 else 3.9, .016) for y in (-1.1, -.35, .35, 1.0)]
-    m.box(1.0, .5, 0, 1.2, .95, .05, 'wtQuayS'); m.box(1.0, .5, 0, 1.12, .95, .1, 'wtQuayS'); detail.coil(m, -.5, -1.2, Q, .11); m.rod((-.86, -1.34, Q + .08), (-.6, -1.2, Q + .01), .014, None, 'rope', 6); planks(m, .2, -.9, .36, -.1, Q + .02, FRESH[:3], .08, .02, 'y'); detail.prints(m, (.05, -1.2), (.1, 1.3), Q, 11)
+    for s in (-1, 1): [arc(m, s * .96, y, .09, -1.2 if s > 0 else 2., 1.1 if s > 0 else 4.3, .017, 'waterWhite' if k % 2 else 'waterCalm', low + .002) for k, y in enumerate((-1.38, -.7, 0, .7))]; [arc(m, x, -1.42, .09, pi, tau, .017, 'waterCalm', low + .002) for x in (-.45, .45)]
+    detail.coil(m, -.5, -1.2, Q, .11); m.rod((-.86, -1.34, Q + .08), (-.6, -1.2, Q + .01), .014, None, 'rope', 6); planks(m, .2, -.9, .36, -.1, Q + .02, FRESH[:3], .08, .02, 'y'); detail.prints(m, (.05, -1.2), (.1, 1.3), Q, 11)
     jars(m, -.7, -.55, Q, 3, 4); [m.sack(-.62 + .17 * (k % 2), .35 + .15 * (k // 2), Q, 1.35) for k in range(4)]; crates(m, .62, .75, Q)
 def behind_crane(m): dress(m); m.at(0, 0, -Q); pier_shed(m); warehouse(m); m.at()
 def crane(m, f, v): # f: 1 at rest, 2 to 9 the wheel turns. Two men walk in it, and a net of jars hangs over the water

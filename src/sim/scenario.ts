@@ -128,6 +128,7 @@ export function rulesOfScenario(id: string): ModeRules {
     posts: false,
     shore: false,
     iron: false,
+    coast: false,
     theatre: MODES.freePlay.theatre && scenarioHas(id, 'theatre'),
     coin: MODES.freePlay.coin && scenarioHas(id, 'coin'),
     goods: stone ? [...GOODS, 'stone'] : GOODS,
@@ -571,6 +572,15 @@ export function answerLetter(t: Town, answer?: string): boolean {
   } else doIt(t, effect);
   look(t);
   return true;
+}
+/** Only for a copy of the town that looks ahead. A letter that wants to be read has been read. Nobody knows what the player will
+ * choose in another one, so it lies there without an answer, and the clock goes on. */
+export function setLetterAside(t: Town) {
+  const book = t.state.freePlay?.scenario;
+  const open = book?.letter;
+  if (!book || !open || answerLetter(t)) return;
+  book.letter = null;
+  book.told[open] = factsOf(t)!.monthsIn;
 }
 function deliverGrain(t: Town, book: ScenarioBook, units: number) {
   const left = giveBack(t, 'grain', units);

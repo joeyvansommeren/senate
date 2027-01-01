@@ -8,7 +8,7 @@ import { GOD_IDS, godStages, isGod, isTemple, templeHas } from '../data/gods';
 import { ALL_GOODS } from '../data/goods';
 import { GREAT, GREAT_WORKS, isGreat } from '../data/greatWorks';
 import type { ModeRules } from '../data/modes';
-import { isPostKind, POST_KINDS, POST_STAGES } from '../data/posts';
+import { isPostKind, POST_KINDS, POST_STAGES, RIVER_PORT_STAGES, WHARF_STAGES } from '../data/posts';
 import { STAGE_PROBLEMS, WORK } from '../data/text';
 import { THEATRE_WORDS } from '../data/text/theatre';
 import { THEATRE, theatreStages } from '../data/theatre';
@@ -23,6 +23,7 @@ import { startGreat, stepGreatWorks } from './greatWorks';
 import { doorsOf } from './ground';
 import { holdFeast, recallBuilders } from './people';
 import { postStageDone } from './posts';
+import { hasWaves, isFromBefore, isWharf } from './shoreSide';
 import { stepShows } from './shows';
 import { hullStepDone, stepsOf } from './slip';
 import { shareWorkers } from './staff';
@@ -33,10 +34,16 @@ import type { Bld, Good, Kind } from './types';
 
 const CONDUIT = [...WORKS.conduit, SECOND_CHANNEL];
 /** The stages of a great work in this town. */
-export function stagesOf(t: { rules: ModeRules }, b: Bld): StageDef[] {
+export function stagesOf(t: { rules: ModeRules } | Town, b: Bld): StageDef[] {
   if (b.kind === 'conduit') return t.rules.secondChannel ? CONDUIT : WORKS.conduit;
+  if (b.kind === 'port' && 'map' in t && !hasWaves(t, b))
+    // An older port at a river has its scales in the office, so that one is still offered.
+    return upTo(b, isWharf(t, b) && !isFromBefore(t, b) ? WHARF_STAGES : RIVER_PORT_STAGES);
   return stagesOfKind(b);
 }
+/** What an older town has paid for stays, and so does the part that its people build now. Nothing more is offered. */
+const upTo = ({ work }: Bld, stages: number) =>
+  POST_STAGES.port.slice(0, Math.max(stages, (work?.done ?? 0) + (work?.running ? 1 : 0)));
 const stagesOfKind = (b: Bld) => (b.work?.brick ? inBrick(b.kind, usualStages(b)) : usualStages(b));
 function usualStages(b: Bld): StageDef[] {
   if (b.kind === 'conduit') return CONDUIT;

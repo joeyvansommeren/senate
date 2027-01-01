@@ -2,7 +2,7 @@
 // comes by. The hottest roof warns for some months before it burns, and a visit of the watch, or water, ends it at every
 // step. A watchman looks only at the doors beside his step; everything else waits for the first of the month.
 
-import { BUILDINGS } from '../data/buildings';
+import { BUILDINGS, SITE_TICKS } from '../data/buildings';
 import { canBurn, FIRE, shareSide } from '../data/fire';
 import { sidesOf } from '../data/footprint';
 import { isFountain } from '../data/fountains';
@@ -11,12 +11,13 @@ import { LEVELS } from '../data/levels';
 import { DRY_MONTHS, WAGE } from '../data/rules';
 import { TERRAIN } from '../data/terrain';
 import { FIRE_NEWS, FIRE_PANEL, HEAT_WORDS, FIRE_WORDS as words } from '../data/text/fire';
+import { MONTH, SCHEDULE } from '../data/year';
 import { isCold } from './baths';
 import { conditionOf } from './beauty';
 import { layout } from './beautyLayout';
 import { today } from './calendar';
 import { drinks, openWalls } from './fountains';
-import { doorsOf, dryPlaces, tileAt, towerReaches } from './ground';
+import { doorsOf, dryPlaces, tileAt, towerReaches, xyOf } from './ground';
 import { favourRuns } from './offerings';
 import { burnDown, lostInside, rebuildPrice, stepHomeless } from './ruins';
 import { spotFor } from './spots';
@@ -273,6 +274,21 @@ export function watchSite(t: Town, b: Bld): number | undefined {
   if (roundOf(t, b) !== undefined) return undefined;
   const spot = spotFor(t, 'watch', tileAt(t, b.x, b.y));
   return spot?.street === 0 ? spot.tile : undefined;
+}
+
+/** What the player can still build for the roof that warns. A watchman leaves only in the first days of a month, and his post wants
+ * builders and hands first. So in the month of the flames a new post helps the next roof and not this one. A fountain close by
+ * stands in a few days, and it saves the walls until the last one. */
+export function helpInTime(t: Town, b: Bld): { watch: boolean; fountain?: number } {
+  const free = t.state.freePlay;
+  if (!free?.fire || !fireStage(t, b)) return { watch: false };
+  const flames = (free.fire.month + warningOf(free)) * MONTH;
+  const built = (kind: 'watch' | 'fountain') => t.state.tick + SITE_TICKS[BUILDINGS[kind].size];
+  const watch = built('watch') + SCHEDULE.shareEvery <= flames + SCHEDULE.leaveAt;
+  if (watch || built('fountain') >= flames + MONTH) return { watch };
+  const spot = spotFor(t, 'fountain', tileAt(t, b.x, b.y));
+  const isClose = spot?.street === 0 && isNear(b, ...xyOf(t, spot.tile));
+  return { watch, ...(isClose && { fountain: spot.tile }) };
 }
 
 const DECENT = 2;

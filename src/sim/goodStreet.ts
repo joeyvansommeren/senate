@@ -1,4 +1,5 @@
 import { BEAUTY, PIECES, REACH, SACRED_REACH } from '../data/beauty';
+import { aqueductStages } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
 import { LOAD } from '../data/goods';
 import { BEST_QUALITY } from '../data/homes';
@@ -7,15 +8,17 @@ import { STREET_COST } from '../data/rules';
 import { FOOD_WARNING } from '../data/story';
 import { STREET_WORDS as words } from '../data/text/goodStreet';
 import { RANK_ACT_WORDS as tasks } from '../data/text/rankActs';
+import { freeSprings, waterFor } from './aqueduct';
 import { beautyAt, beautyDetails, bestView, gradeOf } from './beauty';
 import { checkDesign } from './beautyBuildings';
-import { publicWater } from './beautyCare';
 import { pieceAt } from './beautyLayout';
+import { leastWater, waterLeft } from './bigPlans';
 import { buildSites, layoutOf } from './buildSites';
 import { served } from './councilWorks';
 import { homesWithin } from './errands';
 import { fieldAt, fieldsOf } from './fieldLand';
 import { watchSite } from './fire';
+import { drinks } from './fountains';
 import type { Free } from './freePlay';
 import { stockOf } from './goods';
 import { doorsOf, inside, neighbours, placeProblem, tileAt, tilesIn, xyOf } from './ground';
@@ -37,7 +40,7 @@ import { roomForService, roomForSheep, workers } from './streetWork';
 import { Town } from './town';
 import { hasOrder } from './trade';
 import type { Bld, GuideStep, Kind } from './types';
-import { waterSupply } from './works';
+import { stagesOf } from './works';
 
 const step = (task: string, extra: Partial<GuideStep> = {}): GuideStep => ({
   id: 'good-street',
@@ -202,7 +205,10 @@ function water(f: Free) {
     .map((b) => ({ b, homes: f.homes.filter((h) => h.at.water === b.id) }))
     .sort((a, b) => a.homes.length - b.homes.length);
   for (const { b, homes } of small) {
-    const others = [...fountains, ...kindsOf(t, 'well')].filter((o) => o !== b && !o.site && !o.paused);
+    // The wall of fountains serves a whole quarter, once its pipes are open.
+    const others = [...kindsOf(t, 'fountainWall').filter(drinks), ...fountains, ...kindsOf(t, 'well')].filter(
+      (o) => o !== b && !o.site && !o.paused,
+    );
     if (
       t.isFixed(b) ||
       b.site ||
@@ -216,6 +222,36 @@ function water(f: Free) {
     )
       return step(words.fountain, { tool: 'remove', place: at(t, b) });
   }
+}
+
+/** Each fountain has homes that only it can serve. So the water comes from another spring, or the player weighs a few homes
+ * against the baths. He is never told that there is nothing to do about it, for without baths this street stays as it is. */
+function moreWater(f: Free, left: number, reserve: number): GuideStep | undefined {
+  const { t, money } = f;
+  const begun = kindsOf(t, 'aqueduct').find((b) => b.work!.done < stagesOf(t, b).length);
+  if (begun) {
+    // While its builders work the street has other things to do.
+    if (begun.work!.running) return undefined;
+    const coins = stagesOf(t, begun)[begun.work!.done].coins + reserve;
+    return money < coins
+      ? save(f, coins)
+      : step(words.waterStage, { id: 'street-water', place: at(t, begun) });
+  }
+  if (t.rules.bigTown && freeSprings(t).length) {
+    const spot = spotFor(t, 'aqueduct', f.homes.length ? at(t, f.homes[0]) : t.map.gate);
+    const coins = aqueductStages(1)[0].coins + reserve;
+    if (spot && !spot.street)
+      return money < coins
+        ? save(f, coins)
+        : step(words.newWater(left), { id: 'street-water', tool: 'aqueduct', place: spot.tile });
+  }
+  const usersOf = (b: Bld) => f.homes.filter((h) => h.at.water === b.id).length;
+  const least = kindsOf(t, 'fountain')
+    .filter((b) => !t.isFixed(b))
+    .sort((a, b) => usersOf(a) - usersOf(b))[0];
+  if (!least) return undefined;
+  const takes = waterFor(t, 'fountain', least.x, least.y);
+  return step(words.noWater(left, takes, usersOf(least)), { id: 'street-water', place: at(t, least) });
 }
 
 function byScore(t: Town, homes: Bld[]) {
@@ -292,12 +328,16 @@ export function goodStreet(f: Free): GuideStep {
       if (garden.tool === 'garden' && garden.place !== undefined)
         return step(garden.task!, { tool: 'garden', place: garden.place });
     }
-    if (waterSupply(t) - publicWater(t) < BUILDINGS.baths.water!) {
-      const help = water(f);
+    const left = waterLeft(t);
+    const isShort = left < BUILDINGS.baths.water!;
+    // Beside a tower whose first pipe is for baths they take half. Only a real place there knows.
+    const nearTower = isShort && left >= leastWater(t, 'baths') ? bathSite(t, clean) : undefined;
+    if (isShort && !nearTower) {
+      const help = water(f) ?? moreWater(f, left, reserve);
       if (help) return help;
     } else {
       if (money < BUILDINGS.baths.cost + reserve) return save(f, BUILDINGS.baths.cost + reserve);
-      const site = bathSite(t, clean);
+      const site = nearTower ?? bathSite(t, clean);
       if (site) {
         if (site.first !== undefined)
           return step(words.road, { id: 'street-for', tool: 'street', place: site.first });
@@ -407,7 +447,7 @@ export function goodStreet(f: Free): GuideStep {
     for (const kind of ['shrine', 'fountain'] as const) {
       if (
         money < BUILDINGS[kind].cost + reserve ||
-        (kind === 'fountain' && waterSupply(t) - publicWater(t) < BUILDINGS.fountain.water!)
+        (kind === 'fountain' && waterLeft(t) < leastWater(t, 'fountain'))
       )
         continue;
       const want = around.filter(

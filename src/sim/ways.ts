@@ -132,8 +132,10 @@ export function waysOverWater(
   most = Number.POSITIVE_INFINITY,
   blocked = NOTHING,
   mast = false,
+  /** What else a large ship asks of a tile. */
+  fits?: (tile: number) => boolean,
 ) {
-  const floats = (tile: number) => !blocked.has(tile) && canSail(t, tile, mast);
+  const floats = (tile: number) => !blocked.has(tile) && canSail(t, tile, mast) && (!fits || fits(tile));
   // A brook falls into a lake, and no boat goes up there.
   const { height } = t.map;
   return spread(t, start.filter(floats), most, (from, to) => floats(to) && height[from] === height[to]);

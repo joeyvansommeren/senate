@@ -4,6 +4,7 @@ import { BUILDINGS } from '../data/buildings';
 import { isOblong, sidesOf } from '../data/footprint';
 import { GOOD_NAMES, loadCount, loadsOf, TROUBLE } from '../data/text';
 import { archTurn } from '../sim/arch';
+import { hasCoastTool, slideToWater } from '../sim/coastSites';
 import { doorsAt, doorsOf, path, placeProblem, stepsAround, tileAt, xyOf } from '../sim/ground';
 import { lostWith } from '../sim/places';
 import { keepersOf } from '../sim/stores';
@@ -78,6 +79,18 @@ export function snap(kind: Kind, tile: number) {
   const [wide, deep] = sidesOf({ kind, front: looks });
   const problemAt = (a: number, b: number) =>
     placeProblem(town, kind, a, b, undefined, undefined, looks || undefined);
+  // A building at the water hangs on the pointer by its middle, and slides to good water. Its places are known, so nothing is searched here.
+  if (hasCoastTool(town, kind)) {
+    const half = Math.floor((wide - 1) / 2);
+    const [left, top] = [x - half, y - half];
+    return (
+      slideToWater(town, kind, left, top) ?? {
+        x: left,
+        y: top,
+        problem: placeProblem(town, kind, left, top),
+      }
+    );
+  }
   // First every place that covers the tile under the pointer.
   const places: { x: number; y: number }[] = [];
   for (let j = 0; j < deep; j++) for (let i = 0; i < wide; i++) places.push({ x: x - i, y: y - j });

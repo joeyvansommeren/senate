@@ -15,6 +15,7 @@ import { GROVE } from '../data/vines';
 import { isCold } from '../sim/baths';
 import { type PieceSite, pieceAt, piecesOf, pieceTiles } from '../sim/beautyLayout';
 import { buildSites } from '../sim/buildSites';
+import { coastFronts } from '../sim/coastSites';
 import { crossingAt, crossingLine, crossingsOf } from '../sim/crossingLine';
 import { isWorn } from '../sim/crossingSites';
 import { crossingTraffic } from '../sim/crossingTraffic';
@@ -124,6 +125,7 @@ export function drawMarks(v: View, t: Town, stamp: string): boolean {
     v.lens,
     v.world.scale.x === 0.5,
     v.hints.over,
+    v.coastTool,
     v.siteTool && [v.siteTool, Math.round(v.world.x / 40), Math.round(v.world.y / 20), v.world.scale.x],
     JSON.stringify([v.chosen, v.asked, v.proposed]),
   ].join('|');
@@ -161,6 +163,7 @@ export function drawMarks(v: View, t: Town, stamp: string): boolean {
   drawRounds(v, t, labels);
   v.nearPlaces = [];
   if (v.siteTool) drawSites(v, t, v.siteTool, labels);
+  if (v.coastTool) drawCoast(v, t, v.coastTool);
   drawHintsAbove(v, t);
   drawSprings(v, t, labels);
   drawGains(v, t, labels);
@@ -376,6 +379,27 @@ function drawRock(v: View, t: Town, { near, far }: NonNullable<Hints['rock']>) {
   for (const [from, to] of edgesOf(v, t, new Set(near))) lines.moveTo(...from).lineTo(...to);
   lines.stroke({ width: 3, color: COLOURS.white, cap: 'round' });
 }
+
+/** Good water for the large building in the hand: a pale band along the coast, and on each tile two small waves, so that nobody has to tell
+ * it by its colour. */
+function drawCoast(v: View, t: Town, kind: Kind) {
+  const { lines } = v.layers;
+  const tiles = new Set(coastFronts(t, kind).flat());
+  for (const tile of tiles) markTile(v, lines, t, tile, COLOURS.white, 0.22);
+  for (const tile of tiles) {
+    const [x, y] = middleOf(v, t, tile);
+    for (const [dx, dy] of WAVES)
+      lines
+        .moveTo(x + dx - 9, y + dy)
+        .quadraticCurveTo(x + dx - 4.5, y + dy - 6, x + dx, y + dy)
+        .quadraticCurveTo(x + dx + 4.5, y + dy - 6, x + dx + 9, y + dy);
+  }
+  if (tiles.size) lines.stroke({ width: 2, color: COLOURS.white, alpha: 0.85, cap: 'round' });
+}
+const WAVES: Point[] = [
+  [-9, -1],
+  [9, 6],
+];
 
 /** The whole bridge as it will stand, a little clear, so that the water below it stays in sight. */
 function drawCrossingGhost(v: View, t: Town, plan: NonNullable<Hints['crossing']>) {

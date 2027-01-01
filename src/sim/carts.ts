@@ -43,7 +43,7 @@ import { isMixing } from './loaf';
 import { onSale, sellsFood, sellsGoods } from './market';
 import { mealWatch } from './mealWatch';
 import { supplyHouse } from './patronTable';
-import { send, sendRound, setOff } from './people';
+import { send, sendRound, setOff, walkersOf } from './people';
 import { nearest, placesFor, storeWithRoom, type Trip } from './places';
 import { knowLoad, setOutFor } from './porters';
 import { isPost } from './posts';
@@ -60,7 +60,7 @@ import { knowsWare } from './wares';
 import { growsAtWork, lackedByWorks, lackingGoods } from './works';
 
 export const cartsOut = (t: Town, b: Bld, good: Good) =>
-  t.state.walkers.filter((w) => w.job === 'cart' && w.bld === b.id && w.carry === good);
+  walkersOf(t, b.id).filter((w) => w.job === 'cart' && w.carry === good);
 /** One cart for each good at a time. */
 export const isOut = (t: Town, b: Bld, good: Good) => cartsOut(t, b, good).length > 0;
 
@@ -189,6 +189,8 @@ const comingWith = (cart: Walker) =>
   cart.place === undefined ? (cart.units ?? 0) : Math.min(CART_UNITS, cart.wanted ?? 0);
 
 export function fetch(t: Town, b: Bld, good: Good, lacking: number) {
+  // Most shelves are full most of the time.
+  if (lacking <= 0) return;
   const out = cartsOut(t, b, good);
   if (out.length >= mostCarts(b)) return;
   // The tables go before the vats.

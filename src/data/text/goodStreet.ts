@@ -1,4 +1,6 @@
 import type { Good, Kind, Need } from '../../sim/types';
+import { BUILDINGS } from '../buildings';
+import { plural } from './format';
 import { BUILDING_NAMES, GOOD_NAMES } from './rules';
 import { NEED_CAUSES, NEED_NAMES } from './ui';
 
@@ -36,6 +38,12 @@ export const STREET_WORDS = {
   herbs: 'Plant herbs here. The windows of this street want something green.',
   offering: 'Place an offering table here. It makes a better view for this street.',
   fountain: 'The baths need water. Remove this fountain, and every home still has its own.',
+  /** No fountain can go without leaving a home dry. */
+  newWater: (left: number) =>
+    `Baths need ${BUILDINGS.baths.water} water and ${left} is left. Build an aqueduct from a free spring.`,
+  waterStage: 'Open the aqueduct and pay for its next stage. The baths wait for the water.',
+  noWater: (left: number, takes: number, homes: number) =>
+    `Baths need ${BUILDINGS.baths.water} water and ${left} is left. This fountain takes ${takes} for ${homes} ${plural(homes, 'home', 'homes')}.`,
   save: (coins: number) => `Keep ${coins} coins. This street and the next payday need them.`,
   people: 'Make room for more. Five homes are Comfortable. The next rank asks 750 people.',
   good: (months: number) => `Keep five good homes. Good months so far, ${months} of 12.`,

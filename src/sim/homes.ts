@@ -26,8 +26,9 @@ import {
 import { OIL_FOR_FOODS } from '../data/vines';
 import { TEMPLE_SETTLES } from '../data/works';
 import { SCHEDULE } from '../data/year';
+import { isCold } from './baths';
 import { beautyOf, isPleasant } from './beauty';
-import { peopleInHouses } from './elite';
+import { peopleInHouses, wallGap } from './elite';
 import { fullPlace, hasSecondRoom } from './errands';
 import { foodLasts } from './food';
 import { doorsOf, stepsAround } from './ground';
@@ -64,8 +65,9 @@ export function comfortablePeople(t: Town) {
 
 /** Kinds that make smoke. */
 const SMOKY = (Object.keys(BUILDINGS) as Kind[]).filter((kind) => BUILDINGS[kind].smoke !== undefined);
-/** Tiles between a home and a building of two tiles, on the longest side. */
-const gap = (a: Bld, b: Bld) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) - 1;
+/** Tiles between a home and a building of two tiles, on the longest side. Beside a larger one it comes out a tile short on two
+ * sides. Older towns have built their homes by it, and keep it. */
+const oldGap = (a: Bld, b: Bld) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) - 1;
 
 export function hasNeed(t: Town, home: Bld, need: Need): boolean {
   switch (need) {
@@ -75,8 +77,11 @@ export function hasNeed(t: Town, home: Bld, need: Need): boolean {
       return isFountain(t.bld(home.at.water)?.kind);
     case 'shrine':
       return home.at.shrine !== undefined;
-    case 'baths':
-      return home.at.baths !== undefined;
+    case 'baths': {
+      // The fire can go out days before people are shared out again. Cold water makes nobody Comfortable in between.
+      const baths = t.bld(home.at.baths);
+      return home.at.baths !== undefined && !(baths && isCold(t, baths));
+    }
     case 'food':
       return home.got.food > 0;
     case 'bread':
@@ -110,7 +115,8 @@ export function hasNeed(t: Town, home: Bld, need: Need): boolean {
     }
     case 'air':
       return !t.listOf('smoke', SMOKY).some((b) => {
-        if (b.kind !== 'quarry') return gap(b, home) <= BUILDINGS[b.kind].smoke!;
+        if (b.kind !== 'quarry')
+          return (t.state.freePlay?.evenSmoke ? wallGap : oldGap)(b, home) <= BUILDINGS[b.kind].smoke!;
         const isNear = dustGap(b.x, b.y, home) <= BUILDINGS.quarry.smoke!;
         return isNear && !b.site && !b.paused && !!quarryBank(t, b)?.left;
       });

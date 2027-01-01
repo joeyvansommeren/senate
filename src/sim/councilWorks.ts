@@ -43,12 +43,14 @@ import {
 import { homesOf as customers } from './hawkers';
 import { countPeople, missingNeeds } from './homes';
 import { takesMeadow } from './land';
+import { FOODS } from './meals';
 import { withinReach } from './places';
 import { homesOn, planRounds } from './rounds';
 import { theatreWish } from './shows';
 import { wageNow } from './silver';
 import { spotFor } from './spots';
 import { countJobs, countWorkers } from './staff';
+import { availableAt, isOpenStore } from './stores';
 import { theatreAt } from './theatre';
 import { type Place, slopesOf } from './theatreLand';
 import type { Town } from './town';
@@ -215,12 +217,14 @@ export function served(t: Town, kind: Kind, tile: number, homes: Bld[]): Bld[] {
     return true;
   });
 }
-/** A food shop needs a granary that is near enough, and something in it. */
+const hasFood = (t: Town, b: Bld) => FOODS.some((good) => availableAt(t, b, good) > 0);
+/** A food shop needs a granary that is near enough, open, and has something in it. Food at the other end of the town, behind a
+ * closed granary, fills no shelf. */
 const hasSource = (t: Town, kind: Service, tile: number) =>
   kind !== 'food' ||
   (foodMonths(t) >= 1 &&
     t.state.blds.some((b) => {
-      if (b.kind !== 'granary' || b.site) return false;
+      if (b.kind !== 'granary' || !isOpenStore(b) || !hasFood(t, b)) return false;
       const steps = tilesBetween(t, doorsOf(t, b), doorsAt(t, ...xyOf(t, tile), BUILDINGS.food.size), true);
       return steps >= 0 && steps <= BUILDINGS.food.fetch!;
     }));
@@ -254,7 +258,9 @@ function newService(t: Town, kind: Kind, from: number) {
 function workingService(t: Town, ids: number[]) {
   return ids.some((id) => {
     const b = t.bld(id);
-    return b && isWorking(t, b) && servesDoors(t, b);
+    // An empty shelf with two hands behind it serves nobody. The town waits for the first cart, and a shop without doors is idle
+    // whether anything lies in it or not.
+    return b && isWorking(t, b) && servesDoors(t, b) && (b.kind !== 'food' || hasFood(t, b));
   });
 }
 const areIdle = (t: Town, ids: number[]) => ids.every((id) => !t.bld(id) || isIdleService(t, id));

@@ -27,6 +27,7 @@ import { drawTents, newTents, type Tents } from './ruins';
 import { drawShore } from './shore';
 import type { View } from './view';
 import { drawVisit, type Lags, newLags, stepLags } from './visit';
+import { drawSlipways } from './waterFoot';
 import { drawWild, newWild, type Wild } from './wild';
 import { drawWolf } from './wolf';
 import { drawYards, newYards, type Yards } from './yards';
@@ -81,6 +82,7 @@ export function drawTownLife(v: View, t: Town, part: number) {
   drawVisit(v, t, part);
   drawHarbour(v, t, part);
   drawPorts(v, t);
+  drawSlipways(v, t);
   drawMoorings(v, t);
   drawShore(v, t);
   drawIron(v, t);

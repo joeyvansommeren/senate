@@ -45,6 +45,7 @@ function withVoice(state: State): State {
   const {
     pleasant: _new,
     fuel: _fuel,
+    evenSmoke: _evenSmoke,
     // It keeps its farms, its bean fields and its gardens.
     fields: _fields,
     barley: _barley,

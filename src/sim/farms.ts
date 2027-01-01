@@ -13,6 +13,7 @@ import { add, countMade, foodMonths } from './goods';
 import { doorsOf, pathBetween } from './ground';
 import { send } from './people';
 import { storeWithRoom, type Trip, usualPartner } from './places';
+import { setLetterAside } from './scenario';
 import { showDay } from './shows';
 import { planStaff, type StaffPlan } from './staff';
 import { has, roomFor } from './stores';
@@ -165,7 +166,9 @@ function keyOf(t: Town) {
   const { harvest, buyBelow, keepPottery } = t.state.policy;
   const { fieldEvery, fieldAt } = SCHEDULE;
   const cuts = isCut(t, today(t).month) ? Math.floor(((t.state.tick % MONTH) - fieldAt) / fieldEvery) : 0;
-  return [t.month(), cuts, t.revision, harvest, buyBelow, keepPottery].join();
+  // An answer changes what the town has and what it owes.
+  const answers = t.state.freePlay?.scenario?.answers;
+  return [t.month(), cuts, t.revision, harvest, buyBelow, keepPottery, answers].join();
 }
 export const isForecastNew = (t: Town) => t.isTest || known.get(t)?.key === keyOf(t);
 /** The last forecast, also if the town has changed since. Undefined before the first one. */
@@ -210,7 +213,7 @@ const SMALL_STEP = 5;
 
 /** Lets a copy of the town live until 1 December. */
 function* lookAhead(copy: Town): Generator<void, Forecast> {
-  const { story } = copy.state;
+  const { story, freePlay } = copy.state;
   const order = story?.order && { ...story.order };
   const before = story?.delivered ?? 0;
   let sentInTime = 0;
@@ -221,6 +224,8 @@ function* lookAhead(copy: Town): Generator<void, Forecast> {
     while (copy.month() === month) {
       // The copy does not stop to read cards.
       if (story) story.card = -1;
+      if (freePlay) freePlay.card = -1;
+      setLetterAside(copy);
       copy.step();
       if (copy.state.tick % SMALL_STEP === 0) yield;
     }

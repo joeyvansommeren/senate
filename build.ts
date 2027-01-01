@@ -7,7 +7,7 @@ import { TITLE } from './src/data/text/ui';
 import { PATCH_NAMES } from './src/view/groundPatches';
 import { FACE_KINDS } from './src/view/rockSizes';
 import { workTables } from './src/view/workTables';
-import { licenceText } from './tools/licences';
+import { licenceText, ownText } from './tools/licences';
 import { pageSize } from './tools/pageSize';
 import { reportWords } from './tools/reportWords';
 import { sheetFiles } from './tools/sheets';
@@ -120,9 +120,9 @@ const opening =
 const pictureProblem = `<p id="packed-picture-problem" role="status" hidden>${PAGE_OPEN.damagedPicture}</p>`;
 const styles = await Bun.file('src/ui/handbook/reader.css').text();
 const page = (await Bun.file('index.html').text()).replace('</style>', () => `${styles}</style>`);
-// Whoever gets this file gets the licences of the libraries in it too. Two dashes would end the comment.
+// Whoever gets this file gets our licences, and those of the libraries in it. Two dashes would end the comment.
 // It stands after the title, because a browser looks for the letters of the page in its first lines.
-const thanks = `<!--\nThe work of others in this page\n\n${licenceText().replaceAll('--', '- -')}\n-->\n`;
+const thanks = `<!--\n${`${ownText()}\n\n# The work of others in this page\n\n${licenceText()}`.replaceAll('--', '- -')}\n-->\n`;
 const file = page
   .replace('</title>', () => `</title>\n${thanks}`)
   .replace(

@@ -34,7 +34,7 @@ import { removePieceAt } from '../sim/beautyBuildings';
 import { border, pieceAt, piecesOf, pieceTiles } from '../sim/beautyLayout';
 import { lossByWater } from '../sim/beautyLosses';
 import type { Proposal } from '../sim/beautyPlans';
-import { hallPlan, wantsBaths, waterLeft } from '../sim/bigPlans';
+import { hallPlan, leftForBaths, wantsBaths, waterLeft } from '../sim/bigPlans';
 import { canClear } from '../sim/clearing';
 import { crossingAt } from '../sim/crossingLine';
 import { cropsOn } from '../sim/ditchCrops';
@@ -606,6 +606,8 @@ function lookBuilding(kind: Kind, tile: number) {
     if (kind === 'largeBaths') notes.push(...bathNotes(homes));
     const safe = kind === 'fountain' ? savedByWater(x, y) : undefined;
     if (safe?.words) notes.push(safe.words);
+    const left = kind === 'fountain' ? leftForBaths(town, x, y) : undefined;
+    if (left !== undefined) notes.push(LARGE_TIPS.noBaths(left));
   }
   if (isGod(kind)) {
     // Why it is only half stands first, and then what that is worth here.

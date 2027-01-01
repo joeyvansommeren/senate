@@ -436,7 +436,8 @@ test('review 13: a quay needs a way to the edge of the map, and a landing a way 
     for (let tile = 0; tile < map.terrain.length; tile++) {
       const [x, y] = xyOf(t, tile);
       const problem = placeProblem(t, 'quay', x, y);
-      if (problem === 'noExit') found.noExit++;
+      // Since plan 38 a pool has its own words.
+      if (problem === 'noExit' || problem === 'pool') found.noExit++;
       if (problem) continue;
       found.ok++;
       expect(wayToEdge(t, { id: 0, x, y })).not.toBeNull();

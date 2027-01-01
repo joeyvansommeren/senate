@@ -119,6 +119,8 @@ test('a flock that lost its meadow asks for a sheepfold on another one', () => {
   lost.state.money = 0;
   lost.state.freePlay!.pleasant = undefined;
   const idOf = (kind: Bld['kind']) => lost.state.blds.find((b) => b.kind === kind)!.id;
+  // Cold baths would be the first thing to speak of.
+  lost.bld(idOf('baths'))!.heatedUntil = lost.state.tick + 1;
   for (const h of lost.state.blds)
     if (h.live)
       Object.assign(h, {

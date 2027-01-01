@@ -38,15 +38,18 @@ import { HOUSE_VOICES, HOUSE_WHO } from '../data/text/elite';
 import { STRANGER_CARD } from '../data/text/gods';
 import { PLATE } from '../data/text/plate';
 import { GROVE_TOOL } from '../data/text/vines';
+import { WHARF_CARD } from '../data/text/waterCards';
 import { piecesOf } from '../sim/beautyLayout';
 import { crossingsOf } from '../sim/crossingLine';
 import { groveAt, yearsOf } from '../sim/groves';
 import { isPorter } from '../sim/porters';
 import { ruinsOf } from '../sim/ruins';
+import { isWharf } from '../sim/shoreSide';
 import type { Bld, Walker } from '../sim/types';
 import { glideTo, type Point, type Rect } from '../view/camera';
 import { hiders, isBuildable, isSame, type Met, metAt, onScreen, placeOf } from '../view/meet';
 import { drawPortrait, renewPortrait } from '../view/portrait';
+import { nameOfBuilding } from './buildingName';
 import {
   lineOf,
   momentOfBuilding,
@@ -142,7 +145,16 @@ function wordsOf(met: Met, turn: number): Words | undefined {
           name: BUILDING_NAMES.fountain,
           buttons,
         });
-      return told(buildingCard(b.kind, book?.id), b.kind, moments, { name: BUILDING_NAMES[b.kind], buttons });
+      const isRiver = isWharf(town, b);
+      return told(
+        isRiver ? WHARF_CARD : buildingCard(b.kind, book?.id),
+        isRiver ? 'wharf' : b.kind,
+        moments,
+        {
+          name: nameOfBuilding(town, b),
+          buttons,
+        },
+      );
     }
     case 'ruin': {
       const ruin = ruinsOf(town).find(({ id }) => id === met.id);

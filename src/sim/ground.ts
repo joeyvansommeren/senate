@@ -11,6 +11,7 @@ import { INN_REACH, isPostKind } from '../data/posts';
 import { IN_WATER, isShoreKind } from '../data/shore';
 import { BUILDABLE, DEEP, PAVABLE, TERRAIN } from '../data/terrain';
 import { GROUND_REASON, PLACE_PROBLEMS } from '../data/text';
+import { WHARF_WORDS } from '../data/text/posts';
 import { theatreStages } from '../data/theatre';
 import { PRESSES } from '../data/vines';
 import {
@@ -25,6 +26,7 @@ import { isAtGate, streetBelow } from './arch';
 import { care, publicWater } from './beautyCare';
 import { crossesWall, overStreet, pieceAt } from './beautyLayout';
 import { hasBrewWater } from './brewer';
+import { type CoastProblem, coastProblem, deadEnd } from './coast';
 import { wantsMint } from './coin';
 import { crossingAt, onFerry, streetHeight, streetStep } from './crossingLine';
 import { soilAt } from './ditches';
@@ -45,7 +47,7 @@ import { isInSmoke } from './peace';
 import { pitBank } from './pit';
 import { hasPits, PIT_IN_LAND } from './pitLand';
 import { hasSea, isWeirPlace, shoreProblem } from './shore';
-import { closedWater, closesWater, needsShore, shoreSide } from './shoreSide';
+import { closedWater, closesWater, launchWater, needsShore, shoreSide } from './shoreSide';
 import { mayStrike } from './silver';
 import { bankAt } from './stoneLand';
 import { Distances, netOf } from './streetNet';
@@ -54,6 +56,7 @@ import { theatreBack } from './theatreLand';
 import type { Town } from './town';
 import type { Bld, Kind } from './types';
 import { quaysCutOff, wayToEdge } from './water';
+import { hasWideWater } from './waters';
 import { conduitRuns, waterSupply } from './works';
 
 // ---------- tiles ----------
@@ -313,6 +316,8 @@ export type PlaceProblem =
   | 'clay'
   | 'bank'
   | 'shore'
+  | CoastProblem
+  | 'launch'
   | 'cutsWater'
   | 'oreRock'
   | 'ore'
@@ -362,8 +367,18 @@ const ON_THE_BANK: Kind[] = ['landing', 'quay'];
  * new kind of building has one answer. */
 /** Stakes also stand between trees. */
 const ON_STAKES = [...BUILDABLE, TERRAIN.wood];
-export const groundFor = (kind: Kind): readonly number[] =>
-  IN_WATER.includes(kind) ? [TERRAIN.water] : kind === 'pans' ? [TERRAIN.sand] : drySoil(kind);
+export function groundFor(kind: Kind): readonly number[] {
+  if (kind === 'oysterbed') return [TERRAIN.water, TERRAIN.sea];
+  if (IN_WATER.includes(kind)) return [TERRAIN.water];
+  // Its front stands in the water.
+  if (kind === 'port') return [...BUILDABLE, ...DEEP];
+  return kind === 'pans' ? [TERRAIN.sand] : drySoil(kind);
+}
+/** The same by the rules of this town: before plan 38 a port stood on dry ground, and oysters in the river. */
+const groundNow = (t: Town, kind: Kind) => {
+  if (t.rules.coast && !(kind === 'port' && !hasWideWater(t.map))) return groundFor(kind);
+  return kind === 'port' ? BUILDABLE : kind === 'oysterbed' ? [TERRAIN.water] : groundFor(kind);
+};
 const drySoil = (kind: Kind): readonly number[] =>
   ON_FARMLAND.includes(kind)
     ? [TERRAIN.farmland]
@@ -428,6 +443,8 @@ export function placeProblem(
   const size = sizeOf({ kind, front });
   const [wide, deep] = spanOf(size);
   if (!inside(t, x, y) || !inside(t, x + wide - 1, y + deep - 1)) return 'outside';
+  const dead = t.rules.coast && deadEnd(t, { kind, x, y });
+  if (dead) return dead;
   const tiles = tilesIn(t, x, y, size);
   const isInRock = tiles.some((tile) => t.buildingAt[tile] === PIT_IN_LAND);
   if (isInRock) return tiles.some((tile) => rockTiles(t).has(tile)) ? 'oreRock' : 'pit';
@@ -450,7 +467,7 @@ export function placeProblem(
     return 'taken';
   const wet = waterLandOn(t, tiles);
   if (wet) return wet;
-  const ground = groundFor(kind);
+  const ground = groundNow(t, kind);
   if (kind === 'quarry' && !hasPits(t)) {
     const bank = bankAt(t.map, x, y);
     if (!bank) return 'rock';
@@ -459,6 +476,9 @@ export function placeProblem(
     return kind === 'claypit' && tiles.some((tile) => t.map.terrain[tile] === TERRAIN.clay)
       ? 'onClay'
       : 'terrain';
+  // Before the slope: a high bank has its own words.
+  const wrongWater = t.rules.coast && kind === 'port' && coastProblem(t, { kind, x, y });
+  if (wrongWater) return wrongWater;
   if (kind === 'theatre') {
     if (!theatreBack(t.map, x, y)) return 'bankForSeats';
   } else if (
@@ -475,6 +495,8 @@ export function placeProblem(
   if (kind === 'claypit' && !touches(t, tiles, [TERRAIN.clay])) return 'clay';
   if (ON_THE_BANK.includes(kind) && !isAtWater(t, tiles)) return 'bank';
   if (needsShore(kind) && shoreSide(t, { kind, x, y }) === undefined) return 'shore';
+  const coast = t.rules.coast && kind !== 'port' && coastProblem(t, { kind, x, y });
+  if (coast) return coast;
   if (kind === 'pump' && !touches(t, tiles, [TERRAIN.water])) return 'bank';
   if (kind === 'goldWasher') {
     const stretch = stretchOf(t, { x, y });
@@ -490,11 +512,12 @@ export function placeProblem(
     const water = closesWater(t, { kind, x, y });
     if (water.some((tile) => crossingAt(t, tile) || closedWater(t).has(tile) || t.buildingAt[tile]))
       return kind === 'port' ? 'shore' : 'taken';
+    if (t.rules.coast && water.some((tile) => launchWater(t).has(tile))) return 'launch';
     if (quaysCutOff(t, water).length || landingsCutOff(t, water).length) return 'cutsWater';
   }
   if (kind === 'ironworks' && oreProblem(t, { x, y })) return 'ore';
-  const dead = isShoreKind(kind) && shoreProblem(t, { kind, x, y });
-  if (dead) return dead;
+  const barrenShore = isShoreKind(kind) && shoreProblem(t, { kind, x, y });
+  if (barrenShore) return barrenShore;
   // Nobody walks to a bed over a street.
   if (kind === 'oysterbed')
     return t.state.money - BUILDINGS.oysterbed.cost < t.creditLimit ? 'money' : undefined;
@@ -537,13 +560,17 @@ export function priceAt(t: Town, kind: Kind, x: number, y: number): number {
 }
 
 /** "field": it wants farmland and nothing else. "soft": farmland is good for it too. */
-export function wrongGround(t: Town, tiles: number[], field = false, soft = false) {
+export function wrongGround(t: Town, tiles: number[], field = false, soft = false, wet = false) {
   // Who fells the tree has grass, and still no field.
   if (field) return PLACE_PROBLEMS.field;
   const tile = tiles.find((i) => {
     const ground = soilAt(t, i);
-    return !BUILDABLE.includes(ground) && !(soft && ground === TERRAIN.farmland);
+    return (
+      !BUILDABLE.includes(ground) && !(wet && DEEP.includes(ground)) && !(soft && ground === TERRAIN.farmland)
+    );
   });
+  // Only a wharf can come so far into the water: every other building hears about its bank first.
+  if (wet && tile === undefined) return WHARF_WORDS.dry;
   return GROUND_REASON[t.map.terrain[tile!]] ?? PLACE_PROBLEMS.field;
 }
 
@@ -562,7 +589,13 @@ export function whyNot(t: Town, kind: Kind, x: number, y: number, front = 0): st
   if (!problem) return '';
   const size = sizeOf({ kind, front });
   if (problem === 'terrain')
-    return wrongGround(t, tilesIn(t, x, y, size), ON_FARMLAND.includes(kind), kind === 'farmhouse');
+    return wrongGround(
+      t,
+      tilesIn(t, x, y, size),
+      ON_FARMLAND.includes(kind),
+      kind === 'farmhouse',
+      kind === 'port',
+    );
   if (problem === 'taken') {
     const tiles = tilesIn(t, x, y, size);
     if (tiles.some((i) => t.bld(t.buildingAt[i]))) return PLACE_PROBLEMS.occupied;
@@ -575,6 +608,7 @@ export function whyNot(t: Town, kind: Kind, x: number, y: number, front = 0): st
   if (problem === 'trees') return PLACE_PROBLEMS.trees(FORESTER.trees, FORESTER.within);
   if (problem === 'money') return PLACE_PROBLEMS.money(priceAt(t, kind, x, y), Math.floor(t.state.money));
   if (problem === 'godPlaces' || problem === 'godWants') return godRefusal(t, { kind, x, y }, problem);
+  if (problem === 'onePort' && !hasWideWater(t.map)) return WHARF_WORDS.one;
   return PLACE_PROBLEMS[problem];
 }
 

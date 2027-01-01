@@ -50,6 +50,10 @@ export const licenceText = () =>
         `## ${name} ${version} (${licence})\n\n${text || `This library names its licence, ${licence}, and brings no text of it. https://www.npmjs.com/package/${name}`}`,
     )
     .join('\n\n');
+const own = (file: string) => readFileSync(join(ROOT, file), 'utf8').trim();
+/** Our own terms travel with each copy too, and where the real one comes from. */
+export const ownText = () =>
+  `Senate, https://github.com/joeyvansommeren/senate\n\n# The code\n\n${own('LICENSE')}\n\n${own('LICENSE-ART.md')}`;
 export const THIRD_PARTY = () =>
   `# The work of others in Senate\n\nThese libraries are inside the game. Thank you. \`bun tools/licences.ts\` writes this page.\n\n${licenceText()}\n`;
 

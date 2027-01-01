@@ -16,6 +16,26 @@ export const POST_STAGE_WORDS: Record<string, { name: string; gives: string }> =
   innStable: { name: 'Stable', gives: 'Traders by land bring two carts, 4 loads each time.' },
   innScales: { name: 'Weigh house', gives: 'A second new partner comes by land.' },
 };
+/** A town that has only a river: the same work in a small form. */
+export const WHARF_WORDS = {
+  name: 'River wharf',
+  stages: {
+    portPier: { name: 'Stage and shed', gives: 'Barges can moor. Somebody new comes over the water.' },
+    portStore: {
+      name: 'Store',
+      gives: 'Room for 12 loads of each good. In winter it fills for the first barges.',
+    },
+    portCrane: {
+      name: 'Crane and scales',
+      gives: 'Two loads more on each barge. Somebody counts, and the town asks 3 coins on each load.',
+    },
+  } as Record<string, { name: string; gives: string }>,
+  /** At a port from before, whose scales stand in the office. */
+  oldCrane: { name: 'Small crane', gives: 'Two loads more on each barge.' },
+  open: 'Barges moor here. Our carts bring what they buy.',
+  one: 'The town has a wharf already',
+  dry: 'A wharf stands on dry ground',
+};
 export const SCALES_QUESTION = {
   ask: 'Whose scales stand at the door?',
   answers: {

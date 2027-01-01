@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit
 import detail_views
 import models
+import coast
 import water
 from sizes import FIGURE
 
@@ -66,6 +67,10 @@ def points():
         'hook': dict(x=round(X+.02, 3), y=round(Y-1.33, 3), up=round(water.Q+1.2, 3)),
     }
     found['breakwater']['floor'] = .46
+    found['slip']['foot'] = dict(x=coast.FOOT[0], y=coast.FOOT[1])  # slipfoot and slipfoam lie here, on the water
+    # The river wharf stands on the ground itself. Its stage lies on the water, and a barge along the outer side of it.
+    found['wharf'] = {'size': 4, 'stage': dict(x=0, y=-2.5), 'deck': coast.DECK, 'berths': [dict(x=0, y=-3.35)],
+                      'spots': {'angler': [dict(x=-.55, y=-2.72, side=0)], 'portclerk': [dict(x=.3, y=-.1, side=0)]}}
     return found
 
 
@@ -76,7 +81,7 @@ if __name__ == '__main__':
             assert max(abs(p['x']), abs(p['y'])) <= row['size']/2 and 0 < p['up'] < 4, (name, p)
         for who, places in row.get('spots', {}).items():
             assert who in models.figures.FIGURES, who
-            assert all(max(abs(p['x']), abs(p['y'])) <= row['size']/2 for p in places), (name, who)
+            assert all(max(abs(p['x']), abs(p['y'])) <= row['size']/2 + (name == 'wharf') for p in places), (name, who)
     if '--check' in sys.argv:
         assert json.loads(FILE.read_text()) == now, 'the models changed: run art/water_points.py again'
     else:

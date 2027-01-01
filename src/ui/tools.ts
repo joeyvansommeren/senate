@@ -19,6 +19,7 @@ import { GARDEN_VISIT } from '../data/text/beauty';
 import { PAVING_TOOL } from '../data/text/stone';
 import { piecesOf } from '../sim/beautyLayout';
 import { needsLand } from '../sim/buildSites';
+import { hasCoastTool } from '../sim/coastSites';
 import { gardenVisit } from '../sim/gardenVisit';
 import { toolsOfSteps } from '../sim/story/tools';
 import type { Kind } from '../sim/types';
@@ -416,6 +417,7 @@ export function setTool(tool: Tool) {
   boxLog.note('tool', tool);
   game.tool = tool;
   view.siteTool = needsLand(tool) ? tool : undefined;
+  view.coastTool = hasCoastTool(game.town, tool) ? tool : undefined;
   game.redraw = null;
   known.add(tool);
   view.drawing = tool === 'round';

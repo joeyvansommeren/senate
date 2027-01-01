@@ -124,6 +124,8 @@ test('one bed per home missing only Pleasant, with a real effect, a price and on
   const water = put(t, 'fountain', 14, 11),
     shrine = put(t, 'shrine', 15, 11),
     baths = put(t, 'baths', 9, 13);
+  // Cold baths would be one thing more that they miss.
+  baths.heatedUntil = t.state.tick + 1;
   for (const home of homes) {
     Object.assign(home, {
       live: true,

@@ -9,11 +9,12 @@ import { isOnStocks, ownShips } from '../sim/ships';
 import { onMapOf, shoreSide } from '../sim/shoreSide';
 import { stepsOf } from '../sim/slip';
 import type { Town } from '../sim/town';
-import type { Bld } from '../sim/types';
+import type { Bld, Ship } from '../sim/types';
 import { isAway } from '../sim/voyages';
+import { hasRoomOn, wayUnderSail } from '../sim/water';
 import { groundAt, headingTo, type Point, SIDES } from './camera';
 import { isNear, place } from './life';
-import { secondBerth } from './port';
+import { secondBerths } from './port';
 import type { View } from './view';
 
 /** Milliseconds of one picture of a ship that lies still. */
@@ -24,9 +25,14 @@ const AT_REST: Record<HullKind, [name: string, pictures: number]> = {
   barge: ['barge', 1],
   coaster: ['coaster_pier', 2],
 };
-/** Tiles from the edge of the quay to the middle of a ship, and along the bank from the middle of the quay. */
-const OFF = 0.62;
-const ALONG = [-2.6, 2.6, -4.9, 4.9];
+/** Along the bank from the middle of the quay to the middle of a ship, and tiles from its edge to hers. The third and the fourth lie behind
+ * the first two: nobody lies so far away that one asks whose ship that is. */
+const BERTHS: Point[] = [
+  [-2.6, 0.62],
+  [2.6, 0.62],
+  [-2.6, 1.5],
+  [2.6, 1.5],
+];
 /** Half of the longest of them. */
 const HALF = 1.2;
 
@@ -39,10 +45,10 @@ function berthsAt(t: Town, b: Bld, front: number): { at: Point; bow: Point }[] {
   const half = BUILDINGS[b.kind].size / 2;
   const [ox, oy] = SIDES[front];
   const along: Point = [Math.abs(oy), Math.abs(ox)];
-  return ALONG.flatMap((far) => {
+  return BERTHS.flatMap(([far, off]) => {
     const at: Point = [
-      b.x + half + ox * (half + OFF) + along[0] * far,
-      b.y + half + oy * (half + OFF) + along[1] * far,
+      b.x + half + ox * (half + off) + along[0] * far,
+      b.y + half + oy * (half + off) + along[1] * far,
     ];
     const isFree = [-HALF, 0, HALF].every((end) =>
       isWater(t, at[0] + along[0] * end, at[1] + along[1] * end),
@@ -53,21 +59,28 @@ function berthsAt(t: Town, b: Bld, front: number): { at: Point; bow: Point }[] {
 
 function freeBerths(v: View, t: Town, home: Bld) {
   if (home.kind !== 'port') return berthsAt(t, home, v.fronts.get(home.id) ?? 0);
-  const at = secondBerth(t, home);
   const side = shoreSide(t, home);
-  if (!at || side === undefined) return [];
-  return [{ at, bow: SIDES[side].map((n) => -n) as Point }];
+  if (side === undefined) return [];
+  return secondBerths(t, home).map((at) => ({ at, bow: SIDES[side].map((n) => -n) as Point }));
 }
+/** Has this ship a place where one can see her at home? The panel says so if not. */
+export function isSeenAtHome(v: View, t: Town, ship: Ship): boolean {
+  const home = t.bld(ship.home);
+  const i = atHome(t).indexOf(ship);
+  return i < 0 || (!!home && !!freeBerths(v, t, home)[i]);
+}
+const atHome = (t: Town) => ownShips(t).filter((ship) => !isAway(t, ship) && !isOnStocks(t, ship));
 
 export function drawMoorings(v: View, t: Town) {
   const beat = Math.floor(v.life.clock / LIES);
-  const lies = ownShips(t).filter((ship) => !isAway(t, ship) && !isOnStocks(t, ship));
-  for (const [i, ship] of lies.slice(0, MOST_OWN).entries()) {
+  for (const [i, ship] of atHome(t).slice(0, MOST_OWN).entries()) {
     const home = t.bld(ship.home);
     // On a narrow river there may be no room to show her.
     const berth = home && freeBerths(v, t, home)[i];
     if (!berth || !isNear(v, t, ...berth.at, 2)) continue;
-    const [name, pictures] = AT_REST[ship.kind];
+    // On a river her cargo goes on by barge.
+    const way = ship.kind === 'coaster' && wayUnderSail(t, home, 'coaster');
+    const [name, pictures] = AT_REST[way && !hasRoomOn(t, way, 'coaster', home) ? 'barge' : ship.kind];
     const [x, y] = berth.at;
     place(v, t, `ship ${ship.id}`, `P${name}_${(beat + ship.id) % pictures}_${headingTo(v, ...berth.bow)}`, {
       x,

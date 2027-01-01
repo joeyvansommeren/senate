@@ -91,6 +91,7 @@ import { isBarleyLeft } from './barleyUse';
 import { stepBench } from './bench';
 import { isNews } from './bigPlans';
 import { hasBricks } from './bricks';
+import { burntPlace } from './burntPlace';
 import { askForCoin } from './coin';
 import { isCouncilNotice, stepCouncil, stillAsking } from './council';
 import { crossingsOf, isOpenCrossing } from './crossingLine';
@@ -160,6 +161,7 @@ import {
   stepCorner,
 } from './rankActs';
 import { homesOfRound } from './rounds';
+import { ruinsOf } from './ruins';
 import { playOf, scenarioGuide, stepScenario } from './scenario';
 import { theatreWish } from './shows';
 import { newSilver } from './silver';
@@ -222,6 +224,7 @@ export const newFreePlay = (map: MapDef, level: Level = 'roman'): FreePlay => ({
   // Nothing, and not "false", so that a town without beauty is saved as it always was.
   ...(MODES.freePlay.beauty && { pleasant: true }),
   ...(MODES.freePlay.bigTown && { fuel: true }),
+  ...(MODES.freePlay.evenSmoke && { evenSmoke: true as const }),
   ...(MODES.freePlay.fields && MODES.freePlay.water && { fields: {} }),
   ...(MODES.freePlay.fields && MODES.freePlay.water && MODES.freePlay.barley && { barley: true }),
   ...(MODES.freePlay.fields &&
@@ -632,12 +635,29 @@ export function freeGuide(t: Town): GuideStep | null {
     return { ...now, say: WINTER_WORDS.carts, task: WINTER_WORDS.sell };
   return { ...now, say: withPartners(t.map, now.say), task: withPartners(t.map, task) };
 }
+/** Bread, fish and beans reach the shops only through a granary. When that road is broken, each other step is wasted. */
+function breadRoad(f: Free): GuideStep | undefined {
+  const { t } = f;
+  const burnt = burntPlace(t);
+  if (burnt) return burnt;
+  const isBroken =
+    kindsOf(t, 'bakery').length > 0 &&
+    !kindsOf(t, 'granary').length &&
+    !ruinsOf(t).some(({ kind }) => kind === 'granary');
+  if (!isBroken || !knowsEnough(f)) return undefined;
+  const { again, task } = FREE_STEP_WORDS.granary;
+  const [shop] = kindsOf(t, 'food');
+  const near = shop && tileAt(t, shop.x, shop.y);
+  return withTool(f, { id: 'rank-granary', say: again, task, done: false }, 'granary', near, near);
+}
 function nextStep(t: Town): GuideStep | null {
   const { freePlay } = t.state;
   if (!freePlay) return null;
   if (freePlay.scenario) return scenarioGuide(t);
   if (freePlay.ruined) return null;
   const f = freeOf(t, freePlay);
+  const road = breadRoad(f);
+  if (road) return road;
   if (knowsEnough(f)) return rankStep(f);
   const step = firstOpen(f, freePlay, FREE_STEPS, RULES);
   if (!step) return null;

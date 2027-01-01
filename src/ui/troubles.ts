@@ -4,7 +4,6 @@ import { isFountain } from '../data/fountains';
 import { isTemple } from '../data/gods';
 import { MAX_FLOORS } from '../data/homes';
 import {
-  BUILDING_NAMES,
   CROSSING_NAMES,
   DECK_TROUBLE,
   FIRE_TROUBLE,
@@ -30,6 +29,7 @@ import { jobsOf, trouble } from '../sim/staff';
 import type { Bld, Crossing } from '../sim/types';
 import { bestQuality, wantedBy } from '../view/plans';
 import { ask } from './ask';
+import { nameOfBuilding } from './buildingName';
 import { countOf, joinedTrouble, lower } from './conclusions';
 import { html, onAction } from './dom';
 import { game } from './game';
@@ -94,7 +94,7 @@ function findTroubles(): Trouble[] {
     const why = home ? homeLoses(b, best) : b.kind === 'plot' ? trouble(town, b) : ask.waiting(town, b);
     if (isEmpty && why === TROUBLE.workers(jobsOf(town, b))) continue;
     if (why && !FINE.includes(why))
-      add(home ? 'home' : 'building', home ? TROUBLES.home : BUILDING_NAMES[b.kind], why, b.id);
+      add(home ? 'home' : 'building', home ? TROUBLES.home : nameOfBuilding(game.town, b), why, b.id);
   }
   const lines = [...groups].map(([key, { name, why, about, ids }]): Trouble => {
     const text = about === 'home' ? homesText(why, ids.length) : joinedTrouble(name, ids.length, why);

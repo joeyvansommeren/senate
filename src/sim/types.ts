@@ -139,6 +139,8 @@ export interface Bld {
   kind: Kind;
   x: number;
   y: number;
+  /** A quay or a port that somebody placed by the rules of plan 38. An older one keeps the ways of its ships, its piles and its dues. */
+  roomy?: true;
 
   // homes
   /** A family lives here. */
@@ -488,6 +490,8 @@ export interface TradeTrip {
   pays?: Stock;
   /** The part of his load that is for the order of the year. It does not count for the limits. */
   ordered?: { good: Good; units: number };
+  /** Coins of dues that he paid for his load. He gets them back if it stays here. */
+  dues?: number;
 }
 export interface TradeStop {
   /** The id of a store. */
@@ -803,6 +807,8 @@ export interface FreePlay {
    * month in which it stayed. See rankActs.ts. Undefined
    * until the first Decent home, and in older saves. */
   corner?: { act: string; month: number; plots?: number; kept?: number };
+  /** Smoke counts from the walls here: see "evenSmoke" in data/modes.ts. */
+  evenSmoke?: true;
   /** The baths of this town burn wood. Towns from before that rule keep their warm water. */
   fuel?: boolean;
   /** The last rank whose card the player has seen. Older saves have none: see openRank() in src/ui/rankCard.ts. */

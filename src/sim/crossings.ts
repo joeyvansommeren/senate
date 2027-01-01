@@ -35,7 +35,7 @@ import { dug } from './ditchLine';
 import { canPave, doorsOf, neighbours } from './ground';
 import { landingsBehind, landingsCutOff } from './landing';
 import { portOf } from './posts';
-import { closedWater } from './shoreSide';
+import { closedWater, launchWater } from './shoreSide';
 import { availableAt, isOpenStore } from './stores';
 import { Distances, netOf } from './streetNet';
 import type { Town } from './town';
@@ -87,6 +87,7 @@ function lineProblem(t: Town, from: number, to: number, step: number, width: num
   for (let tile = from + step; tile !== to; tile += step) {
     if (!DEEP.includes(t.map.terrain[tile])) return words.water;
     if (crossingAt(t, tile) || closedWater(t).has(tile)) return words.taken;
+    if (t.rules.coast && launchWater(t).has(tile)) return words.taken;
   }
   return '';
 }
@@ -259,7 +260,7 @@ export function crossingOffers(t: Town, from: number, to: number, street: number
     const warnings: string[] = [];
     if (lost.length) warnings.push(words.quay);
     // A mast does not pass under timber. Barges still do.
-    else if (line && stops === 'ships' && portOf(t) && quaysCutOff(t, line.water, true).length)
+    else if (line && stops === 'ships' && portOf(t) && quaysCutOff(t, line.water, 'mast').length)
       warnings.push(words.mast);
     if (landings.length) warnings.push(words.landing);
     const closes = line ? closedBy(t, line) : [];

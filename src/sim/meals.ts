@@ -209,8 +209,16 @@ export function shopping(
     const needsVariety = (home.q >= BEST_QUALITY || (home.cloth ?? 0) > 0) && !eatsVaried(home);
     const finishDish = other < 0 || (other === 0 && needsVariety);
     if (finishDish && isTurnOfOther(home) && !fullDish(home, others)) {
-      const dish = others.find((good) => inPantry(home, good) === floors - 1 && left(good) >= 1);
-      if (dish) lacks -= take(dish, 1);
+      // One portion finishes the dish at most doors. Three scraps of three foods need more, and no later visit would bring it: for
+      // the shop those scraps are a meal. Where variety is due he completes the dish that lacks least.
+      const lacking = (good: Good) => floors - inPantry(home, good);
+      const whole = others.filter(
+        (good) => left(good) >= lacking(good) && (needsVariety || lacking(good) === 1),
+      );
+      if (whole.length) {
+        const dish = whole.reduce((a, b) => (lacking(b) < lacking(a) ? b : a));
+        lacks -= take(dish, lacking(dish));
+      }
     }
     for (const good of others) {
       // They do not keep, so nobody buys a second dish of them.
@@ -268,15 +276,22 @@ const dishesOf = (others: Good[]) => {
   const dishes = others.filter((good) => good !== 'vegetables');
   return dishes.length ? dishes : others;
 };
+/** Units that homes may cook, without what waits for homes with bread. All porridge counts as grain. */
+function freeFood(town: Appetite, stock: (good: Good) => number): [good: Good, units: number][] {
+  const others = OTHER_FOOD.filter((good) => stock(good) > 0);
+  const saved = (town.other * MEALS.saved) / Math.max(1, dishesOf(others).length);
+  return [
+    ...others.map((good): [Good, number] => [good, Math.max(0, stock(good) - saved)]),
+    ['grain', porridgeOf(stock)],
+  ];
+}
 /** How homes that cook what there is share their pot: the part of each good, together 1. They empty the fullest shelf
  * first, so that no boat waits for room. But they leave the homes with bread enough other food for half a year. */
 export function potOf(town: Appetite, stock: (good: Good) => number): [good: Good, part: number][] {
-  const others = OTHER_FOOD.filter((good) => stock(good) > 0);
-  const saved = (town.other * MEALS.saved) / Math.max(1, dishesOf(others).length);
-  const pot = [
-    ...others.map((good): [Good, number] => [good, stock(good) - saved]),
-    ['grain', porridgeOf(stock)] as [Good, number],
-  ].map(([good, units]): [Good, number] => [good, Math.max(0, units) / GOOD_DEFS[good].share]);
+  const pot = freeFood(town, stock).map(([good, units]): [Good, number] => [
+    good,
+    units / GOOD_DEFS[good].share,
+  ]);
   const all = pot.reduce((sum, [, part]) => sum + part, 0);
   if (!all) return [];
   // The barley of a month goes first into the pot.
@@ -324,8 +339,13 @@ export function shelvesFor(
   const barley = Math.min(grain, stock('barley'));
   grain -= barley;
   if (stock('grain') > 0 && !barley && (any > 0 || grain > 0)) grain = Math.max(SMALLEST_TRIP, grain);
-  // Without grain everybody eats bread.
-  const breadUnits = (bread + (porridgeOf(stock) > 0 || others.length ? 0 : any + other)) * months;
+  // Without grain everybody eats bread. A handful of beans or grain is not enough for these homes either: then the bread that no
+  // home with bread on its table waits for fills the pot.
+  const free = freeFood(town, stock).reduce((sum, [, units]) => sum + units, 0);
+  const spareBread = Math.max(0, stock('bread') - town.bread * MEALS.shelf);
+  const short = free < any ? Math.min(any * months - free, spareBread) : 0;
+  const isAlone = !porridgeOf(stock) && !others.length;
+  const breadUnits = (bread + (isAlone ? any + other : 0)) * months + (isAlone ? 0 : short);
   // What lacks of these two comes as something else, as long as there is some.
   let lacks = Math.max(0, breadUnits - stock('bread')) + Math.max(0, grain - stock('grain'));
   for (const good of others) {

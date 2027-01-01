@@ -177,6 +177,8 @@ export class View {
   // What the panels set.
   lens: Lens = 'none';
   siteTool?: Kind;
+  /** A large building of the water is in the hand: its good water glows. */
+  coastTool?: Kind;
   /** Good places for this tool that lack only a street, as they are drawn. */
   nearPlaces: NearPlace[] = [];
   hints: Hints = {};

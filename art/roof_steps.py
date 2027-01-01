@@ -101,7 +101,7 @@ ROOFS = {
 
     'farmhouse': 'Farm', 'forester': 'Bark', 'pighut': 'Straw', 'fold': 'Straw', 'landing': 'Straw', 'goldyard': 'Straw',
     # The port, the slip, the gate inn and the shore, see water.py.
-    'port': 'Smoked', 'port shed': 'Plank', 'port office': 'Oxblood', 'slip': 'Bark',
+    'port': 'Smoked', 'port shed': 'Plank', 'port office': 'Oxblood', 'slip': 'Bark', 'wharf': 'Plank', 'wharf store': 'Bark',
     'gateinn': 'Amber', 'gateinn stable': 'Shingle', 'gateinn weigh': 'Umber',
     'shorehut': 'Straw', 'sauceyard': 'Umber', 'brickyard': 'Straw',
     # The wooden porch of the farmhouse, and the potter's shed.

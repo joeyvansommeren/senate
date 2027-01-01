@@ -14,7 +14,7 @@ import { doorsAt, dryPlaces, neighbours } from './ground';
 import { hallOf, roundsFor, sellsGoods } from './market';
 import { assignRounds, checkRounds } from './rounds';
 import { newBuilding, Town } from './town';
-import type { Bld, Errand, Service } from './types';
+import type { Beat, Bld, Errand, Service } from './types';
 
 export type Reach = Partial<Record<Errand | Service, number>>;
 /** For each service the plots that it reaches, by their place among the plots of the block. */
@@ -107,7 +107,9 @@ export function blockReach(t: Town, sites: Site[], roads: Set<number>, rounds: n
     checkRounds(streets);
   }
   const claimed = new Set<number>();
-  assignRounds(all, beats, doors, (b, near) => {
+  const homesFor = ({ tiles }: Beat) =>
+    tiles.flatMap((tile) => [...(t.homesAt.get(tile) ?? []), ...(at.get(tile) ?? [])]);
+  assignRounds(all, beats, doors, homesFor, (b, near) => {
     if (b.kind === 'food') for (const beat of near) claimed.add(beat.id);
     if (b.paused) return;
     if (b.id >= t.state.next) add(b.kind as Service, []);

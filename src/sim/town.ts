@@ -83,6 +83,7 @@ import { checkRounds, improveRounds, planRounds, roundSteps, shareRounds, turnsO
 import { afterFire, clearRuin, ruinsOf } from './ruins';
 import { answerLetter, buyStreet, payLoan, rulesOfScenario } from './scenario';
 import { openShore } from './shore';
+import { isMooring } from './shoreSide';
 import { siteTicks, stepSites } from './sites';
 import { stepShips } from './slip';
 import { isUnneeded, setStaffOrder, shareWorkers, trouble } from './staff';
@@ -129,6 +130,8 @@ interface Layout {
   groves?: string;
   /** Coins that the action cost. */
   spent: number;
+  /** The next free number before and after it. */
+  numbers: [before: number, after: number];
   reverse?: (priorRuins: readonly Ruin[]) => void;
   ruins?: number[];
   /** A house or ruin that Undo can put back keeps its name. */
@@ -278,6 +281,7 @@ export class Town {
     const plan = rounds ? planRounds(this, kind, x, y) : null;
     const b = newBuilding(this.state.next++, kind, x, y);
     if (front && isOblong(kind)) b.front = front;
+    if (this.rules.coast && isMooring(kind)) b.roomy = true;
     if (b.work && isBrickWork(kind) && hasBrickBills(this)) b.work.brick = true;
     if (kind === 'theatre') {
       const back = theatreBack(this.map, x, y)!;
@@ -584,6 +588,7 @@ export class Town {
       fields: hasFields(this) ? JSON.stringify(this.state.freePlay!.fields) : undefined,
       groves: this.state.freePlay?.groves && JSON.stringify(this.state.freePlay.groves),
       spent: 0,
+      numbers: [this.state.next, this.state.next] as [number, number],
       reverse,
       family,
       isFinal,
@@ -594,6 +599,8 @@ export class Town {
     const result = change();
     undo.spent = money - this.state.money;
     undo.added = this.state.blds.filter((b) => !old.has(b));
+    // A new building took its number just before this.
+    undo.numbers = [Math.min(undo.numbers[0], ...undo.added.map(({ id }) => id)), this.state.next];
     note(this, 'building', -undo.spent);
     return result;
   }
@@ -689,6 +696,9 @@ export class Town {
     this.grovesAgain(last.groves, last.tick);
     last.reverse?.(priorRuins ?? []);
     this.rebuild(true);
+    // Nobody saw it standing. So the next building gets the same number as if it had never been there, and the town goes the same way.
+    const [before, after] = last.numbers;
+    if (this.state.tick === last.tick && this.state.next === after) this.state.next = before;
     return true;
   }
   /** The fields lie as before, each with its house. Those that are there still go on growing. */
@@ -869,7 +879,10 @@ export class Town {
     stepPedlar(this, tick);
     stepWalkers(this);
     stepStory(this, tick);
-    if (!state.won && comfortablePeople(this) >= this.map.comfortGoal) state.won = state.tick;
+    // Most maps have no such goal, and then nobody has to count the whole town in each tick.
+    const { comfortGoal } = this.map;
+    if (!state.won && comfortGoal < Number.POSITIVE_INFINITY && comfortablePeople(this) >= comfortGoal)
+      state.won = state.tick;
   }
   /** Twice a month a building may send people out. Each building has its own moment. */
   private stepBuilding(b: Bld, tick: number) {

@@ -4,11 +4,12 @@
 // The steward plays each town (maps, trades and starts by number) until it has so many people. Then it is copied, and both copies live
 // three years without a player. One has the new thing, all stages of it, at once and without its price. "loads for sale" is what its
 // people make for merchants in a year. Without it half of the idle hands do that, and with 0 the town has nothing to sell.
+
 import { BUILDINGS } from '../src/data/buildings';
 import { GOOD_DEFS, LOAD } from '../src/data/goods';
 import { HULL_KINDS, type HullKind } from '../src/data/hulls';
 import { FREE_MAPS } from '../src/data/maps';
-import { isPostKind, POST_STAGES } from '../src/data/posts';
+import { isPostKind } from '../src/data/posts';
 import { partnersOf } from '../src/data/trade';
 import { MONTH, SCHEDULE } from '../src/data/year';
 import { countMade, countUsed, onTheWay, stockOf } from '../src/sim/goods';
@@ -20,6 +21,7 @@ import { countWorkers, filledJobs } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
 import { keptAtHome, ownGoods, setTrade } from '../src/sim/trade';
 import type { Bld, Good, Kind, MapDef, State } from '../src/sim/types';
+import { stagesOf } from '../src/sim/works';
 import { middleOf, varied } from '../test/players/starts';
 import { Steward, TRADES } from '../test/players/steward';
 
@@ -88,7 +90,7 @@ function build(t: Town, kind: Kind, spots = spotsFor(t, kind)): Bld | undefined 
     if (!b) continue;
     b.site = 0;
     if (isPostKind(kind)) {
-      while (b.work!.done < POST_STAGES[kind].length) {
+      while (b.work!.done < stagesOf(t, b).length) {
         b.work!.done++;
         postStageDone(t, b);
       }

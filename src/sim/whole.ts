@@ -40,6 +40,7 @@ import { wholeIron } from './ironworks';
 import { areNames } from './names';
 import { isAct } from './rankActs';
 import { isBookWhole } from './scenario';
+import { isMooring } from './shoreSide';
 import { bankAt, rockAt } from './stoneLand';
 import { rulesOf, Town } from './town';
 import { mostLoads } from './trade';
@@ -384,6 +385,7 @@ function isBuilding(b: Bld, map: MapDef, rules: ModeRules, tick: number) {
   if (!isWholeNumber(x, 0, map.size - wide) || !isWholeNumber(y, 0, map.size - deep)) return false;
   if (!isWholeNumber(q, 0, rules.meals ? HANDSOME : BEST_QUALITY) || floors < 0) return false;
   if (b.invited !== undefined && (b.invited !== true || kind !== 'plot' || !b.live)) return false;
+  if (!isMaybe(b.roomy, (is) => is === true && isMooring(kind))) return false;
   if (!isMaybe(b.family, (n) => isWholeNumber(n, 0, MOST_FAMILIES - 1))) return false;
   if (!isStock(stock) || !areNumbers(beats) || !isLikeOrEmpty(fire, FIRE)) return false;
   if (
@@ -525,6 +527,7 @@ function isFreePlay(now: FreePlay | null, fresh: FreePlay, map: MapDef) {
   const {
     pleasant: _new,
     fuel: _fuel,
+    evenSmoke: _evenSmoke,
     fields: _fields,
     barley: _barley,
     bricks: _bricks,
@@ -602,6 +605,7 @@ function isFreePlay(now: FreePlay | null, fresh: FreePlay, map: MapDef) {
     Object.values(fished).every((units) => units >= 0 && units <= FISHING.ground) &&
     [rank, rankSeen].every((one) => isMaybe(one, (now) => isWholeNumber(now, 0, RANKS.length))) &&
     isMaybe(now.fuel, (fuel) => fuel === true) &&
+    isMaybe(now.evenSmoke, (even) => even === true) &&
     isMaybe(now.visits, (visits) => visits === true && !!now.news) &&
     isMaybe(now.corner, isCornerWhole) &&
     isMaybe(now.start, (start) => isWholeNumber(start, 0, 2 ** 32 - 1)) &&

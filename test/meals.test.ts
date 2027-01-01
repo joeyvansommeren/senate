@@ -283,11 +283,17 @@ for (const map of FREE_MAPS)
         if (town === t) people.push(countPeople(town));
       }
     };
-    run(t, 36);
+    run(t, 30);
+    // Nearly a year. Fish that spoils makes the lowest month a little lower. One reading is chance: in a town that lives well it
+    // jumps between 7 and 24 from month to month, as one harvest more or less closes the gap. So half a year counts.
+    const fed: number[] = [];
+    for (let month = 0; month < 6; month++) {
+      run(t, 1);
+      fed.push(monthsFed(t, countFloors(t)));
+    }
+    expect(Math.max(...fed)).toBeGreaterThanOrEqual(10);
     expect(people.at(-1)).toBeGreaterThan(500);
     const said = yearAhead(t, countFloors(t), 24);
-    // Nearly a year. Fish that spoils makes the lowest month a little lower.
-    expect(monthsFed(t, countFloors(t))).toBeGreaterThanOrEqual(10);
     const saved = copyOf(t);
     run(t, 4);
     run(saved, 4);

@@ -1,4 +1,5 @@
 // The panel of the shipyard: what grows on the stocks, the hulls that one can order, and all ships of the town.
+
 import { HULL_KINDS, HULLS, type HullKind } from '../data/hulls';
 import {
   BUILDING_NAMES,
@@ -16,6 +17,7 @@ import { isOnStocks, isSound, leaks, shipsOf, soundUntil } from '../sim/ships';
 import { hullProblem, orderHull, stepsOf } from '../sim/slip';
 import type { Bld, Good, Ship, Stock } from '../sim/types';
 import { isAway, setOctober } from '../sim/voyages';
+import { isSeenAtHome } from '../view/moorings';
 import { html, onAction } from './dom';
 import { commands, game } from './game';
 import { mark, svg } from './icons';
@@ -92,7 +94,10 @@ function stateOfShip(ship: Ship) {
   if (isOnStocks(town, ship)) return words.onStocks;
   if (ship.torn) return words.torn;
   if (!isSound(town, ship)) return words.rests;
-  return leaks(town, ship) ? words.leaks : words.sound(monthName(soundUntil(ship)));
+  if (leaks(town, ship)) return words.leaks;
+  const sound = words.sound(monthName(soundUntil(ship)));
+  const isHidden = HULLS[ship.kind].loads > 0 && game.view && !isSeenAtHome(game.view, town, ship);
+  return isHidden ? `${words.outOfSight}. ${sound}` : sound;
 }
 /** Every ship of the town, and the one thing that the player says about her. */
 export function shipsHtml(): string {

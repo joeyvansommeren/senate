@@ -282,6 +282,7 @@ export function shareRounds(t: Town) {
     t.state.blds,
     t.state.beats,
     (b) => doorsOf(t, b),
+    (beat) => homesOn(t, beat.tiles),
     (b, near) => {
       b.beats = near.map((beat) => beat.id);
     },
@@ -294,10 +295,12 @@ export function assignRounds(
   buildings: Bld[],
   beats: Beat[],
   doorsFor: (b: Bld) => number[],
+  homesFor: (beat: Beat) => Iterable<number>,
   give: (b: Bld, near: Beat[]) => void,
 ) {
   const walkers = new Map<string, number>();
   const count = (b: Bld, beat: number) => walkers.get(b.kind + beat) ?? 0;
+  const choices: Choice[] = [];
   for (const b of buildings) {
     const { rounds } = BUILDINGS[b.kind];
     if (!rounds || b.kind === 'marketHall') continue;
@@ -305,7 +308,46 @@ export function assignRounds(
     const near = beats.filter((beat) => !beat.broken && doors.some((door) => beat.tiles.includes(door)));
     near.sort((p, q) => count(b, p.id) - count(b, q.id) || p.id - q.id);
     const chosen = near.slice(0, rounds);
-    give(b, chosen);
+    choices.push({ b, near, chosen });
     for (const beat of chosen) walkers.set(b.kind + beat.id, count(b, beat.id) + 1);
   }
+  fillEmptyRounds(beats, choices, homesFor);
+  for (const { b, chosen } of choices) give(b, chosen);
+}
+
+interface Choice {
+  b: Bld;
+  near: Beat[];
+  chosen: Beat[];
+}
+/** Two shops can stand on one round while nobody walks the next one, although the door of one of them is on both. Then that one
+ * changes, and if it was alone, a third one takes its place. So no round loses its last walker. It is only for homes that
+ * nobody passes: two shops on a full round are worth more than one of them on an empty street. */
+function fillEmptyRounds(beats: Beat[], choices: Choice[], homesFor: (beat: Beat) => Iterable<number>) {
+  const kinds = new Map<Kind, Choice[]>();
+  for (const one of choices) kinds.set(one.b.kind, [...(kinds.get(one.b.kind) ?? []), one]);
+  for (const crew of kinds.values())
+    for (const beat of beats) {
+      if (!crew.some(({ near }) => near.includes(beat))) continue;
+      const walked = new Set(crew.flatMap(({ chosen }) => chosen));
+      if (walked.has(beat)) continue;
+      const passed = new Set([...walked].flatMap((one) => [...homesFor(one)]));
+      if ([...homesFor(beat)].every((home) => passed.has(home))) continue;
+      const asked = new Set<Beat>([beat]);
+      const fill = (empty: Beat): boolean => {
+        for (const { near, chosen } of crew) {
+          if (!near.includes(empty) || chosen.includes(empty)) continue;
+          for (const [i, old] of chosen.entries()) {
+            if (asked.has(old)) continue;
+            asked.add(old);
+            const others = crew.filter((one) => one.chosen.includes(old)).length;
+            if (others < 2 && !fill(old)) continue;
+            chosen[i] = empty;
+            return true;
+          }
+        }
+        return false;
+      };
+      fill(beat);
+    }
 }

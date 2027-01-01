@@ -19,7 +19,7 @@ import type { Town } from './town';
 import { countTrade } from './trade';
 import { dropStop, payForLoad, planBuying, planSelling, showLoad, trade } from './traders';
 import type { Bld, Good, Partner, Ship, TradeTrip, Walker } from './types';
-import { wayToEdge } from './water';
+import { wayToEdge, wayUnderSail } from './water';
 
 export const isAway = (t: Town, ship: Ship) => t.state.walkers.some(({ trip }) => trip?.own === ship.id);
 const monthAfter = (t: Town, after: number) => ((today(t).month - 1 + after) % 12) + 1;
@@ -40,7 +40,8 @@ export function shipFor(t: Town, quay: Bld | undefined, after = 0): Ship | undef
 export const shipOf = (t: Town, trip: TradeTrip | undefined) =>
   trip?.own === undefined ? undefined : shipsOf(t).find(({ id }) => id === trip.own);
 /** A coaster needs a way without a timber bridge over it. */
-const wayOfShip = (t: Town, { kind }: Ship, quay: Bld) => wayToEdge(t, quay, hasMast(kind));
+const wayOfShip = (t: Town, { kind }: Ship, quay: Bld) =>
+  hasMast(kind) ? wayUnderSail(t, quay, 'coaster') : wayToEdge(t, quay);
 /** She loads and leaves. Nothing happens if there is nothing to sell and nothing to fetch. */
 export function sailOut(t: Town, ship: Ship, quay: Bld, partner: Partner) {
   const way = wayOfShip(t, ship, quay)!;

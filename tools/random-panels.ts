@@ -213,6 +213,7 @@ export const PANEL_ACTIONS: string[] = [
   'read-goal',
   'fold-rank',
   'watch-site',
+  'fountain-site',
   'pin-family',
   'read-plate',
   'see-bench',

@@ -11,6 +11,7 @@ import kit
 import models  # first: hewing.py and coin.py ask for this table
 import detail_views
 import figures
+import coast
 import water
 import water_lines
 from sizes import figure_box
@@ -34,7 +35,7 @@ def check():
                 assert name == 'angler' or sheet and max(sheet) < 0, (name, 'no water below')
     assert askers == set(water_lines.NAMES), askers ^ set(water_lines.NAMES)
     askers = set()
-    for name, (draw, size, stages, variants) in water.MODELS.items():
+    for name, (draw, size, stages, variants) in {**water.MODELS, **coast.MODELS}.items():
         for f in stages:
             for v in range(variants):
                 m = kit.Model(100*v+f+7)
@@ -49,7 +50,7 @@ def check():
             figures.draw(m, name, 0)
             assert not LINES & m.p.keys(), name
     for name, (draw, size, stages, variants) in models.ALL.items():
-        if name not in water.MODELS:
+        if name not in water.MODELS.keys() | coast.MODELS.keys():
             m = kit.Model(7+stages[0])
             detail_views.build(m, name, draw, stages[0], 0)
             assert not LINES & m.p.keys(), name

@@ -131,8 +131,8 @@ export function asksOf(level: number): EliteNeed[] {
 }
 
 const SMOKY = (Object.keys(BUILDINGS) as Kind[]).filter((kind) => BUILDINGS[kind].smoke !== undefined);
-/** Counted from wall to wall as for homes, but for buildings of any size. */
-function wallGap(a: Bld, b: Bld) {
+/** Counted from wall to wall, for buildings of any size and shape. */
+export function wallGap(a: Bld, b: Bld) {
   const [one, other] = [sidesOf(a), sidesOf(b)];
   return Math.max(b.x - a.x - one[0], a.x - b.x - other[0], b.y - a.y - one[1], a.y - b.y - other[1]) + 1;
 }
