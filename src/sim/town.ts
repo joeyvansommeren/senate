@@ -48,6 +48,7 @@ import { note } from './coins';
 import { currentDeal } from './contracts';
 import { crossingAt, crossingsOf, syncDecks } from './crossingLine';
 import { refundOfCrossing, removeCrossing } from './crossingSites';
+import { leaveCut, setCuts } from './cutHill';
 import { removeDitch } from './ditches';
 import { newHouse, stepElite } from './elite';
 import { layCartWays, shareErrands } from './errands';
@@ -66,8 +67,8 @@ import { stepGods } from './gods';
 import { setStoneFirst } from './gold';
 import { stepGoods } from './goods';
 import { clearAgain, treesReturn } from './greatTrees';
-import { setWhen } from './greatWorks';
-import { doorsAt, doorsOf, pavedOf, placeProblem, priceAt, tilesOf, xyOf } from './ground';
+import { setWhen, startGiant } from './greatWorks';
+import { doorsAt, doorsOf, isTaken, pavedOf, placeProblem, priceAt, standsAt, tilesOf, xyOf } from './ground';
 import { isPress, shareGroves } from './groveLand';
 import { clearGrove, passPress, stepGroves } from './groves';
 import { comfortablePeople, stepHome } from './homes';
@@ -162,8 +163,10 @@ interface Layout {
   /** Buildings that this action placed. */
   added: Bld[];
   removed?: Bld;
+  /** Streets that it took away. */
+  lifted: number[];
   /** Time has made it final: see landAt() in pitLand.ts. */
-  isFinal?: () => boolean;
+  isFinal?: (added: number[]) => boolean;
 }
 /** What the player ordered: stores, trade, workers and what rests. */
 interface Orders {
@@ -195,11 +198,12 @@ export interface Back {
   goods?: boolean;
 }
 /** "gives" are its coins as of now, and "isOver" says that time has made it final. */
-export type UndoWork = (() => unknown) & { gives?: () => Back; isOver?: () => unknown };
-
-/** Time has made it final: Undo passes over it, and takes the step before it. */
-const isOver = (one: Undo) =>
-  typeof one === 'function' ? !!one.isOver?.() : 'isFinal' in one && !!one.isFinal?.();
+export type UndoWork = (() => unknown) & {
+  gives?: () => Back;
+  isOver?: () => unknown;
+  /** The number of the small work that became a giant with this step. */
+  grows?: number;
+};
 
 export class Town {
   state: State;
@@ -256,7 +260,7 @@ export class Town {
     const tiles = map.size * map.size;
     const saved = typeof start === 'string' ? undefined : start;
     this.state = typeof start === 'string' ? newState(map, start, level) : start;
-    if (saved?.cleared || saved?.freePlay?.posts) this.map = mapOfTown(map, saved);
+    if (saved?.cleared || saved?.levelled || saved?.freePlay?.posts) this.map = mapOfTown(map, saved);
     this.buildingAt = new Int32Array(tiles);
     this.busy = new Uint8Array(tiles);
     if (!saved) {
@@ -365,6 +369,7 @@ export class Town {
     if (!b && !this.state.roads[tile]) return clearGround(this, tile);
     if (b) emptyBuilding(this, b);
     const block = b?.dig && leaveBlock(this, b);
+    const { levelled } = this.state;
     this.act(
       () => {
         if (!b) {
@@ -374,11 +379,15 @@ export class Town {
         this.state.money += this.refundOf(b);
         this.state.blds = this.state.blds.filter((o) => o.id !== b.id);
         loseStock(this, b);
+        leaveCut(this, b);
         // Without its work the wood grows again.
         treesReturn(this, b, false);
       },
-      b?.work?.trees
-        ? () => clearAgain(this, b)
+      b && isGreat(b.kind)
+        ? () => {
+            clearAgain(this, b);
+            setCuts(this, levelled);
+          }
         : block === undefined
           ? undefined
           : () => this.takeBlockBack(b!.id, block),
@@ -526,7 +535,7 @@ export class Town {
   /** Which town is the guest on 1 May? */
   inviteGuests(id: number, next: Partner | 'nobody') {
     const b = this.bld(id);
-    if (b?.kind !== 'amphitheatre' || b.games?.next === next) return;
+    if (!b || (b.kind !== 'amphitheatre' && b.kind !== 'colosseum') || b.games?.next === next) return;
     if (next !== 'nobody' && !partnersOf(this.map).includes(next)) return;
     const before = b.games?.next;
     inviteGuests(this, b, next);
@@ -541,7 +550,7 @@ export class Town {
   /** Are there races this year? */
   holdRaces(id: number, on: boolean) {
     const b = this.bld(id);
-    if (b?.kind !== 'circus' || on === !b.races?.off) return;
+    if (!b || (b.kind !== 'circus' && b.kind !== 'greatCircus') || on === !b.races?.off) return;
     setRaces(this, b, on);
     this.remember(() => {
       const now = this.bld(id);
@@ -561,6 +570,11 @@ export class Town {
     this.rebuild();
   }
   /** Begins the next stage of a great work. Gives the reason if that is not possible. */
+  /** A giant begins to grow round a finished great work. */
+  grow(id: number) {
+    const b = this.bld(id);
+    return b ? startGiant(this, b) : '';
+  }
   startStage(id: number, name?: string, answer?: string) {
     return startStage(this, id, name, answer);
   }
@@ -631,7 +645,7 @@ export class Town {
     change: () => T,
     reverse?: Layout['reverse'],
     family?: number,
-    isFinal?: () => boolean,
+    isFinal?: Layout['isFinal'],
     removed?: Bld,
   ): T {
     const { roads, blds, beats, money } = this.state;
@@ -656,12 +670,14 @@ export class Town {
       bridges: [] as Layout['bridges'],
       walls: [] as number[],
       added: [] as Bld[],
+      lifted: [] as number[],
     };
     this.remember(undo);
     const parts = new Set(wallsOf(this).map(({ id }) => id));
     const result = change();
     undo.spent = money - this.state.money;
     undo.added = this.state.blds.filter((b) => !old.has(b));
+    undo.lifted = undo.roads.flatMap((level, tile) => (level && !this.state.roads[tile] ? [tile] : []));
     undo.walls = wallsOf(this).flatMap(({ id }) => (parts.has(id) ? [] : [id]));
     undo.bridges = crossingsOf(this)
       .filter((c) => bridges.get(c.id)?.[0] !== JSON.stringify(c))
@@ -731,7 +747,7 @@ export class Town {
   private nextBack(): Back[] {
     const steps = [...this.undoList, ...(this.stroke?.length ? [this.stroke] : [])];
     for (let at = steps.length - 1; at >= 0; at--) {
-      const pieces = [steps[at]].flat().filter((one) => !isOver(one));
+      const pieces = [steps[at]].flat().filter((one) => !this.isOver(one));
       if (!pieces.length) continue;
       return pieces.flatMap((one) => {
         if (typeof one === 'function') return one.gives?.() ?? [];
@@ -757,6 +773,24 @@ export class Town {
   /** What the last Undo did: it skipped so many steps that time has made final, and then took one back, if there was one. Only
    * the town knows what is final, so whoever keeps a list beside it asks here and does not guess. */
   lastUndo = { skipped: 0, took: false };
+  /** The giant that stands now where something else stood. Undo never goes back behind that. */
+  undoEnds?: Kind;
+  /** The step that began this giant is final, and all before it. Steps after it can still be taken back. */
+  settleGrowth({ id, kind }: Bld) {
+    this.settleThrough((one) => typeof one === 'function' && one.grows === id);
+    this.undoEnds = kind;
+  }
+  /** Time has made it final: Undo passes over it, and takes the step before it. */
+  private isOver(one: Undo): boolean {
+    if (typeof one === 'function') return !!one.isOver?.();
+    if ('orders' in one) return false;
+    const { removed, lifted } = one;
+    return (
+      !!one.isFinal?.(one.added.map(({ id }) => id)) ||
+      isTaken(this, lifted) ||
+      (!!removed && isTaken(this, tilesOf(this, removed), removed.id))
+    );
+  }
   /** What bought this building is spent for good, so nobody can go back behind the step that placed it. Steps after it can still be
    * taken back. */
   settle(b: Bld) {
@@ -785,7 +819,7 @@ export class Town {
     const pieces = Array.isArray(last) ? last.reverse() : [last];
     // What time has made final leaves nothing to take back. Only if that is all of it, the step before it is meant.
     const back = pieces.map((one) => {
-      if (isOver(one)) return 'final';
+      if (this.isOver(one)) return 'final';
       return typeof one === 'function' ? one() !== false || 'final' : this.takeBack(one);
     });
     if (back.every((one) => one === 'final')) {
@@ -800,23 +834,36 @@ export class Town {
       this.orderAgain(JSON.parse(last.orders));
       return false;
     }
-    // A street that became better stays better.
-    this.state.roads = last.roads.map((level, tile) => level && Math.max(level, this.state.roads[tile]));
     const spent = this.backOf(last).coins;
     returnBids(this, 'building', spent, last.tick);
     this.state.money += spent;
     note(this, 'building', spent);
     // A rebuilt store may have burnt again. Its remaining stone belongs to the old ruin.
     const priorRuins = this.state.freePlay?.ruins;
-    const saved = afterFire(this, JSON.parse(last.blds) as Bld[], last.ruins).filter(
-      (b) => !hasLostGround(this, b),
+    const before = afterFire(this, JSON.parse(last.blds) as Bld[], last.ruins);
+    // An older step knows more than it took away itself. So what stands now, and goes on standing, keeps its ground here too.
+    const walls = wallsOf(this).filter(({ id }) => !last.walls.includes(id));
+    const stays = new Set([...before, ...ruinsOf(this), ...walls].map(({ id }) => id));
+    const isHeld = (tile: number, id?: number) => {
+      const own = standsAt(this, tile);
+      return stays.has(own) && own !== id;
+    };
+    const saved = before.filter(
+      (b) =>
+        this.byId.has(b.id) ||
+        (!hasLostGround(this, b) && !tilesOf(this, b).some((tile) => isHeld(tile, b.id))),
     );
+    // A street that became better stays better.
+    this.state.roads = last.roads.map((level, tile) => {
+      const now = this.state.roads[tile];
+      return level && (now || !isHeld(tile)) ? Math.max(level, now) : 0;
+    });
     // The street that lay on a tile of the pit stays away too.
     for (const tile of Object.keys(this.state.freePlay?.pit?.floors ?? {}))
       this.state.roads[Number(tile)] = 0;
     for (const b of this.state.blds) {
       if (saved.some((o) => o.id === b.id)) continue;
-      // The ground of a great work becomes a wood again, as when he removes it.
+      // The ground of a great work becomes a wood again, as when he removes it. Its hill was cut in the picture only, and is whole again.
       treesReturn(this, b, false);
       emptyBuilding(this, b);
       leaveBlock(this, b);
@@ -831,22 +878,22 @@ export class Town {
     this.state.blds = saved.map((b) => this.byId.get(b.id) ?? b);
     for (const b of saved) if (!this.byId.has(b.id)) forgetOldTile(this, b);
     this.state.beats = JSON.parse(last.beats);
-    if (last.fields) this.fieldsAgain(JSON.parse(last.fields), last.tick);
-    this.grovesAgain(last.groves, last.tick);
+    if (last.fields) this.fieldsAgain(JSON.parse(last.fields), last.tick, isHeld);
+    this.grovesAgain(last.groves, last.tick, isHeld);
     last.reverse?.(priorRuins ?? []);
     this.rebuild(true);
     // Nobody saw it standing. So the next building gets the same number as if it had never been there, and the town goes the same way.
-    const [before, after] = last.numbers;
-    if (this.state.tick === last.tick && this.state.next === after) this.state.next = before;
+    const [first, after] = last.numbers;
+    if (this.state.tick === last.tick && this.state.next === after) this.state.next = first;
     return true;
   }
   /** The fields lie as before, each with its house. Those that are there still go on growing. */
-  private fieldsAgain(before: Record<number, Field>, since: number) {
+  private fieldsAgain(before: Record<number, Field>, since: number, isHeld: (tile: number) => boolean) {
     const { freePlay } = this.state;
     const now = freePlay!.fields!;
     freePlay!.fields = Object.fromEntries(
       Object.entries(before)
-        .filter(([tile]) => landAt(this, Number(tile)) !== 'opened')
+        .filter(([tile]) => landAt(this, Number(tile)) !== 'opened' && !isHeld(Number(tile)))
         .map(([tile, old]) => {
           const field = now[Number(tile)];
           return [
@@ -858,7 +905,7 @@ export class Town {
   }
   /** The plants stand as before. Those that are there still went on growing and being picked. One that was gone since this tick
    * comes back as old as it was then. */
-  private grovesAgain(text: string | undefined, since: number) {
+  private grovesAgain(text: string | undefined, since: number, isHeld: (tile: number) => boolean) {
     const { freePlay } = this.state;
     if (!freePlay) return;
     const now = freePlay.groves ?? {};
@@ -869,16 +916,18 @@ export class Town {
     const gone = this.month() - Math.floor(since / MONTH);
     const before = JSON.parse(text) as Record<number, Grove>;
     freePlay.groves = Object.fromEntries(
-      Object.entries(before).map(([tile, old]) => {
-        const grove = now[Number(tile)];
-        // Undo goes back one act at a time. So what stands here now is what stood here after that act: the same plant, also when an
-        // Undo before this one brought it back a few months younger.
-        if (grove?.plant === old.plant) return [tile, { ...grove, press: old.press }];
-        const back = { ...old, since: old.since + gone };
-        // It was picked in a season that is over now, or in one from before it was planted, so to say.
-        if (back.picked !== undefined && back.picked < back.since) delete back.picked;
-        return [tile, back];
-      }),
+      Object.entries(before)
+        .filter(([tile]) => now[Number(tile)] || !isHeld(Number(tile)))
+        .map(([tile, old]) => {
+          const grove = now[Number(tile)];
+          // Undo goes back one act at a time. So what stands here now is what stood here after that act: the same plant, also when an
+          // Undo before this one brought it back a few months younger.
+          if (grove?.plant === old.plant) return [tile, { ...grove, press: old.press }];
+          const back = { ...old, since: old.since + gone };
+          // It was picked in a season that is over now, or in one from before it was planted, so to say.
+          if (back.picked !== undefined && back.picked < back.since) delete back.picked;
+          return [tile, back];
+        }),
     );
   }
   private orderAgain({ stores, paused, double, when, policy, trade, staffOrder, stoneFirst }: Orders) {

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { COLOURS, RACES, TALES, taleOf } from '../src/data/circus';
 import { tableOf } from '../src/view/greatParts';
-import { eighthOf, LAPS, orderOf, raceAt } from '../src/view/raceRun';
+import { eighthOf, LAPS, orderOf, raceAt, roundsOf } from '../src/view/raceRun';
 
 const { race: track } = tableOf('circus');
 const RUN = RACES.lasts - RACES.honour;
@@ -65,4 +65,38 @@ test('eight ways to look, in the order of the clock seen from below', () => {
   expect([eighthOf(0, -1), eighthOf(1, -1), eighthOf(1, 0), eighthOf(0, 1), eighthOf(-1, 0)]).toEqual([
     0, 1, 2, 4, 6,
   ]);
+});
+
+test('runners on foot go on evenly in a new town and in one of ten years, and never back', () => {
+  for (const years of [0, 10, 60])
+    for (let runner = 0; runner < 6; runner++) {
+      const from = years * 500_000 + 123;
+      for (let clock = from; clock < from + 60_000; clock += 16) {
+        const step = roundsOf(clock + 16, runner) - roundsOf(clock, runner);
+        // A round in nine seconds, and four of a hundred more or less.
+        expect(step).toBeGreaterThan((16 / 9000) * 0.95);
+        expect(step).toBeLessThan((16 / 9000) * 1.05);
+      }
+    }
+});
+
+test('eight teams in the great circus: each colour has two, one of the colour that won comes in first, and nobody jumps', () => {
+  const track = tableOf('greatCircus').race!;
+  for (const seed of [4, 5])
+    for (const tale of TALES) {
+      const last = RACES.lasts - RACES.honour;
+      const end = raceAt(track, 2, tale, seed, last).racers;
+      expect(end).toHaveLength(8);
+      const first = end.indexOf([...end].sort((a, b) => b.laps - a.laps)[0]);
+      expect(first % COLOURS.length).toBe(2);
+      let before = raceAt(track, 2, tale, seed, 1).racers;
+      for (let ticks = 2; ticks < last; ticks++) {
+        const now = raceAt(track, 2, tale, seed, ticks).racers;
+        for (const [i, one] of now.entries()) {
+          expect(one.laps).toBeGreaterThanOrEqual(before[i].laps);
+          expect(Math.hypot(one.x - before[i].x, one.y - before[i].y)).toBeLessThan(1.2);
+        }
+        before = now;
+      }
+    }
 });

@@ -57,13 +57,15 @@ function paperTexture() {
 /** The paper over those of these tiles that lie near the edge of the map, or nothing. It follows the hills and their
  * walls. */
 export function edgeOf(v: View, t: Town, all: { x: number; y: number }[]) {
-  const { size, height } = t.map;
+  const { size } = t.map;
   const near = all.filter(({ x, y }) => Math.min(x, y, size - 1 - x, size - 1 - y) < REACH);
   if (!near.length) return undefined;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
   const shape = shapeOf(t);
+  // With the hills that a great work has cut away.
+  const { level: height } = shape;
   /** A place on the map and its height in pixels. */
   type Corner = [x: number, y: number, up: number];
   /** The parts outside the map beside uneven tiles. */

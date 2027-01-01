@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sprites from '../art/out/sprites.json';
-import { GREAT, GREAT_WORKS } from '../src/data/greatWorks';
+import { GIANTS, GREAT, GREAT_WORKS } from '../src/data/greatWorks';
 import { workIn } from '../src/sim/greatWorks';
 import { loadTown, saveTown } from '../src/sim/save';
 import { artName } from '../src/view/artName';
@@ -14,6 +14,7 @@ import {
   GREAT_LIMITS,
   greatLook,
   greatVariant,
+  helpersAt,
   isFar,
   isTableWhole,
   kitAt,
@@ -32,6 +33,7 @@ import {
 } from '../src/view/greatParts';
 import { type PartsTable, picturesIn, tableProblems } from '../src/view/partsTable';
 import { workTables } from '../src/view/workTables';
+import { giantTown } from './giant-town';
 import { build, fill, greatTown, live } from './great-town';
 import { playWith } from './switches';
 
@@ -176,8 +178,8 @@ test('what stays to the end comes from the finished picture, and never hides wha
     { picture: 'gw_trial_0_0_0', x: 4, y: -6 },
     { from: 1, to: 3 },
   ]);
-  // From behind the pole stands before all of it.
-  expect(lay(3, 2).at(-1)).toEqual({ picture: 'gwp_pole-1-0_0_0', x: 30, y: 5 - 49, over: true });
+  // With two pictures it looks the same after half a turn, so the pole stands behind it there too.
+  expect(lay(3, 2)).toEqual(lay(3));
   expect(lay(3, 1)).toContainEqual({ picture: 'gw_trial_1_0_1', x: 0, y: 0 });
   // Straw lies on the wall as long as it is open, and the cloth always.
   const resting = (states: number) => lay(states, 0, 'r').map((one) => ('picture' in one ? one.picture : ''));
@@ -310,6 +312,65 @@ test('a large town shows fewer men at the works, and a site that waits shows non
   expect(menAt(t, b, 0).length).toBeGreaterThan(0);
   expect(menAt(t, b, 0).length).toBeLessThanOrEqual(GREAT_LIMITS.menAtPart);
   expect(menAt(t, b, GREAT_LIMITS.crowd + 1).length).toBeLessThanOrEqual(GREAT_LIMITS.menInCrowd);
+});
+
+test('a giant has more hands, each of them at a bay beside the one that they set, and a large town shows none of them', () => {
+  const { stages } = GREAT.colosseum;
+  const { t, b } = giantTown();
+  expect(t.grow(b.id)).toBe('');
+  delete b.work!.small;
+  const most: number[] = [];
+  for (const [done, stage] of stages.entries()) {
+    const got = Object.fromEntries(Object.entries(stage.goods));
+    const quarters = stages.slice(0, done + 1).flatMap(({ many }) => (many ? ['stalls'] : []));
+    for (const share of [0.1, 0.5, 0.9]) {
+      const ticksLeft = Math.round(workIn(stage) * share);
+      b.work = { done, running: true, ticksLeft, got, paid: 99, ...(quarters.length && { quarters }) };
+      if (stage.master) b.work.master = { here: true } as never;
+      t.rebuild(true);
+      for (const one of t.listOf('camp', ['camp'])) one.staffed = true;
+      const part = partNow(b)!;
+      const all = [...part.men.slice(0, GREAT_LIMITS.menAtPart), ...helpersAt(t, b, 0).map(({ man }) => man)];
+      most.push(all.length);
+      expect(all.length).toBeLessThanOrEqual(GREAT_LIMITS.menAtPart + GREAT_LIMITS.helpersAtGiant);
+      for (const [i, [x, y]] of all.entries())
+        for (const [a, c] of all.slice(i + 1)) expect(Math.hypot(a - x, c - y), part.id).toBeGreaterThan(0.2);
+      expect(helpersAt(t, b, GREAT_LIMITS.crowd + 1)).toEqual([]);
+    }
+  }
+  expect(Math.max(...most)).toBeGreaterThan(8);
+});
+
+test('the Colosseum after half a turn: the cranes in front of it still stand in front of it', () => {
+  for (let states = 1; states < statesOf(tableOf('colosseum')).all.length; states++) {
+    const from = (side: number) => layersOf({ kind: 'colosseum', states, look: 'w', side });
+    expect(from(2)).toEqual(from(0));
+    expect(from(3)).toEqual(from(1));
+  }
+});
+
+test('while the first masters are still on their way the small work stands there, from each side, and after Undo too', () => {
+  for (const [small, giant] of Object.entries(GIANTS) as [
+    'amphitheatre' | 'circus',
+    'colosseum' | 'greatCircus',
+  ][]) {
+    const { t, b } = giantTown(small);
+    const before = greatLook(b);
+    const { kind } = b;
+    const own = (side: number) =>
+      layersOf(readGreatName(`${greatLook(b)[0]}_${greatLook(b)[1]}_${greatVariant(t, b)}_${side}`)!);
+    expect(t.grow(b.id)).toBe('');
+    expect(b.kind).toBe(giant as string as typeof kind);
+    expect(statesDone(b)).toBe(0);
+    for (const side of [0, 1, 2, 3]) {
+      const picture = `gwf_${small}_0_0_${side % tableOf(giant).sides}`;
+      expect(own(side)).toContain(picture);
+      // It stays below the first stakes and the first cut.
+      expect(layersOf({ kind: giant, states: 1, look: 'w', side })).toContain(picture);
+    }
+    t.undo();
+    expect(greatLook(b)).toEqual(before);
+  }
 });
 
 /** A small work as the artist would write it: an example of every field of the plan. */

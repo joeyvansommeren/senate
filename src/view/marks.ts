@@ -26,7 +26,8 @@ import { fireStage } from '../sim/fire';
 import { fishTiles } from '../sim/fishBanks';
 import { lowTiles } from '../sim/flood';
 import { foodRoad } from '../sim/foodRoad';
-import { restOf } from '../sim/greatWorks';
+import { giantOf, mayGrow, whyNotGrow } from '../sim/giants';
+import { restOf, whyNotGiant } from '../sim/greatWorks';
 import {
   canPave,
   cliffsOn,
@@ -136,7 +137,7 @@ export function drawMarks(v: View, t: Town, stamp: string): boolean {
     v.hints.over,
     v.coastTool,
     v.siteTool && [v.siteTool, Math.round(v.world.x / 40), Math.round(v.world.y / 20), v.world.scale.x],
-    JSON.stringify([v.chosen, v.asked, v.proposed]),
+    JSON.stringify([v.chosen, v.asked, v.proposed, v.growing]),
   ].join('|');
   if (key === v.marks.key) return false;
   v.marks.key = key;
@@ -444,11 +445,18 @@ function drawCrossingGhost(v: View, t: Town, plan: NonNullable<Hints['crossing']
 }
 
 /** One fill below the picture and one fine rim above it. Batch by colour, even for a whole field. */
+/** The player looks at what his panel says of a giant, or its ground is why it cannot grow: then the map shows that ground. */
+function growingNow(v: View, t: Town): Bld | undefined {
+  const b = v.chosen.bld === undefined ? undefined : t.bld(v.chosen.bld);
+  if (!b || !giantOf(b.kind) || !mayGrow(t, b)) return undefined;
+  const why = v.growing !== b.id && whyNotGrow(t, b);
+  return why === false || (why && why === whyNotGiant(t, b)) ? b : undefined;
+}
 function drawSquares(v: View, t: Town) {
-  const {
-    hints,
-    layers: { top, ghost },
-  } = v;
+  const { top, ghost } = v.layers;
+  const isEmpty = !Object.keys(v.hints).some((hint) => hint !== 'over');
+  const grows = isEmpty ? growingNow(v, t) : undefined;
+  const hints = grows ? { ...v.hints, grows } : v.hints;
   const proposed = v.lens === 'busy' && v.proposed?.bld === v.chosen.bld ? v.proposed?.tiles : undefined;
   const streets = hints.streets ?? proposed;
   const squares = squaresOf(t, streets === hints.streets ? hints : { ...hints, streets });

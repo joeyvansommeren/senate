@@ -18,6 +18,7 @@ import { errandOf, fullPlace, isDry } from '../sim/errands';
 import { isHarvest } from '../sim/farms';
 import { isSmokeNear, watchCameInTime } from '../sim/fire';
 import { riverNow } from '../sim/flood';
+import { bowlOf, gamesNow } from '../sim/games';
 import { godTemples, isOpenTemple } from '../sim/gods';
 import { isBrown } from '../sim/gold';
 import { inside, tileAt } from '../sim/ground';
@@ -25,6 +26,7 @@ import { countPeople, missingNeeds } from '../sim/homes';
 import { isMixing } from '../sim/loaf';
 import { OTHER_FOOD, PORRIDGE } from '../sim/meals';
 import { isPorter } from '../sim/porters';
+import { circusOf, racesNow } from '../sim/races';
 import { ruinsOf } from '../sim/ruins';
 import { showTopic } from '../sim/shows';
 import { askMore } from '../sim/silver';
@@ -138,7 +140,10 @@ const hadFight = (t: Town) =>
   isArmed(t) && !!warOf(t)?.past.some(({ ours, month }) => ours && t.month() - month < AFTER_FIGHT);
 /** What is over in some weeks: people speak of it before they speak of their work. */
 export function streetNews(t: Town) {
+  const [track, bowl] = [circusOf(t), bowlOf(t)];
   const topics = [
+    ['races', !!track && racesNow(t, track)],
+    ['guestsHere', !!bowl && gamesNow(t, bowl)],
     ['afterRaid', hadFight(t)],
     ['riverRises', riverNow(t) === 'rises'],
     ['stormNear', isStormNear(t)],
@@ -205,8 +210,8 @@ export function topicOf(t: Town, w: Walker, turn = 0): Voice {
     if (place?.kind === 'fountainWall') return 'evening';
     if (place?.kind === 'library') return 'books';
     if (place?.kind === 'forum') return 'square';
-    if (place?.kind === 'amphitheatre') return 'guestsHere';
-    return place?.kind === 'circus' ? 'races' : (godOf(place) ?? 'feast');
+    if (place?.kind === 'amphitheatre' || place?.kind === 'colosseum') return 'guestsHere';
+    return place?.kind === 'circus' || place?.kind === 'greatCircus' ? 'races' : (godOf(place) ?? 'feast');
   }
   const show = showTopic(t);
   // He goes to the theatre, or comes from there.

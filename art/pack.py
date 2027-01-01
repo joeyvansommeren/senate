@@ -70,8 +70,8 @@ THEMES = {
     'temple': r'temple_[1-4]_|temple_5_\d_[123]|templew_[1245]_|templebay_',
     'oldFarms': r'farm_[134]_|farm_dry_|beans_|wheat_[13]_',
     'river': r'quay_|landing_|P(barge|ship)_',
-    'later': r'baths_|weaver_|watch_|P(watchmanB?|oxcart)_|(store|granary)_(wool|cloth)_|P(cart|cartless|carrier)_(wool|cloth|vegetables)_',
-    'soon': r'site[123]_|homesite_|home2_[134]_|family_[23]_|conduit_[24]_|kiln_2_|bakery_2_|pighut|fold|granary_(beans|fish|pork)_|Pcarrier_|P(cart|cartless)_(beans|bread|clay|fish|pork|wood)_|P(pigboy|shepherd|netB?|boat|ploughB?|farmer[BC]|sack[BC]|potwoman|potmanB?|foodmanB?|foodwoman|fisher|bind|cut|weed|chop|nurse|sow|prune|ferryman|pour)_',
+    'later': r'baths_|weaver_|watch_|PwatchmanB?_|(store|granary)_(wool|cloth)_|P(cart|cartless|carrier)_(wool|cloth|vegetables)_',
+    'soon': r'Poxcart_|site[123]_|homesite_|home2_[134]_|family_[23]_|conduit_[24]_|kiln_2_|bakery_2_|pighut|fold|granary_(beans|fish|pork)_|Pcarrier_|P(cart|cartless)_(beans|bread|clay|fish|pork|wood)_|P(pigboy|shepherd|netB?|boat|ploughB?|farmer[BC]|sack[BC]|potwoman|potmanB?|foodmanB?|foodwoman|fisher|bind|cut|weed|chop|nurse|sow|prune|ferryman|pour)_',
 }
 # The page never shows these. What stands before a door is hidden from behind, a line for the washing always hangs along the wall,
 # reeds take only the shade of their first picture, and lilies and the bushes of a mountain have none.

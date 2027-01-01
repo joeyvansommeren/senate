@@ -245,12 +245,14 @@ test('nobody chooses war in a saga, which has its own story', async () => {
 test('a town from before the war, with carts on their way, goes on as it was', async () => {
   let asked = 0;
   for (const { name, save } of await packedTowns()) {
+    // A later release has towns with a war, and those open only in a game that knows it.
+    if (save.state.freePlay?.war) continue;
     const text = JSON.stringify(save);
     const play = (war: boolean) =>
       during({ war }, () => {
         const opened = read(text);
         const trips = opened.state.walkers.filter(({ trip }) => trip).length;
-        if (!trips || opened.state.freePlay?.war) return '';
+        if (!trips) return '';
         for (let i = 0; i < 2 * MONTH; i++) opened.step();
         return JSON.stringify(opened.state);
       });

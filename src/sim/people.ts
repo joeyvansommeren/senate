@@ -393,7 +393,7 @@ function arrive(t: Town, w: Walker): boolean {
     w.left = 1;
     if (
       w.stays !== undefined &&
-      t.listOf('feasts beside Ceres', [...GOD_HOUSES, 'circus', 'peaceAltar']).length
+      t.listOf('feasts beside Ceres', [...GOD_HOUSES, 'circus', 'greatCircus', 'peaceAltar']).length
     )
       w.feastAt = w.place;
     w.place = undefined;

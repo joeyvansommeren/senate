@@ -27,19 +27,23 @@ WARM = {'wayA', 'wayB', 'trod', 'trodD', 'ember', 'ashP', 'fire', 'fireL', 'soot
 # Open ground has a number of its own here. In the picture it gets both bits, that of a roof and that of green paint, and the page
 # covers it in closed patches, without the grain that it gives to tiles and straw: see isGround in src/view/snow.ts.
 GROUND = 4
+# The aqueduct: on the edges of its channel, its ledges and the tops of its piers. Its water stays open. They are narrow, so a strip of one pixel counts.
+AQUEDUCT = ('aqtop', 'aqlow', 'aqpier', 'aqfoot', 'aqbend', 'aqtwin', 'aqtwinbend', 'aqground', 'aqgroundbend', 'aqlink', 'aqtower', 'aqspring', 'aqbasin',
+    'saqtop', 'saqlow', 'saqpier', 'saqfoot', 'saqbend') # the same parts in dressed stone: see MODELS in stone.py
+OPEN.update(dict.fromkeys(AQUEDUCT)); WARM |= {'aqW', 'aqF', 'wetS', 'slimeA', 'rope', 'iron', 'bronzeL', 'bronze', 'verdigris'}
 WORN = ('plot', 'homesite', 'site1', 'site2', 'site3')
 def lies_open(key, x, y, z, up, name, stage, dry):
     if name not in OPEN or OPEN[name] and stage not in OPEN[name] or key in WARM or up <= (.42 if name.startswith(('iron', 'stone')) else UP): return False
     # A player looks for an empty plot, a small site and red earth in winter too. So on that ground it lies only here and there.
     # Elsewhere a few places stay bare too, where many feet go.
-    if z < .03 and math.sin(x * 5.3 + 1) + math.sin(y * 4.7 + 2.2) + .7 * math.sin(x * 11 - y * 9) < (.25 if name in WORN or key.startswith('red') else -1.25): return False
+    if z < .03 and name not in AQUEDUCT and math.sin(x * 5.3 + 1) + math.sin(y * 4.7 + 2.2) + .7 * math.sin(x * 11 - y * 9) < (.25 if name in WORN or key.startswith('red') else -1.25): return False
     return GROUND * (not any(z < h and math.hypot(x - a, y - b) < r for a, b, r, h in dry)) # below a roof of canvas it stays dry
 def look(parts, size, side, name='', stage=0, dry=()):
     """The picture of one side: 1 where the nearest face is a roof that looks up, 2 where it is painted green."""
     W, H, foot = size * 80 + 80, size * 40 + 190, size * 20 + 20; PX = 80 / math.sqrt(2); R2 = math.sqrt(.5); e = math.radians(30)
     c, s = math.cos(-math.pi / 2 * side), math.sin(-math.pi / 2 * side); near = np.full((H, W), -1e9); kind = np.zeros((H, W), np.uint8)
     for mat, (V, Q) in parts.items():
-        if not V: continue
+        if not V or mat == 'unseen': continue # the neighbours of a tile throw only their shade
         v = np.array([tuple(p) for p in V], float); x, y, z = v[:, 0] * c - v[:, 1] * s, v[:, 0] * s + v[:, 1] * c, v[:, 2]
         a = (x + y) * R2 * PX + W / 2; toward = (x - y) * R2; b = H - foot - (z * math.cos(e) - toward * math.sin(e)) * PX; d = toward * math.cos(e) + z * math.sin(e)
         for face in Q:
@@ -132,6 +136,9 @@ if 'bpy' in sys.modules or '--python' in sys.argv or '-P' in sys.argv:
 else:
     from PIL import Image
     work, out = sys.argv[1:3]; table = json.load(open(out + '/sprites.json')); found = np.load(work + '/roofs.npz')
+    # An aqueduct is as white as the land beside it, whatever its stone.
+    bare = [n for n in table if n.startswith(AQUEDUCT) and not n.endswith('_s') and n not in found.files]
+    if bare: sys.exit(f'No snow on {", ".join(bare)}: see AQUEDUCT')
     def grooves(kind):
         """The steep side of a cover tile is no roof by itself. Snow still fills the groove, or each row of tiles shows red dots."""
         def between(roof): # one on each side
@@ -139,17 +146,17 @@ else:
             near = lambda way: np.any([wide[:, 3 + way * i:wide.shape[1] - 3 + way * i] for i in (1, 2, 3)], 0)
             return near(1) & near(-1)
         return np.where(between(kind == 3), 3, np.where((kind == 0) & between((kind & 1) == 1), 1, kind)) # 3 = a green roof, see snow()
-    def patches(on):
+    def patches(on, thin):
         """Closed patches with a firm edge: nothing thinner than three pixels stays, and no hole smaller than that."""
         def grow(a):
             p = np.pad(a, 1); return np.any([p[1 + i:p.shape[0] - 1 + i, 1 + j:p.shape[1] - 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1)], 0)
         shrink = lambda a: ~grow(~a)
-        on = shrink(grow(on)); return grow(shrink(on)) # first the small holes, then the small islands
-    def read(a):
-        a = a.astype(np.uint8); ground = patches(a == GROUND); return np.where(ground, 3, grooves(np.where(a == GROUND, 0, a))), int(ground.sum())
+        on = shrink(grow(on)); return on if thin else grow(shrink(on)) # first the small holes, then the small islands
+    def read(a, name):
+        a = a.astype(np.uint8); ground = patches(a == GROUND, name.startswith(AQUEDUCT)); return np.where(ground, 3, grooves(np.where(a == GROUND, 0, a))), int(ground.sum())
     # What lies or works under a roof takes no snow: see WITHOUT in src/view/snow.ts.
     names = [n for n in found.files if not re.search(r'_work_|^(winetread|winelids|store_cloth|bathers|hallstall|hewstage)_', n)]
-    found = {n: read(found[n]) for n in names}; land = {n: k for n, (_, k) in found.items()}; found = {n: a for n, (a, _) in found.items()}
+    found = {n: read(found[n], n) for n in names}; land = {n: k for n, (_, k) in found.items()}; found = {n: a for n, (a, _) in found.items()}
     # A page holds 16 sheets: bits 0 to 15 are roofs, and eight are left for green paint. So the sheets with most paint take
     # those places. The pages lie below each other in one picture.
     paint = {}; [paint.__setitem__(table[n][0], paint.get(table[n][0], 0) + int((found[n] >= 2).sum()) + 1000 * land[n]) for n in names] # open ground cannot do without its second bit

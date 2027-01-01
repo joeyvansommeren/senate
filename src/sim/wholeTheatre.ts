@@ -36,7 +36,6 @@ function wholeResult(last: Performance, tick: number, capacity: number) {
       0,
       Math.floor(SHOWS[last.show].guests * Math.max(...THEATRE.guests) * THEATRE.hopedFor),
     ) &&
-    sales % 2 === 0 &&
     whole(sales, 0, strangers * Math.max(...Object.values(THEATRE.stall))) &&
     Array.isArray(districts) &&
     districts.every((d) => d && (d.name === '' || isDistrictName(d.name)) && whole(d.people, 1, locals)) &&

@@ -72,6 +72,7 @@ export const PANEL_ACTIONS: string[] = [
   'build-when',
   'hold-races',
   'invite-guests',
+  'grow-giant',
   'remove-crossing',
   'cancel-district',
   'save-district',

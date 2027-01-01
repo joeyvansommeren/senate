@@ -1,6 +1,6 @@
 // bun tools/pack-towns.ts "Coast, 3 January": real towns of the version that is released now go into the fixture of released.test.ts.
 // Run it on the main line, after a merge that changed src/sim or src/data, and never later: a town must come from its own version. Each
-// run takes another trade, level and age for a map, and two other scenarios.
+// run takes another trade, level and age for a map, and two other scenarios. Towns in the middle of something come from pack-moments.ts.
 import { BUILDINGS } from '../src/data/buildings';
 import { LOAD } from '../src/data/goods';
 import type { Level } from '../src/data/levels';
@@ -17,7 +17,8 @@ import type { Bld, Kind } from '../src/sim/types';
 import { stagesOf } from '../src/sim/works';
 import { PLANS, playScenario, USUAL_PLANS } from '../test/players/scenario';
 import { Steward, TRADES } from '../test/players/steward';
-import { type Packed, packedTowns, RELEASED } from '../test/released-towns';
+import { monthsOf, type Packed, packedTowns, RELEASED } from '../test/released-towns';
+import { moments } from './pack-moments';
 
 const from = process.argv[2];
 if (!from) throw new Error('Say which version this is, for example "Coast, 3 January".');
@@ -127,4 +128,5 @@ for (const nth of [2 * turn, 2 * turn + 5]) {
   });
   if (text) keep(`${def.id}, month 9`, text, 6);
 }
+for (const { name, town } of moments(turn, put)) keep(name, saveTown(town, STAMP), monthsOf(town.state));
 await Bun.write(RELEASED, Bun.gzipSync(new TextEncoder().encode(JSON.stringify(packed)), { level: 9 }));

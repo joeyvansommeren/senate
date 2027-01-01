@@ -20,7 +20,9 @@ export type Great =
   | 'roundTomb'
   | 'library'
   | 'forum'
-  | 'amphitheatre';
+  | 'amphitheatre'
+  | 'colosseum'
+  | 'greatCircus';
 export const GREAT_WORKS: Great[] = [
   'greatBronze',
   'greatTemple',
@@ -34,6 +36,8 @@ export const GREAT_WORKS: Great[] = [
   'library',
   'forum',
   'amphitheatre',
+  'colosseum',
+  'greatCircus',
 ];
 export const isGreat = (kind: Kind): kind is Great => (GREAT_WORKS as Kind[]).includes(kind);
 
@@ -79,6 +83,8 @@ export interface GreatStage extends StageDef {
   master?: Master;
   /** The answer to its question says whose house this is. */
   sets?: 'god';
+  /** It asks the same for each quarter, and each answer stays: see Work.quarters. */
+  many?: true;
   /** Lime does not set in snow. Digging, wood and bronze go on. */
   frost?: true;
   /** What this stage builds with comes on a ship of its own: a quay lies near, and she sails from March to October. */
@@ -130,6 +136,8 @@ export const WHO_LIES = ['freed', 'house', 'family'] as const;
 export const WHAT_IS_READ = ['letters', 'plays', 'fields'] as const;
 export const ON_THE_BOARD = ['work', 'names', 'prices'] as const;
 export const FIRST_ROW = ['guests', 'builders', 'children'] as const;
+export const BELOW_RING = ['stalls', 'stairs', 'beds'] as const;
+export const BELOW_STANDS = ['stalls', 'party', 'meals'] as const;
 export const GREAT: Record<Great, GreatDef> = {
   greatBronze: {
     maps: ['arretium-open', 'river-mouth', 'faesulae'],
@@ -292,6 +300,7 @@ export const GREAT: Record<Great, GreatDef> = {
   amphitheatre: {
     maps: ['arretium-open', 'river-mouth', 'faesulae', 'comum'],
     people: 1500,
+    onSlope: true,
     stages: [
       stage('bowlHollow', 200, ['wood', 'wood'], 30, 4, { master: 'surveyor' }),
       stage('bowlRing', 500, mixed(['brick', 16], ['stone', 8]), 18, 6, { frost: true, master: 'crane' }),
@@ -300,6 +309,95 @@ export const GREAT: Record<Great, GreatDef> = {
         asks: FIRST_ROW,
       }),
       stage('bowlAwning', 300, mixed(['cloth', 4], ['wood', 4]), 10, 2, { master: 'roofers' }),
+    ],
+  },
+  colosseum: {
+    onSlope: true,
+    maps: ['arretium-open', 'river-mouth', 'faesulae', 'comum'],
+    people: 2000,
+    stages: [
+      stage('coloGround', 200, mixed(['wood', 4]), 30, 4, { master: 'surveyor' }),
+      stage('coloFoot', 300, mixed(['stone', 10], ['brick', 6]), 30, 4, { frost: true }),
+      stage('coloOne1', 200, mixed(['brick', 6], ['stone', 5], ['wood', 1]), 24, 3, {
+        frost: true,
+        asks: BELOW_RING,
+        many: true,
+      }),
+      stage('coloOne2', 200, mixed(['brick', 6], ['stone', 5], ['wood', 1]), 24, 3, {
+        frost: true,
+        asks: BELOW_RING,
+        many: true,
+      }),
+      stage('coloOne3', 200, mixed(['brick', 6], ['stone', 5], ['wood', 1]), 24, 3, {
+        frost: true,
+        asks: BELOW_RING,
+        many: true,
+      }),
+      stage('coloOne4', 200, mixed(['brick', 6], ['stone', 5], ['wood', 1]), 24, 3, {
+        frost: true,
+        asks: BELOW_RING,
+        many: true,
+      }),
+      stage('coloTwo1', 180, mixed(['brick', 5], ['stone', 4], ['wood', 1]), 22, 3, { frost: true }),
+      stage('coloTwo2', 180, mixed(['brick', 5], ['stone', 4], ['wood', 1]), 22, 3, { frost: true }),
+      stage('coloTwo3', 180, mixed(['brick', 5], ['stone', 4], ['wood', 1]), 22, 3, { frost: true }),
+      stage('coloTwo4', 180, mixed(['brick', 5], ['stone', 4], ['wood', 1]), 22, 3, { frost: true }),
+      stage('coloThree1', 180, mixed(['brick', 5], ['stone', 3], ['wood', 1]), 20, 3, { frost: true }),
+      stage('coloThree2', 180, mixed(['brick', 5], ['stone', 3], ['wood', 1]), 20, 3, { frost: true }),
+      stage('coloThree3', 180, mixed(['brick', 5], ['stone', 3], ['wood', 1]), 20, 3, { frost: true }),
+      stage('coloThree4', 180, mixed(['brick', 5], ['stone', 3], ['wood', 1]), 20, 3, { frost: true }),
+      stage('coloTop1', 250, mixed(['stone', 5], ['brick', 5], ['wood', 3], ['bronze', 1]), 20, 3, {
+        frost: true,
+        master: 'crane',
+      }),
+      stage('coloTop2', 250, mixed(['stone', 5], ['brick', 5], ['wood', 3], ['bronze', 1]), 20, 3, {
+        frost: true,
+        master: 'crane',
+      }),
+      stage('coloSand', 400, mixed(['marble', 6]), 14, 4, { frost: true, master: 'carvers' }),
+      stage('coloAwning', 300, mixed(['cloth', 8], ['wood', 5]), 20, 3, { master: 'roofers' }),
+      stage('coloOpening', 150, ['pottery', 'wine', 'pottery', 'wine', 'oil'], 10, 1),
+    ],
+  },
+  greatCircus: {
+    onSlope: true,
+    maps: ['arretium-open', 'comum'],
+    people: 2000,
+    stages: [
+      stage('circLong', 300, mixed(['wood', 4]), 30, 3, { master: 'surveyor' }),
+      stage('circSide1', 780, mixed(['brick', 15], ['stone', 12], ['wood', 3]), 18, 6, {
+        frost: true,
+        asks: BELOW_STANDS,
+        many: true,
+      }),
+      stage('circSide2', 780, mixed(['brick', 15], ['stone', 12], ['wood', 3]), 18, 6, {
+        frost: true,
+        asks: BELOW_STANDS,
+        many: true,
+      }),
+      stage('circSide3', 780, mixed(['brick', 15], ['stone', 12], ['wood', 3]), 18, 6, {
+        frost: true,
+        asks: BELOW_STANDS,
+        many: true,
+      }),
+      stage('circSide4', 780, mixed(['brick', 15], ['stone', 12], ['wood', 3]), 18, 6, {
+        frost: true,
+        asks: BELOW_STANDS,
+        many: true,
+      }),
+      stage('circHigh1', 360, mixed(['wood', 12]), 12, 3),
+      stage('circHigh2', 360, mixed(['wood', 12]), 12, 3),
+      stage('circHigh3', 360, mixed(['wood', 12]), 12, 3),
+      stage('circHigh4', 360, mixed(['wood', 12]), 12, 3),
+      stage('circCurve', 900, mixed(['brick', 14], ['stone', 10], ['marble', 4]), 20, 6, {
+        frost: true,
+        master: 'crane',
+      }),
+      stage('circGates', 500, mixed(['brick', 8], ['stone', 4], ['wood', 4], ['bronze', 2]), 16, 4, {
+        frost: true,
+        master: 'crane',
+      }),
+      stage('circBox', 300, mixed(['marble', 4], ['bronze', 1]), 8, 3, { frost: true, master: 'carvers' }),
     ],
   },
 };
@@ -365,4 +463,22 @@ export const GAMES = {
   strangers: [0, 15, 40, 80, 120],
   walk: 36,
   thanks: { from: 2, part: 0.1, months: 12 },
+  /** The day is over in a second and a half, so the picture shows it for longer, as that of the races. */
+  lasts: 36 * DAY,
 };
+/** A giant grows round a finished work, and the day of that work goes on in all the years. It takes two of the places of a town. */
+export const GIANTS = { amphitheatre: 'colosseum', circus: 'greatCircus' } as const satisfies Partial<
+  Record<Great, Great>
+>;
+export const isGiant = (kind: Kind): boolean => (Object.values(GIANTS) as Kind[]).includes(kind);
+export const GIANT = { people: 2000, places: 2, chest: 3000 };
+/** The day of the Colosseum: what it costs, the guests of the small ring and so many more for each finished stage, and what each quarter
+ * of the lowest arches gives. "stalls": coins that the sellers pay each year. "stairs": more guests, who pay "seats" for
+ * their places, all together. "beds": months that people without a
+ * home stay longer. */
+export const GIANT_GAMES = { price: 200, each: 10, all: 400, stalls: 40, stairs: 40, seats: 25, beds: 6 };
+/** The races of the great circus: what the day costs, the country people who come and buy in the shops, and what each part of the long sides
+ * gives. "stalls": coins that the sellers pay each year. "party": people who have paid work in the house of a colour all year, paid by the
+ * guests. "meals": more country people, who eat and sleep there and pay "table"
+ * for it, all together. */
+export const GIANT_RACES = { price: 200, guests: 160, stalls: 40, party: 25, meals: 60, table: 25 };

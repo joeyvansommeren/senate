@@ -3,9 +3,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { ImageSource, Sprite, type Texture } from 'pixi.js';
 import type { Great } from '../src/data/greatWorks';
-import { frontOf, loadTheme, show } from '../src/view/art';
+import { loadTheme, show } from '../src/view/art';
 import { artName } from '../src/view/artName';
 import { GREAT_LIMITS, greatLook } from '../src/view/greatParts';
+import { frontOf } from '../src/view/greatPicture';
 import { forgetRace, raceBodies } from '../src/view/race';
 import { SheetSource } from '../src/view/sheetBatcher';
 import type { View } from '../src/view/view';

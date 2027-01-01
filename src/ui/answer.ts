@@ -50,7 +50,7 @@ import { countWorkers, jobsOf } from '../sim/staff';
 import { spaceIn } from '../sim/stores';
 import { isHeavyNow } from '../sim/taxes';
 import type { Town } from '../sim/town';
-import type { Bld, Walker } from '../sim/types';
+import type { Bld, Kind, Walker } from '../sim/types';
 import { stopsFor } from '../sim/visits';
 import { mournedAt } from '../sim/war/book';
 import { isAsked, monthsToRaid, raidOf } from '../sim/war/raids';
@@ -221,6 +221,9 @@ const memories: Record<string, Subject> = {
   praefectura: 'oldRank',
   municipium: 'oldRank',
 };
+
+/** Great works into which the whole town goes. Nobody speaks of the doors of a sundial. */
+const HAVE_DOORS: Kind[] = ['colosseum', 'greatCircus', 'amphitheatre', 'circus', 'greatTemple', 'library'];
 
 /** An old farm has one crop. A farmhouse can have several fields and several cutting months. */
 function grainReady(t: Town, month: number) {
@@ -402,9 +405,11 @@ export function thoughts(
     town('rank', FACT.rank(RANK_CARDS[title].roman));
   const opening = blds.find(
     (b) =>
-      (b.kind === 'baths' || (b.kind === 'temple' && b.work?.done === WORKS.temple.length)) &&
-      book?.opened?.[b.kind] === year &&
-      !b.site,
+      ((b.kind === 'baths' || (b.kind === 'temple' && b.work?.done === WORKS.temple.length)) &&
+        book?.opened?.[b.kind] === year &&
+        !b.site) ||
+      // A great work knows the month in which its doors opened.
+      (HAVE_DOORS.includes(b.kind) && b.work?.ready !== undefined && t.month() - b.work.ready < month),
   );
   if (opening) town('opening', FACT.opening(BUILDING_NAMES[opening.kind]), opening);
   const guest = walkers.find(

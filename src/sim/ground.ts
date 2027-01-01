@@ -7,7 +7,7 @@ import { type Fronted, type Size, sidesOf, sizeOf, spanOf } from '../data/footpr
 import { FOUNTAINS } from '../data/fountains';
 import { isGod } from '../data/gods';
 import { FORESTER } from '../data/goods';
-import { GREAT, isGreat } from '../data/greatWorks';
+import { GREAT, isGiant, isGreat } from '../data/greatWorks';
 import { INN_REACH, isPostKind } from '../data/posts';
 import { IN_WATER, isShoreKind } from '../data/shore';
 import { BUILDABLE, DEEP, PAVABLE, TERRAIN } from '../data/terrain';
@@ -39,7 +39,7 @@ import { hasFields, isField } from './fieldLand';
 import { drinks, openWalls } from './fountains';
 import { godProblem, godRefusal } from './gods';
 import { drinksBelow, hasGold, stretchOf, washerOf } from './gold';
-import { carriesOnSlope } from './greatGround';
+import { carriesOnSlope, lowestUnder, worksLike } from './greatGround';
 import { treesStayAt } from './greatTrees';
 import { mayStake } from './greatWorks';
 import { isToolHidden } from './hidden';
@@ -63,7 +63,7 @@ import { areHomesNear, isGraveNear } from './tomb';
 import type { Town } from './town';
 import type { Bld, Kind } from './types';
 import { isArmed } from './war/book';
-import { atTheBar, isShut } from './war/wallLine';
+import { atTheBar, isShut, wallAt } from './war/wallLine';
 import { quaysCutOff, wayToEdge } from './water';
 import { hasWideWater } from './waters';
 import { conduitRuns, waterSupply } from './works';
@@ -96,15 +96,29 @@ export function tilesIn(t: Pick<Town, 'map'>, x: number, y: number, size: Size):
   return tiles;
 }
 export const tilesOf = (t: Town, b: Fronted & { x: number; y: number }) => tilesIn(t, b.x, b.y, sizeOf(b));
+/** A building, a wall, or what a fire left of a building, stands on this ground now, and it is none of these. Undo brings nothing back there. */
+export const isTaken = (t: Town, tiles: number[], ...own: number[]) =>
+  tiles.some((tile) => {
+    const id = standsAt(t, tile);
+    return id > 0 && !own.includes(id);
+  });
+/** The number of what stands here, also of a part of the wall. */
+export const standsAt = (t: Town, tile: number) => wallAt(t, tile)?.id ?? t.buildingAt[tile];
 
 /** Would a street on this tile lead to a door at this level? Nobody steps off a deck, and a ramp lies higher than the land. */
 export const isBesideDoor = (t: Town, tile: number, level: number) =>
   !cutAt(t, tile) && !crossingAt(t, tile)?.water && Math.abs(streetHeight(t, tile) - level) <= 1;
 
 /** Street tiles beside a place, not more than one level higher or lower. */
-export function doorsAt(t: Town, x: number, y: number, size: Size, streets?: ReadonlySet<number>): number[] {
+export function doorsAt(
+  t: Town,
+  x: number,
+  y: number,
+  size: Size,
+  streets?: ReadonlySet<number>,
+  level = t.map.height[tileAt(t, x, y)],
+): number[] {
   const doors: number[] = [];
-  const level = t.map.height[tileAt(t, x, y)];
   const add = (a: number, b: number) => {
     if (!inside(t, a, b)) return;
     const tile = tileAt(t, a, b);
@@ -124,7 +138,9 @@ export function doorsOf(t: Town, b: Bld): number[] {
   const corner = tileAt(t, b.x, b.y);
   const known = t.doors.get(b.id);
   if (known?.corner === corner) return known.tiles;
-  const tiles = doorsAt(t, b.x, b.y, sizeOf(b));
+  // The builders of a great work cut a slope away, down to its lowest tile.
+  const floor = isGreat(b.kind) ? lowestUnder(t.map, b) : undefined;
+  const tiles = doorsAt(t, b.x, b.y, sizeOf(b), undefined, floor);
   t.doors.set(b.id, { corner, tiles });
   return tiles;
 }
@@ -435,16 +451,25 @@ const drySoil = (kind: Kind): readonly number[] =>
     : kind === 'lighthouse'
       ? DEEP
       : isGreat(kind)
-        ? ON_STAKES
+        ? isGiant(kind)
+          ? [...ON_STAKES, TERRAIN.clay, TERRAIN.farmland]
+          : ON_STAKES
         : kind === 'farmhouse' || PRESSES.includes(kind)
           ? [...BUILDABLE, TERRAIN.farmland]
           : BUILDABLE;
 
-/** The same obstacles for a whole building and for each tile in its preview. */
-export function occupied(t: Town, tile: number, below?: number[], streets?: ReadonlySet<number>) {
+/** The same obstacles for a whole building and for each tile in its preview. "small": the ground of the small work round which a giant
+ * grows. That work and the streets beside it go into the giant. */
+export function occupied(
+  t: Town,
+  tile: number,
+  below?: number[],
+  streets?: ReadonlySet<number>,
+  small?: ReadonlySet<number>,
+) {
   return !!(
-    t.buildingAt[tile] ||
-    (t.state.roads[tile] && !below?.includes(tile)) ||
+    (t.buildingAt[tile] && !small?.has(tile)) ||
+    (t.state.roads[tile] && !small && !below?.includes(tile)) ||
     streets?.has(tile) ||
     pieceAt(t, tile) ||
     dug(t, tile) ||
@@ -461,6 +486,8 @@ export function placeProblem(
   spring?: number,
   streets?: ReadonlySet<number>,
   front = 0,
+  /** A giant grows round this small work. What stands there, and the streets on the new ground, go into it: see giants.ts. */
+  small?: Fronted & { x: number; y: number },
 ): PlaceProblem | undefined {
   if (isToolHidden(t, kind)) return 'closed';
   if (kind === 'patron') {
@@ -485,10 +512,11 @@ export function placeProblem(
   if (kind === 'brickyard' && !t.rules.brick) return 'closed';
   if (kind === 'camp' && !t.rules.greatWorks) return 'closed';
   if (isGreat(kind)) {
-    if (!t.rules.greatWorks) return 'closed';
+    // Nobody puts a giant on a meadow.
+    if (!t.rules.greatWorks || (isGiant(kind) && !small)) return 'closed';
     if (!GREAT[kind].maps.includes(t.map.key)) return 'notThisLand';
-    if (t.listOf(kind, [kind]).length) return 'oneWork';
-    if (!mayStake(t, kind)) return 'stakes';
+    if (!small && worksLike(t, kind).length) return 'oneWork';
+    if (!small && !mayStake(t, kind)) return 'stakes';
   }
   if (kind === 'theatre') {
     if (!t.rules.theatre || !t.state.freePlay) return 'closed';
@@ -521,7 +549,8 @@ export function placeProblem(
   const below = kind === 'greatArch' ? streetBelow(t, { x, y, front }) : undefined;
   if (kind === 'greatArch' && !below) return 'overStreet';
   if (below && isAtGate(t, tiles)) return 'atGate';
-  if (tiles.some((tile) => occupied(t, tile, below, streets)) || crossesWall(t, tiles)) return 'taken';
+  const own = small && new Set(tilesOf(t, small));
+  if (tiles.some((tile) => occupied(t, tile, below, streets, own)) || crossesWall(t, tiles)) return 'taken';
   const wet = waterLandOn(t, tiles);
   if (wet) return wet;
   const ground = groundNow(t, kind);

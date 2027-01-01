@@ -6,6 +6,7 @@ import { isWaterLand } from '../sim/aqueduct';
 import { streetBelow } from '../sim/arch';
 import { layout, overStreet, pieceAt } from '../sim/beautyLayout';
 import { crossingAt, crossingLine } from '../sim/crossingLine';
+import { giantSpot, inTheWayOf, whyNotGrow } from '../sim/giants';
 import { inside, neighbours, occupied, pavedOf, tileAt, xyOf } from '../sim/ground';
 import type { Town } from '../sim/town';
 import type { Ghost, Hints } from './view';
@@ -46,6 +47,13 @@ export function squaresOf(t: Town, hints: Hints) {
         (walls && neighbours(t, tile).some((other) => tiles.includes(other) && pieceAt(t, tile, other))),
     );
     group(tiles, bad);
+  }
+  // Where a finished work would grow into a giant: the panel shows its new ground.
+  if (hints.grows) {
+    const spot = giantSpot(hints.grows);
+    const tiles = onMap(t, spot.x, spot.y, ...sidesOf(spot));
+    if (whyNotGrow(t, hints.grows)) group(tiles, inTheWayOf(t, hints.grows));
+    else mark(tiles, 'free');
   }
   const { ghost, ghosts, design, sowing, streets, footprint, ditch, crossing } = hints;
   if (streets) {
@@ -115,10 +123,11 @@ export function squaresOf(t: Town, hints: Hints) {
 
 /** Adjacent plots keep their own outlines. A farm and the crops around it are separate shapes. */
 export function buildingsInHand(t: Town, hints: Hints) {
-  const owners = new Map<number, Ghost>();
-  const add = (b: Ghost) => {
+  const owners = new Map<number, Omit<Ghost, 'bad'>>();
+  const add = (b: Omit<Ghost, 'bad'>) => {
     for (const tile of onMap(t, b.x, b.y, ...sidesOf(b))) owners.set(tile, b);
   };
+  if (hints.grows) add(giantSpot(hints.grows));
   if (hints.ghost) add(hints.ghost);
   hints.ghosts?.forEach(add);
   return owners;

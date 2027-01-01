@@ -548,7 +548,9 @@ function wakeWalls(v: View, t: Town) {
       (old?.pit?.field[tile] ?? 0) === (shape.pit?.field[tile] ?? 0) &&
       old?.hold[tile] === hold &&
       Math.abs(old.middle[tile] - shape.middle[tile]) < 0.01;
-    if (isSame || !(shape.isUneven[tile] || old?.isUneven[tile])) return;
+    // Inside a hill that was cut away the ground is even before and after.
+    const isLower = old?.level[tile] !== shape.level[tile];
+    if (!isLower && (isSame || !(shape.isUneven[tile] || old?.isUneven[tile]))) return;
     const [x, y] = [tile % t.map.size, Math.floor(tile / t.map.size)];
     for (const block of ground.blocks)
       if (x >= block.x - 1 && x <= block.x + BLOCK && y >= block.y - 1 && y <= block.y + BLOCK) renew(block);
@@ -857,7 +859,8 @@ function hillsOf(v: View, t: Town, tiles: Deep[]) {
 /** Everywhere but in the rock somebody can stand: a home, a tree, people, a deer or a boat. */
 const isOpenTo = (t: Town, tile: number) => t.map.terrain[tile] !== TERRAIN.mountain;
 function roundsOf(v: View, t: Town, tiles: Place[]) {
-  const { size, height } = t.map;
+  const { size } = t.map;
+  const { level: height } = shapeOf(t);
   /** Does something lie flat on this tile that higher ground before it must cover? */
   const hasPictures = (x: number, y: number) => {
     const tile = tileAt(t, x, y);

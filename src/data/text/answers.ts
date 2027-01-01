@@ -1816,6 +1816,8 @@ export const FACT = {
   empty: 'Empty on the way home',
   catch: 'Bringing fish home',
   news: {
+    races: 'Race day',
+    guestsHere: 'A day of games, with guests',
     afterRaid: 'After the fight',
     showBefore: 'A show is coming',
     showGlad: 'A show in the theatre',

@@ -5,9 +5,11 @@ import palette from '../../art/out/palette.json';
 import { straw } from '../../art/out/roofs.json';
 
 /** From shade to light. A little warm, so that a white town still belongs to this game. */
-const TONES = [0x8d959c, 0xabb1b5, 0xc5c9ca, 0xd9dad7, 0xe7e6e0, 0xf2f0e8];
+const TONE_COLOURS = [0x8d959c, 0xabb1b5, 0xc5c9ca, 0xd9dad7, 0xe7e6e0, 0xf2f0e8];
 const parts = (colour: number) => [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255];
-const tones = TONES.map((colour) => `vec3(${parts(colour).join(', ')}) / 255.0`).join(', ');
+export const TONES = TONE_COLOURS.map(parts);
+export const MOST_TONE = TONES.length - 1;
+const tones = TONES.map((colour) => `vec3(${colour.join(', ')}) / 255.0`).join(', ');
 
 /** What the snow program knows of a colour of the pictures. */
 const OTHER = 0;
@@ -51,6 +53,21 @@ export function setSnow(depth: number) {
 const WITHOUT =
   /^(P|puff|glint|ash|bathers|bathfire|falling|hew|troupe|loose|pile|ironadit_out|winetread|winelids|port(wet|corner|foam)|slipfo|pier_|breakwater|wharf(stage|low|steps))|^(store|granary|food|fold|pighut|elite)_[a-z]|_(s|cloth|fire|work|sign|weeds)(_|$)/;
 export const takesSnow = (name: string) => !WITHOUT.test(name);
+/** The same chance and the same soft drifts as in the program below, for pictures that are painted on a canvas: see greatSnow.ts. */
+export function snowDice(x: number, y: number): number {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) & 1023) / 1023;
+}
+const DRIFT = [13, 7];
+export function snowDrift(x: number, y: number): number {
+  const [a, b] = [Math.floor(x / DRIFT[0]), Math.floor(y / DRIFT[1])];
+  const soft = (n: number) => n * n * (3 - 2 * n);
+  const [f, g] = [soft(x / DRIFT[0] - a), soft(y / DRIFT[1] - b)];
+  const above = snowDice(a, b) * (1 - f) + snowDice(a + 1, b) * f;
+  const below = snowDice(a, b + 1) * (1 - f) + snowDice(a + 1, b + 1) * f;
+  return above * (1 - g) + below * g;
+}
 /** Pieces that stand against each other. The end of a picture is no ridge there, so only what the models call a roof turns white. */
 export const onlyRoofs = (name: string) => /^wall/.test(name);
 const chanceOf = `

@@ -6,7 +6,8 @@ import { GOOD_DEFS, LOAD } from '../src/data/goods';
 import { MONTH } from '../src/data/year';
 import { countPeople } from '../src/sim/homes';
 import { loadTown, saveTown } from '../src/sim/save';
-import { packedTowns } from './released-towns';
+import type { State } from '../src/sim/types';
+import { monthsOf, packedTowns } from './released-towns';
 
 /** A repair may move a few people and coins. More than this is a change that a player of a running town would notice. */
 const MAY_DIFFER = {
@@ -20,7 +21,11 @@ for (const { from, name, save, people, money } of await packedTowns())
   test(`${from}: ${name}`, () => {
     const { town } = loadTown(JSON.stringify(save));
     if (!town) throw new Error('This town does not open any more.');
-    const months = town.state.freePlay?.scenario ? 6 : 12;
+    // A story, a war or an aim that cannot be read is left out, and the town lives on without it. Nobody would see that in its coins.
+    const books = ({ freePlay }: State) =>
+      (['scenario', 'saga', 'war', 'aim'] as const).filter((book) => freePlay?.[book]);
+    expect(books(town.state)).toEqual(books(save.state));
+    const months = monthsOf(town.state);
     let second = 0;
     const seen = new Set(town.state.walkers.map(({ trip }) => trip));
     for (let i = 0; i < months * MONTH; i++) {

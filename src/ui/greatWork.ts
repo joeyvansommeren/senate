@@ -17,6 +17,7 @@ import {
   WORK,
 } from '../data/text';
 import { COLOUR_NAMES, CIRCUS_WORDS as circus } from '../data/text/circus';
+import { GIANT_GIVES, GIANT_WORDS } from '../data/text/giants';
 import { GOD_NAMES } from '../data/text/gods';
 import { GREAT_FOR, GREAT_WORDS, GREAT_PANEL as words } from '../data/text/greatWorks';
 import { STONE } from '../data/text/stone';
@@ -25,13 +26,15 @@ import { wayBelowArch } from '../sim/arch';
 import { floorsServed, loadOf } from '../sim/errands';
 import { bidsSaved, shareOfForum } from '../sim/forum';
 import { drinks, idleFountains, overflowGives, tooLittleForBaths } from '../sim/fountains';
-import { dayOf, guestOf, thanksFor } from '../sim/games';
+import { allCome, dayOf, guestOf, thanksFor } from '../sim/games';
+import { giantOf, mayGrow, quartersWith } from '../sim/giants';
 import { treesUnder } from '../sim/greatTrees';
 import {
   campNear,
   greatStages,
   isFinished,
   isStaked,
+  lacksNow,
   monthsLeft,
   nextPlace,
   notHereYet,
@@ -39,6 +42,7 @@ import {
   restOf,
   restSays,
   whyNotBegin,
+  whyNotGiant,
   workIn,
 } from '../sim/greatWorks';
 import { doorsOf, dryPlaces } from '../sim/ground';
@@ -48,14 +52,22 @@ import { landingsInLight } from '../sim/lighthouse';
 import { goodOfYard } from '../sim/marble';
 import { waterPost } from '../sim/posts';
 import { makesNow, quarryWait } from '../sim/quarry';
-import { gladHomes, partiesOf, priceOfRaces } from '../sim/races';
+import {
+  gladHomes,
+  hasRaces,
+  paidByGuests,
+  partiesOf,
+  priceOfRaces,
+  raceGuests,
+  raceStalls,
+} from '../sim/races';
 import { kindsOf } from '../sim/story/facts';
 import { homesByHour } from '../sim/sundial';
 import { giftOfTomb, houseOfTomb } from '../sim/tomb';
 import type { Bld, Good, Kind, Partner, Work } from '../sim/types';
 import { ask } from './ask';
-import { asText, html, onAction } from './dom';
-import { commands, game } from './game';
+import { $, asText, html, onAction } from './dom';
+import { commands, game, redrawMarks } from './game';
 import { godHtml } from './gods';
 import type { ToolName } from './groups';
 import { mark, svg } from './icons';
@@ -75,6 +87,8 @@ const MAKERS: Partial<Record<Good, Kind>> = {
   oil: 'olivePress',
 };
 
+/** So many stages find room beside each other. A giant has more, and then they stand in two rows. */
+const ONE_ROW = 8;
 export function greatHtml(b: Bld, looksAt: number | undefined, refused: string) {
   const { town } = game;
   const work = b.work!;
@@ -83,7 +97,7 @@ export function greatHtml(b: Bld, looksAt: number | undefined, refused: string) 
   const stage = stages[shown];
   const head = html(
     `<h1>${work.god ? words.houseOf(BUILDING_NAMES[b.kind], GOD_NAMES[work.god]) : BUILDING_NAMES[b.kind]}</h1>`,
-    `<ol class="stages" style="--n:${stages.length}" aria-label="${WORK.stageOf(Math.min(work.done + 1, stages.length), stages.length)}">`,
+    `<ol class="stages${stages.length > ONE_ROW ? ' many' : ''}" style="--n:${stages.length}" aria-label="${WORK.stageOf(Math.min(work.done + 1, stages.length), stages.length)}">`,
     ...stages.map(({ id }, i) => stageMark(i, STAGES[id].name, work, i === shown)),
     '</ol>',
   );
@@ -97,6 +111,7 @@ export function greatHtml(b: Bld, looksAt: number | undefined, refused: string) 
       racesHtml(b),
       gamesHtml(b),
       givesNow(b),
+      giantHtml(b),
       nextHtml(),
     );
   const about = `<div class="stage"><h2>${STAGES[stage.id].name}</h2><p>${STAGES[stage.id].gives}</p></div>`;
@@ -189,7 +204,7 @@ function restHtml(b: Bld) {
                     : '';
   return html(
     `<p class="cause">${restSays(b, rest)}.</p>`,
-    rest.good && supplyHtml([[rest.good, (rest.loads ?? 1) * LOAD]]),
+    rest.good && supplyHtml(lacksNow(b, rest.good, rest.loads ?? 1)),
     button,
   );
 }
@@ -286,15 +301,50 @@ function tombNow(b: Bld) {
   const gives = isFinished(b) ? (coins ? words.tomb.gives(coins) : words.tomb.poor) : '';
   return `${words.tomb.of(familyName(b.family!))} ${gives}`.trim();
 }
+/** What can grow round this work, what stops it, and the button. */
+function giantHtml(b: Bld) {
+  const { town } = game;
+  const kind = giantOf(b.kind);
+  if (!kind || !mayGrow(town, b)) return '';
+  const name = BUILDING_NAMES[kind];
+  const why = whyNotGiant(town, b);
+  const [first] = greatStages({ kind });
+  return html(
+    `<section class="races" data-grows="${b.id}"><h2>${name}</h2>`,
+    `<p>${GIANT_WORDS.grows(name)} ${GIANT_GIVES[kind]}</p>`,
+    `<p class="dim">${GIANT_WORDS.places} ${GIANT_WORDS.advice}</p>`,
+    `<dl>${rows({ ...b, kind, work: { done: 0, running: false, ticksLeft: 0, got: {} } }, first)}</dl>`,
+    why && `<p class="warn">${why}.</p>`,
+    `<button class="main" data-do="grow-giant" data-id="${b.id}"${why ? ' disabled' : ''}>${GIANT_WORDS.grow(name)}</button>`,
+    '</section>',
+  );
+}
 /** Whom we invite on 1 May, and what the last ones left here. */
 function gamesHtml(b: Bld) {
-  if (b.kind !== 'amphitheatre' || !b.work!.done) return '';
+  if (b.kind !== 'colosseum' && (b.kind !== 'amphitheatre' || !b.work!.done)) return '';
   const { town } = game;
   const { last } = b.games ?? {};
   const now = guestOf(town, b) ?? 'nobody';
-  const { coins, strangers } = dayOf(b);
-  const choice = (value: Partner | 'nobody', name: string, says: string) =>
-    `<label><input type="radio" name="guests" value="${value}" data-change="invite-guests" data-id="${b.id}"${value === now ? ' checked' : ''}><span><b>${name}</b>${value === now ? `<small>${says}</small>` : ''}</span></label>`;
+  const { coins, strangers, stalls } = dayOf(b);
+  const choice = (value: Partner | 'nobody', name: string, says: string, isNow = value === now) =>
+    `<label><input type="radio" name="guests" value="${value}" data-change="invite-guests" data-id="${b.id}"${isNow ? ' checked' : ''}><span><b>${name}</b>${isNow ? `<small>${says}</small>` : ''}</span></label>`;
+  const [anybody] = partnersOf(town.map);
+  // All of them come, so he says only whether the day is held.
+  if (allCome(b))
+    return html(
+      `<section class="races"><h2>${words.games.day}</h2>`,
+      last?.all && `<p class="dim">${words.games.allCame(last.strangers, last.sales)}</p>`,
+      last?.all && thanksFor(town, last.partner) && `<p>${words.games.allThank}</p>`,
+      `<fieldset class="ask when"><legend>${words.games.whoAll}</legend>`,
+      choice(
+        anybody,
+        words.games.allTowns,
+        `${words.games.says(coins, strangers)}${stalls ? ` ${words.games.stalls(stalls)}` : ''}`,
+        now !== 'nobody',
+      ),
+      choice('nobody', words.games.none, words.games.noneSays),
+      '</fieldset></section>',
+    );
   return html(
     `<section class="races"><h2>${words.games.day}</h2>`,
     last && `<p class="dim">${words.games.last(PARTNER_NAMES[last.partner], last.strangers, last.sales)}</p>`,
@@ -307,8 +357,11 @@ function gamesHtml(b: Bld) {
 }
 /** The day of the circus: who drives for which colour, who has a seat, and whether there are races at all. */
 function racesHtml(b: Bld) {
-  if (b.kind !== 'circus' || !b.work!.done) return '';
+  if (!hasRaces(b)) return '';
   const { town } = game;
+  const isGiant = b.kind === 'greatCircus';
+  const houses = quartersWith(b, 'party');
+  const paid = paidByGuests(town);
   const { last, off } = b.races ?? {};
   const homes = kindsOf(town, 'plot').filter(({ live }) => live).length;
   const choice = (value: 'on' | 'off', name: string, says: string, isNow: boolean) =>
@@ -323,14 +376,34 @@ function racesHtml(b: Bld) {
     ),
     '</dl>',
     `<p>${circus.reach(gladHomes(town, b).size, homes)}</p>`,
-    last && `<p class="dim">${circus.last(COLOUR_NAMES[last.won], last.homes)}</p>`,
+    isGiant && `<p>${circus.country(raceGuests(b), raceStalls(b))}</p>`,
+    isGiant && houses > 0 && `<p>${paid ? circus.paid(paid) : circus.noPay}</p>`,
+    last &&
+      `<p class="dim">${circus.last(COLOUR_NAMES[last.won], last.homes)}${last.sales ? ` ${circus.sales(last.sales)}` : ''}</p>`,
     `<fieldset class="ask when"><legend>${circus.when}</legend>`,
     choice('on', circus.on, circus.onSays(priceOfRaces(b)), !off),
-    choice('off', circus.off, circus.offSays, !!off),
+    choice('off', circus.off, houses && isGiant ? circus.offPaid : circus.offSays, !!off),
     '</fieldset></section>',
   );
 }
+/** Its new ground is on the map as long as he looks at these lines. */
+function showGround({ type, target }: Event) {
+  const section = (target as Element).closest<HTMLElement>('[data-grows]');
+  const now =
+    section && type !== 'pointerleave' && type !== 'focusout' ? Number(section.dataset.grows) : undefined;
+  if (game.view.growing === now) return;
+  game.view.growing = now;
+  redrawMarks();
+}
+export function wireGreatWorks() {
+  for (const event of ['pointerover', 'pointerleave', 'focusin', 'focusout'])
+    $('info').addEventListener(event, showGround);
+}
 onAction({
+  'grow-giant': (button) => {
+    game.town.grow(Number(button.dataset.id));
+    commands.refresh();
+  },
   'invite-guests': (input) => {
     const { value, dataset } = input as HTMLInputElement;
     game.town.inviteGuests(Number(dataset.id), value as Partner | 'nobody');

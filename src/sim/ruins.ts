@@ -10,8 +10,9 @@ import { waterFor } from './aqueduct';
 import { cartsChanged } from './beauty';
 import { publicWater } from './beautyCare';
 import { errandOf, fullPlace, hasUsualWay, markCartWay, markHallFood } from './errands';
+import { bedMonths } from './games';
 import { countUsed } from './goods';
-import { doorsOf, pathBetween, tileAt } from './ground';
+import { doorsOf, isTaken, pathBetween, tileAt, tilesOf } from './ground';
 import { markReaders } from './library';
 import { pantryOf } from './meals';
 import { markPeace } from './peace';
@@ -138,7 +139,8 @@ function replace(t: Town, ruin: Ruin, change: () => void, back: (priorRuins: rea
       free.ruins = [...ruinsOf(t), back(priorRuins)];
     },
     ruin.family,
-    () => hasLostGround(t, ruin),
+    // What he built on it himself goes with the same Undo.
+    (added) => hasLostGround(t, ruin) || isTaken(t, tilesOf(t, ruin), ruin.id, ...added),
   );
   t.rebuild();
 }
@@ -240,6 +242,8 @@ function findDoor(t: Town): Bld | undefined {
     homes.find((home) => home.live && home.floors < MAX_FLOORS[home.q] && !fullPlace(t, home))
   );
 }
+/** So many months they look for one: longer with beds below the arches of the Colosseum. */
+export const seeksDoor = (t: Town) => FIRE.seeksDoor + bedMonths(t);
 /** Those who found no door in time go on. On the first of each month, and at once when a ruin is cleared. */
 export function stepHomeless(t: Town) {
   const free = t.state.freePlay!;
@@ -262,8 +266,8 @@ export function stepHomeless(t: Town) {
       floors--;
     }
     if (!floors) addNotice(t, free, 'news', 'fire-housed', FIRE_NEWS.housed);
-    else if (t.month() - group.month < FIRE.seeksDoor) still.push({ ...group, floors });
-    else addNotice(t, free, 'news', 'fire-left', FIRE_NEWS.left);
+    else if (t.month() - group.month < seeksDoor(t)) still.push({ ...group, floors });
+    else addNotice(t, free, 'news', 'fire-left', FIRE_NEWS.left(t.month() - group.month));
   }
   free.homeless = still;
 }

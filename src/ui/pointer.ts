@@ -27,6 +27,7 @@ import {
 } from '../data/text';
 import { FIELD_TOOL } from '../data/text/fields';
 import { DITCH_CARD, FIELD_WORDS, TROUGH_TIP } from '../data/text/fieldWater';
+import { GIANT_WORDS } from '../data/text/giants';
 import { GOD_PLACE } from '../data/text/gods';
 import { GREAT_FOR, GREAT_TIPS, GREAT_WORDS } from '../data/text/greatWorks';
 import { FISH_WORDS } from '../data/text/shore';
@@ -45,6 +46,7 @@ import { cutAt } from '../sim/ditchLine';
 import { fieldAt, withoutFarm } from '../sim/fields';
 import { nearestBank } from '../sim/fishBanks';
 import { bathsBelow, overflowGives, tooLittleForBaths } from '../sim/fountains';
+import { giantOf, giantProblem } from '../sim/giants';
 import { landingsBelow } from '../sim/gold';
 import { treesUnder } from '../sim/greatTrees';
 import { peopleFor, servesStakes } from '../sim/greatWorks';
@@ -773,6 +775,11 @@ function lookBuilding(kind: Kind, tile: number) {
     const near = landingsInLight(town, x, y);
     hints.marks = near.map(({ id }) => id);
     notes.push(GREAT_TIPS.boats(near.length));
+  }
+  const giant = giantOf(kind);
+  if (giant) {
+    const isFree = !giantProblem(town, { x, y, kind, front: frontInHand(kind) });
+    notes.push((isFree ? GIANT_WORDS.fits : GIANT_WORDS.fitsNot)(BUILDING_NAMES[giant]));
   }
   if (isGreat(kind)) notes.push(GREAT_TIPS.free, GREAT_TIPS.from(peopleFor(town, { kind })));
   const trees = isGreat(kind) ? treesUnder(town, { kind, x, y, front: frontInHand(kind) }).length : 0;

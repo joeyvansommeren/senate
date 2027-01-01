@@ -14,6 +14,8 @@ import { BREAD_PER_MONTH, FARM, FIRING, FORESTER, GOOD_DEFS, LOAD, ROOM, SPOILS 
 import {
   CAMP,
   FORUM,
+  GIANT,
+  GIANT_RACES,
   GREAT,
   GREAT_ARCH,
   GREAT_GODS,
@@ -39,6 +41,7 @@ import { BUILDING_NAMES, EPISODE_NAMES, exactLoads, GOOD_NAMES, STAGES } from '.
 import { BUILDING_CARDS } from '../text/cards';
 import { ELITE_WORDS } from '../text/elite';
 import { CROP_NAMES, fedForYear } from '../text/fields';
+import { number } from '../text/format';
 import { GOD_NAMES } from '../text/gods';
 import { MONTH_NAMES } from '../text/rules';
 import { THEATRE, theatreStages } from '../theatre';
@@ -293,6 +296,16 @@ function notes(r: Rules): Record<string, Notes> {
       'Athletes run and wrestle there. Nobody is made to fight, and no animal is killed. In Rome and in many towns that was so.',
       'great-works',
     ],
+    colosseum: [
+      `It grows round the finished amphitheatre, from its panel, with ${number(GIANT.people)} people. It needs two tiles more on two sides and three on the others, all level, with no building on them. Streets there go, if nobody needs them. It counts for two great works.`,
+      'The games of 1 May go on all the years, and each stage brings more guests. Fill your shops in April. From the opening on all your partners come, and all pay a tenth more for our goods. Begin with 3,000 coins and two makers of stone and of bricks.',
+      'great-works',
+    ],
+    greatCircus: [
+      `It grows round the finished circus, from its panel, with ${number(GIANT.people)} people. It needs 9 tiles by 24 round the same middle, with no building on them. Streets there go, if nobody needs them. It counts for two great works.`,
+      `The races go on in all the years of work. For each part of the sides you say who lives below. A house of a colour gives ${GIANT_RACES.party} people paid work all year, and the guests pay them. Country people come to the races and buy in our shops, so fill the shops in October.`,
+      'great-works',
+    ],
     fountainWall: [
       `One fountain for ${BUILDINGS.fountainWall.maxFloors} floors within ${BUILDINGS.fountainWall.reach} steps. It drinks ${BUILDINGS.fountainWall.water}, half of what three small ones take, and only from the day on which the pipes open.`,
       `Homes near it go there first. Their roofs stay cool, and Handsome homes have water for a second room. From June to September they sit there in the evening, and bear trouble a month longer. What runs over goes to baths within ${OVERFLOW.reach} tiles, which then take half their water. Then you can take small fountains away and give their water to baths or gardens.`,
@@ -368,6 +381,8 @@ const art: Record<string, string> = {
   library: building('gwf_library', 0),
   forum: building('gwf_forum', 0),
   amphitheatre: building('gwf_amphitheatre', 0),
+  colosseum: building('gwf_colosseum', 0),
+  greatCircus: building('gwf_great_circus', 0),
   fountainWall: building('gwf_fountain_wall', 0),
   conduit: building('conduit', 5),
   temple: building('temple', 5),

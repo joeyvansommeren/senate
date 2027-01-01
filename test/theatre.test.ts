@@ -180,6 +180,10 @@ test('one afternoon, including a save during rehearsal, actual sales and the wal
   expect(now.streets.length).toBeGreaterThan(0);
   expect(t.state.money).toBe(before - SHOWS.play.coins / 4 + 16);
   expect(shop.stock.pottery).toBe(16);
+  // For pots that the town had bought they pay less, and then the sum is odd now and then.
+  now.last!.sales = 15;
+  expect(loadTown(saveTown(t)).town).toBeTruthy();
+  now.last!.sales = 16;
   expect(theatreWish(t, near)).toBe('glad');
   // Eight months, and half as long again because they had hoped for a play.
   expect(near.joyUntil).toBe(afternoon + 12 * MONTH);

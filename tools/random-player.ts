@@ -72,6 +72,7 @@ import { answerFavour, askNow, favourAsked } from '../src/sim/favours';
 import { fieldsOf, hasFields, layFarm, restOf, sowFields } from '../src/sim/fields';
 import { riverNow } from '../src/sim/flood';
 import { beginFreePlay } from '../src/sim/freePlay';
+import { giantOf } from '../src/sim/giants';
 import { godTemples, isOpenTemple } from '../src/sim/gods';
 import { banksOfGold, hasGold, washerOf } from '../src/sim/gold';
 import { waiting } from '../src/sim/goods';
@@ -1269,11 +1270,12 @@ export function randomPlayer(
       } else if (what < 40) {
         const b = pick(s.blds.filter((b) => b.work || BUILDINGS[b.kind].jobs));
         if (b?.work && t.rules.manyHands && roll(2)) {
-          if (b.kind === 'circus' && t.state.tick % 3 === 1) {
+          if ((b.kind === 'circus' || b.kind === 'greatCircus') && t.state.tick % 3 === 1) {
             t.holdRaces(b.id, !!b.races?.off);
             return `races ${b.id} ${!b.races?.off}`;
           }
-          if (b.kind === 'amphitheatre' && t.state.tick % 3 === 1) {
+          if (giantOf(b.kind) && t.state.tick % 3 === 2 && !t.grow(b.id)) return `grow ${b.id}`;
+          if ((b.kind === 'amphitheatre' || b.kind === 'colosseum') && t.state.tick % 3 === 1) {
             const next = pick([...partnersOf(t.map), 'nobody' as const]);
             t.inviteGuests(b.id, next);
             return `guests ${b.id} ${next}`;

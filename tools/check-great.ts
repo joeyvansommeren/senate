@@ -1,12 +1,12 @@
 // The great bronze in the real page: stakes, the camp that the panel offers, a stage with one cause and one button, and a picture that
 // grows and is the same after the town was opened again.
-import { deepEqual, equal, match, notEqual } from 'node:assert/strict';
+import { deepEqual, equal, match, notEqual, ok } from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { RACES } from '../src/data/circus';
-import { GREAT } from '../src/data/greatWorks';
+import { GAMES, GREAT } from '../src/data/greatWorks';
 import { MONTH } from '../src/data/year';
 import type { Town } from '../src/sim/town';
-import type { Work } from '../src/sim/types';
+import type { Bld, Work } from '../src/sim/types';
 import type { View } from '../src/view/view';
 
 // The page helpers are installed by check-page.
@@ -16,7 +16,10 @@ declare function step(ms?: number): void;
 declare function artIsHere(): Promise<void>;
 
 const picture = async (page: Page, name: string) => {
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+  if (!process.env.SHOTS) return;
+  // The steps of a check draw nothing.
+  await page.evaluate(() => game.view.app.render());
+  await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 };
 const panel = (page: Page) => page.locator('#info').innerText();
 /** Changes the work, and gives the name of its picture. */
@@ -175,6 +178,8 @@ export const greatChecks = (newTown: () => Promise<Page>): Record<string, () => 
               work = town.place('greatBronze', x, y);
             }
           const b = work ?? town.state.blds.find(({ kind }) => kind === 'greatBronze')!;
+          // Only what is in sight is laid at once.
+          view.centre(town, b.x + 2, b.y + 2);
           const show = (now: number) => {
             Object.assign(b.work!, { done, running: true, answer: 'potter', paid: 1, got: {} });
             b.work!.ticksLeft = Math.max(1, Math.round(all * (1 - now)));
@@ -356,6 +361,160 @@ export const greatChecks = (newTown: () => Promise<Page>): Record<string, () => 
     match(await panel(page), /No guests this year, and nobody is angry/);
     await picture(page, 'games-panel');
   },
+  'great works: the Colosseum can grow from the panel of the amphitheatre, and says what its stalls pay':
+    async () => {
+      const page = await newTown();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const id = await page.evaluate(() => {
+        const { town } = freeTown();
+        town.state.freePlay!.queue = [];
+        for (const x of [12, 14, 16, 18])
+          Object.assign(town.place('plot', x, 22)!, { live: true, floors: 60, q: 3 });
+        town.rebuild();
+        for (let x = 20; x < 56; x++)
+          for (let y = 20; y < 56; y++) {
+            const b = town.place('amphitheatre', x, y);
+            if (b) return b.id;
+          }
+        throw new Error('No place');
+      });
+      await change(page, id, { done: 4, answer: 'guests', inUse: true });
+      match(await panel(page), /can grow round it/);
+      match(await panel(page), /counts for two great works/);
+      equal(await page.locator('#info [data-do="grow-giant"]').count(), 1);
+      // As if it had grown: the work of years is for the tests of the rules.
+      await page.evaluate((bld) => {
+        const b = game.town.bld(bld)!;
+        Object.assign(b, { kind: 'colosseum', x: b.x - 2, y: b.y - 3 });
+        delete b.work!.answer;
+        const { town, view } = game;
+        town.rebuild();
+        view.goTo(town, (b.y + 7) * town.map.size + b.x + 5, [innerWidth / 2 - 150, innerHeight / 2]);
+        for (let i = 0; i < 40; i++) step();
+      }, id);
+      await change(page, id, { done: 19, inUse: true, quarters: ['stalls', 'stairs', 'beds', 'stalls'] });
+      match(await panel(page), /Stalls and seats bring 105 coins/);
+      // Who said no in the years of work sees that here, and can change his mind.
+      await page.evaluate((bld) => {
+        game.town.bld(bld)!.games = { next: 'nobody' };
+      }, id);
+      await change(page, id, {});
+      match(await panel(page), /No guests this year/);
+      ok(await page.locator('#info input[name="guests"][value="nobody"]').isChecked());
+      await page.locator('#info input[name="guests"]').first().check();
+      match(await panel(page), /Stalls and seats bring 105 coins/);
+      notEqual(await page.evaluate((bld) => game.town.bld(bld)!.games?.next, id), 'nobody');
+      await picture(page, 'colosseum-panel');
+    },
+  'great works: on 1 May people run in the small amphitheatre, and before and after it nobody does':
+    async () => {
+      const page = await newTown();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const id = await page.evaluate(() => {
+        const { town, view } = freeTown();
+        town.state.freePlay!.queue = [];
+        Object.assign(town.place('plot', 12, 22)!, { live: true, floors: 60, q: 3 });
+        town.rebuild();
+        let b: Bld | null = null;
+        for (let x = 20; x < 56 && !b; x++)
+          for (let y = 20; y < 56 && !b; y++) b = town.place('amphitheatre', x, y);
+        if (!b) throw new Error('No place');
+        Object.assign(b.work!, { done: 4, inUse: true, answer: 'guests' });
+        b.games = {
+          last: { tick: town.state.tick, partner: 'pisae', strangers: 120, sales: 90, thanks: true },
+        };
+        town.rebuild();
+        view.goTo(town, (b.y + 4) * town.map.size + b.x + 4, [innerWidth / 2 - 150, innerHeight / 2]);
+        for (let i = 0; i < 40; i++) step();
+        return b.id;
+      });
+      const things = (ticks: number) =>
+        page.evaluate(
+          ([bld, late]) => {
+            const { town, view } = game;
+            town.state.tick = town.bld(bld)!.games!.last!.tick + late;
+            for (let i = 0; i < 20; i++) step();
+            return view.layers.things.children.filter((one) => one.visible).length;
+          },
+          [id, ticks] as const,
+        );
+      const after = await things(GAMES.lasts + 30);
+      const during = await things(200);
+      await picture(page, 'small-games');
+      // Six run, and somebody plays.
+      ok(during >= after + 7, `${during} things on the day, ${after} after it`);
+    },
+  'great works: on race day eight teams drive in the great circus, from all four sides of the map':
+    async () => {
+      const page = await newTown();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const id = await page.evaluate(() => {
+        const { town, view } = freeTown();
+        town.state.freePlay!.queue = [];
+        for (const x of [12, 14, 16, 18])
+          Object.assign(town.place('plot', x, 22)!, { live: true, floors: 60, q: 3 });
+        town.rebuild();
+        let b: Bld | null = null;
+        for (let x = 20; x < 56 && !b; x++)
+          for (let y = 20; y < 40 && !b; y++) b = town.place('circus', x, y);
+        if (!b) throw new Error('No place');
+        Object.assign(b, { kind: 'greatCircus', x: b.x - 1, y: b.y - 6 });
+        const quarters = ['stalls', 'party', 'meals', 'party'];
+        Object.assign(b.work!, { done: 12, inUse: true, quarters });
+        b.races = { last: { tick: town.state.tick, won: 'blue', homes: 3, sales: 90 } };
+        town.rebuild();
+        view.goTo(town, (b.y + 12) * town.map.size + b.x + 4, [innerWidth / 2 - 150, innerHeight / 2]);
+        for (let i = 0; i < 40; i++) step();
+        return b.id;
+      });
+      await change(page, id, {});
+      match(await panel(page), /paid work for 50 people/);
+      match(await panel(page), /Who sells and sleeps below pays 65 coins/);
+      // Pixels of the two greens that the artist gave its grass.
+      const turf = () =>
+        page.evaluate((bld) => {
+          const canvas = game.view.buildings.get(bld)!.sprite!.texture.source.resource as HTMLCanvasElement;
+          const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+          let count = 0;
+          for (let i = 0; i < data.length; i += 4)
+            if (
+              data[i + 3] &&
+              [0x929a60, 0x868f57].includes((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
+            )
+              count++;
+          return count;
+        }, id);
+      // The teams, and the walls that are nearer to us than they.
+      const bodies = (ticks: number) =>
+        page.evaluate(
+          ([bld, late]) => {
+            const { town, view } = game;
+            town.state.tick = town.bld(bld)!.races!.last!.tick + late;
+            for (let i = 0; i < 30; i++) step();
+            return view.layers.things.children.filter((one) => one.visible).length;
+          },
+          [id, ticks] as const,
+        );
+      for (const turn of [0, 1, 2, 3]) {
+        // The camera turns about its own middle, so it goes back to the track.
+        await page.evaluate(
+          ([bld, to]) => {
+            const { town, view } = game;
+            const b = town.bld(bld)!;
+            view.turn = to;
+            view.goTo(town, (b.y + 12) * town.map.size + b.x + 4, [innerWidth / 2 - 150, innerHeight / 2]);
+            for (let i = 0; i < 40; i++) step();
+          },
+          [id, turn] as const,
+        );
+        const after = await bodies(RACES.lasts + 50);
+        const during = await bodies(300);
+        await picture(page, `great-circus-${turn}`);
+        ok(during >= after + 8, `${during} things on the day, ${after} after it, turn ${turn}`);
+        // The grass round it is that of the map, also on the day on which its near side opens.
+        equal(await turf(), 0);
+      }
+    },
   'great works: the circus turns in the hand, says who drives, and has its day in November': async () => {
     const page = await newTown();
     const [id, front] = await page.evaluate(() => {

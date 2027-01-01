@@ -5,7 +5,15 @@ import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { sizeOf } from '../src/data/footprint';
 import { GOOD_DEFS, LOAD } from '../src/data/goods';
-import { CAMP, GREAT, GREAT_WORKS, MASTER_COMES, STAKES_FROM, WORKS_FOR } from '../src/data/greatWorks';
+import {
+  CAMP,
+  GREAT,
+  GREAT_WORKS,
+  isGiant,
+  MASTER_COMES,
+  STAKES_FROM,
+  WORKS_FOR,
+} from '../src/data/greatWorks';
 import { handbook } from '../src/data/handbook';
 import { COMUM, FREE_MAPS, VALLEY } from '../src/data/maps';
 import { MODES } from '../src/data/modes';
@@ -383,8 +391,9 @@ test('a save in the middle of a stage goes on the same, and a false one is refus
   expect(CAMP.reach).toBe(24);
 });
 
+// The giants have a file of their own.
 test('a town may be saved in every moment of every great work', () => {
-  for (const kind of GREAT_WORKS) {
+  for (const kind of GREAT_WORKS.filter((one) => !isGiant(one))) {
     const map = FREE_MAPS.find(({ key }) => GREAT[kind].maps.includes(key))!;
     const { t, near, store, granary } = greatTown({ map, homes: Math.max(40, GREAT[kind].people / 30 + 2) });
     t.state.freePlay!.rank = 4;
@@ -504,7 +513,9 @@ test('a work that has only pictures is offered and named nowhere', () => {
     t.state.freePlay!.rank = 4;
     const tools = freePlayTools(t) as string[];
     for (const kind of GREAT_WORKS)
-      expect(tools.includes(kind), `${map.key} ${kind}`).toBe(GREAT[kind].maps.includes(map.key));
+      expect(tools.includes(kind), `${map.key} ${kind}`).toBe(
+        GREAT[kind].maps.includes(map.key) && !isGiant(kind),
+      );
     for (const tool of tools) expect(later).not.toContain(artName(tool as Kind));
   }
 });

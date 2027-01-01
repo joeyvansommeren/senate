@@ -199,6 +199,8 @@ function oakLook(place: number, own: number) {
   if (place >= 11 + own * 0.7 || place < 2.7 + own * 0.8) return 3;
   return place > 9.2 + own * 1.1 ? 2 : 1;
 }
+/** The time when nearly all trees stand bare. */
+export const hasNoLeaves = (place: number) => place >= 11.3 || place < 3;
 /** Almond and apple: flowers, leaves, fruit, bare. The almond is the first. */
 export function fruitLook(place: number, own: number, variant: number) {
   const early = variant ? 0.9 : 0;

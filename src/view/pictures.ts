@@ -34,7 +34,7 @@ import type { EliteLayer as MovingLayer } from './elitePictures';
 import { ELITE_SITE, eliteLook } from './elitePictures';
 import { EMPTY_YARD, isCold } from './farmyard';
 import { godLook, godSide } from './gods';
-import { greatLook, greatVariant, turnsWithMap } from './greatParts';
+import { greatLook, greatVariant, tableOf } from './greatParts';
 import { hallNameOf } from './hallState';
 import { lookOfHome } from './looks';
 import { PRESS_NAMES, pressStage } from './presses';
@@ -56,7 +56,13 @@ const VARIANTS: Partial<Record<string, number>> = {
 /** These have a picture for a home that is calm for some months. */
 const SETTLED_QUALITIES = [1, 2];
 /** The channel comes from one side, so the tower does not turn to a street. */
-const FIXED_FRONT: Partial<Record<Kind, number>> = { conduit: 0, farm: 0, beans: 0 };
+const FIXED_FRONT: Partial<Record<Kind, number>> = {
+  // An oval has stairs on all sides, and the giant that may grow round it lies the same way.
+  amphitheatre: 0,
+  conduit: 0,
+  farm: 0,
+  beans: 0,
+};
 /** These look to the water. */
 const ON_THE_BANK: Kind[] = ['landing', 'quay', 'pump', 'goldWasher'];
 /** The name of the picture, where it is not the name of the building. */
@@ -313,7 +319,8 @@ export function spriteName(v: View, t: Town, b: Drawable, state: State = 'works'
       : name.startsWith('gw-')
         ? greatVariant(t, b, v.turn)
         : variantOf(name, b);
-  const side = isGreat(b.kind) && !turnsWithMap(b.kind) ? 0 : sideOf(v, t, b);
+  // A sundial has one picture, for its shadow. An oval looks the same after half a turn, so its people and its cranes stand as in that picture.
+  const side = isGreat(b.kind) ? sideOf(v, t, b) % tableOf(b.kind).sides : sideOf(v, t, b);
   return `${name}_${floors}_${variant}_${name === TOWN_HOUSE_SITE || isWarSite(name) ? side % 2 : godSide(`${name}_`, side)}`;
 }
 /** The way it looks in the picture, from 0 to 3. */

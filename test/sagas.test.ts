@@ -63,30 +63,36 @@ function afterFirst(answer?: string): Town {
 }
 
 // ---------- the form ----------
-test('the first saga of plan 41 is written in this form, and the check says what has to wait', async () => {
-  const text = await Bun.file('docs/plan/41-the-first-saga.md').text();
-  const read = readSaga(
-    Object.fromEntries(filesInPlan(text).map(([name, source]) => [name, Bun.YAML.parse(source)])),
-  );
-  expect(read.problems).toEqual([]);
-  expect(read.notYet.length).toBeGreaterThan(0);
-  const { draft } = read;
-  expect(draft.episodes.map(({ episode }) => episode.file)).toEqual([
-    '1',
-    '2',
-    '3',
-    '4-hill',
-    '4-valley',
-    '5',
-    '6',
-  ]);
-  expect(roadsOf(draft).length).toBe(2);
-  // Its first town can really be built.
-  expect(buildEpisode(draft.episodes[0]).problems).toEqual([]);
-  // Nothing in the first three episodes waits for a step that this reader should know.
-  const reasons = new Set(read.notYet.map((one) => one.replace(/^.*?: /, '')));
-  for (const reason of reasons) expect(reason).toMatch(/step ([789]|10)|not decided|coast|later|no face/);
-});
+// The public repository has no plans, so there is nothing to read there.
+const PLAN = Bun.file('docs/plan/41-the-first-saga.md');
+const inPrivate = (await PLAN.exists()) ? test : test.skip;
+inPrivate(
+  'the first saga of plan 41 is written in this form, and the check says what has to wait',
+  async () => {
+    const text = await PLAN.text();
+    const read = readSaga(
+      Object.fromEntries(filesInPlan(text).map(([name, source]) => [name, Bun.YAML.parse(source)])),
+    );
+    expect(read.problems).toEqual([]);
+    expect(read.notYet.length).toBeGreaterThan(0);
+    const { draft } = read;
+    expect(draft.episodes.map(({ episode }) => episode.file)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4-hill',
+      '4-valley',
+      '5',
+      '6',
+    ]);
+    expect(roadsOf(draft).length).toBe(2);
+    // Its first town can really be built.
+    expect(buildEpisode(draft.episodes[0]).problems).toEqual([]);
+    // Nothing in the first three episodes waits for a step that this reader should know.
+    const reasons = new Set(read.notYet.map((one) => one.replace(/^.*?: /, '')));
+    for (const reason of reasons) expect(reason).toMatch(/step ([789]|10)|not decided|coast|later|no face/);
+  },
+);
 
 test('each mistake is one plain sentence with its file', () => {
   const change = (name: string, more: object) =>

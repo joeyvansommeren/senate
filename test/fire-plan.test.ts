@@ -161,7 +161,7 @@ test('a family without a ruin looks for a door for three months, and then goes o
   }
   month(t);
   expect(countPeople(t)).toBe(0);
-  expect(t.state.freePlay!.queue.at(-1)?.text).toBe(FIRE_NEWS.left);
+  expect(t.state.freePlay!.queue.at(-1)?.text).toBe(FIRE_NEWS.left(FIRE.seeksDoor));
 });
 
 test('a free plot in time takes them, one floor in each home, and nobody is counted twice', () => {
@@ -253,6 +253,7 @@ test('each notice has at most 25 words, and the words for a panel at most 14', (
     if (line === FIRE_NEWS.smell) return line(5, true);
     if (line === FIRE_NEWS.afterJump) return line(ruin);
     if (line === FIRE_NEWS.ruin) return ruin;
+    if (line === FIRE_NEWS.left) return FIRE_NEWS.left(27);
     throw new Error('Give the new fire notice an example.');
   });
   for (const line of lines) expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(25);

@@ -20,7 +20,7 @@ import { crossingAt } from '../crossingLine';
 import { dug } from '../ditchLine';
 import { isField } from '../fieldLand';
 import { isStaked } from '../greatWorks';
-import { inside, neighbours, tileAt, tilesOf, xyOf } from '../ground';
+import { inside, isTaken, neighbours, tileAt, tilesOf, xyOf } from '../ground';
 import { payGoods } from '../places';
 import { shareWorkers } from '../staff';
 import { availableAt, isOpenStore } from '../stores';
@@ -186,6 +186,17 @@ export function planTower(t: Town, x: number, y: number): WallPlan {
   return sumOf([{ kind: 'tower', tiles }], bad, bad.length ? why || words.level : '');
 }
 
+/** The walls of before an action, for its Undo. What stands now keeps its ground, as everywhere: a line gets a hole there, and a gate or a
+ * tower does not come back. */
+function wallsBack(t: Town, before: Wall[] = []): Wall[] {
+  const now = new Set(wallsOf(t).map(({ id }) => id));
+  const isHeld = (tile: number) => t.buildingAt[tile] > 0;
+  return before.flatMap((w) => {
+    if (now.has(w.id) || !w.tiles.some(isHeld)) return [w];
+    const tiles = w.tiles.filter((tile) => !isHeld(tile));
+    return isLine(w.kind) && tiles.length ? [{ ...w, tiles }] : [];
+  });
+}
 /** Why this cannot be built now, else an empty text. The note and the colour in the hand ask the same. */
 export function wallProblem(t: Town, plan: WallPlan): string {
   if (!isArmed(t)) return words.peace;
@@ -230,7 +241,8 @@ export function buildWalls(t: Town, plan: WallPlan): string {
       t.state.money -= plan.coins;
     },
     () => {
-      if (before) book.walls = before;
+      const back = wallsBack(t, before);
+      if (back.length) book.walls = back;
       else delete book.walls;
     },
   );
@@ -257,8 +269,10 @@ export function removeWall(t: Town, w: Wall): boolean {
       // With peace chosen in between the town may have forgotten its book.
       const free = t.state.freePlay!;
       free.war ??= newWarBook('peace', t.month());
-      free.war.walls = before;
+      free.war.walls = wallsBack(t, before);
     },
+    undefined,
+    () => isTaken(t, w.tiles),
   );
   t.rebuild(true);
   return true;

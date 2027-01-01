@@ -14,11 +14,12 @@ import table from '../../art/out/sprites.json';
 import type { SheetPicture } from '../boot/pageParts';
 import { isGod } from '../data/gods';
 import { isBlock } from '../data/goods';
-import { GREAT_WORKS, type Great, isGreat } from '../data/greatWorks';
+import { GREAT_WORKS, type Great, isGiant, isGreat } from '../data/greatWorks';
 import { SHORE_KINDS } from '../data/shore';
 import { PARTNER_DEFS } from '../data/trade';
 import { eventOf } from '../sim/events';
 import { hasFields } from '../sim/fieldLand';
+import { smallOf } from '../sim/giants';
 import { isFinished } from '../sim/greatWorks';
 import { hasOre } from '../sim/ironworks';
 import { usesMarble } from '../sim/marble';
@@ -27,29 +28,24 @@ import { canHaveClerks } from '../sim/taxes';
 import type { Town } from '../sim/town';
 import type { Bld, Kind, Walker } from '../sim/types';
 import { knowsWare } from '../sim/wares';
-import { isSnowNear } from '../sim/weather';
-import { cutArchFront } from './archFront';
+import { isSnowNear, snowNow } from '../sim/weather';
 import { artName, isPictureOf } from './artName';
-import { LEVEL } from './camera';
 import { hasFieldWater } from './ditchLook';
+import { readGreatName } from './greatParts';
 import {
-  answersOf,
-  bareFrom,
-  finishedOf,
-  GREAT_LIMITS,
-  type GreatName,
-  kitAt,
-  type Layer,
-  layOf,
-  newLayers,
-  pixelsBetween,
-  readGreatName,
-  tableOf,
-  withOther,
-} from './greatParts';
+  forgetUnseen,
+  greatPicture,
+  greatRow,
+  greatSources,
+  type Piece,
+  picturesOf,
+  pictureToShow,
+  sourcesInSight,
+  worksSeen,
+} from './greatPicture';
+import { canTakeSnow, masksFor } from './greatSnow';
 import { loadGroundNoise } from './groundNoise';
 import { loadGroundPatches } from './groundPatches';
-import { type PartsTable, picturesIn } from './partsTable';
 import type { PictureFile } from './pictureFiles';
 import { rockNumber, rocksOf } from './rockKinds';
 import { loadFaces } from './rocks';
@@ -59,7 +55,7 @@ import { roofs } from './snowRoofs';
 import { drawStandIn } from './standin';
 import { warThemes } from './war/pictures';
 
-type Row = [
+export type Row = [
   sheet: number,
   x: number,
   y: number,
@@ -130,8 +126,6 @@ interface Sheet {
   askers: Set<Asker>;
   /** Sprites that show a picture of it, or wait for it in a picture that is laid from more sheets, each with that picture. */
   shownBy: Map<Sprite, Texture>;
-  /** Who goes on as soon as it is there, also after a second try. */
-  waiting: (() => void)[];
   /** Pictures that were shown before the sheet came. The sprites listen to them for the news. */
   early: Texture[];
 }
@@ -144,7 +138,6 @@ function sheetAt(number: number): Sheet {
   const sheet: Sheet = {
     source: emptySource(),
     isReady: false,
-    waiting: [],
     shownBy: new Map(),
     askedAt: -ASKS_FOR,
     askers: new Set(),
@@ -182,14 +175,16 @@ function sourcesIn(box: Container, found = new Set<TextureSource>()) {
 export function giveArtTo(renderer?: WebGLRenderer, stage?: Container) {
   card = renderer;
   scene = stage;
-  for (const sheet of sheets) if (sheet?.isReady) giveToCard(sheet);
+  for (const sheet of sheets) if (sheet?.isReady) keepOnCard(sheet);
 }
 /** Milliseconds. The start has better things to do, and still reads the land. */
 const FORGETS_AFTER = 1000;
-function giveToCard(sheet: Sheet) {
+/** Not only with the frame that needs it. */
+export const giveToCard = (source: TextureSource) => card?.texture.initSource(source);
+function keepOnCard(sheet: Sheet) {
   if (!card) return;
   // Those of a great work wait until a sprite needs them: see stepCard().
-  if (!isOfWorks(sheets.indexOf(sheet))) card.texture.initSource(sheet.source);
+  if (!isOfWorks(sheets.indexOf(sheet))) giveToCard(sheet.source);
   setTimeout(() => forgetPixels(sheet), FORGETS_AFTER);
 }
 /** The page forgets the pixels and keeps the packed file. When the card loses its pictures, or a panel wants one, the
@@ -246,15 +241,19 @@ function isOfWorks(number: number) {
   }
   return workSheets.has(number);
 }
-const isOnCard = ({ source }: Sheet) =>
-  !!card && !!(source as unknown as { _gpuData: Record<number, unknown> })._gpuData[card.uid];
+const isOnCard = (source: TextureSource) =>
+  !!card &&
+  !source.destroyed &&
+  !!(source as unknown as { _gpuData: Record<number, unknown> })._gpuData[card.uid];
 /** Milliseconds between two looks at the whole town, and how long a sheet stays that nobody needs any more. */
 const LOOKS_EACH = 5000;
 const STAYS = 60_000;
 /** A picture may take so long before another sheet goes along with it: that takes about 5 ms. */
 const QUIET_FRAME = 8;
 let lookedAt = 0;
-const neededAt = new Map<number, number>();
+/** The sheets of the great works, and the canvases on which the page lays them: see greatPicture.ts. One rule says for both what the card
+ * holds: who is in sight, and what would be after a turn of the map. */
+const neededAt = new Map<TextureSource, number>();
 /** Unpacked beside the page, and ready for the next quiet picture. */
 let next: { number: number; pixels: SheetPicture } | undefined;
 let isUnpacking = false;
@@ -268,7 +267,7 @@ export function stepCard(begun: number) {
     const { number, pixels } = next;
     next = undefined;
     const sheet = sheets[number];
-    if (sheet.isReady && !isOnCard(sheet)) {
+    if (sheet.isReady && !isOnCard(sheet.source)) {
       // From the unpacked pixels it takes a fifth of the time. The packed file stays for a lost card and for the page.
       const packed = sheet.source.resource;
       sheet.source.keep(pixels);
@@ -279,26 +278,33 @@ export function stepCard(begun: number) {
   }
   if (now - lookedAt > LOOKS_EACH) {
     lookedAt = now;
-    for (const number of workSheets ?? []) {
-      const sheet = sheets[number];
-      // The card took it by itself, for a picture that is drawn in strips or stood in sight before this look.
-      if (sheet && isOnCard(sheet) && !neededAt.has(number)) neededAt.set(number, now);
-    }
+    const all = [...(workSheets ?? [])].flatMap((number) => sheets[number]?.source ?? []);
+    // The card took it by itself, for a picture that is drawn in strips or stood in sight before this look.
+    for (const source of [...all, ...greatSources()])
+      if (isOnCard(source) && !neededAt.has(source)) neededAt.set(source, now);
+    for (const source of sourcesInSight()) neededAt.set(source, now);
     for (const { source, name } of worksIn(scene)) {
       const number = numbers.get(source);
-      if (number !== undefined && isOfWorks(number)) neededAt.set(number, now);
-      if (name) for (const side of sidesOf(name)) if (rows[side]) neededAt.set(rows[side][0], now);
+      if (number !== undefined && isOfWorks(number)) neededAt.set(source, now);
+      if (name)
+        for (const side of sidesOf(name)) if (rows[side]) neededAt.set(sheetAt(rows[side][0]).source, now);
     }
-    for (const [number, at] of neededAt) {
+    for (const [source, at] of neededAt) {
       if (now - at < STAYS) continue;
-      neededAt.delete(number);
-      if (isOnCard(sheets[number])) sheets[number].source.unload();
+      neededAt.delete(source);
+      if (isOnCard(source)) source.unload();
     }
   }
   if (next || isUnpacking) return;
-  for (const [number] of neededAt) {
+  for (const [source] of neededAt) {
+    const number = numbers.get(source);
+    if (number === undefined) {
+      if (source.destroyed || isOnCard(source) || now - begun > QUIET_FRAME) continue;
+      giveToCard(source);
+      return;
+    }
     const sheet = sheetAt(number);
-    if (!sheet.isReady || !sheet.file || isOnCard(sheet)) continue;
+    if (!sheet.isReady || !sheet.file || isOnCard(source)) continue;
     isUnpacking = true;
     globalThis
       .pageParts!.unpack(sheet.file)
@@ -306,7 +312,7 @@ export function stepCard(begun: number) {
         next = { number, pixels };
       })
       // Then the card unpacks it itself, with the picture that needs it.
-      .catch(() => neededAt.delete(number))
+      .catch(() => neededAt.delete(source))
       .finally(() => {
         isUnpacking = false;
       });
@@ -346,7 +352,10 @@ function needsOfTown() {
 /** Where somebody sees this sprite now, if anywhere. */
 function placeOf(s: Sprite, picture: Texture): 'town' | 'hand' | undefined {
   if (s.destroyed || s.texture !== picture || !s.parent) return undefined;
-  for (let box: Container | null = s; box; box = box.parent) {
+  return placeOfBox(s);
+}
+function placeOfBox(from: Container): 'town' | 'hand' | undefined {
+  for (let box: Container | null = from; box; box = box.parent) {
     if (!box.visible) return undefined;
     if (box.label === IN_HAND) return 'hand';
   }
@@ -383,16 +392,33 @@ function isWanted(number: number) {
 }
 /** For automatic checks: is any sheet still being fetched or unpacked? */
 export const isArtComing = () => sheets.some((sheet) => sheet?.loading && !sheet.isReady);
-/** Pictures that are no sheets and that this town needs now, or within a month: those of the snow. */
-const extrasOf = (t?: Town): PictureFile[] => (t && isSnowNear(t) ? [roofs] : []);
+/** Pictures that are no sheets and that this town needs now, or within a month: those of the snow. They come ahead, and a town that opens
+ * waits for all of them. */
+function extrasOf(t?: Town): PictureFile[] {
+  if (!t || !isSnowNear(t)) return [];
+  // A giant shows the small work that it was as long as it grows.
+  const works = t.state.blds.flatMap((b) =>
+    isGreat(b.kind) ? [b.kind, ...(isFinished(b) ? [] : [smallOf(b.kind) ?? b.kind])] : [],
+  );
+  return [roofs, ...masksOf(works.map(artName))];
+}
+const masksOf = (works: string[]) => [...new Set(works)].filter(canTakeSnow).flatMap(masksFor);
 const areExtrasHere = (t?: Town) => extrasOf(t).every(({ isInPlace }) => isInPlace);
+/** Those without which the picture of this moment is wrong: snow lies now, and a great work counts only as long as somebody sees it in the
+ * town. So no preview, no town of before and nothing that only comes ahead stops the clock. */
+const missingNow = (): PictureFile[] =>
+  townNow && snowNow(townNow) > 0
+    ? [roofs, ...masksOf(worksSeen(({ parent }) => !!parent && placeOfBox(parent) === 'town'))].filter(
+        (one) => !one.isInPlace,
+      )
+    : [];
 /** Time stands still as long as this is true. The complete game never waits. What is damaged there stays so, and the page says it. */
 export const waitsForArt = () =>
-  !globalThis.pageParts!.isWhole && (missingFor('town').length > 0 || !areExtrasHere(townNow));
+  !globalThis.pageParts!.isWhole && (missingFor('town').length > 0 || missingNow().length > 0);
 /** Something in sight did not come, and the player can try again. */
 export const isArtLate = () =>
   !globalThis.pageParts!.isWhole &&
-  (extrasOf(townNow).some(({ isLate }) => isLate) ||
+  (missingNow().some(({ isLate }) => isLate) ||
     [...missingFor('town'), ...missingFor('hand')].some((number) => sheets[number].lateAt !== undefined));
 /** Milliseconds until a sheet that did not come is asked for once more without a word of the player. */
 const TRIES_AFTER = 10_000;
@@ -441,8 +467,7 @@ async function loadSheet(sheet: Sheet, number: number) {
     texture.removeAllListeners('update');
   }
   sheet.isReady = true;
-  for (const goOn of sheet.waiting.splice(0)) goOn();
-  giveToCard(sheet);
+  keepOnCard(sheet);
 }
 /** "isWaiting": as long as this is true somebody needs them, also if nothing in the town does. */
 async function load(numbers: number[], isWaiting: Asker = () => false) {
@@ -496,10 +521,10 @@ const CLOTH = ['wool', 'cloth'] as const;
 const hasCloth = ({ state: { blds, walkers } }: Town) =>
   blds.some(({ stock }) => CLOTH.some((good) => stock?.[good])) ||
   walkers.some(({ carry }) => carry === 'wool' || carry === 'cloth' || carry === 'vegetables');
-/** They draw blocks along the streets, and the sheaves of a farm of the old kind. */
+/** They draw blocks along the streets and to a giant, and the sheaves of a farm of the old kind. */
 const hasOxen = ({ state: { blds, walkers } }: Town) =>
   walkers.some(({ job, carry }) => job === 'ox' || (job === 'cart' && isBlock(carry))) ||
-  blds.some(({ kind }) => kind === 'farm');
+  blds.some(({ kind, work }) => kind === 'farm' || (isGiant(kind) && !!work?.running));
 /** Too large for a river, and sent by a partner. Our own ships are in the book of ships. */
 const isSeaShip = ({ trip }: Walker) => !!trip && !!PARTNER_DEFS[trip.partner].vessel;
 /** The themes of all pictures that this town may show, and no more than those. */
@@ -519,7 +544,9 @@ export function themesOf(t: Town): Theme[] {
   const sailing = state.walkers.filter(({ job }) => job === 'barge');
   if (has('landing', 'quay', 'slip', 'port') || sailing.length) wanted.push('river');
   // Wool and cloth stay on the shelves and on the way when the weaver is gone.
-  if (has('baths', 'weaver', 'watch', 'sheep') || hasCloth(t) || hasOxen(t)) wanted.push('later');
+  if (has('baths', 'weaver', 'watch', 'sheep') || hasCloth(t)) wanted.push('later');
+  // With the next pack it lies in "soon", and then this asks for nothing more.
+  if (hasOxen(t)) wanted.push(themes[rowOf('Poxcart_0_0')[0]] as Theme);
   if (state.freePlay) wanted.push('free');
   if (rules.fire) wanted.push('fire');
   if (rules.bigTown) wanted.push('aqueduct');
@@ -567,7 +594,12 @@ export function themesOf(t: Town): Theme[] {
   wanted.push(...warThemes(t));
   // Each great work has sheets of its own, and all of them share the kit while they are built.
   for (const b of state.blds)
-    if (isGreat(b.kind)) wanted.push(workTheme(b.kind), ...(isFinished(b) ? [] : ['great_kit' as const]));
+    if (isGreat(b.kind)) {
+      wanted.push(workTheme(b.kind), ...(isFinished(b) ? [] : ['great_kit' as const]));
+      // A giant begins as the small work that it grew from.
+      const small = isFinished(b) ? undefined : smallOf(b.kind);
+      if (small) wanted.push(workTheme(small));
+    }
   return wanted;
 }
 const sheetsOfTown = (t: Town) => [...new Set(themesOf(t).flatMap(sheetsOf))];
@@ -631,9 +663,8 @@ export function showArtOf(t: Town) {
         texture.destroy();
       }
   }
-  // The largest works of the last town, as numbers.
-  wholes.clear();
-  laid = undefined;
+  // And the great works of the last town are of no use here.
+  forgetUnseen();
 }
 export async function loadArt() {
   await Promise.all([loadFaces(), loadGroundNoise(), loadGroundPatches(), loadTheme('town')]);
@@ -655,19 +686,28 @@ export function preparePicture(name: string, isWaiting: Asker) {
   return sheetAt(number).isReady ? Promise.resolve() : load([number], isWaiting);
 }
 
-/** Calls for it, and goes on when it is there. */
-const untilThere = (name: string) =>
-  new Promise<void>((done) => {
-    const sheet = sheetOf(name, rowOf(name));
-    if (sheet.isReady) done();
-    else sheet.waiting.push(done);
-  });
-
+/** Sheets that the browser unpacked beside the page before the page reads from them. */
+const unpacked = new WeakMap<object, { isDone: boolean }>();
+export function isUnpacked(name: string) {
+  const sheet: unknown = sheetAt(rowOf(name)[0]).source.resource;
+  if (missingSprites.has(name) || !(sheet instanceof HTMLImageElement)) return true;
+  let now = unpacked.get(sheet);
+  if (!now) {
+    const fresh = { isDone: false };
+    now = fresh;
+    unpacked.set(sheet, now);
+    const done = () => {
+      fresh.isDone = true;
+    };
+    sheet.decode().then(done, done);
+  }
+  return now.isDone;
+}
 /** Pictures that art/ has not drawn. The game never stops on a missing picture. */
 export const missingSprites = new Set<string>();
 export const hasArt = (name: string) => name in rows && !missingSprites.has(name);
 
-function rowOf(name: string): Row {
+export function rowOf(name: string): Row {
   const great = readGreatName(name);
   if (great) return greatRow(great);
   rows[name] ??= standIn(name);
@@ -685,7 +725,7 @@ export const heightOf = (name: string) => rowOf(name)[6];
 
 function textureOf(name: string) {
   const great = readGreatName(name);
-  if (great) return greatTexture(name, great);
+  if (great) return greatPicture(name).texture;
   const row = rowOf(name);
   let texture = textures.get(name);
   if (!texture) {
@@ -705,276 +745,11 @@ function textureOf(name: string) {
 }
 
 /** False as long as its sheet is not unpacked. Do not remember anything about it before that. */
-const isThere = (name: string): boolean => {
+export const isThere = (name: string): boolean => {
   const great = readGreatName(name);
   if (great) return picturesOf(great).every(isThere);
   return missingSprites.has(name) || sheetOf(name, rowOf(name)).isReady;
 };
-
-// ---------- a great work, laid from its patches ----------
-/** All that its picture is made of now. A patch that makes pixels empty is not there for every answer. */
-const layersThere = (great: GreatName) =>
-  layOf(tableOf(great.kind), great).filter((layer) => !('clears' in layer) || hasArt(layer.picture));
-function picturesOf(great: GreatName): string[] {
-  const table = tableOf(great.kind);
-  const names = layersThere(great).flatMap((layer) => ('picture' in layer ? [layer.picture] : []));
-  if (!table.finished || great.look === 's') return names;
-  const others = (great.others ?? []).flatMap((name) =>
-    ['gwx', 'gwa'].map((what) => `${what}_${table.name}_${name}_0_${great.side % table.sides}`),
-  );
-  return [...names, ...Object.values(finishedOf(table, great)), ...others.filter(hasArt)];
-}
-/** All pictures of one work and one side have the same size, so the work never moves while it grows. */
-const greatRows = new Map<string, Row>();
-function greatRow({ kind, side }: GreatName): Row {
-  const key = `${kind} ${side}`;
-  let row = greatRows.get(key);
-  if (!row) {
-    const table = tableOf(kind);
-    const turn = side % table.sides;
-    const plain = picturesIn(table, turn, answersOf(kind))
-      .filter((name) => !/^gw[ps]_/.test(name))
-      .map((picture) => ({ picture, x: 0, y: 0 }));
-    const kit = [
-      ...Object.values(table.beside).flatMap((one) => one.kit),
-      ...table.rest.beside,
-      ...table.rest.over.flatMap((one) => one.kit),
-    ].map((one) => kitAt(one, turn));
-    const boxes = [...plain, ...kit].map(({ picture, x, y }) => ({ box: rowOf(picture), x, y }));
-    const left = Math.max(...boxes.map(({ box, x }) => box[5] - x));
-    const up = Math.max(...boxes.map(({ box, y }) => box[6] - y));
-    const right = Math.max(...boxes.map(({ box, x }) => box[3] - box[5] + x));
-    const down = Math.max(...boxes.map(({ box, y }) => box[4] - box[6] + y));
-    row = [0, 0, 0, left + right, up + down, left, up];
-    greatRows.set(key, row);
-  }
-  return row;
-}
-/** The newest ones, the oldest first. A work that grows leaves its old pictures behind, and the card must not keep them. */
-const greats = new Map<string, Texture>();
-/** The sprites that got such a picture from show(). One that has another picture by now, or is gone, holds nothing any more. */
-const shownBy = new Map<string, Set<Sprite>>();
-function holdGreat(name: string, s: Sprite) {
-  const own = shownBy.get(name) ?? new Set();
-  shownBy.set(name, own.add(s));
-  for (const one of own) if (one.destroyed || one.texture !== s.texture) own.delete(one);
-}
-const isShown = (name: string, texture: Texture) =>
-  [...(shownBy.get(name) ?? [])].some((one) => !one.destroyed && one.texture === texture);
-/** The finished work and its map, as numbers. Two are enough: one town builds one work at a time. */
-const wholes = new Map<
-  string,
-  { width: number; height: number; all: Uint8ClampedArray; states: Uint8ClampedArray }
->();
-function wholeOf(table: PartsTable, great: GreatName) {
-  const { picture, map } = finishedOf(table, great);
-  const key = [picture, ...(great.others ?? [])].join();
-  let whole = wholes.get(key);
-  const end = `0_${great.side % table.sides}`;
-  const changes = (great.others ?? []).map((name) => ({
-    since: table.others![name],
-    goes: `gwx_${table.name}_${name}_${end}`,
-    comes: `gwa_${table.name}_${name}_${end}`,
-  }));
-  if (whole || ![picture, map, ...changes.flatMap(({ goes, comes }) => [goes, comes])].every(isThere))
-    return whole;
-  const { pen, width, height } = drawAlone(picture);
-  const all = pen.getImageData(0, 0, width, height).data;
-  const states = drawAlone(map, true).pen.getImageData(0, 0, width, height).data;
-  whole = { width, height, all, states };
-  const row = rowOf(picture);
-  const pixels = (name: string) => {
-    const own = drawAlone(name);
-    const { data } = own.pen.getImageData(0, 0, own.width, own.height);
-    const [, , , , , x, y] = rowOf(name);
-    return { data, width: own.width, at: [row[5] - x, row[6] - y] as [number, number] };
-  };
-  for (const { since, goes, comes } of changes)
-    whole = withOther(
-      whole,
-      since,
-      hasArt(goes) ? pixels(goes) : NOTHING,
-      hasArt(comes) ? pixels(comes) : NOTHING,
-    );
-  wholes.set(key, whole);
-  for (const old of wholes.keys()) if (wholes.size > 2) wholes.delete(old);
-  return whole;
-}
-const NOTHING = { data: new Uint8ClampedArray(), width: 1, at: [0, 0] as [number, number] };
-/** Works of which some pictures are still on their way. */
-const unlaid = new Map<string, string[]>();
-/** The last work that was laid, without what lies over it. The next state only adds a patch to it. */
-let laid: { key: string; canvas: HTMLCanvasElement; layers: Layer[] } | undefined;
-/** The whole work in one picture. It gives the same in a town that was just opened, where it is laid from the first patch on. */
-function greatTexture(name: string, great: GreatName): Texture {
-  const known = greats.get(name);
-  if (known) return known;
-  const [, , , width, height, footX, footY] = greatRow(great);
-  const paper = () => Object.assign(document.createElement('canvas'), { width, height });
-  const canvas = paper();
-  const table = tableOf(great.kind);
-  const names = picturesOf(great);
-  const finished = finishedOf(table, great).picture;
-  const draw = (pen: CanvasRenderingContext2D, layers: Layer[]) => {
-    const at = (picture: string, x = 0, y = 0): [number, number] => {
-      const row = rowOf(picture);
-      return [footX - row[5] + x, footY - row[6] + y];
-    };
-    for (const layer of layers) {
-      if ('picture' in layer) {
-        if (!isThere(layer.picture)) continue;
-        pen.globalCompositeOperation = layer.clears ? 'destination-out' : 'source-over';
-        pen.drawImage(drawAlone(layer.picture).canvas, ...at(layer.picture, layer.x, layer.y));
-        pen.globalCompositeOperation = 'source-over';
-        continue;
-      }
-      const whole = wholeOf(table, great);
-      if (!whole) continue;
-      const alone = Object.assign(document.createElement('canvas'), {
-        width: whole.width,
-        height: whole.height,
-      });
-      const one = alone.getContext('2d')!;
-      const put = (from: number, to: number, clears = false) => {
-        const some = one.createImageData(whole.width, whole.height);
-        some.data.set(pixelsBetween(whole.all, whole.states, { from, to }));
-        one.putImageData(some, 0, 0);
-        pen.globalCompositeOperation = clears ? 'destination-out' : 'source-over';
-        pen.drawImage(alone, ...at(finished));
-        pen.globalCompositeOperation = 'source-over';
-      };
-      const bare = bareFrom(table);
-      if (bare === undefined || layer.from >= bare || layer.to < bare) put(layer.from, layer.to);
-      else {
-        put(layer.from, bare - 1);
-        put(bare - 1, bare, true);
-        put(bare, layer.to);
-      }
-    }
-  };
-  const lay = () => {
-    const pen = canvas.getContext('2d')!;
-    pen.clearRect(0, 0, width, height);
-    if (great.look === 's') return drawStakes(pen, footX, footY, great);
-    const all = layersThere(great);
-    const isOver = (layer: Layer) => 'over' in layer;
-    const layers = all.filter((layer) => !isOver(layer));
-    const isWhole = names.every(isThere);
-    const key = `${great.kind} ${great.side} ${great.answer} ${great.others}`;
-    let more = isWhole && laid?.key === key ? newLayers(laid.layers, layers) : undefined;
-    if (!more) {
-      laid = { key, canvas: paper(), layers: [] };
-      more = layers;
-    }
-    draw(laid!.canvas.getContext('2d')!, more);
-    laid!.layers = layers;
-    pen.drawImage(laid!.canvas, 0, 0);
-    draw(pen, all.filter(isOver));
-    // A sheet is still on its way: nothing may build on this.
-    if (!isWhole) laid = undefined;
-  };
-  lay();
-  const texture = new Texture({ source: new ImageSource({ resource: canvas, scaleMode: 'nearest' }) });
-  // Its sheet comes when the first picture asks for it.
-  const front = great.kind === 'greatArch' ? archFront(canvas, great.side, [footX, footY]) : undefined;
-  if (front) fronts.set(name, front.texture);
-  const missing = names.filter((one) => !isThere(one));
-  if (missing.length) {
-    unlaid.set(name, missing);
-    Promise.all(missing.map(untilThere)).then(() => {
-      unlaid.delete(name);
-      // The work grew on while the sheet was on its way, and nobody shows this picture any more.
-      if (texture.destroyed) return;
-      lay();
-      texture.source.update();
-      front?.lay();
-    });
-  }
-  greats.set(name, texture);
-  for (const [old, gone] of greats) {
-    if (greats.size <= GREAT_LIMITS.picturesKept) break;
-    // A finished work asks for its picture once and never again. So its age says nothing.
-    if (old === name || isShown(old, gone)) continue;
-    greats.delete(old);
-    shownBy.delete(old);
-    const before = fronts.get(old);
-    fronts.delete(old);
-    // Whoever still shows it changes to the new one in this frame.
-    setTimeout(() => {
-      gone.destroy(true);
-      before?.destroy(true);
-    }, FORGETS_AFTER);
-  }
-  return texture;
-}
-const fronts = new Map<string, Texture>();
-/** What of this picture lies before the people who go through it. Undefined for a work that nobody goes through. */
-export const frontOf = (name: string) => fronts.get(name);
-function archFront(whole: HTMLCanvasElement, side: number, [x, y]: [number, number]) {
-  const canvas = Object.assign(document.createElement('canvas'), {
-    width: whole.width,
-    height: whole.height,
-  });
-  const pen = canvas.getContext('2d')!;
-  const texture = new Texture({ source: new ImageSource({ resource: canvas, scaleMode: 'nearest' }) });
-  const lay = () => {
-    pen.clearRect(0, 0, canvas.width, canvas.height);
-    pen.drawImage(whole, 0, 0);
-    cutArchFront(pen, x, y, side);
-    texture.source.update();
-  };
-  lay();
-  return { texture, lay };
-}
-/** The bits of the left, the front, the right and the back corner: see cornersUp() in greatParts.ts. */
-const STAKES_AT = [1, 8, 4, 2];
-/** Four stakes and a cord. The grass goes on between them. */
-function drawStakes(
-  pen: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  { kind, corners: up = 0 }: GreatName,
-) {
-  const [wide, deep] = tableOf(kind).size;
-  const [a, b] = [wide / 2 - 0.12, deep / 2 - 0.12];
-  const corners = [
-    [-a, -b],
-    [a, -b],
-    [a, b],
-    [-a, b],
-  ].map(([i, j], k) => [
-    Math.round(x + (i + j) * 40),
-    Math.round(y + (i - j) * 20) - (up & STAKES_AT[k] ? LEVEL : 0),
-  ]);
-  const line = (from: number[], to: number[], colour: string, up: number) => {
-    pen.fillStyle = colour;
-    const steps = Math.max(Math.abs(to[0] - from[0]), 1);
-    for (let i = 0; i <= steps; i++) {
-      const part = i / steps;
-      // It hangs a little between two stakes.
-      const sag = Math.sin(Math.PI * part) * 3;
-      pen.fillRect(
-        Math.round(from[0] + (to[0] - from[0]) * part),
-        Math.round(from[1] + (to[1] - from[1]) * part - up + sag),
-        1,
-        1,
-      );
-    }
-  };
-  for (const [i, corner] of corners.entries()) {
-    const next = corners[(i + 1) % 4];
-    line(corner, next, 'rgba(40, 32, 22, 0.35)', -1);
-    line(corner, next, '#efe6cf', 11);
-  }
-  for (const [px, py] of corners) {
-    pen.fillStyle = '#4c3a28';
-    pen.fillRect(px - 1, py - 15, 3, 16);
-    pen.fillStyle = '#c9a877';
-    pen.fillRect(px - 1, py - 15, 2, 15);
-    pen.fillStyle = '#b5533f';
-    pen.fillRect(px + 1, py - 15, 5, 4);
-  }
-}
 
 /** The pixels of a picture in its colours, and where its foot is. Undefined as long as its sheet is packed: then it is asked for. */
 export function pixelsOf(name: string) {
@@ -1004,7 +779,7 @@ export interface PagePicture {
 }
 const pagePictures = new Map<string, PagePicture>();
 /** This picture on a canvas of its own, in its colours. With "raw" it keeps the numbers of the sheet: that is how a map is read. */
-function drawAlone(name: string, raw = false) {
+export function drawAlone(name: string, raw = false): Piece {
   const { frame, source } = textureOf(name);
   const { x, y, width, height } = frame;
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
@@ -1127,17 +902,18 @@ function waitFor(name: string, s: Sprite) {
 /** Changes the picture and keeps the ground point in the same place. */
 export function show(s: Sprite, name: string) {
   const row = rowOf(name);
-  s.texture =
-    name.startsWith('smoke_') || name.startsWith('yard_smoke_work_') ? softEdge(name) : textureOf(name);
+  const picture = readGreatName(name) && pictureToShow(name);
+  const isSoft = name.startsWith('smoke_') || name.startsWith('yard_smoke_work_');
+  s.texture = picture ? picture.texture : isSoft ? softEdge(name) : textureOf(name);
   s.pivot.set(row[5], row[6]);
-  if (IS_WORK.test(name) && !greats.has(name) && !workNames.has(s.texture)) {
+  if (IS_WORK.test(name) && !workNames.has(s.texture)) {
     workNames.set(s.texture, name);
     // Something new: the other sides follow in the next quiet pictures.
     lookedAt = 0;
   }
-  if (greats.has(name)) {
-    holdGreat(name, s);
-    for (const one of unlaid.get(name) ?? []) waitFor(one, s);
+  if (picture) {
+    picture.hold(s);
+    for (const one of picture.missing) waitFor(one, s);
   } else if (!missingSprites.has(name)) waitFor(name, s);
   return s;
 }

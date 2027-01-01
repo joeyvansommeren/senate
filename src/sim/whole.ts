@@ -34,7 +34,7 @@ import { areAnnals, familyInBoth } from './annals';
 import { areLinesWhole } from './aqueduct';
 import { wholeBeauty } from './beautySites';
 import { withoutFirstBooks } from './books';
-import { mapOfTown, validClearings } from './clearing';
+import { mapOfTown, validClearings, validCuts } from './clearing';
 import { isCoinRecord } from './coins';
 import { errandOf } from './errands';
 import { freeCards } from './freePlay';
@@ -163,7 +163,7 @@ const STONE_PLACES = placesOfGood('stone');
 const ERRANDS = allOf<Errand>({ water: true, shrine: true, baths: true });
 
 export function isWhole(state: State, map: MapDef): boolean {
-  if (!map.modes.includes(state?.mode) || !validClearings(state, map)) return false;
+  if (!map.modes.includes(state?.mode) || !validClearings(state, map) || !validCuts(state, map)) return false;
   map = mapOfTown(map, state);
   const { story: freshStory, freePlay: freshFreePlay, ...fresh } = new Town(map, state.mode).state;
   if (!isLike(state, fresh) || state.map !== map.key) return false;
@@ -579,6 +579,7 @@ function isFreePlay(now: FreePlay | null, fresh: FreePlay, map: MapDef) {
         isStock(trade.done[partner].sold) &&
         isStock(trade.done[partner].bought),
     ) &&
+    isMaybe(now.pay.guestTicks, (ticks) => Number.isFinite(ticks) && ticks > 0) &&
     staffOrder.length === FIRST_STAFF_ORDER.length &&
     FIRST_STAFF_ORDER.every((group) => staffOrder.includes(group)) &&
     isWholeNumber(card, -1, cards.length - 1) &&

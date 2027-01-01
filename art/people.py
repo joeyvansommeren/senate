@@ -470,6 +470,7 @@ def body(m, pose, tunic='white', skin='skin', hair='hair', long=False, mantle=No
         knot = H - front * .05 - face * .026; m.ball(*knot, .016, head, 1, 7); [m.rod(knot, knot - face * .038 - front * .012 + right * s * .016, .011, .007, head, 5) for s in (-1, 1)]
     if head == 'white': m.turn(H.x, H.y, H.z + .012, [(.046, 0), (.054, .03), (.03, .05)], 'white', 10)
     if head == 'bun': m.ball(*(H - front * .046 + face * .012), .021, hair, 1, 8); m.rod(H - front * .02 + face * .02, H - front * .046 + face * .012, .03, .02, hair, 7)
+    if head == 'lowbun': m.ball(*(H - front * .043 - face * .024), .024, hair, .95, 8) # in the neck, as an old woman wears it
     if head == 'veil' and living:
         # Wide on the shoulders, in at the neck, round over the crown. The face stays free.
         fall = lambda f, u: H - front * f + face * u
@@ -737,10 +738,12 @@ CITIZENS = {
     'manE': dict(tunic='white', mantle='trim', long=True, hair='hairG', hem='wine'), 'manF': dict(tunic='blue', skin='skinD', belt='woodD', hem='cream'),
     'womanC': dict(tunic='cream', long=True, mantle='leafB', head='veil', hem='wine'), 'womanD': dict(tunic='green', long=True, hem='yellow', belt='yellow', skin='skinD'),
     'womanE': dict(tunic='iron', long=True, mantle='wine', head='veil', hair='hairG', hem='iron'), 'boy': dict(tunic='white', hair='hairR', skin='skinL', belt='red', hem='red'),
+    # Grey hair in a knot, a brown dress, a grey-blue shawl over both shoulders, and her basket. womanE is the one with the stick.
+    'oldwoman': dict(tunic='umber', long=True, hair='hairG', skin='skin', sleeves='slate', hem='sack', belt='bark', head='lowbun'),
 }
 # Scale a whole figure once. The shape owns breadth in every pose.
 BODIES = {'girl': .8, 'boy': .76, 'manC': .98, 'manD': 1.05, 'manF': 1.03,
-          'womanC': .97, 'womanD': 1.02, 'womanE': .92}
+          'womanC': .97, 'womanD': 1.02, 'womanE': .92, 'oldwoman': .9}
 
 # Draw the same face when a person turns, takes a load, or sits in the theatre.
 RESIDENTS = {
@@ -758,9 +761,32 @@ RESIDENTS = {
     'manF': Build(hips=.025, chest=.054, rise=.012, neck=.017, jaw=.022, cut='curls', sleeve=.27),
     'girl': Build(hips=.035, chest=.054, neck=.015, nose=.008, jaw=.023, cut='knot', waist=.056),
     'boy': Build(hips=.024, chest=.052, neck=.016, nose=.009, jaw=.024, cut='curls', sleeve=.32),
+    'oldwoman': Build(hips=.042, chest=.057, reach=.024, rise=-.011, waist=.076, jaw=.024, nose=.016, brow=.004, sleeve=.97),
 }
 CAST.update(RESIDENTS)
 for name, shape in RESIDENTS.items(): CITIZENS[name]['shape'] = shape
+
+def shawl(m, pose, build, paint):
+    """Wool over both shoulders, longest in the middle of the back. Its ends cross on the breast, under her hand."""
+    up = Vector((0, 0, 1)); lean, turn = pose['lean'], pose.get('turn', 0); hip = Vector(pose['hip'])
+    ahead = Vector((math.sin(turn), -math.cos(turn), 0)); right = Vector((math.cos(turn), math.sin(turn), 0))
+    spine = up * math.cos(lean) + ahead * math.sin(lean); back = up * math.sin(lean) - ahead * math.cos(lean)
+    at = lambda r, b, u: hip + right * r + back * b + spine * (u + build.rise)
+    c = build.chest
+    # The point of the back hangs low, the sides end above the elbow.
+    edge = [-.045 * max(0, math.sin(i * math.tau / 14)) ** 2 + .035 * max(0, -math.sin(i * math.tau / 14)) for i in range(14)]
+    loft(m, [(at(0, .004, .062), c + .018, .058, .04), (at(0, .003, .076), c + .019, .058, .03), (at(0, -.002, .118), c + .017, .054, .02),
+             (at(0, -.01, .148), c + .002, .046, 0), (at(0, -.018, .166), .036, .034, 0), (at(0, -.02, .176), .024, .024, 0)], paint, right, back, dye=hood(paint), edge=edge)
+    for side in (-1, 1): m.rod(at(side * .034, -.05, .15), at(-side * .022, -.066, .072), .014, .018, finish.shade(paint, 20 if side > 0 else -16), 6)
+def basket_on_arm(m, hand, p, jar):
+    """It hangs from her left forearm: leeks, and something round below them. On the way with a jar it stays at home."""
+    if jar: return
+    swing = .008 * math.sin(p * math.tau); x, y, z = hand.x - .012, hand.y + .016, hand.z - .135
+    def draw(q):
+        vegetables(q, x, y + swing, z, .92, 2)
+        n = 8; arc = [Vector((x, y + swing * (1 - math.sin(math.pi * i / n)) - .062 * math.cos(math.pi * i / n), z + .075 + .066 * math.sin(math.pi * i / n))) for i in range(n + 1)]
+        for a, b in zip(arc, arc[1:]): q.rod(a, b, .0085, None, 'cane', 5)
+    firm(m, z, draw)
 
 def resident(m, name, p, jar):
     look = CITIZENS[name]
@@ -796,6 +822,14 @@ def resident(m, name, p, jar):
         # same beat, leaving a gap between the shaft and the swinging hem.
         hands[1] = (.116, -.045 + left[1] * .44, z + .047)
         tip = (.129, -.055 + left[1], max(0, left[2] - .05 * math.sin(P['pitch'][0])))
+    elif name == 'oldwoman':
+        # Short steps, close to the ground, and the body goes along a little to each side. Only the free foot is lower: the planted
+        # one keeps the speed of the street.
+        P.update(lean=.19, nod=.1, hip=(.007 * math.cos(p * math.tau), 0, z))
+        for i, roll in enumerate(P['pitch']):
+            x, y, h = P['feet'][i]; heel = .05 * math.sin(roll); P['feet'][i] = (x, y, heel + .5 * (h - heel))
+        hands[0] = (-.078, -.082, z + .068)
+        hands[1] = (.014, -.088, z + .098)
     elif name == 'manC':
         P.update(lean=-.035, hands=[(-.087, -.074, z + .038), (.087, -.074, z + .038)])
     elif name == 'manD':
@@ -839,6 +873,7 @@ def resident(m, name, p, jar):
         burden(P, p, P['lean']+.129, .57)
         P['hands'][0] = (-.089, -.024-.16*P['lean'], z + .222)
     B = body(m, P, **look)
+    if name == 'oldwoman': shawl(m, P, shape, 'slate'); basket_on_arm(m, B['left'], p, jar)
     if jar:
         h = B['head']
         z = B['top'] - .102

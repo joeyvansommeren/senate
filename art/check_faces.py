@@ -16,7 +16,7 @@ from sizes import figure_box
 # These people face along the street. Other poses may turn, look down,
 # wear a stage mask or share a boat with someone facing the other way.
 STREET = set("""
-    manA manB manC manD manE manF oldman boy womanA womanB womanC womanD womanE girl
+    manA manB manC manD manE manF oldman boy womanA womanB womanC womanD womanE oldwoman girl
     matron nurse stranger playchildA playchildB farmer farmerB farmerC sack sackB sackC
     foodman foodmanB foodwoman potman potmanB potwoman builder mason baker watchman
     mover digger woodman merchant porter smith shepherd pigboy fishwife seller sellerB

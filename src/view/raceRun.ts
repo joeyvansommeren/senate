@@ -13,7 +13,7 @@ export interface Track {
   turns: [near: number, far: number];
   /** How far from the wall each lane is. */
   lanes: number[];
-  /** Behind the gates, one for each colour. */
+  /** Behind the gates, one for each team. With eight of them each colour has two. */
   start: [x: number, y: number][];
 }
 export const LAPS = 7;
@@ -58,7 +58,9 @@ function leadOf(tale: Tale, place: number, seed: number, p: number): number {
 }
 const plans = new Map<string, Plan>();
 /** The whole race, once. "order" are the numbers of the teams as they come in. */
-function planOf(order: number[], tale: Tale, seed: number, lanes: number[]): Plan {
+function planOf(order: number[], tale: Tale, seed: number, track: Track): Plan {
+  const { lanes } = track;
+  const close = CLOSE * (SMALL_LAP / lapOf(track));
   const key = [order, tale, seed].join();
   const known = plans.get(key);
   if (known) return known;
@@ -70,7 +72,12 @@ function planOf(order: number[], tale: Tale, seed: number, lanes: number[]): Pla
     const base = (LAPS * (p < 0.04 ? (p * p) / 0.08 : p - 0.02)) / 0.98;
     const now: number[] = [];
     for (const [place, team] of order.entries()) {
-      const lead = leadOf(tale, place, seed, p) * smooth(p / 0.12);
+      // The second four come out behind the first four, and go after them.
+      const late = team < lanes.length ? 0 : BEHIND * (1 - smooth(p / 0.5));
+      // With eight of them the field is long on the way.
+      const spread =
+        order.length > lanes.length ? (order.length / 2 - place) * SPREAD * Math.sin(p * Math.PI) : 0;
+      const lead = (leadOf(tale, place, seed, p) - late + spread) * smooth(p / 0.12);
       now[team] = Math.max(m ? laps[m - 1][team] : 0, base + lead);
     }
     laps.push(now);
@@ -80,7 +87,7 @@ function planOf(order: number[], tale: Tale, seed: number, lanes: number[]): Pla
     for (const [i, team] of row.entries()) {
       const taken = row
         .slice(0, i)
-        .filter((other) => now[other] - now[team] < CLOSE)
+        .filter((other) => now[other] - now[team] < close)
         .map((other) => own[other]);
       own[team] = CHOICE.find((n) => !taken.includes(n)) ?? lanes.length - 1;
     }
@@ -109,8 +116,16 @@ const SOFT = 3;
 /** Four horses are as wide as two lanes. So the second one leaves a lane free, and only a third one drives between them. */
 const CHOICE = [0, 2, 3, 1];
 
+/** Laps by which the second team of each colour begins behind the first. */
+const BEHIND = 0.1;
+/** And by which each of eight teams stays behind the next one in the middle of the race. */
+const SPREAD = 0.035;
+
 /** A lap is measured along this lane. So who changes his lane stays beside the others. */
 const USUAL = 1.2;
+const lapOf = ({ turns: [near, far] }: Pick<Track, 'turns'>) => 2 * (far - near + Math.PI * USUAL);
+/** The tiles of a lap in the small circus: there the distances between two teams were chosen. */
+const SMALL_LAP = lapOf({ turns: [-3.4, 2.9] });
 /** The point of this lane after a part of a lap, from the first straight on. They drive round to the left, as in Rome. */
 function onLane({ middle: [cx], turns: [near, far] }: Track, lane: number, lap: number) {
   const straight = far - near;
@@ -134,7 +149,7 @@ const OUT = 0.05;
 const FREE = 0.3;
 function placeOf(track: Track, team: number, chosen: number, laps: number) {
   const { lanes, start, wall } = track;
-  const first = lanes[lanes.length - 1 - team];
+  const first = lanes[lanes.length - 1 - (team % lanes.length)];
   const lane = first + (chosen - first) * smooth((laps - OUT) / (FREE - OUT));
   if (laps >= OUT) return onLane(track, lane, laps);
   const goal = onLane(track, first, OUT);
@@ -148,8 +163,8 @@ function placeOf(track: Track, team: number, chosen: number, laps: number) {
 }
 
 /** The order in which they come in. Behind the winner it follows from the day. */
-export function orderOf(won: number, seed: number): number[] {
-  const others = COLOURS.map((_, i) => i).filter((i) => i !== won);
+export function orderOf(won: number, seed: number, teams: number = COLOURS.length): number[] {
+  const others = Array.from({ length: teams }, (_, i) => i).filter((i) => i !== won);
   const first = seed % others.length;
   return [won, ...others.slice(first), ...others.slice(0, first)];
 }
@@ -161,15 +176,18 @@ export interface Race {
   isOpen: boolean;
 }
 /** The race so many ticks after its beginning. */
-export function raceAt(track: Track, won: number, tale: Tale, seed: number, ticks: number): Race {
-  const order = orderOf(won, seed);
-  const plan = planOf(order, tale, seed, track.lanes);
+export function raceAt(track: Track, colour: number, tale: Tale, seed: number, ticks: number): Race {
+  const teams = track.start.length;
+  // One of the two teams of this colour.
+  const won = colour + (teams > COLOURS.length && seed % 2 ? COLOURS.length : 0);
+  const order = orderOf(won, seed, teams);
+  const plan = planOf(order, tale, seed, track);
   const at = Math.min(1, Math.max(0, ticks / RACE_TICKS)) * MOMENTS;
   const m = Math.min(MOMENTS - 1, Math.floor(at));
   const between = (rows: number[][], team: number) =>
     rows[m][team] + (rows[m + 1][team] - rows[m][team]) * (at - m);
   const after = Math.max(0, ticks - RACE_TICKS) / RACES.honour;
-  const racers = COLOURS.map((_, team): Racer => {
+  const racers = order.map((_, team): Racer => {
     let laps = between(plan.laps, team);
     const lane = between(plan.lane, team);
     // They run out. The winner goes round once more, slowly, and the others leave the track to him.
@@ -189,3 +207,12 @@ export function raceAt(track: Track, won: number, tale: Tale, seed: number, tick
  * at it. */
 export const eighthOf = (dx: number, dy: number) =>
   ((Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) % 8) + 8) % 8;
+
+/** They run on foot: a round takes so many milliseconds. For a while each is a little faster, and then a little slower. */
+const ROUND = 9000;
+const WHILE = 5200;
+const FASTER = 0.04;
+/** Rounds that this runner has behind him. His pace is that of the clock with its change added up, so he never jumps, also in a town whose
+ * clock has gone for many years. */
+export const roundsOf = (clock: number, runner: number) =>
+  clock / ROUND - FASTER * (WHILE / ROUND) * Math.cos(clock / WHILE + runner * 1.9);

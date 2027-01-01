@@ -4,12 +4,22 @@
 // A file in art/out/works is taken by itself: see workTables.ts.
 
 import { sidesOf } from '../data/footprint';
-import { GREAT, GREAT_WORKS, type Great, isGreat } from '../data/greatWorks';
+import {
+  BELOW_RING,
+  BELOW_STANDS,
+  GREAT,
+  GREAT_WORKS,
+  type Great,
+  isGiant,
+  isGreat,
+} from '../data/greatWorks';
+import { gamesNow } from '../sim/games';
 import { lowestUnder } from '../sim/greatGround';
-import { isStaked, partDone, restOf, stageNow } from '../sim/greatWorks';
+import { isFinished, isStaked, partDone, restOf, stageNow, workIn } from '../sim/greatWorks';
 import { burnsForPeace } from '../sim/peace';
+import { racesNow } from '../sim/races';
 import type { Town } from '../sim/town';
-import type { Bld } from '../sim/types';
+import type { Bld, Kind } from '../sim/types';
 import { artName } from './artName';
 import { TILE_X, TILE_Y } from './camera';
 import type { GreatPart, KitPiece, Man, PartState, PartsTable, SideName } from './partsTable';
@@ -25,7 +35,11 @@ export const tableOf = (kind: Great) => tables[kind]!;
 
 /** What a large town may show at one time. The picture of a work changes only when a state is ready, so works cost nothing between
  * two states, and the camp builds only one work at a time. When there are more people on the map than "crowd", the men at the works go first: two stay. */
-export const GREAT_LIMITS = { menAtPart: 4, crowd: 900, menInCrowd: 2, picturesKept: 12 };
+export const GREAT_LIMITS = {
+  ...{ menAtPart: 4, helpersAtGiant: 8, crowd: 900, menInCrowd: 2, picturesKept: 12 },
+  /** So many pixels of other sides lie ready for a turn of the map, at 4 bytes each in the page and again on the card. */
+  pixelsReady: 8_000_000,
+};
 
 // ---------- how far it is ----------
 interface Flat {
@@ -99,7 +113,17 @@ export function greatVariant(t: Town, b: Pick<Bld, 'kind'> & Partial<Bld>, turn 
   const look =
     b.id === undefined ? 0 : isStaked(b as Bld) ? 2 : stageNow(b as Bld) && restOf(t, b as Bld) ? 1 : 0;
   const god = Math.max(0, askedIn(b.kind, true).indexOf(b.work.god ?? ''));
-  const slope = look === 2 && b.x !== undefined ? cornersUp(t, b as Bld, turn) : 0;
+  const ring = b.work.quarters?.reduce(
+    (sum, one, i) => sum + (quartersOf(b.kind as Great)?.asks.indexOf(one) ?? 0) * 3 ** i,
+    0,
+  );
+  // On the day of a show the near side of a finished giant opens, so that one sees its sand.
+  const isOpen = isGiant(b.kind) && b.id !== undefined && isFinished(b as Bld) && isShowDay(t, b as Bld);
+  const slope = isGiant(b.kind)
+    ? (ring ?? 0) + QUARTER_WAYS * Number(isOpen)
+    : look === 2 && b.x !== undefined
+      ? cornersUp(t, b as Bld, turn)
+      : 0;
   return look + LOOKS.length * (answer + MOST_ANSWERS * (god + MOST_ANSWERS * slope));
 }
 /** What the player may answer: whose house it is, or the other question. */
@@ -119,10 +143,22 @@ export interface GreatName {
   side: number;
   /** Answers that change some pixels of the finished work: see "others" in partsTable.ts. */
   others?: string[];
+  /** A giant on the day of a show: its near side is away. */
+  isOpen?: true;
   /** Stakes on a slope: which corners stand one step higher, a bit for each. See cornersUp(). */
   corners?: number;
 }
 const MOST_ANSWERS = 8;
+/** Something happens on its sand now. */
+const isShowDay = (t: Town, b: Bld) => (b.kind === 'colosseum' ? gamesNow(t, b) : racesNow(t, b));
+/** Answers for four quarters, three each. */
+const QUARTER_WAYS = 81;
+/** The quarters of a giant in the order of its stages, as the artist names them, and what the player may put there. */
+const QUARTERS: Partial<Record<Great, { names: string[]; asks: readonly string[] }>> = {
+  colosseum: { names: ['bl', 'br', 'fl', 'fr'], asks: BELOW_RING },
+  greatCircus: { names: ['ln', 'ls', 'rn', 'rs'], asks: BELOW_STANDS },
+};
+const quartersOf = (kind: Great) => QUARTERS[kind];
 /** The left, the back, the right and the front corner of the picture. */
 function cornersUp({ map }: Town, b: Bld, turn: number): number {
   const [wide, deep] = sidesOf(b);
@@ -148,11 +184,17 @@ export function readGreatName(name: string): GreatName | undefined {
   const others = [askedIn(kind as Great, true)[god], askedIn(kind as Great, false)[nth]].filter(
     (one) => one && one in (tableOf(kind as Great).others ?? {}),
   );
+  const { names = [], asks = [] } = quartersOf(kind as Great) ?? {};
+  for (const [i, corner] of names.entries()) {
+    const one = asks[Math.floor((corners % QUARTER_WAYS) / 3 ** i) % 3];
+    if (one !== asks[0]) others.push(`${one}-${corner}`);
+  }
   return {
     kind: kind as Great,
     states: Number(states),
     look: LOOKS[look],
-    ...(corners > 0 && { corners }),
+    ...(corners > 0 && look === 2 && { corners }),
+    ...(isGiant(kind as Kind) && corners >= QUARTER_WAYS && { isOpen: true }),
     ...(others.length > 0 && { others }),
     ...(nth > 0 && answersOf(kind as Great)[nth] && { answer: answersOf(kind as Great)[nth] }),
     side: Number(side),
@@ -193,6 +235,11 @@ const isLater = ({ name }: PartsTable, { stage }: GreatPart) => {
   const kind = GREAT_WORKS.find((one) => artName(one) === name);
   return !!kind && stage > GREAT[kind].stages.length;
 };
+/** The work of the player is done. All that is missing comes by itself in later years. */
+export const isClosed = (table: PartsTable, states: number) =>
+  !!table.finished &&
+  states > 0 &&
+  statesOf(table).all.every(({ part }, i) => i < states || isLater(table, part));
 /** A white cord on four pegs says where the next part comes. Up on a wall nobody can peg it. */
 const CORD = { side: 0.6, highest: 0.1, small: 5 };
 function cordRound({ size }: PartsTable, part: GreatPart | undefined, turn: number): KitPiece[] {
@@ -214,12 +261,25 @@ function cordRound({ size }: PartsTable, part: GreatPart | undefined, turn: numb
     .sort((a, b) => Number(isFar(b[0], turn)) - Number(isFar(a[0], turn)))
     .flatMap(([, pieces]) => pieces);
 }
+/** The near side goes down to its first floor: first its pixels go, then what stood behind them comes. */
+function openSide({ name, sides }: PartsTable, side: number, isOpen = false): Layer[] {
+  if (!isOpen) return [];
+  const end = `${name}_open_0_${side % sides}`;
+  return [
+    { picture: `gwx_${end}`, x: 0, y: 0, clears: true },
+    { picture: `gwl_${end}`, x: 0, y: 0 },
+  ];
+}
 /** A work with so many states, from back to front. */
-export function layOf(table: PartsTable, { states, look, answer, side }: Omit<GreatName, 'kind'>): Layer[] {
+export function layOf(
+  table: PartsTable,
+  { states, look, answer, side, isOpen }: Omit<GreatName, 'kind'>,
+): Layer[] {
   const { all } = statesOf(table);
   if (look === 's') return [];
   // Ready: nothing of the growth is left.
-  if (table.finished && states >= all.length) return [{ from: 0, to: all.length }];
+  if (table.finished && states >= all.length)
+    return [{ from: 0, to: all.length }, ...openSide(table, side, isOpen)];
   const turn = side % table.sides;
   const there = new Set<string>();
   for (const { state } of all.slice(0, states)) {
@@ -232,7 +292,7 @@ export function layOf(table: PartsTable, { states, look, answer, side }: Omit<Gr
   const kit = (pieces: KitPiece[], over?: true) =>
     lay.push(...pieces.map((one) => ({ ...kitAt(one, turn), ...(over && { over }) })));
   const [far, near] = [true, false].map((is) =>
-    [...there].filter((key) => isFar(table.beside[key].side, table.sides === 1 ? 0 : side) === is),
+    [...there].filter((key) => isFar(table.beside[key].side, turn) === is),
   );
   let shown = 0;
   // Nothing ever covers a pixel that stays. So they may come in one go, but always before a thing that stands in front of them.
@@ -240,6 +300,9 @@ export function layOf(table: PartsTable, { states, look, answer, side }: Omit<Gr
     if (table.finished && to > shown) lay.push({ from: shown, to });
     shown = to;
   };
+  // Nobody has touched it yet, so the small work stands there as before. The first patch of a giant begins with its picture.
+  const [before] = states ? [] : (table.pieces?.[0]?.[turn] ?? []);
+  if (before?.[0].startsWith('gwf_')) put(...before);
   const laid = new Set<string>();
   for (const [i, { part, state }] of all.slice(0, states).entries()) {
     const { patch } = state;
@@ -302,6 +365,30 @@ export function bareFrom(table: PartsTable): number | undefined {
   const at = statesOf(table).all.findIndex(({ part }) => part.id === 'grass');
   return at < 0 ? undefined : at + 1;
 }
+/** The two greens of the grass round a track, and nothing else has them. No land has just these: it is dry in summer, and snow lies on it. So
+ * these pixels go, and the ground of the map shows there. */
+export const TURFED: Great[] = ['circus', 'greatCircus'];
+const TURF = [0x929a60, 0x868f57];
+export function withoutTurf(pixels: Uint8ClampedArray) {
+  for (let i = 0; i < pixels.length; i += 4)
+    if (TURF.includes((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2])) pixels[i + 3] = 0;
+}
+/** The open side was drawn with the plain arches. Where it shows the same as the plain finished work, the work with the answers of the
+ * player comes in its place. "like": so near are two colours that were painted twice. All three are as large as each other. */
+export function withAnswers(
+  open: Uint8ClampedArray,
+  plain: Uint8ClampedArray,
+  own: Uint8ClampedArray,
+  like = 60,
+): Uint8ClampedArray {
+  const some = open.slice();
+  const gap = (one: Uint8ClampedArray, other: Uint8ClampedArray, i: number) =>
+    [0, 1, 2, 3].reduce((sum, c) => sum + Math.abs(one[i + c] - other[i + c]), 0);
+  for (let i = 0; i < open.length; i += 4)
+    if (gap(own, plain, i) && gap(open, plain, i) <= like)
+      for (let c = 0; c < 4; c++) some[i + c] = own[i + c];
+  return some;
+}
 /** Only the pixels of the finished work that came after "from" and until "to". The map has the number of a state in its first
  * colour, and 0 where there is nothing. */
 export function pixelsBetween(
@@ -324,6 +411,70 @@ export function menAt(t: Town, b: Bld, crowd: number): Man[] {
   const most = crowd > GREAT_LIMITS.crowd ? GREAT_LIMITS.menInCrowd : GREAT_LIMITS.menAtPart;
   return part.men.slice(0, most);
 }
+/** So many parts before and after the one that they set now: these bays lie side by side. */
+const BESIDE = 4;
+/** From here on, in tiles, he stands on something that was built. */
+const OFF_GROUND = 0.1;
+/** So far apart, in tiles, or two of them stand in each other. */
+const APART = 0.45;
+/** A cart with its oxen needs so much room. */
+const CART_ROOM = 1.2;
+/** A giant has many hands at once: some finish the bays beside this one, and some get the next ones ready from the ground. They are
+ * never anywhere else. */
+export function helpersAt(t: Town, b: Bld, crowd: number): { man: Man; who: string }[] {
+  const part = partNow(b);
+  if (!part || !isGiant(b.kind) || crowd > GREAT_LIMITS.crowd || restOf(t, b)) return [];
+  const { parts } = tableOf(b.kind as Great);
+  const at = parts.indexOf(part);
+  const taken = part.men.slice(0, GREAT_LIMITS.menAtPart);
+  const carts = cartsAt(t, b, crowd);
+  const found: { man: Man; who: string }[] = [];
+  for (let far = 1; far <= BESIDE; far++)
+    for (const i of [at - far, at + far]) {
+      const other = parts[i];
+      if (other?.stage !== part.stage) continue;
+      for (const man of other.men) {
+        const [x, y, up] = man;
+        if (found.length === GREAT_LIMITS.helpersAtGiant) return found;
+        // What comes later is not there yet, so nobody stands on it.
+        if ((i > at && up > OFF_GROUND) || taken.some(([a, c]) => Math.hypot(a - x, c - y) < APART)) continue;
+        if (up <= OFF_GROUND && carts.some(([a, c]) => Math.hypot(a - x, c - y) < CART_ROOM)) continue;
+        taken.push(man);
+        found.push({ man, who: other.who });
+      }
+    }
+  return found;
+}
+/** A cart with two oxen: where it stands, and to which side it looks. */
+export type Cart = [x: number, y: number, looks: number];
+/** Where carts with stone wait at a giant, for the quarter in which the work is: beside the stacks, and along the street. */
+const CARTS: Partial<Record<Great, (right: number, back: number) => Cart[]>> = {
+  colosseum: (right, back) => [
+    [right * 1.5, back * 6.6, right > 0 ? 1 : 3],
+    [right * 5.65, back * 2.9, back > 0 ? 2 : 0],
+  ],
+  // Where the curve and the gates come later.
+  greatCircus: (right, back) => [
+    [right * 0.3, back * 11.2, right > 0 ? 1 : 3],
+    [right * -2.7, back * 11.2, right > 0 ? 1 : 3],
+  ],
+};
+/** The parts of the two long sides of the great circus. */
+const LONG_SIDE = / [lr][ns] /;
+/** One is there while stone or bricks are set. The second one goes when half of the stage is done. */
+export function cartsAt(t: Town, b: Bld, crowd: number): Cart[] {
+  const part = partNow(b);
+  const places = CARTS[b.kind as Great];
+  if (!part || !places || crowd > GREAT_LIMITS.crowd || restOf(t, b)) return [];
+  const [x, y] = part.at;
+  const stage = stageNow(b)!;
+  if (b.kind === 'greatCircus' && !LONG_SIDE.test(part.id)) return [];
+  const isLate = b.work!.ticksLeft < workIn(stage) / 2;
+  return places(Math.sign(x) || 1, Math.sign(y) || 1).slice(
+    ['stone', 'brick', 'marble'].includes(part.load) ? 0 : 1,
+    isLate ? 1 : 2,
+  );
+}
 /** Every work of the data has a table with all its stages. A test asks this. */
 export const isTableWhole = (kind: Great) =>
   [1, 2].includes(statesOf(tableOf(kind)).before.length - GREAT[kind].stages.length);
@@ -339,8 +490,6 @@ export function smokeOfGreat(t: Town, b: Bld) {
   );
 }
 
-/** A work whose shadow must be true has one picture only. It stays as it is when the map turns. */
-export const turnsWithMap = (kind: Great) => tableOf(kind).sides > 1;
 /** The finished work with another answer: some of its pixels go, and others come. "at" is where the first pixel of a picture lies on
  * that of the finished work. A pixel that comes is there from the state of the answer on, or later if its place was later. */
 export function withOther(

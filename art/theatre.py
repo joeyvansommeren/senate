@@ -12,7 +12,7 @@ from handsome import acroter, limed
 from homes import TONES
 from kit import Model, S
 import public_life as life
-from people import CITIZENS, BODIES, body, put
+from people import CITIZENS, BODIES, RESIDENTS, body, put, shawl
 from sites import blocks, logs, rough_wall, stones
 import detail_fittings as detail
 import public_site as trade
@@ -355,15 +355,18 @@ ONE_SIDE, TWO_SIDES, NO_SHADE = set(), set(), {'thseats', 'thmoss', 'tharches'}
 
 # ---------- the people who watch: every one is a picture, so that no two rows are the same and laughter goes from one to the next ----------
 CROWD = tuple(CITIZENS)
+def dressed(q, name, pose): # what lies over the dress does not come off in the theatre
+    body(q, pose, **CITIZENS[name])
+    if name == 'oldwoman': shawl(q, pose, RESIDENTS[name], CITIZENS[name]['sleeves'])
 def sits(m, p, name, turn): # 0 still, 1 laughs with the head back, 2 leans to a neighbour
-    i = round(p * 3) % 3; k = BODIES.get(name, 1); look = CITIZENS[name]
+    i = round(p * 3) % 3; k = BODIES.get(name, 1)
     apart = .6 if name[:3] in ('wom', 'gir') else 1 # women sit with the knees closer
     lean, nod, twist = ((.27, .06, 0), (-.12, -.3, .1), (.25, .16, .45))[i]; knee = lambda s: (s * .064 * apart, -.09, .125); hands = ((knee(-1), knee(1)), ((-.03, -.115, .235), (.03, -.12, .245)), (knee(-1), (.02, -.12, .217)))[i]
-    put(m, lambda q: body(q, dict(hip=(0, .04, .115 / TALL), lean=lean, nod=nod, turn=twist, feet=((-.068 * apart, -.075, 0), (.068 * apart, -.085, 0)), hands=hands, elbows=((-1, .1, -.2), (1, .1, -.2))), **look), k=k, rot=turn)
+    put(m, lambda q: dressed(q, name, dict(hip=(0, .04, .115 / TALL), lean=lean, nod=nod, turn=twist, feet=((-.068 * apart, -.075, 0), (.068 * apart, -.085, 0)), hands=hands, elbows=((-1, .1, -.2), (1, .1, -.2)))), k=k, rot=turn)
 def lies(m, p, name, turn): # on the grass, with the knees up. 0 still, 1 laughs
-    i = round(p * 2) % 2; k = BODIES.get(name, 1); look = CITIZENS[name]
+    i = round(p * 2) % 2; k = BODIES.get(name, 1)
     aside = .05 if name[:3] in ('wom', 'gir') else 0 # women sit with the legs to one side
-    put(m, lambda q: body(q, dict(hip=(0, .035, .04 / TALL), lean=(.16, -.16)[i], nod=(.02, -.3)[i], turn=(0, .25)[i], feet=((-.035 + aside, -.068, 0), (.035 + aside * 1.2, -.075, 0)), hands=[((-.045, -.075, .097), (-.09, .1, .024))[i], (.045, -.075, .102)], elbows=((-1, .3, -.2), (1, .2, -.3))), **look), k=k, rot=turn)
+    put(m, lambda q: dressed(q, name, dict(hip=(0, .035, .04 / TALL), lean=(.16, -.16)[i], nod=(.02, -.3)[i], turn=(0, .25)[i], feet=((-.035 + aside, -.068, 0), (.035 + aside * 1.2, -.075, 0)), hands=[((-.045, -.075, .097), (-.09, .1, .024))[i], (.045, -.075, .102)], elbows=((-1, .3, -.2), (1, .2, -.3)))), k=k, rot=turn)
 
 # ---------- the players ----------
 def face(q, x, y, z, r, out, mt, glad): # hair all round, a warm face, and a mouth that goes up or down. Without the hair it would be a skull

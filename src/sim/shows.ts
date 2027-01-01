@@ -1,6 +1,7 @@
 // One person walks for each floor, together by household. Count the ones who got there,
 // not the invitations. The cart and the audience use the same streets as everyone else.
 import { familyName } from '../data/families';
+import { LOAD } from '../data/goods';
 import { BEST_QUALITY } from '../data/homes';
 import type { ShowTopic } from '../data/text/showVoices';
 import { THEATRE_WORDS as words } from '../data/text/theatre';
@@ -25,11 +26,13 @@ import { doorsOf, pathBetween, stepsAround, tileAt } from './ground';
 import { countPeople } from './homes';
 import { sellsFood, sellsGoods } from './market';
 import { send, setOff } from './people';
+import { keptBack, takeBought } from './resale';
 import { filledJobs, isUnpaid, jobsOf } from './staff';
 import { availableAt } from './stores';
 import { addNotice } from './story/wall';
 import { hearsTheatre, theatreOf } from './theatre';
 import type { Town } from './town';
+import { priceOf } from './trade';
 import type { Bld, Performance, Walker } from './types';
 
 const since = (t: Town, b: Bld) => t.state.tick - (b.theatre?.last?.tick ?? -Infinity);
@@ -195,9 +198,24 @@ export function stayForShow(t: Town, w: Walker) {
   }
 }
 
+/** Coins that the guests pay less for these, because the town had bought them: as a partner does for the next loads, see resale.ts. Bread is
+ * the grain that came. */
+function lessForBought(t: Town, ware: keyof typeof THEATRE.stall, units: number): number {
+  const good = ware === 'bread' ? 'grain' : ware;
+  const lots = takeBought(t.state.freePlay?.trade.bought, good, units, t.month());
+  const stall = THEATRE.stall[ware] * LOAD;
+  return keptBack(lots, Math.max(0, stall - priceOf(t, good, 'sell')));
+}
+/** The guests of a giant walk to every shop, and leave half of what lies there. */
+export const WHOLE_TOWN = { reach: Number.POSITIVE_INFINITY, leaves: 1 / 2 };
 /** Guests buy from open shops on foot. Keep the last goods on the shelf for the usual round. */
-export function shopSales(t: Town, b: Bld, visitors: number) {
-  const near = stepsAround(t, doorsOf(t, b), THEATRE.shops[b.work!.done]);
+export function shopSales(
+  t: Town,
+  b: Bld,
+  visitors: number,
+  { reach, leaves } = { reach: THEATRE.shops[b.work!.done], leaves: 3 / 4 },
+) {
+  const near = stepsAround(t, doorsOf(t, b), reach);
   let sold = 0;
   let coins = 0;
   for (const shop of t.listOf('theatre shops', ['food', 'goods', 'marketHall'])) {
@@ -206,15 +224,16 @@ export function shopSales(t: Town, b: Bld, visitors: number) {
     if (sellsGoods(shop)) wares.push('pottery');
     if (sellsFood(shop)) wares.push('bread', 'grain');
     for (const good of wares) {
-      const units = Math.min(visitors - sold, Math.floor(availableAt(t, shop, good) / 4));
+      const units = Math.min(visitors - sold, Math.floor(availableAt(t, shop, good) * (1 - leaves)));
       if (units <= 0) continue;
       add(shop, good, -units);
       countUsed(t, good, units);
       sold += units;
-      coins += units * THEATRE.stall[good];
+      coins += units * THEATRE.stall[good] - lessForBought(t, good, units);
       if (sold === visitors) break;
     }
   }
+  coins = Math.max(0, Math.floor(coins));
   t.state.money += coins;
   note(t, 'sold', coins);
   return coins;

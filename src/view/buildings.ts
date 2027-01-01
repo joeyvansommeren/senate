@@ -15,7 +15,7 @@ import type { Town } from '../sim/town';
 import type { Bld, Kind } from '../sim/types';
 import { aqueductUnder, topOfTower } from './aqueducts';
 import { ARCH_BEHIND } from './archFront';
-import { frontOf, hasArt, show, sprite } from './art';
+import { hasArt, show, sprite } from './art';
 import { hillBand } from './bands';
 import {
   depthOf,
@@ -40,7 +40,16 @@ import { alphaStep, wantedAlpha } from './fade';
 import { ovenSmoke, yardScene } from './farmyard';
 import { type Flames, moveFlames, newFlames } from './fire';
 import { godLayers } from './gods';
-import { readGreatName, shadeOfGreat, smokeOfGreat } from './greatParts';
+import {
+  type GreatName,
+  readGreatName,
+  shadeOfGreat,
+  smokeOfGreat,
+  TURFED,
+  tableOf,
+  turnedPoint,
+} from './greatParts';
+import { frontOf } from './greatPicture';
 import { hallLook } from './hallState';
 import { type GreatLook, type HallPicture, lastWing, makeHall, moveHall } from './halls';
 import { shapeOf } from './height';
@@ -498,7 +507,7 @@ function drawBuilding(
     Math.abs(wanted - picture.alpha) < 0.02 ? wanted : picture.alpha + (wanted - picture.alpha) * step;
   box.alpha = picture.alpha;
   if (walk) drawWalk(v, walk, picture, isVisible);
-  if (isOblong(b.kind) && picture.sprite) drawInColumns(v, t, b, picture, isVisible);
+  if (hasColumns(b.kind) && picture.sprite) drawInColumns(v, t, b, picture, isVisible);
   if (isVisible) {
     box.y = foot[1] - (still ? 0 : heightAboveGround(picture.landed, now));
     // The fountain has four pictures of moving water in the place of the floors.
@@ -592,12 +601,29 @@ function standingHall(v: View, look: GreatLook, name: string, [x, y]: Point, see
 /** The middle one of the three places in the yard of a store, and the tiles between two of them: see PADS in art/town.py. */
 const YARD_MIDDLE = 4;
 const YARD_STEP = 0.95;
+/** On the grass round a track the picture of the work has its own shade. So the other one lies only on the land outside its plot. */
+function shadeOutside(shade: Sprite, { kind, side }: GreatName) {
+  const [wide, deep] = tableOf(kind).size;
+  const corners = [
+    [-wide, -deep],
+    [wide, -deep],
+    [wide, deep],
+    [-wide, deep],
+  ].map(([x, y]) => turnedPoint(x / 2, y / 2, side));
+  const plot = new Graphics()
+    .poly(corners.flatMap(([a, b]) => [(a + b) * TILE_X, (a - b) * TILE_Y]))
+    .fill(0xffffff);
+  plot.position.copyFrom(shade.pivot);
+  shade.addChild(plot);
+  shade.setMask({ mask: plot, inverse: true });
+}
 function standingBuilding(v: View, name: string, [x, y]: Point, stone: number, places: Places = []) {
   const box = new Container();
   const picture = sprite(groundPart(name));
   const great = readGreatName(name);
   const shadeName = great ? shadeOfGreat(great) : `${name}_s`;
   const shade = shadeName && hasArt(shadeName) ? sprite(shadeName, x, y) : undefined;
+  if (shade && great && TURFED.includes(great.kind)) shadeOutside(shade, great);
   box.addChild(picture);
   const [kind, , , side] = name.split('_');
   places.forEach((pile, i) => {
@@ -758,6 +784,8 @@ export const iconOf = (v: View, name: string) => v.icons.get(name) ?? v.icons.ge
  * place in the row from back to front is not enough. Its picture is cut into columns of half a tile, and each takes the place of the
  * ground that it stands on. For a square all columns have the same place, so a square needs no cut. */
 const COLUMN = 0.5;
+/** A long one, because one place from back to front is not enough for it. And the amphitheatre, because people run on its sand. */
+const hasColumns = (kind: Kind) => isOblong(kind) || kind === 'amphitheatre';
 export function placeOfColumn(ground: Size, across: number): number {
   const [front, back] = edgesAt(spanOf(ground), across);
   return (front + back) / 2;
@@ -811,7 +839,7 @@ function destroyPicture(picture: BuildingPicture | undefined) {
     picture.front?.destroy();
   }
   picture?.box.destroy({ children: true });
-  picture?.shade?.destroy();
+  picture?.shade?.destroy({ children: true });
   if (!picture?.walk) return;
   forgetStrips(picture.walk);
   for (const body of picture.walk.bodies) body.destroy();

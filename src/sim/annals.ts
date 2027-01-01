@@ -167,6 +167,8 @@ const HAPPENED: Record<AnnalLine, (f: YearFacts) => boolean> = {
   library: ({ painted }) => painted('great-libraryOpening'),
   basilica: ({ painted }) => painted('great-forumOpening'),
   amphitheatre: ({ painted }) => painted('great-bowlAwning'),
+  colosseum: ({ painted }) => painted('great-coloOpening'),
+  greatCircus: ({ painted }) => painted('great-circBox'),
   fountainWall: ({ painted }) => painted('great-wallWater'),
   peaceAltar: ({ painted }) => painted('great-altarColours'),
   greatArch: ({ painted }) => painted('great-archReliefs'),

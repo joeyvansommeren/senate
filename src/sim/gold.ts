@@ -272,7 +272,7 @@ export function dropFalseGold(state: State): State {
   };
   if (!state.blds.some((b) => b?.kind === 'goldWasher')) return state;
 
-  const map = groundOf(mapOf(state.map), state.cleared);
+  const map = groundOf(mapOf(state.map), state);
   const size = BUILDINGS.goldWasher.size;
   let kept = false;
   state.blds = state.blds.filter((b) => {

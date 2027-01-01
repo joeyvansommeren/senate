@@ -2,13 +2,14 @@
 // check, and can break off, spoil or hold back every file. The complete game lies on the same address, so that both have the same
 // saves. Both are compared pixel for pixel with a build that leaves no sheet of the art out. Use: bun run check-small, or after a build bun tools/check-small.ts [word] [--all].
 // Without --all it compares two towns, and with it eight.
-import { deepEqual, equal, ok } from 'node:assert/strict';
+import { deepEqual, equal, notDeepEqual, ok } from 'node:assert/strict';
 import { brotliCompressSync, constants } from 'node:zlib';
 import type { BrowserContext, Page } from 'playwright-core';
 import themes from '../art/out/sheets.json';
 import sprites from '../art/out/sprites.json';
 import { GREAT } from '../src/data/greatWorks';
 import { handbook } from '../src/data/handbook';
+import { FREE_MAPS } from '../src/data/maps';
 import { WORKS } from '../src/data/works';
 import { MONTH } from '../src/data/year';
 import { placeProblem, xyOf } from '../src/sim/ground';
@@ -17,6 +18,7 @@ import { saveTown } from '../src/sim/save';
 import { bookOf } from '../src/sim/scenario';
 import { Town } from '../src/sim/town';
 import type { Kind } from '../src/sim/types';
+import { snowNow } from '../src/sim/weather';
 import type { View } from '../src/view/view';
 import { playRivers, RIVER_ROADS } from '../test/players/rivers';
 import { openBrowser } from './browser';
@@ -33,6 +35,7 @@ declare const game: {
   waitsForArt(): boolean;
   isArtComing(): boolean;
   bringArt(): void;
+  snowMemory(): { masks: number; sheets: number; due: number; seen: number; bytes: number };
   missing: Set<string>;
   lists: { BUILDINGS: Record<string, unknown> };
 };
@@ -277,6 +280,75 @@ const placeTemple = (isFinished = false) => {
   view.centre(town, temple.x, temple.y);
   step(16);
 };
+/** The first tick at which snow lies everywhere in the towns of inWinter(). */
+const DEEP_SNOW = (() => {
+  const t = new Town(FREE_MAPS.find(({ key }) => key === 'arretium-open')!, 'freePlay');
+  Object.assign(t.state.freePlay!, { start: 7, snow: true });
+  while (snowNow(t) < 1) t.state.tick += 20;
+  return t.state.tick;
+})();
+/** A free town with one finished work in the middle, deep in snow, or at this tick. */
+async function inWinter(page: Page, kind: Kind, tick = DEEP_SNOW) {
+  await richTown(page, 'arretium-open');
+  await page.evaluate(
+    ([kind, stages, small, tick]) => {
+      const { town, view } = game;
+      const { size } = town.map;
+      Object.assign(town.state.freePlay!, { snow: true });
+      for (let at = 0; at < size * size; at++)
+        if (town.place((small ?? kind) as Kind, at % size, Math.floor(at / size))) break;
+      const b = town.state.blds.find((one) => one.kind === (small ?? kind))!;
+      if (!b) throw new Error(`No place for ${kind}`);
+      b.site = 0;
+      if (small) Object.assign(b, { kind, x: b.x - 2, y: b.y - 2 });
+      if (b.work) Object.assign(b.work, { done: stages, running: false, ticksLeft: 0, got: {}, inUse: true });
+      if (small) b.work!.quarters = ['stalls', 'stairs', 'beds', 'stalls'] as never;
+      town.rebuild();
+      // The cards and the news of a town take the map along to other places, and these checks look at one work.
+      Object.defineProperty(view, 'glide', { configurable: true, get: () => undefined, set: () => {} });
+      view.centre(town, b.x + 3, b.y + 3);
+      town.state.tick = tick;
+    },
+    [kind, STAGES[kind] ?? 0, kind === 'colosseum' ? 'amphitheatre' : undefined, tick] as const,
+  );
+}
+/** The great works on the screen, pixel for pixel, when nothing is on its way any more. */
+async function worksNow(page: Page) {
+  for (let quiet = 0, i = 0; quiet < 30 && i < 400; i++) {
+    await page.evaluate(() => step(16));
+    await page.waitForTimeout(25);
+    quiet = (await page.evaluate(() => game.isArtComing() || game.snowMemory().seen)) ? 0 : quiet + 1;
+  }
+  return page.evaluate(() => {
+    const canvasIn = (box: {
+      texture?: { source: { resource: unknown; width: number } };
+      children?: unknown[];
+    }): HTMLCanvasElement | undefined => {
+      const own = box.texture?.source;
+      if (own?.resource instanceof HTMLCanvasElement && own.width > 200) return own.resource;
+      for (const child of box.children ?? []) {
+        const found = canvasIn(child as never);
+        if (found) return found;
+      }
+      return undefined;
+    };
+    return [...game.view.buildings.values()]
+      .filter(({ name }) => name.startsWith('gw-'))
+      .map(({ name, box }) => {
+        const { width, height } = canvasIn(box as never)!;
+        const copy = Object.assign(document.createElement('canvas'), { width, height });
+        const pen = copy.getContext('2d')!;
+        pen.drawImage(canvasIn(box as never)!, 0, 0);
+        const { data } = pen.getImageData(0, 0, width, height);
+        let [sum, white] = [0, 0];
+        for (let i = 0; i < data.length; i += 4) {
+          for (let c = 0; c < 4; c++) sum = (Math.imul(sum, 31) + data[i + c]) | 0;
+          if (data[i + 3] && Math.min(data[i], data[i + 1], data[i + 2]) > 205) white++;
+        }
+        return { name, sum, white };
+      });
+  });
+}
 /** Bytes of the sheets on the graphics card: one for each pixel. The patterns of the land have the same form, and they are no sheet:
  * they come with the first land that is drawn, and that may be later on a busy computer. */
 const onCard = (page: Page) =>
@@ -373,6 +445,7 @@ const pictures = (page: Page) =>
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const all: string[] = [];
     const { middle } = window as unknown as { middle: [number, number] };
+    const isBusy = () => game.isArtComing() || game.snowMemory().seen > 0;
     const draw = async () => {
       // Twice the same, with nothing on its way: then all of it is there.
       for (let before = '', same = 0; same < 2; ) {
@@ -381,10 +454,21 @@ const pictures = (page: Page) =>
         // As each frame of the game does.
         game.bringArt();
         const now = app.canvas.toDataURL();
-        same = now === before && !game.isArtComing() && !view.ground.isOpening ? same + 1 : 0;
+        same = now === before && !isBusy() && !view.ground.isOpening ? same + 1 : 0;
         before = now;
-        if (same === 2) return now;
-        await wait(120);
+        if (same === 2) {
+          // Three forms that all miss a work are the same too. Long ones are drawn in strips, and their own sprite is hidden then.
+          for (const { name, sprite, box } of view.buildings.values()) {
+            const canvas = sprite?.texture.source.resource;
+            if (!box.visible || !name.startsWith('gw-') || !(canvas instanceof HTMLCanvasElement)) continue;
+            const { width, height } = canvas;
+            const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height);
+            if (!data.some(Boolean)) throw new Error(`${name} is in sight, and nobody has laid it`);
+          }
+          return now;
+        }
+        // Great works turn white piece by piece, a piece in each frame.
+        await wait(isBusy() ? 15 : 120);
       }
       return '';
     };
@@ -1284,6 +1368,284 @@ const checks: Record<string, () => Promise<void>> = {
     ok(plain < large / 2, 'the themes of the last towns are gone');
     await fill(page, 'arretium-open', false);
     deepEqual(await pictures(page), first);
+  },
+  'the snow of a great work comes as a file before the snow, and if it is late the town waits': async () => {
+    const isMask = (one: string) => one.startsWith('snow_');
+    const page = await open(await newVisitor());
+    await richTown(page, 'arretium-open');
+    await page.evaluate((stages) => {
+      const { town, view } = game;
+      const { size } = town.map;
+      Object.assign(town.state.freePlay!, { snow: true });
+      for (let at = 0; at < size * size; at++)
+        if (town.place('greatBronze', at % size, Math.floor(at / size))) break;
+      const great = town.state.blds.find(({ kind }) => kind === 'greatBronze')!;
+      Object.assign(great, { site: 0 });
+      Object.assign(great.work!, { done: stages, running: false, ticksLeft: 0, got: {}, inUse: true });
+      town.rebuild();
+      view.centre(town, great.x, great.y);
+      town.state.tick = 3 * 840;
+    }, STAGES.greatBronze);
+    await until(page, () => !game.waitsForArt() && !game.isArtComing());
+    deepEqual(askedThemes().filter(isMask), [], 'in June');
+    faults.set('snow_great_bronze', { fault: 'gone', times: 999 });
+    await page.evaluate(() => {
+      const { town, view } = game;
+      for (let at = 9 * 840; at < 80 * 840; at += 60) {
+        town.state.tick = at;
+        view.draw(town, 1e6, 0, 'check');
+        if (view.hasSnow) return;
+      }
+      throw new Error('It never snows here');
+    });
+    // The first card of the town takes the map along to another place, and there nobody waits for this work.
+    const look = () => {
+      const { town, view } = game;
+      const { x, y } = town.state.blds.find(({ kind }) => kind === 'greatBronze')!;
+      view.glide = undefined;
+      view.centre(town, x, y);
+      step(200);
+      return !!document.querySelector('#late:not([hidden]) [data-do=late-again]');
+    };
+    await page.waitForFunction(look, undefined, { polling: 50 });
+    ok(await page.evaluate(() => game.waitsForArt()));
+    faults.clear();
+    await press(page, 'late-again');
+    await until(page, () => !game.waitsForArt() && game.snowMemory().masks > 0);
+    deepEqual(askedThemes().filter(isMask), ['snow_great_bronze'], 'only the one that stands here');
+  },
+  'a town without great works never waits for the masks of a town of before': async () => {
+    faults.set('snow_great_bronze', { fault: 'gone', times: 999 });
+    const page = await open(await newVisitor());
+    await inWinter(page, 'greatBronze');
+    await page.waitForFunction(() => {
+      step(16);
+      return game.waitsForArt();
+    });
+    const waits = () =>
+      page.evaluate(async () => {
+        let some = false;
+        for (let i = 0; i < 8; i++) {
+          step(16);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          some = game.waitsForArt();
+        }
+        return some;
+      });
+    // He looks somewhere else, and holds another one in his hand.
+    await page.evaluate(() => {
+      const { town, view } = game;
+      const { x, y } = town.state.blds.find(({ kind }) => kind === 'greatBronze')!;
+      const { size } = town.map;
+      view.centre(town, x > size / 2 ? 6 : size - 6, y > size / 2 ? 6 : size - 6);
+    });
+    ok(!(await waits()), 'out of sight');
+    await page.evaluate(() => {
+      const { town, view } = game;
+      const { x, y } = town.state.blds.find(({ kind }) => kind === 'greatBronze')!;
+      view.centre(town, x, y);
+      // In autumn its file fails too, and nobody needs it yet.
+      town.state.tick -= 840;
+    });
+    for (let i = 0; i < 3; i++) {
+      ok(!(await waits()), 'before the snow');
+      await page.waitForTimeout(400);
+    }
+    await page.evaluate(() => {
+      game.town.state.tick += 840;
+    });
+    ok(await waits(), 'in the snow again');
+    // He pulls it down.
+    await page.evaluate(() => {
+      const { town } = game;
+      const { x, y } = town.state.blds.find(({ kind }) => kind === 'greatBronze')!;
+      town.remove(y * town.map.size + x);
+    });
+    await until(page, () => !game.waitsForArt());
+    // Or he goes to another town, and it snows there too.
+    await page.evaluate(() => game.town.undo());
+    await until(page, () => game.waitsForArt());
+    await inWinter(page, 'well');
+    await page.waitForTimeout(1200);
+    // The snow there goes, and each step of it is a new picture.
+    for (let i = 0; i < 40; i++) {
+      await page.evaluate(() => {
+        game.town.state.tick += 5;
+        step(16);
+      });
+      await page.waitForTimeout(20);
+      ok(!(await page.evaluate(() => game.waitsForArt())), `hour ${i}`);
+    }
+  },
+  'a thaw takes the winter of the hidden sides with it, also when no frame is quiet': async () => {
+    const page = await open(await newVisitor());
+    await inWinter(page, 'circus');
+    await worksNow(page);
+    for (let i = 0; i < 200; i++) await page.evaluate(() => step(16));
+    const memory = () => page.evaluate(() => game.snowMemory());
+    ok((await memory()).masks > 1, 'the other sides are white');
+    const left = await page.evaluate(
+      async (tick) => {
+        game.town.state.tick = tick;
+        for (let i = 0; i < 60; i++) {
+          // Not a frame of the game, so none of them is quiet.
+          game.view.draw(game.town, 1e6, 0, 'check');
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+        return game.snowMemory();
+      },
+      DEEP_SNOW + 5 * 840,
+    );
+    deepEqual([left.masks, left.sheets, left.bytes], [0, 0, 0]);
+  },
+  'a great work that comes back after another town is the same as in a fresh page': async () => {
+    const page = await open(await newVisitor());
+    await inWinter(page, 'circus');
+    const first = await worksNow(page);
+    await page.evaluate(() => game.open('comum', true));
+    await page.evaluate(() => {
+      game.town.state.tick = 3 * 840;
+    });
+    for (let i = 0; i < 30; i++) {
+      await page.evaluate(() => step(50));
+      await page.waitForTimeout(30);
+    }
+    await inWinter(page, 'circus');
+    deepEqual(await worksNow(page), first);
+  },
+  'a side that came in sight while the masks were on their way turns white as well': async () => {
+    const files = [
+      'snow_colosseum',
+      'snow_colosseum_winter',
+      'snow_amphitheatre',
+      'snow_amphitheatre_winter',
+    ];
+    const plain = await open(await newVisitor());
+    await inWinter(plain, 'colosseum');
+    const wanted = await worksNow(plain);
+    await plain.evaluate(() => {
+      game.view.turn = 1;
+      step(16);
+    });
+    const other = await worksNow(plain);
+    notDeepEqual(other, wanted);
+    for (const first of files.keys()) {
+      for (const file of files) faults.set(file, { fault: 'held', times: 1 });
+      const page = await open(await newVisitor());
+      isKept = false;
+      await inWinter(page, 'colosseum');
+      await page.waitForTimeout(300);
+      await page.evaluate(() => {
+        game.view.turn = 1;
+        for (let i = 0; i < 5; i++) step(16);
+      });
+      const late = held.splice(0);
+      faults.clear();
+      const order = [...late.slice(first), ...late.slice(0, first)];
+      for (const go of order) {
+        go();
+        await page.waitForTimeout(150);
+        await page.evaluate(() => step(16));
+      }
+      deepEqual(await worksNow(page), other, `${files[first]} first`);
+    }
+  },
+  'a finished giant asks for its own masks, and not for those of the small work it was': async () => {
+    for (const file of ['snow_amphitheatre', 'snow_amphitheatre_winter'])
+      faults.set(file, { fault: 'gone', times: 999 });
+    const page = await open(await newVisitor());
+    await inWinter(page, 'colosseum');
+    await worksNow(page);
+    ok(!(await page.evaluate(() => game.waitsForArt())));
+    deepEqual(
+      askedThemes().filter((one) => one.startsWith('snow_')),
+      ['snow_colosseum', 'snow_colosseum_winter'],
+    );
+  },
+  'a new work has its sail rolled up in its first winter, and so has the small one in which a giant begins':
+    async () => {
+      const page = await open(await newVisitor());
+      /** The same bowl in this state. Gives how many of its pixels are other ones than in the picture before. */
+      const see = async (work: object, kind: Kind = 'amphitheatre') => {
+        await page.evaluate(
+          ([work, kind]) => {
+            const { town } = game;
+            const b = town.state.blds.find((one) => one.kind === 'amphitheatre' || one.kind === 'colosseum')!;
+            if (kind !== b.kind) Object.assign(b, { kind, x: b.x - 2, y: b.y - 3 });
+            Object.assign(b, {
+              work: { running: false, ticksLeft: 0, got: {}, answer: 'children', ...work },
+            });
+            town.rebuild();
+          },
+          [work, kind] as const,
+        );
+        await worksNow(page);
+        return page.evaluate(() => {
+          const keep = window as unknown as { last?: Uint8ClampedArray };
+          const { box } = [...game.view.buildings.values()].find(({ name }) => name.startsWith('gw-'))!;
+          const canvasIn = (one: typeof box): HTMLCanvasElement | undefined => {
+            const own = (one as unknown as { texture?: { source: { resource: unknown; width: number } } })
+              .texture;
+            if (own?.source.resource instanceof HTMLCanvasElement && own.source.width > 200)
+              return own.source.resource;
+            return (one.children as (typeof box)[]).map(canvasIn).find(Boolean);
+          };
+          const { width, height } = canvasIn(box)!;
+          const copy = Object.assign(document.createElement('canvas'), { width, height });
+          copy.getContext('2d')!.drawImage(canvasIn(box)!, 0, 0);
+          const { data } = copy.getContext('2d')!.getImageData(0, 0, width, height);
+          const { last } = keep;
+          keep.last = data;
+          let other = 0;
+          for (let i = 0; last && i < data.length; i += 4)
+            if ([0, 1, 2, 3].some((c) => data[i + c] !== last[i + c])) other++;
+          let white = 0;
+          for (let i = 0; i < data.length; i += 4)
+            if (data[i + 3] && Math.min(data[i], data[i + 1], data[i + 2]) > 205) white++;
+          return { other, white };
+        });
+      };
+      await inWinter(page, 'amphitheatre');
+      const done = STAGES.amphitheatre;
+      const ready = Math.floor(DEEP_SNOW / 840) - 1;
+      const old = await see({ done, inUse: true });
+      const fresh = await see({ done, ready });
+      // Only the last detail is missing.
+      ok(fresh.other > 0 && fresh.other < 1500, JSON.stringify({ old, fresh }));
+      const small = { roads: {}, answer: 'children', ready };
+      const begins = await see(
+        { done: 0, running: true, ticksLeft: 1e6, small, answer: undefined },
+        'colosseum',
+      );
+      ok(Math.abs(begins.white - old.white) < old.white / 50, JSON.stringify({ old, begins }));
+    },
+  'who turns the map while the other sides are laid sees the same snow as in a fresh page': async () => {
+    const sides = async (isHasty: boolean) => {
+      const page = await open(await newVisitor());
+      await inWinter(page, 'colosseum', 3 * 840);
+      if (isHasty)
+        for (let i = 0; i < 24; i++)
+          await page.evaluate((i) => {
+            // Halfway through a side, again and again.
+            step(16);
+            if (i % 3 === 2) game.view.turn = (game.view.turn + 1) % 4;
+            step(16);
+          }, i);
+      await page.evaluate((tick) => {
+        game.town.state.tick = tick;
+      }, DEEP_SNOW);
+      const all: unknown[] = [];
+      for (let turn = 0; turn < 4; turn++) {
+        await page.evaluate((turn) => {
+          game.view.turn = turn;
+          step(16);
+        }, turn);
+        all.push(await worksNow(page));
+      }
+      return all;
+    };
+    const calm = await sides(false);
+    deepEqual(await sides(true), calm);
   },
   'each page of the handbook shows the same pictures in every form, and all of them': async () => {
     const context = await newVisitor();

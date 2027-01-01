@@ -79,6 +79,8 @@ export type Kind =
   | 'greatArch'
   | 'peaceAltar'
   | 'fountainWall'
+  | 'greatCircus'
+  | 'colosseum'
   | 'amphitheatre'
   | 'forum'
   | 'library'
@@ -212,9 +214,9 @@ export interface Bld {
   /** The amphitheatre. "next": whom the player invites, or nobody. The last day: who came, and if that town thanks us for a year. */
   games?: {
     next?: Partner | 'nobody';
-    last?: { tick: number; partner: Partner; strangers: number; sales: number; thanks?: true };
+    last?: { tick: number; partner: Partner; strangers: number; sales: number; thanks?: true; all?: true };
   };
-  races?: { off?: true; last?: { tick: number; won: Colour; homes: number } };
+  races?: { off?: true; last?: { tick: number; won: Colour; homes: number; sales?: number } };
   /** A shipyard: the hull on its stocks. "home": the landing that waits for this boat. "mends": the id of the ship that lies there, and
    * "sail" that she needs only a sail. */
   hull?: { kind: HullKind; home?: number; mends?: number; sail?: true };
@@ -384,6 +386,16 @@ export interface Work {
   /** A great work: the stage that runs, and its work, its pieces and their loads when it began. A later version may ask another bill
    * for it: see greatBills.ts. */
   bill?: { stage: string; ticks: number; pieces: number; loads: Good[] };
+  /** A giant in its first stage: what the small work was that it grew from, and the streets that lay on its ground. */
+  small?: {
+    roads: Record<number, number>;
+    answer?: string;
+    trees?: Work['trees'];
+    ready?: number;
+    inUse?: true;
+  };
+  /** The Colosseum: what the player put behind the lowest arches of each quarter, in the order of its stages. */
+  quarters?: string[];
   /** A great work: the month in which it was finished, and after some years that the town has taken it into use. */
   ready?: number;
   inUse?: true;
@@ -562,6 +574,8 @@ export interface State {
   map: string;
   /** Trees and loose rocks cleared by hand. Absent until the first removal. */
   cleared?: number[];
+  /** Ground that was cut to the level of a great work, by tile. It stays so when the work is given up. */
+  levelled?: Record<number, number>;
   tick: number;
   money: number;
   /** One number for each tile: 0 = no street, 1 = earth, 2 = gravel, 3 = stone, 4 = fitted paving for carts. */
@@ -777,8 +791,9 @@ export interface FreePlay {
   news?: NewsBook;
   /** All groups, the most important one first. */
   staffOrder: StaffGroup[];
-  /** Workers who are at work now, and the sum of that for each tick since the last pay day. */
-  pay: { hands: number; workerTicks: number };
+  /** Workers who are at work now, and the sum of that for each tick since the last pay day. "guestTicks" is that sum for who works in
+   * the houses of the colours: the guests pay them, and not the town. */
+  pay: { hands: number; workerTicks: number; guestTicks?: number };
   /** Trees that were cut: tile -> the month since the start in which it fell. Grown trees are not in it. */
   felled: Record<number, number>;
   /** Only a town from after this rule. The rock fields that it cuts from the land: see pitLand.ts. */

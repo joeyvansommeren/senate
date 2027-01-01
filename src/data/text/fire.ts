@@ -113,5 +113,6 @@ export const FIRE_NEWS = {
     `The roof is down. ${people ? `All ${people} are out, and sleep in tents.` : 'Nobody was inside.'}${units ? ` We lost ${loads(units)}.` : ''} Build again costs ${priceOf(price)}.`,
   afterJump: (text: string) => text.replace(/^The roof is down\./, 'The second roof is down.'),
   housed: 'The family from the burnt house has a door again. Somebody lent them a table.',
-  left: 'The family from the burnt house went on. For three months they looked for a door here.',
+  left: (n: number) =>
+    `The family from the burnt house went on. For ${months(n)} they looked for a door here.`,
 };

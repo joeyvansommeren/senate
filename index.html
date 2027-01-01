@@ -289,6 +289,11 @@ dl dt{display:flex;align-items:center;gap:8px}
 .stages li+li::before{content:"";position:absolute;right:calc(100% + 1.5px);top:50%;margin-top:-1px;width:calc((268px - var(--n)*28px)/(var(--n) - 1));height:2px;background:var(--line)}
 .stages .done button{background:var(--ink);border-color:var(--ink);color:var(--light)}
 .stages .done+li::before{background:var(--ink)}
+.stages.many{flex-wrap:wrap;gap:6px 3px}
+.stages.many li{width:24px;height:24px;margin-left:0}
+.stages.many li::before{display:none}
+.stages.many button{width:24px;min-height:24px;height:24px;font-size:12px}
+.stages.many button::after{inset:-2px}
 .stages .now button{background:var(--papyrus);color:var(--ink);border:2.5px solid var(--ink)}
 .stage h2{font-size:17px}
 .stage.now{display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:center}

@@ -54,6 +54,8 @@ const symbols: Record<string, Picture> = {
   library: 'reading',
   forum: 'ledger',
   amphitheatre: 'trophy',
+  colosseum: 'trophy',
+  greatCircus: 'trophy',
   fountainWall: 'water',
   goldWasher: 'goldPan',
   forester: 'wood',

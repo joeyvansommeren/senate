@@ -329,7 +329,7 @@ export function drawSmallMap() {
   ].join();
   if (look === lookKey) return;
   lookKey = look;
-  const landNow = `${isWhite} ${t.map.key} ${view.turn} ${t.state.cleared?.join() ?? ''}`;
+  const landNow = `${isWhite} ${t.map.key} ${view.turn} ${t.state.cleared?.join() ?? ''} ${Object.keys(t.state.levelled ?? {}).join()}`;
   if (landKey !== landNow) {
     landKey = landNow;
     drawLand(t, isWhite);

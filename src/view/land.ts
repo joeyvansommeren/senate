@@ -22,6 +22,7 @@ import { LEVEL, TILE_X, TILE_Y, turned } from './camera';
 import { cutNumber, cutsOf as ditchesOf } from './ditchLook';
 import { groundNoise, PATCH } from './groundNoise';
 import { groundSheet, PATCH_NAMES, SHEET } from './groundPatches';
+import { shapeOf } from './height';
 import { isWet, MOOD_COUNT, type Moods, moodsOf } from './moods';
 import { reducedMotion } from './motion';
 import { groundColours } from './season';
@@ -798,7 +799,9 @@ const OVER = 1.03;
 const CUTS = 5;
 /** One picture of these tiles, from back to front. */
 export function landMesh(v: View, t: Town, tiles: LandTile[], ditches = ditchesOf(t)) {
-  const { size, height } = t.map;
+  const { size } = t.map;
+  // With the hills that a great work has cut away.
+  const { level: height } = shapeOf(t);
   const moods = moodsOf(t);
   const cutsOf = ({ surface }: LandTile) =>
     surface === 'water' || surface === 'pond' || surface === 'flood' ? CUTS : 1;

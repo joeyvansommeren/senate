@@ -181,18 +181,19 @@ test('it stands on a slope of one step with a low side, and the picture cuts the
   let found = 0;
   for (const map of FREE_MAPS) {
     const { t } = greatTown({ map, homes: 14 });
+    // Where a temple was given up the ground stays level.
     for (let y = 0; y < map.size - 8; y += 1)
       for (let x = 0; x < map.size - 8; x += 1) {
         const at = { kind: 'greatTemple' as const, x, y };
-        if (!isOnSlope(map, at) || placeProblem(t, 'greatTemple', x, y)) continue;
+        if (!isOnSlope(t.map, at) || placeProblem(t, 'greatTemple', x, y)) continue;
         found++;
-        expect(carriesOnSlope(map, at)).toBe(true);
-        expect(lowSides(map, at).length).toBeGreaterThan(0);
+        expect(carriesOnSlope(t.map, at)).toBe(true);
+        expect(lowSides(t.map, at).length).toBeGreaterThan(0);
         // No other work, and no usual temple, has a terrace.
-        expect(carriesOnSlope(map, { ...at, kind: 'greatBronze' })).toBe(false);
+        expect(carriesOnSlope(t.map, { ...at, kind: 'greatBronze' })).toBe(false);
         if (found % 40 !== 1) continue;
         const b = t.place('greatTemple', x, y)!;
-        const low = lowestUnder(map, b);
+        const low = lowestUnder(t.map, b);
         const levels = () => {
           const { level } = findShape(t, t.state.roads);
           return Array.from({ length: 64 }, (_, i) => level[tileAt(t, x + (i % 8), y + (i >> 3))]);

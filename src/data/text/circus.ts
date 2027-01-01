@@ -16,6 +16,14 @@ export const CIRCUS_WORDS = {
   off: 'No races this year',
   onSays: (coins: number) => `They cost ${coins} coins on the day.`,
   offSays: 'Nobody pays, and nobody is angry.',
+  /** The great circus has houses of the colours, and they live from the guests. */
+  offPaid: 'Nobody pays. From December on the houses of the colours have no work.',
+  country: (guests: number, stalls: number) =>
+    `${guests} country people come and buy in our shops.${stalls ? ` Who sells and sleeps below pays ${stalls} coins.` : ''}`,
+  paid: (people: number) =>
+    `The houses of the colours have paid work for ${people} people. The guests pay them.`,
+  noPay: 'The houses of the colours wait for the next races. Until then they have no work.',
+  sales: (coins: number) => `Guests left ${coins} coins in the shops.`,
   guests: (town: string) => `Guests from ${town}`,
   /** Who sits, who stands, and who comes from elsewhere. */
   seats: 'Has seats',
@@ -40,5 +48,14 @@ export const RACE_NEWS = {
     outside: (colour: Colour, who: string) =>
       `For six laps two teams looked only at each other. ${COLOUR_NAMES[colour]} went past them both, for ${who}.`,
   } satisfies Record<Tale, (colour: Colour, who: string) => string>,
+  /** The great circus, when guests have bought in the shops. */
+  great: [
+    (colour: Colour, who: string, coins: number) =>
+      `Eight teams, and ${COLOUR_NAMES[colour]} won, for ${who}. Country people left ${coins} coins in our shops and hay in every street.`,
+    (colour: Colour, who: string, coins: number) =>
+      `${COLOUR_NAMES[colour]} won, for ${who}. I heard it at home with the door shut. Guests bought for ${coins} coins.`,
+    (colour: Colour, who: string, coins: number) =>
+      `Two teams in ${COLOUR_NAMES[colour].toLowerCase()} came in first and last, for ${who}. The guests spent ${coins} coins.`,
+  ],
   poor: 'No races this year. The chest is too low for hay. Four boys ran round the track instead.',
 };

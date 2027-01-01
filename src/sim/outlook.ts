@@ -40,6 +40,7 @@ import {
 import { PLANTS } from '../data/vines';
 import { MONTH } from '../data/year';
 import { roadToll } from './arch';
+import { ticksLeft, ticksUntil } from './arrivals';
 import { burnsWood } from './baths';
 import { today } from './calendar';
 import { renewedOrder, winterFor } from './contracts';
@@ -65,7 +66,7 @@ import { grainPrice, markets } from './marketDay';
 import { type Appetite, appetiteOf, FOODS, OTHER_FOOD, potOf } from './meals';
 import { usualIncome } from './money';
 import { favourNow } from './offerings';
-import { paymentsAhead } from './payments';
+import { isAffordable, paymentsAhead } from './payments';
 import { openPlaces, usualPartner, withinReach } from './places';
 import { duesAt, isPost, visitOf, WATER_POSTS } from './posts';
 import { marketOf, priceNow, priceOfNext, shelfAfter, shelfNow, waitsForPrice } from './prices';
@@ -105,6 +106,8 @@ type Stocks = Record<Good, number>;
 export interface Outlook {
   /** What partners pay in these months, less what they take. */
   coins: number;
+  /** What is paid on days of its own, by the great works and since a war, less what those cost. A day for which the chest is too empty is not there. */
+  days: number;
   /** Coins in the chest at the end of each month, if nobody builds anything. */
   purse: number[];
   /** Units of food that are left at the end of each month, the present one first, and units that somebody missed in it. */
@@ -364,9 +367,22 @@ const fromPresses = (t: Town, good: Good) =>
     const b = w.job === 'cart' && w.carry === good ? t.bld(w.bld) : undefined;
     return sum + (b && isPress(b) ? (w.units ?? 0) : 0);
   }, 0);
+/** Coins that the sums hold already, and the tick on which the town has them, or pays them. Asked only when a day of payment comes before
+ * them. */
+interface Later {
+  coins: number;
+  at: () => number;
+}
 /** Finish the trips already on the road before planning the next ones. A trader pays at the gate.
  * The town pays on delivery, at the price agreed when the trader set out. */
-function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean, bought: BoughtLoads) {
+function finishTrips(
+  t: Town,
+  stock: Stocks,
+  outside: Stocks,
+  forHomes: boolean,
+  bought: BoughtLoads,
+  later: Later[],
+) {
   const countCargo = t.state.freePlay?.visits;
   let coins = 0;
   let spent = 0;
@@ -386,6 +402,9 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean,
       }
       continue;
     }
+    /** What he pays when he leaves the map, and what is paid as soon as he has unloaded. */
+    const had = coins;
+    let [brought, asks] = [0, 0];
     coins += coinsForLoad(t, trip) * keepsAtBridge(t);
     /** What a load saves that our own ship carries. */
     const saved = trip.own === undefined ? 0 : CARRIAGE;
@@ -416,14 +435,21 @@ function finishTrips(t: Town, stock: Stocks, outside: Stocks, forHomes: boolean,
         : 0;
       const brings = (some * (toll + saved)) / LOAD;
       coins += brings;
+      brought += brings;
       countBought(bought, good, { month: t.month(), units: some, coins: brings });
       if (!destination || !(countCargo || winter !== undefined)) continue;
       spent += (some * asked) / LOAD;
+      asks += (some * asked) / LOAD;
       // onQuays includes the whole promise. The ledger expects what we can pay for.
       // Homes wait for the food to be ours before they add another floor.
       if (quay) stock[good] -= units;
       if (!forHomes || !GOOD_DEFS[good].family) stock[good] += some;
     }
+    const brings = trip.stops.find(({ way }) => way === 'in')?.good ?? trip.stops[0]?.good ?? 'grain';
+    later.push(
+      { coins: brought - asks, at: () => t.state.tick + ticksLeft(t, w, 'buy', brings) },
+      { coins: coins - had - brought, at: () => t.state.tick + ticksLeft(t, w, 'sell', brings) },
+    );
   }
   return coins - spent;
 }
@@ -488,9 +514,8 @@ export function balanceAhead(t: Town) {
   const year = forecast(t, countFloors(t), YEAR, takenOrder(t), income);
   const shift = (t.state.freePlay?.trust?.shift ?? 0) + shiftAhead(t);
   const loans = [...loansAhead(t, YEAR)].reduce((sum, coins) => sum + coins, 0);
-  const days = paymentsAhead(t, YEAR).reduce((sum, { coins }) => sum + coins, 0);
   const gold = goldAhead(t, YEAR).reduce((sum, { coins }) => sum + coins, 0);
-  return income + (year.coins + loans + days + gold - shiftPay(shift) * (1 + askMore(t))) / YEAR;
+  return income + (year.coins + loans + year.days + gold - shiftPay(shift) * (1 + askMore(t))) / YEAR;
 }
 
 function forecast(
@@ -516,7 +541,8 @@ function forecast(
   }
   // The trips of the forecast take from this copy.
   const bought = structuredClone(t.state.freePlay?.trade.bought ?? {});
-  const coins = finishTrips(t, stock, outside, forHomes, bought);
+  const later: Later[] = [];
+  const coins = finishTrips(t, stock, outside, forHomes, bought, later);
   // Wine and oil come once a year. A cart from a press is no load that is always on its way: it brings them to the store.
   for (const good of JARS) if (outside[good]) outside[good] -= fromPresses(t, good);
   stock.vegetables ??= 0;
@@ -552,7 +578,16 @@ function forecast(
   /** Units that were traded since the limits began. */
   let traded: Record<string, number> = {};
   const riverDue = floodDue(t);
-  const outlook: Outlook = { coins, purse: [], food: [], missing: [], isPlain: [], trips: [], byQuay: 0 };
+  const outlook: Outlook = {
+    coins,
+    days: 0,
+    purse: [],
+    food: [],
+    missing: [],
+    isPlain: [],
+    trips: [],
+    byQuay: 0,
+  };
   const start = today(t);
   const isPassed = (comes: number) => t.state.tick % MONTH >= comes;
   const isDryStore = templeStage(t) >= templeStageCalled('roof');
@@ -570,7 +605,18 @@ function forecast(
   let ordered = order ? order.units - order.sent - promisedForOrder(t, order) : 0;
 
   const struck = runAhead(t, count);
-  const days = paymentsAhead(t, count);
+  const days = paymentsAhead(t, count).sort((a, b) => a.at - b.at);
+  /** What is paid on a day of its own until this tick, as the chest is then. A sale counts when the trader pays, and that is when he
+   * leaves. Every figure of the look ahead takes its days from here. */
+  const payUntil = (tick: number) => {
+    while (days.length && days[0].at < tick) {
+      const { at, coins, isOwed } = days.shift()!;
+      const notYet = () => later.reduce((sum, one) => sum + (one.coins && one.at() > at ? one.coins : 0), 0);
+      if (!isOwed && coins < 0 && !isAffordable(t, coins, purse + t.creditLimit - notYet())) continue;
+      purse += coins;
+      outlook.days += coins;
+    }
+  };
   const gold = goldAhead(t, count);
   const loans = loansAhead(t, count).map((coins, i) => coins + struck[i] + gold[i].coins);
   const waited = goodAtRest(t);
@@ -599,6 +645,7 @@ function forecast(
     };
     const monthsOfFood = () => food() / Math.max(1, floors);
     for (const way of ['buy', 'sell'] as const) {
+      const [had, first] = [purse, outlook.trips.length];
       let free = how.room;
       /** All but what the player keeps: what homes and workshops need. */
       const needed = (good: Good) =>
@@ -760,9 +807,19 @@ function forecast(
         came.add(good);
         book(good, units, asked, way === 'buy' && isBlock(good) && !isBoat);
       }
-      if (way === 'sell' || !t.rules.secondCart) continue;
+      // The coins come and go later than he does. A trip that nobody can follow brings none before a day of payment.
+      const trip = outlook.trips[first];
+      const note = () => {
+        if (trip)
+          later.push({ coins: purse - had, at: () => now * MONTH + ticksUntil(t, trip, way, outlook.trips) });
+      };
+      if (way === 'sell' || !t.rules.secondCart) {
+        note();
+        continue;
+      }
       noteLeft();
       sendSecond();
+      note();
     }
   };
 
@@ -785,7 +842,9 @@ function forecast(
     if (i) purse += loans[i - 1];
     const repeat = month === ORDERS.asksIn ? renewedOrder(t, t.month() + i, ordered) : undefined;
     for (const orders of visits) {
-      const passed = isPassed(PARTNER_DEFS[orders.partner].comes);
+      const { comes } = PARTNER_DEFS[orders.partner];
+      const passed = isPassed(comes);
+      payUntil((t.month() + i) * MONTH + comes);
       if (i === count ? passed : i || !passed) visit(orders, i);
       // The grain seller comes before March's order is written. His next visit is in April.
       if (repeat?.partner === orders.partner) {
@@ -794,6 +853,7 @@ function forecast(
       }
     }
 
+    payUntil((t.month() + i) * MONTH + MARKET_DAY.tick);
     const localGrain = markets(t, month).length * CART_UNITS;
     if (localGrain && (i === count ? isPassed(MARKET_DAY.tick) : i || !isPassed(MARKET_DAY.tick))) {
       const seller = grainSellerOf(t.map);
@@ -812,9 +872,9 @@ function forecast(
         outlook.coins -= units * price;
       }
     }
+    // What this month earns comes after it has ended.
+    payUntil((t.month() + i + 1) * MONTH);
     purse += income * part;
-    // What is paid on a day of its own, in the month in which that day is.
-    for (const { at, coins } of days) if (Math.floor(at / MONTH) === t.month() + i) purse += coins;
     // The bill of the river is known since September.
     if (i < count && t.month() + i === riverDue) purse -= floodBill(t);
     if (owed || remaining) {

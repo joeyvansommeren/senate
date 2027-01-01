@@ -21,6 +21,7 @@ export const templesOf = (t: Town) =>
     'temple',
     ...GOD_HOUSES,
     'circus',
+    'greatCircus',
     'peaceAltar',
     'greatSundial',
     'roundTomb',
@@ -28,6 +29,7 @@ export const templesOf = (t: Town) =>
     'library',
     'forum',
     'amphitheatre',
+    'colosseum',
   ]);
 /** Whose guest he is. A guest from an older save does not know it any more at the temple and on the way home, but he turned round
  * on its street. */

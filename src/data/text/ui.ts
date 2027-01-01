@@ -44,6 +44,8 @@ export const BAR = {
   turnLeft: 'Turn left',
   turnRight: 'Turn right',
   undo: 'Undo',
+  /** When nothing is left to take back, and a giant stands where something stood before. */
+  undoEnds: (giant: string) => `Undo ends where ${giant.replace(/^The/, 'the')} began`,
   /** After the first three months it gives less than the price. */
   undoGives: (coins: number, losesGoods: boolean) =>
     `Undo: ${coins ? number(coins) : 'no'} ${plural(coins, 'coin', 'coins')} back${losesGoods ? '. What is built in is lost.' : ''}`,

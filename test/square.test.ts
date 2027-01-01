@@ -5,14 +5,17 @@ import { frameBlock } from '../src/sim/blockFrame';
 import { proposeBlock } from '../src/sim/blocks';
 import { crossingLine } from '../src/sim/crossingLine';
 import { previewDitch } from '../src/sim/ditches';
-import { placeProblem, tileAt, tilesOf } from '../src/sim/ground';
+import { giantSpot } from '../src/sim/giants';
+import { placeProblem, tileAt, tilesIn, tilesOf } from '../src/sim/ground';
 import { streetGaps } from '../src/sim/streetGaps';
+import { newBuilding } from '../src/sim/town';
 import type { Kind } from '../src/sim/types';
 import { planGate, planTower, planWall } from '../src/sim/war/walls';
 import { buildingsInHand, crossGroups, onMap, squaresOf } from '../src/view/squares';
 import type { Hints, Sowing } from '../src/view/view';
 import { bigTown } from './big-town';
 import { quickEnough, watch } from './clock';
+import { giantTown } from './giant-town';
 import { MAIN, put, valley } from './small-valley';
 
 const empty: Sowing = { sown: new Map(), clears: [], refused: [], reach: [], others: [], free: [] };
@@ -241,3 +244,30 @@ test('a large brush crosses the boundary of each refused patch, a small one cros
   const inside = [...onMap(t, 6, 6, 2), at(12, 6)];
   expect(crossed(patches)).toEqual(patches.filter((tile) => !inside.includes(tile)));
 });
+
+test('a finished work shows the ground of its giant: green, or red on each tile in the way', () => {
+  for (const small of ['amphitheatre', 'circus'] as const) {
+    const { t: town, b } = giantTown(small);
+    const spot = giantSpot(b);
+    const all = tilesOf(town, spot);
+    const green = squaresOf(town, { grows: b });
+    expect(new Set(green.values())).toEqual(new Set(['free']));
+    expect([...green.keys()].sort()).toEqual([...all].sort());
+    // A house on the new ground, beside the small work.
+    const own = new Set(tilesOf(town, b));
+    const plot = all
+      .map((tile) => [tile % town.map.size, Math.floor(tile / town.map.size)] as const)
+      .find(([x, y]) =>
+        tilesIn(town, x, y, 2).every(
+          (tile) => all.includes(tile) && !own.has(tile) && !town.state.roads[tile],
+        ),
+      )!;
+    const home = newBuilding(town.state.next++, 'plot', ...plot);
+    town.state.blds.push(home);
+    town.rebuild(true);
+    const red = squaresOf(town, { grows: b });
+    const bad = [...red].filter(([, state]) => state === 'blocked').map(([tile]) => tile);
+    expect(bad.sort()).toEqual(tilesOf(town, home).sort());
+    expect(new Set(red.values())).toEqual(new Set(['part', 'blocked']));
+  }
+}, 60000);

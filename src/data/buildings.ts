@@ -120,6 +120,8 @@ export const BUILDINGS: Record<Kind, BuildingDef> = {
   library: { size: 5, depth: 4, cost: 0, jobs: 0 },
   forum: { size: 6, depth: 9, cost: 0, jobs: 0 },
   amphitheatre: { size: 8, cost: 0, jobs: 0 },
+  colosseum: { size: 12, depth: 14, cost: 0, jobs: 0 },
+  greatCircus: { size: 9, depth: 24, cost: 0, jobs: 0 },
   fountainWall: { size: 5, depth: 4, cost: 0, jobs: 0, reach: 16, maxFloors: 300, water: 6 },
   /** Its crew works only while a coin is struck. */
   mint: { size: 3, cost: 240, jobs: 6 },

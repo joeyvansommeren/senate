@@ -68,6 +68,8 @@ export const BUILDING_NAMES: Record<Kind, string> = {
   library: 'The library',
   forum: 'The basilica',
   amphitheatre: 'The amphitheatre',
+  colosseum: 'The Colosseum',
+  greatCircus: 'The great circus',
   fountainWall: 'The wall of fountains',
   slip: 'Shipyard',
   port: 'Port',

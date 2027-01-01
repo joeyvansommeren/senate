@@ -67,7 +67,8 @@ export function paveWithStone(t: Town, street: number[]) {
     t.state.money -= cost;
     note(t, 'building', -cost);
     tiles.forEach((tile, i) => {
-      if (landAt(t, tile) !== 'opened') t.state.roads[tile] = levels?.[i] ?? PAVING.level;
+      if (landAt(t, tile) !== 'opened' && t.state.roads[tile])
+        t.state.roads[tile] = levels?.[i] ?? PAVING.level;
     });
     layCartWays(t);
     t.revision++;

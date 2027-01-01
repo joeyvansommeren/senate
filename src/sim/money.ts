@@ -31,6 +31,7 @@ import { loansAhead, stepLoans } from './lenders';
 import { forgiveMonth } from './levelRules';
 import { balanceAhead } from './outlook';
 import { paymentsAhead } from './payments';
+import { paidByGuests } from './races';
 import { paysLender } from './scenario';
 import { askMore, stepCopper, wageNow } from './silver';
 import { filledJobs, jobsOf, trouble, winterHelpers } from './staff';
@@ -74,6 +75,8 @@ export function countWork(t: Town) {
   const { freePlay } = t.state;
   if (!freePlay) return;
   freePlay.pay.workerTicks += freePlay.pay.hands;
+  const guests = paidByGuests(t);
+  if (guests) freePlay.pay.guestTicks = (freePlay.pay.guestTicks ?? 0) + guests;
   if (freePlay.visits && freePlay.gardeners) tendGardens(t);
 }
 /** The episodes pay for everybody who is there on pay day, as they always did. */
@@ -83,6 +86,7 @@ function wagesDue(t: Town) {
   const year = t.state.freePlay?.trust;
   const wages = ((pay.workerTicks / MONTH) * WAGE + (year ? closeWork(t, year) : 0)) * (1 + askMore(t));
   pay.workerTicks = 0;
+  delete pay.guestTicks;
   return wages;
 }
 

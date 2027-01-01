@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { textHash } from '../src/data/hash';
 import { VALLEY } from '../src/data/maps';
+import { BUILDING_NAMES } from '../src/data/text';
 import {
   ALSO,
   ANSWERS,
@@ -83,7 +84,7 @@ type Street = ReturnType<typeof street>;
 function walker(b: Bld, job: Walker['job'], extra: Partial<Walker> = {}): Walker {
   return { id: 123, job, bld: b.id, path: [0], t: 0, i: 0, wait: 0, ...extra };
 }
-function passer({ home, shop }: Street, speaker: Speaker) {
+function passer({ t, home, shop }: Street, speaker: Speaker) {
   const round = (kind: Kind) => {
     shop.kind = kind;
     return walker(shop, 'round');
@@ -127,7 +128,11 @@ function passer({ home, shop }: Street, speaker: Speaker) {
     case 'leaver':
       return walker(home, 'mover', { leaves: true });
     default:
-      return walker(home, 'resident', { id: { man: 13, woman: 1, child: 7, elder: 8 }[speaker] });
+      // The looks of the people decide who is who, and the artist may add one.
+      for (let id = 1; ; id++) {
+        const w = walker(home, 'resident', { id });
+        if (personOf(t, w).speaker === speaker) return w;
+      }
   }
 }
 
@@ -711,6 +716,21 @@ test('news of the street comes after trouble and before work, and only from who 
       },
     ],
   ];
+  // The day itself: the great circus runs as the small one did, and the Colosseum has guests.
+  for (const [topic, kind, book] of [
+    ['races', 'circus', 'races'],
+    ['races', 'greatCircus', 'races'],
+    ['guestsHere', 'amphitheatre', 'games'],
+    ['guestsHere', 'colosseum', 'games'],
+  ] as const)
+    news.push([
+      topic,
+      ({ t, place }) => {
+        const b = place(kind);
+        b.work = { done: 4, running: false, ticksLeft: 0, got: {} };
+        Object.assign(b, { [book]: { last: { tick: t.state.tick } } });
+      },
+    ]);
   for (const [topic, happens] of news) {
     const s = calm();
     const w = passer(s, 'woman');
@@ -738,6 +758,22 @@ test('while our men are out their families speak of them, and everybody else of 
   expect(lines.length).toBe(before + 2);
   for (const line of lines.slice(-2)) expect(VOICES.bandOut as readonly string[]).toContain(line);
   expect(said(t, passer(s, 'merchant'), 'raid').length).toBe(ANSWERS.merchant.raid.length - 2);
+});
+
+test('a whole year people speak of the Colosseum that opened, and not of the next year on', () => {
+  for (const kind of ['colosseum', 'greatCircus'] as const) {
+    const s = calm();
+    const { t, place, home } = s;
+    const w = passer(s, 'woman');
+    const b = place(kind);
+    home.at.water = home.at.shrine = s.shop.id;
+    b.work = { done: 19, running: false, ticksLeft: 0, got: {}, ready: t.month() };
+    const { subject, fact } = answer(t, w, new Set()).thought;
+    expect([subject, fact]).toEqual(['opening', `Opened this year · ${BUILDING_NAMES[kind]}`]);
+    const opened = today(t).year;
+    while (today(t).year === opened) t.state.tick += MONTH;
+    expect(said(t, w, 'opening')).toEqual([]);
+  }
 });
 
 test('good news of the year comes before a far shrine and short hands, and after hunger', () => {

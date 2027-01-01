@@ -41,6 +41,7 @@ import { greatChecks } from './check-great';
 import { fullItaly, ITALY_SIZES } from './check-italy';
 import { mendedChecks } from './check-mended';
 import { patronChecks } from './check-patron';
+import { snowChecks } from './check-snow';
 import { squareChecks } from './check-square';
 import { talkChecks } from './check-talk';
 import { touchChecks } from './check-touch';
@@ -4126,6 +4127,7 @@ Object.assign(
   warChecks(() => newTown({ viewport: { width, height } })),
   eliteChecks(() => newTown({ viewport: { width, height } })),
   greatChecks(() => newTown({ viewport: { width, height } })),
+  snowChecks(() => newTown({ viewport: { width, height } })),
 );
 
 Object.assign(checks, {

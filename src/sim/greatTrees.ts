@@ -74,7 +74,7 @@ export function fellTrees(t: Town, b: Bld, wanted: number) {
     delete felled[tile];
   }
   t.state.cleared = [...(t.state.cleared ?? []), ...tiles];
-  t.map = groundOf(t.map, t.state.cleared);
+  t.map = groundOf(t.map, t.state);
   work.trees = { tiles, into, over, ...(Object.keys(young).length && { young }) };
   if (into) work.got.wood = (work.got.wood ?? 0) + into;
   countMade(t, 'wood', into);
@@ -88,16 +88,22 @@ export function storeLogs(t: Town, b: Bld) {
   countMade(t, 'wood', trees.over - giveBack(t, 'wood', trees.over));
   trees.over = 0;
 }
+/** Those of a giant in its first stage are its own and those of the small one. */
+function allTrees({ work }: Bld): NonNullable<Bld['work']>['trees'] {
+  const old = work?.small?.trees;
+  if (!old) return work?.trees;
+  return { into: 0, over: 0, ...work!.trees, tiles: [...old.tiles, ...(work!.trees?.tiles ?? [])] };
+}
 /** The work is gone. "asBefore": the player takes back that he began, so the same trees stand there, each as old as it is. Else all of
  * them begin to grow. */
 export function treesReturn(t: Town, b: Bld, asBefore: boolean) {
-  const { trees } = b.work ?? {};
+  const trees = asBefore ? b.work?.trees : allTrees(b);
   if (!trees) return;
   const gone = new Set(trees.tiles);
   const cleared = (t.state.cleared ?? []).filter((tile) => !gone.has(tile));
   if (cleared.length) t.state.cleared = cleared;
   else delete t.state.cleared;
-  t.map = groundOf(t.map, cleared);
+  t.map = groundOf(t.map, t.state);
   const { felled } = t.state.freePlay!;
   for (const tile of trees.tiles) {
     const cutAt = asBefore ? trees.young?.[tile] : t.month();
@@ -108,7 +114,7 @@ export function treesReturn(t: Town, b: Bld, asBefore: boolean) {
 }
 /** He takes the removal back: the work stands again, and no tree does. */
 export function clearAgain(t: Town, b: Bld) {
-  const { trees } = b.work ?? {};
+  const trees = allTrees(b);
   if (!trees) return;
   const { felled } = t.state.freePlay!;
   for (const tile of trees.tiles) {
@@ -117,5 +123,5 @@ export function clearAgain(t: Town, b: Bld) {
     delete felled[tile];
   }
   t.state.cleared = [...(t.state.cleared ?? []), ...trees.tiles];
-  t.map = groundOf(t.map, t.state.cleared);
+  t.map = groundOf(t.map, t.state);
 }

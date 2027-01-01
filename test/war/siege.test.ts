@@ -7,7 +7,6 @@ import { BAND, UNITS, type Unit } from '../../src/data/war/units';
 import { AT_WALL } from '../../src/data/war/walls';
 import { tileAt } from '../../src/sim/ground';
 import { loadTown, saveTown } from '../../src/sim/save';
-import type { Town } from '../../src/sim/town';
 import type { Raid } from '../../src/sim/types';
 import { formBand } from '../../src/sim/war/bands';
 import { fightOf, finishFight } from '../../src/sim/war/battle';
@@ -27,11 +26,11 @@ import { flatLand, type Land, SHUT, TOWER, WALL } from '../../src/sim/war/land';
 import { type Comes, type Ground, lineUpAtWall, playOut } from '../../src/sim/war/line';
 import { theirBands } from '../../src/sim/war/odds';
 import { answerRaid, priceOfPeace, raidOf, sendRaid } from '../../src/sim/war/raids';
-import { buildWalls, isInside, planTower, wallAt, wallsOf } from '../../src/sim/war/walls';
+import { isInside, wallAt, wallsOf } from '../../src/sim/war/walls';
 import { holdsWall, placeOnWall } from '../../src/view/war/onWall';
 import { add } from '../god-town';
-import { leaveTheRoad, planRing, toHold } from './ring';
-import { live, readyTown, run, warTown } from './war-town';
+import { ringTown } from './siegeTown';
+import { live, run, warTown } from './war-town';
 
 const GROUND: Ground = { x: 0, y: 0, wide: 24, deep: 16, ours: 0 };
 const ROW = 4;
@@ -125,26 +124,6 @@ test('our bolt thrower stands on a tower, where nobody comes to it', () => {
   }
 });
 
-/** A town with a ring of wall and two towers, and soldiers on their way. */
-function ringTown(men: number, brings: Raid['brings']): Town {
-  const t = readyTown(men);
-  delete warOf(t)!.coming;
-  warOf(t)!.setting = 'wars';
-  t.state.money = 20_000;
-  leaveTheRoad(t);
-  buildWalls(t, planRing(t, toHold(t), 0)!);
-  const gate = wallsOf(t).find(({ kind }) => kind === 'gate')!.tiles[1];
-  const [gx, gy] = [gate % t.map.size, Math.floor(gate / t.map.size)];
-  for (const dy of [-5, 4]) {
-    const plan = planTower(t, gx, gy + dy);
-    if (!plan.why && plan.parts[0].tiles.some((tile) => wallAt(t, tile))) buildWalls(t, plan);
-  }
-  for (const w of wallsOf(t)) w.ticksLeft = 0;
-  t.rebuild(true);
-  sendRaid(t, 1, men, 'unpaid');
-  raidOf(t)!.brings = brings;
-  return t;
-}
 test('the unpaid look at the wall, and bring what it asks for; the road band never does', () => {
   const bringsOf = (who: 'road' | 'unpaid') => {
     const t = ringTown(64, undefined);

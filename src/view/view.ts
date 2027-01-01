@@ -7,9 +7,9 @@ import { BEAT } from '../data/war/rules';
 import type { Design } from '../sim/beautyBuildings';
 import type { NearPlace } from '../sim/nearPlaces';
 import type { Town } from '../sim/town';
-import type { District, FieldCrop, Kind, Need, Plant, Walker } from '../sim/types';
+import type { Bld, District, FieldCrop, Kind, Need, Plant, Walker } from '../sim/types';
 import { fightOf } from '../sim/war/battle';
-import { snowNow } from '../sim/weather';
+import { isSnowNear, snowNow } from '../sim/weather';
 import { ICONS, iconCanvas } from '../ui/icons';
 import { loadPaint } from '../ui/paint';
 import { type AqueductPictures, aqueductUnder, drawAqueducts, forgetAqueducts } from './aqueducts';
@@ -48,6 +48,7 @@ import { drawFeast, forgetFeast, newFeastPicture } from './feast';
 import { drawFerries, type Raft } from './ferry';
 import { drawFields, forgetFields, newFieldsPicture } from './fieldPlants';
 import { drawFlood, forgetFlood, newFloodPicture } from './floodLand';
+import { setSeason, showGreats } from './greatPicture';
 import { drawGlints, drawGround, drawMoving, forgetGround, newGroundPicture } from './ground';
 import { drawGroves, forgetGroves, newGrovesPicture } from './grovePlants';
 import { newGuests } from './guests';
@@ -59,6 +60,7 @@ import { reducedMotion } from './motion';
 import { drawPeople, type Figure, forgetAllPeople, hidePeople, placeOnWay, walkerUnder } from './people';
 import { drawPieces, forgetPieces, newPiecesPicture, pieceUnder } from './pieces';
 import { drawRuins, forgetRuins, type RuinPicture } from './ruins';
+import { hasNoLeaves } from './scenery';
 import { useSheetBatcher } from './sheetBatcher';
 import { drawSky, newSky } from './sky';
 import { setSnow } from './snow';
@@ -112,6 +114,8 @@ export interface Hints {
   /** A fortification or a refused ditch, and the tiles in its way. */
   footprint?: { tiles: number[]; bad: number[] };
   ghost?: Ghost;
+  /** A finished work round which a giant would grow. */
+  grows?: Bld;
   ghosts?: Ghost[];
   walks?: number[][];
   /** Homes of a copied block that would miss water, food or a way to the gate. */
@@ -221,6 +225,8 @@ export class View {
   asked?: { ids: number[]; need: Need };
   /** Streets that the panel of this building proposes. The player has not built them. They show while it is chosen. */
   proposed?: { bld: number; tiles: number[] };
+  /** The pointer is on what the panel of this work says of its giant. */
+  growing?: number;
   /** Districts with their names, while the player looks at a row of the page or draws another one. */
   quarters: District[] = [];
   /** The player draws a round. */
@@ -279,6 +285,8 @@ export class View {
   landThings = newLandThings();
   /** Snow lies on the town now. */
   hasSnow = false;
+  /** The next picture is the first one of its town. */
+  isFresh = true;
   /** How fast the town lives: 1, 2, 4 or 10. */
   speed = 1;
   /** Lower ids were already on their way when this picture opened. */
@@ -373,6 +381,7 @@ export class View {
 
   /** Another town comes: forget everything that belongs to the old one. */
   reset() {
+    this.isFresh = true;
     forgetAllBuildings(this);
     forgetRuins(this);
     forgetAllPeople(this);
@@ -417,6 +426,7 @@ export class View {
     this.hasSnow = snow > 0;
     setSnow(snow);
     drawGround(this, t, now);
+    setSeason(snow, snow > 0 || hasNoLeaves(this.ground.place), isSnowNear(t));
     drawBuildings(this, t, now);
     drawRuins(this, t);
     drawCrossings(this, t, now);
@@ -452,6 +462,8 @@ export class View {
     }
     drawDust(this, now);
     drawSky(this, t);
+    showGreats(this.isPhoto || this.isFresh);
+    this.isFresh = false;
     this.lastDraw = now;
   }
 

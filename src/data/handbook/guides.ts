@@ -675,6 +675,8 @@ export function guides(r: Rules): Page[] {
           'b-greatArch',
           'b-peaceAltar',
           'b-fountainWall',
+          'b-greatCircus',
+          'b-colosseum',
           'b-amphitheatre',
           'b-forum',
           'b-library',
@@ -685,7 +687,7 @@ export function guides(r: Rules): Page[] {
           'g-bronze',
           'p-master',
         ],
-        find: 'monument amphitheatre games athletes guests forum basilica square contracts library books reading tomb grave family garden cypress february sundial hours shadow needle obelisk ship lighthouse light tower mole boats night statue temple terrace arch altar peace fountain wall marble circus race horses bronze stakes cord reserve ground camp builders crane masters',
+        find: 'monument amphitheatre games athletes guests forum basilica square contracts library books reading tomb grave family garden cypress february sundial hours shadow needle obelisk ship lighthouse light tower mole boats night statue temple terrace arch altar peace fountain wall marble circus race horses hippodrome colosseum giant bronze stakes cord reserve ground camp builders crane masters',
       },
     );
   if (r.theatre)

@@ -2,6 +2,7 @@
 // and also an afternoon at the theatre: these are two memories. It costs coins, or the player says no.
 
 import { COLOURS, type Colour, RACES, taleOf } from '../data/circus';
+import { GIANT_RACES } from '../data/greatWorks';
 import { tileHash } from '../data/hash';
 import { RACE_NEWS, SIDE_NAMES } from '../data/text/circus';
 import { PARTNER_NAMES } from '../data/text/rules';
@@ -10,14 +11,39 @@ import { MONTH } from '../data/year';
 import { today } from './calendar';
 import { districtAt, districtsOf } from './districts';
 import { elitesOf, liveLevel } from './elite';
+import { quartersWith } from './giants';
+import { worksLike } from './greatGround';
 import { distancesFromAll, doorsOf, stepsAround, tileAt, xyOf } from './ground';
 import { payDay } from './payments';
 import { sendGuests } from './people';
+import { shopSales, WHOLE_TOWN } from './shows';
 import { addNotice } from './story/wall';
 import type { Town } from './town';
 import type { Bld } from './types';
 
-export const circusOf = (t: Town): Bld | undefined => t.listOf('circus', ['circus'])[0];
+const YEAR = 12;
+export const circusOf = (t: Town): Bld | undefined => worksLike(t, 'circus')[0];
+const isGiantTrack = (b: Bld) => b.kind === 'greatCircus';
+/** Has it a race day? The small track is still there while the giant begins. */
+export const hasRaces = (b: Bld) => isGiantTrack(b) || (b.kind === 'circus' && b.work!.done > 0);
+/** From its gates on there are horses. */
+export const hasHorses = (b: Bld) => isGiantTrack(b) || b.work!.done >= RACES.teams;
+/** Country people who come to the races of the giant, and what the sellers below its seats pay on that day. */
+export const raceGuests = (b: Bld) =>
+  isGiantTrack(b) ? GIANT_RACES.guests + quartersWith(b, 'meals') * GIANT_RACES.meals : 0;
+export const raceStalls = (b: Bld) =>
+  isGiantTrack(b)
+    ? quartersWith(b, 'stalls') * GIANT_RACES.stalls + quartersWith(b, 'meals') * GIANT_RACES.table
+    : 0;
+/** People with paid work in the houses of the colours in this month since the start. The guests of a race day pay them, and not the town, and
+ * that lasts until the month of the next one. So without races they have nothing after it. */
+export function paidByGuests(t: Town): number {
+  const b = circusOf(t);
+  const last = b?.races?.last;
+  if (!b || !last || !isGiantTrack(b)) return 0;
+  const since = t.month() - Math.floor(last.tick / MONTH);
+  return since >= 0 && since <= YEAR ? quartersWith(b, 'party') * GIANT_RACES.party : 0;
+}
 export interface Party {
   colour: Colour;
   /** The name of its side of the town, or the town that its guests come from. */
@@ -72,7 +98,7 @@ export function partiesOf(t: Town, b: Bld): Party[] {
   const seated = sides
     .filter(({ homes }) => homes.length)
     .sort((one, other) => floorsIn(other.homes) - floorsIn(one.homes))
-    .slice(0, RACES.seated[b.work!.done]);
+    .slice(0, isGiantTrack(b) ? COLOURS.length : RACES.seated[b.work!.done]);
   const guests = partnersOf(t.map).map((partner) => PARTNER_NAMES[partner]);
   let guest = 0;
   return COLOURS.map((colour, i) => {
@@ -86,7 +112,7 @@ export function partiesOf(t: Town, b: Bld): Party[] {
 export function gladHomes(t: Town, b: Bld): Map<Bld, number> {
   const doors = doorsOf(t, b);
   const glad = new Map<Bld, number>();
-  if (!doors.length || !b.work!.done) return glad;
+  if (!doors.length || !hasRaces(b)) return glad;
   const near = stepsAround(t, doors, RACES.walk);
   const joined = distancesFromAll(t, doors);
   for (const { homes, rich, hasSeats } of partiesOf(t, b))
@@ -99,10 +125,13 @@ export function gladHomes(t: Town, b: Bld): Map<Bld, number> {
     }
   return glad;
 }
-export const priceOfRaces = (b: Bld) => RACES.price[b.work!.done];
+/** For so long the picture shows the day. */
+export const racesNow = (t: Town, b: Bld) =>
+  !!b.races?.last && t.state.tick - b.races.last.tick < RACES.lasts;
+export const priceOfRaces = (b: Bld) => (isGiantTrack(b) ? GIANT_RACES.price : RACES.price[b.work!.done]);
 /** The player says whether there are races this year. */
 export function setRaces(t: Town, b: Bld, on: boolean) {
-  if (b.kind !== 'circus') return;
+  if (b.kind !== 'circus' && !isGiantTrack(b)) return;
   if (on) delete b.races?.off;
   else b.races = { ...b.races, off: true };
   t.revision++;
@@ -111,7 +140,7 @@ export function stepRaces(t: Town, tickOfMonth: number) {
   if (tickOfMonth !== RACES.start) return;
   const b = circusOf(t);
   const { month, year } = today(t);
-  if (!b?.work?.done || month !== RACES.month) return;
+  if (!b || !hasRaces(b) || month !== RACES.month) return;
   if (b.races?.off) {
     // He said it for one year, whether anybody could have come or not.
     delete b.races.off;
@@ -126,9 +155,14 @@ export function stepRaces(t: Town, tickOfMonth: number) {
   const glad = gladHomes(t, b);
   for (const [home, months] of glad) home.raceUntil = t.state.tick + months * MONTH;
   const { colour, who } = partiesOf(t, b)[tileHash(b.id, t.month()) % COLOURS.length];
-  b.races = { ...b.races, last: { tick: t.state.tick, won: colour, homes: glad.size } };
+  const sales = isGiantTrack(b) ? shopSales(t, b, raceGuests(b), WHOLE_TOWN) : 0;
+  b.races = {
+    ...b.races,
+    last: { tick: t.state.tick, won: colour, homes: glad.size, ...(sales && { sales }) },
+  };
   const told = RACE_NEWS.teams[taleOf(year)];
-  say((b.work.done < RACES.teams ? RACE_NEWS.onFoot : told)(colour, who));
+  if (sales) say(RACE_NEWS.great[Math.abs(year) % RACE_NEWS.great.length](colour, who, sales));
+  else say((hasHorses(b) ? told : RACE_NEWS.onFoot)(colour, who));
   sendGuests(
     t,
     b,

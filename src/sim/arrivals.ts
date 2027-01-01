@@ -77,13 +77,9 @@ function roundTicks(t: Town, trip: ExpectedTrip, way: TradeRow['way'], his: Expe
   const back = pathBetween(t, here, [t.map.gate], true);
   return back ? ticks + SCHEDULE.loading + ticksOf(t, back) : NEVER;
 }
-/** Months from now in which this trip is unloaded, or paid. Undefined if nobody can say it. "all" are the trips of the look ahead. */
-export function monthsUntil(
-  t: Town,
-  trip: ExpectedTrip,
-  way: TradeRow['way'],
-  all: ExpectedTrip[],
-): number | undefined {
+/** Ticks from the beginning of the month in which he comes until this trip is unloaded, or paid. Endless if nobody can say it. "all" are the
+ * trips of the look ahead. */
+export function ticksUntil(t: Town, trip: ExpectedTrip, way: TradeRow['way'], all: ExpectedTrip[]): number {
   const isByRoad = trip.isSecond || visitOf(t, trip.partner, trip.after)?.by === 'land';
   const his = all.filter(
     (one) => one.partner === trip.partner && one.after === trip.after && one.isSecond === trip.isSecond,
@@ -93,8 +89,17 @@ export function monthsUntil(
   const ticks = isByRoad
     ? roundTicks(t, trip, way, his) + (ship && post ? voyageTicks(t, ship, post, 'sell') : 0)
     : visitTicks(t, trip.partner, trip.good, way, trip.after);
-  if (!Number.isFinite(ticks)) return undefined;
-  return trip.after + Math.floor((PARTNER_DEFS[trip.partner].comes + ticks) / MONTH);
+  return PARTNER_DEFS[trip.partner].comes + ticks;
+}
+/** Months from now in which this trip is unloaded, or paid. Undefined if nobody can say it. */
+export function monthsUntil(
+  t: Town,
+  trip: ExpectedTrip,
+  way: TradeRow['way'],
+  all: ExpectedTrip[],
+): number | undefined {
+  const ticks = ticksUntil(t, trip, way, all);
+  return Number.isFinite(ticks) ? trip.after + Math.floor(ticks / MONTH) : undefined;
 }
 /** The gates are shut, so nobody knows when a cart is through. */
 export const waitsAtGates = (t: Town, w: Walker) => isShut(t) && w.job === 'merchant';
@@ -103,7 +108,7 @@ export const monthsLeft = (t: Town, w: Walker, way: TradeRow['way'], good: Good)
   Math.floor(((t.state.tick % MONTH) + ticksLeft(t, w, way, good)) / MONTH);
 
 /** Ticks until this trader leaves the map, or until he unloads what he brings. */
-function ticksLeft(t: Town, w: Walker, way: TradeRow['way'], good: Good) {
+export function ticksLeft(t: Town, w: Walker, way: TradeRow['way'], good: Good) {
   let ticks = w.wait - w.t + ticksOf(t, w.path, w.i, w.job === 'barge');
   if (w.place === undefined) return ticks;
   if (w.job === 'barge')

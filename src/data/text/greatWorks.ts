@@ -5,10 +5,14 @@ import { BUILDINGS } from '../buildings';
 import { RACES } from '../circus';
 import { OVERFLOW } from '../fountains';
 import {
+  type BELOW_RING,
+  type BELOW_STANDS,
   type BELOW_TERRACE,
   BRONZE_BEAUTY,
   FORUM,
   GAMES,
+  GIANT_GAMES,
+  GIANT_RACES,
   GREAT_ARCH,
   GREAT_GODS,
   type Great,
@@ -47,6 +51,7 @@ export const BRONZE_BEAUTY_NAME = 'the great bronze';
 const share = (stages: number) => Math.round(FORUM.share[stages] * 100);
 export const GREAT_WORDS = {
   people: (n: number) => `Begins with ${n} people`,
+  noPlace: 'A giant counts for two, and the town has all its great works',
   /** The pipes of the wall would take the water of a bath that is not there yet. */
   bathDry: (left: number) =>
     `Then ${left} water is left. Baths take ${BUILDINGS.baths.water}, or ${BUILDINGS.baths.water! * OVERFLOW.takes} near it`,
@@ -88,6 +93,8 @@ export const GREAT_FOR: Record<Great, string> = {
   library: 'In winter somebody reads aloud, and a home near it lacks one thing less.',
   forum: 'Builders offer their prices here, so a part of what the town pays them comes back.',
   amphitheatre: 'Once a year a whole other town comes, buys in our shops, and pays more for our goods.',
+  colosseum: 'Every town that we trade with comes to us once a year.',
+  greatCircus: 'People without work get it in the houses of the colours, and the guests pay them.',
   greatSundial: 'Everybody knows the hour, so people come to the baths from further away.',
   roundTomb: 'A rich family stays in this town, and gives to it each year.',
 };
@@ -219,6 +226,104 @@ export const GREAT_STAGES: Record<string, { name: string; gives: string }> = {
     name: 'The awning',
     gives: `Cloth on masts against the sun. ${GAMES.strangers[4]} guests come, and stay until the evening.`,
   },
+  coloGround: {
+    name: 'The ground',
+    gives: 'Trees and earth go, and a ditch runs round the small ring. Its day goes on.',
+  },
+  coloFoot: { name: 'The foot', gives: 'A paved ring that one can walk on, all the way round.' },
+  coloOne1: {
+    name: 'First floor, first quarter',
+    gives: 'Nine arches, and room behind them. More guests come on 1 May.',
+  },
+  coloOne2: {
+    name: 'First floor, second quarter',
+    gives: 'Nine more arches. The shade goes round with the sun. More guests come on 1 May.',
+  },
+  coloOne3: {
+    name: 'First floor, third quarter',
+    gives: 'Arches on three sides. Two old men moved their bench. More guests come on 1 May.',
+  },
+  coloOne4: {
+    name: 'First floor, fourth quarter',
+    gives: 'The ring is closed on the ground. More guests come on 1 May.',
+  },
+  coloTwo1: {
+    name: 'Second floor, first quarter',
+    gives: 'New rows over the old ones. More guests come on 1 May.',
+  },
+  coloTwo2: {
+    name: 'Second floor, second quarter',
+    gives: 'Half of the ring has a second row of arches. More guests come on 1 May.',
+  },
+  coloTwo3: {
+    name: 'Second floor, third quarter',
+    gives: 'From up here one sees who bakes too late. More guests come on 1 May.',
+  },
+  coloTwo4: {
+    name: 'Second floor, fourth quarter',
+    gives: 'Two floors, all round. More guests come on 1 May.',
+  },
+  coloThree1: {
+    name: 'Third floor, first quarter',
+    gives: 'It is seen from every street now. More guests come on 1 May.',
+  },
+  coloThree2: {
+    name: 'Third floor, second quarter',
+    gives: 'Lamps in the arches, at night. More guests come on 1 May.',
+  },
+  coloThree3: {
+    name: 'Third floor, third quarter',
+    gives: 'One quarter is still open to the sky. More guests come on 1 May.',
+  },
+  coloThree4: {
+    name: 'Third floor, fourth quarter',
+    gives: 'Three floors, all round. More guests come on 1 May.',
+  },
+  coloTop1: {
+    name: 'The top wall, one half',
+    gives: 'A wall without arches, with stones that will carry the masts.',
+  },
+  coloTop2: { name: 'The top wall, the other half', gives: 'Now the wind stays outside.' },
+  coloSand: { name: 'Wide sand, marble rows', gives: 'The sand grows, and the first rows are of marble.' },
+  coloAwning: { name: 'The great awning', gives: 'Forty people pull it open, to the sound of a drum.' },
+  coloOpening: {
+    name: 'The opening',
+    gives:
+      'Every town we trade with comes on 1 May, and all of them pay a tenth more for our goods for a year.',
+  },
+  circLong: {
+    name: 'The longer track',
+    gives: 'The curve goes, and the track grows to twice its length. The races go on.',
+  },
+  circSide1: {
+    name: 'Arches, first part',
+    gives: 'Six arches on the street. More country people come to the races.',
+  },
+  circSide2: {
+    name: 'Arches, second part',
+    gives: 'One long side is closed. In summer the whole street walks in its shade.',
+  },
+  circSide3: { name: 'Arches, third part', gives: 'The other side begins, and the sun gets a turn on each.' },
+  circSide4: { name: 'Arches, fourth part', gives: 'Both long sides stand.' },
+  circHigh1: {
+    name: 'High seats, first part',
+    gives: 'Benches of wood over the arches, and a cloth over the wall.',
+  },
+  circHigh2: { name: 'High seats, second part', gives: 'One side is high from end to end.' },
+  circHigh3: { name: 'High seats, third part', gives: 'Somebody up here always has nuts.' },
+  circHigh4: { name: 'High seats, fourth part', gives: 'Both long sides are high.' },
+  circCurve: {
+    name: 'The curve and its gate',
+    gives: 'The ring closes at one end, with a way in for the parade.',
+  },
+  circGates: {
+    name: 'Eight gates, two towers',
+    gives: 'Two teams for each colour. Nobody can count them in the first turn.',
+  },
+  circBox: {
+    name: 'The box of the town',
+    gives: 'A roof, four columns and the best view. The great circus opens.',
+  },
   wallBasin: { name: 'The basin', gives: 'A long basin, and a trough at its end for the donkeys.' },
   wallBricks: {
     name: 'The wall',
@@ -306,6 +411,50 @@ export const GREAT_NEWS: Record<string, string> = {
   bowlStairs:
     'Four stairs now, and a number over each. My aunt came in by three and left by one. We are still looking.',
   bowlAwning: 'They pulled the cloth over us with forty ropes. The sun went out, and everybody said oh.',
+  coloGround: 'They cut the ditch round our amphitheatre. It looks like a cake on a plate that is too large.',
+  coloFoot: 'The foot is laid. I walked round it after supper. It was dark when I came back.',
+  coloOne1: 'Nine arches stand on the street side. Three people have moved a bench below them already.',
+  coloOne2:
+    'Half of the ring has its arches now. From inside it looks finished, from behind it looks like a bite.',
+  coloOne3:
+    'Three quarters of arches. The swallows have chosen theirs. They took the high ones and we get the low ones.',
+  coloOne4:
+    'The first floor goes all the way round. We sent a ball through it. It came back from the other side.',
+  coloTwo1:
+    'A second row of arches, over a quarter of the first. The mason waves from up there. We wave at all of them.',
+  coloTwo2: 'The second floor is halfway. My neighbour lost the evening sun and got an echo.',
+  coloTwo3: 'Three quarters of the second floor. The crane is so high that it has weather of its own.',
+  coloTwo4: 'Two floors all round now. A carter asked from the road which town this is.',
+  coloThree1: 'A third floor has begun. Who carries water up there is paid by the step, he says.',
+  coloThree2: 'Half of the third floor stands. At night the builders’ lamps look like low stars.',
+  coloThree3: 'One quarter is missing at the top. From the hill it looks like a broken cup.',
+  coloThree4: 'Three floors, all round. We stood in the middle and nobody had anything to say, for once.',
+  coloTop1: 'Half of the top wall stands. Up there are small windows. Nobody is tall enough to use them.',
+  coloTop2: 'The wall is closed at the top. It was windy all day, and inside a candle burned straight.',
+  coloSand:
+    'The first rows are of marble now. It is cold in May. People bring a cushion and a second cushion.',
+  coloAwning:
+    'They opened the cloth in eight parts, with a drum. A pigeon got in. It stayed for the wrestling.',
+  coloOpening: 'It is open. I have painted many signs. Today I wrote only: Look up.',
+  circLong:
+    'The track is twice as long. Who stands at one end waves with the whole arm, and the other end waves back later.',
+  circSide1:
+    'Arches on one long side, and shade on the street. A man sleeps in the third one and says he is guarding it.',
+  circSide2:
+    'One long side is ready from end to end. I walked along it with my bread. At the last arch it was gone.',
+  circSide3: 'Now the other side begins. The two sides look at each other over the sand, like neighbours.',
+  circSide4:
+    'Both sides have their arches. Somebody lit a lamp in each of them, and the whole town went to look.',
+  circHigh1:
+    'High seats over the first arches. From up there one sees the races, and the washing of eleven homes.',
+  circHigh2: 'The seats go up along the whole side. Who is late climbs, and who climbs is heard.',
+  circHigh3: 'New high seats in the sun. By noon everybody up there is asleep, and nobody fell.',
+  circHigh4: 'High seats on both sides. A cheer begins at one end, and we count until it comes back.',
+  circCurve:
+    'The curve is closed. They tried the gate with a hay cart. It went in, and then the driver did not want to leave.',
+  circGates:
+    'Eight gates now, and eight teams. I painted eight names, and then they drove off in another order.',
+  circBox: 'The box has a roof and four chairs. Nobody knew who should sit there, so four grandmothers do.',
   wallBasin: 'The basin is ready and dry. Eleven children have been told that it is not for them.',
   wallBricks:
     'The wall stands, curved like a hand. If you whisper at one end, your aunt hears it at the other.',
@@ -360,6 +509,31 @@ const BELOW: Record<(typeof BELOW_TERRACE)[number], { name: string; gives: strin
     gives: 'Broad doors with bars, and a porter who knows what is behind them.',
   },
   green: { name: 'A planted slope', gives: 'Earth against the wall, with box, laurel and ivy.' },
+};
+const BEHIND_ARCHES: Record<(typeof BELOW_RING)[number], { name: string; gives: string }> = {
+  stalls: {
+    name: 'Stalls',
+    gives: `The sellers pay the town ${GIANT_GAMES.stalls} coins each year on 1 May.`,
+  },
+  stairs: {
+    name: 'Stairs',
+    gives: `${GIANT_GAMES.stairs} more guests find a seat. They pay ${GIANT_GAMES.seats} coins for it, and buy in our shops.`,
+  },
+  beds: {
+    name: 'Beds',
+    gives: `Who lost a home in a fire sleeps here, and stays ${GIANT_GAMES.beds} months longer.`,
+  },
+};
+const BELOW_SEATS: Record<(typeof BELOW_STANDS)[number], { name: string; gives: string }> = {
+  stalls: { name: 'Sellers', gives: `They pay the town ${GIANT_RACES.stalls} coins each year on race day.` },
+  party: {
+    name: 'The house of a colour',
+    gives: `Grooms, wheelwrights and a cook. ${GIANT_RACES.party} people have paid work all year, and the guests pay them.`,
+  },
+  meals: {
+    name: 'A long table',
+    gives: `${GIANT_RACES.meals} more country people come to the races. They pay ${GIANT_RACES.table} coins for bed and table, and buy in our shops.`,
+  },
 };
 export const GREAT_QUESTIONS: Record<
   string,
@@ -465,6 +639,14 @@ export const GREAT_QUESTIONS: Record<
       },
     },
   },
+  coloOne1: { ask: 'What is behind these arches?', answers: BEHIND_ARCHES },
+  coloOne2: { ask: 'What is behind these arches?', answers: BEHIND_ARCHES },
+  coloOne3: { ask: 'What is behind these arches?', answers: BEHIND_ARCHES },
+  coloOne4: { ask: 'What is behind these arches?', answers: BEHIND_ARCHES },
+  circSide1: { ask: 'Who lives below these seats?', answers: BELOW_SEATS },
+  circSide2: { ask: 'Who lives below these seats?', answers: BELOW_SEATS },
+  circSide3: { ask: 'Who lives below these seats?', answers: BELOW_SEATS },
+  circSide4: { ask: 'Who lives below these seats?', answers: BELOW_SEATS },
   bowlStairs: {
     ask: 'Who sits in the first row?',
     answers: {
@@ -552,6 +734,14 @@ export const GAMES_NEWS = {
     (town: string, coins: number) =>
       `I know now who in ${town} looks like my cousin. Four people. They left ${coins} coins in the shops.`,
   ],
+  everybody: [
+    (coins: number) =>
+      `Every town that we trade with sat in the Colosseum today. They left ${coins} coins in our shops, and eleven children.`,
+    (coins: number) =>
+      `From here to the gate one walks on feet. All the towns came. They left ${coins} coins in the shops.`,
+    (coins: number) =>
+      `I counted the towns in the Colosseum and then the pots that were sold. ${coins} coins.`,
+  ],
   poor: 'No guests this year. The chest is too low for the day. We sat in the ring and looked at each other.',
   empty: (town: string) =>
     `All of ${town} came on 1 May, and our shops had nothing to sell. They were kind about it.`,
@@ -596,12 +786,19 @@ export const GREAT_PANEL = {
   games: {
     day: 'Guests on 1 May',
     who: 'Which town do we invite?',
+    /** In the Colosseum. */
+    whoAll: 'Whom do we invite?',
+    allTowns: 'All the towns',
     says: (coins: number, guests: number) =>
       `The day costs ${coins} coins, and ${guests} guests buy in our shops.`,
     none: 'Nobody',
     noneSays: 'No guests this year, and nobody is angry.',
     last: (town: string, guests: number, coins: number) =>
       `${town} came last. ${guests} guests, and ${coins} coins in our shops.`,
+    stalls: (coins: number) => `Stalls and seats bring ${coins} coins.`,
+    allCame: (guests: number, coins: number) =>
+      `${guests} guests came last, and left ${coins} coins in our shops.`,
+    allThank: 'All of them pay a tenth more for our goods until May.',
     thanks: (town: string) => `${town} pays a tenth more for our goods until May.`,
   },
   tomb: {

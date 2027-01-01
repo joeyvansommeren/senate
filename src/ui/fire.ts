@@ -25,6 +25,7 @@ import {
   rebuildProblem,
   ruinAt,
   ruinsOf,
+  seeksDoor,
 } from '../sim/ruins';
 import { isUnneeded } from '../sim/staff';
 import type { Town } from '../sim/town';
@@ -152,14 +153,14 @@ export function ruinHtml(r: Ruin) {
     !isGone &&
       `<button class="main" data-do="build-again"${problem ? ' disabled' : ''}>${RUIN.again(price)}</button>`,
     !isGone && problem && `<p class="warn">${lacks}</p>`,
-    `<section><p>${people ? RUIN.family(FIRE.seeksDoor) : RUIN.ground}</p>`,
+    `<section><p>${people ? RUIN.family(seeksDoor(game.town)) : RUIN.ground}</p>`,
     `<button data-do="clear-ruin">${RUIN.clear}</button></section>`,
   );
 }
 /** For the note beside the pointer. */
 export const ruinNote = (r: Ruin) => `${RUIN.title(nameOfRuin(r))}. ${stood(game.town, r)}`;
 /** Before Remove takes it away. */
-export const clearNote = (r: Ruin) => (r.floors ? RUIN.family(FIRE.seeksDoor) : RUIN.ground);
+export const clearNote = (r: Ruin) => (r.floors ? RUIN.family(seeksDoor(game.town)) : RUIN.ground);
 
 onAction({
   'watch-site': (button) => {

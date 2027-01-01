@@ -1,6 +1,8 @@
 // Which sheets lie on the graphics card, and for what the clock waits. The card is not here: it only remembers what it was given.
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { Container, Sprite, type WebGLRenderer } from 'pixi.js';
+import sheets from '../art/out/sheets.json';
+import sprites from '../art/out/sprites.json';
 import { mapOf } from '../src/data/maps';
 import { Town } from '../src/sim/town';
 import type { Bld, Walker } from '../src/sim/types';
@@ -126,8 +128,13 @@ test('wool and cloth on a shelf or on the way, and oxen, bring their theme witho
   expect(asks(walker({ job: 'cart', carry: 'wood', units: 4 }))).toBe(false);
   expect(asks(walker({ job: 'cart', carry: 'cloth', units: 4 }))).toBe(true);
   expect(asks(walker({ job: 'cart', carry: 'vegetables', units: 4 }))).toBe(true);
-  expect(asks(walker({ job: 'cart', carry: 'stone' }))).toBe(true);
-  expect(asks(walker({ job: 'ox' }))).toBe(true);
+  // The ox cart lies where the last pack put it, and every town with oxen has that theme.
+  const oxCart = sheets[sprites.Poxcart_0_0[0]];
+  for (const one of [{ job: 'cart', carry: 'stone' }, { job: 'ox' }] as Partial<Walker>[]) {
+    const t = free();
+    walker(one)(t);
+    expect(themesOf(t) as string[]).toContain(oxCart);
+  }
 });
 
 for (const [way, name] of [

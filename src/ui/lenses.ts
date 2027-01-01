@@ -41,22 +41,20 @@ export function refreshLenses() {
     (name, i) =>
       `<button class="flat" data-do="lens" data-lens="${name}" aria-pressed="${lens === name}" title="${LENS_NAMES[name]} (${i + 1})"><kbd>${i + 1}</kbd>${LENS_NAMES[name]}</button>`,
   );
-  const gives = game.town.undoGives;
-  const button = (what: string, name: string, key: string, off = false) =>
-    `<button class="flat icon" data-do="${what}" aria-label="${name}" title="${name} (${key})"${off ? ' disabled' : ''}>${svg(what)}</button>`;
+  const { canUndo, undoEnds, undoGives, undoLoses } = game.town;
+  const undo = undoGives === undefined ? BAR.undo : BAR.undoGives(undoGives, undoLoses);
+  // Nothing is left to take back, because a giant stands where something else stood.
+  const noUndo = !canUndo && undoEnds ? BAR.undoEnds(BUILDING_NAMES[undoEnds]) : '';
+  const button = (what: string, name: string, key: string, off = false, why = '') =>
+    `<button class="flat icon" data-do="${what}" aria-label="${name}" title="${why || `${name} (${key})`}"${off ? ' disabled' : ''}>${svg(what)}</button>`;
   paint(
     $('plans'),
     html(
       `<div>${plans.join('')}</div><div>`,
       button('left', BAR.turnLeft, 'Q'),
       button('right', BAR.turnRight, 'E'),
-      button(
-        'undo',
-        gives === undefined ? BAR.undo : BAR.undoGives(gives, game.town.undoLoses),
-        // The same key has another name on a Mac.
-        /Mac|iP(?:hone|ad)/.test(navigator.platform) ? '⌘Z' : 'Ctrl Z',
-        !game.town.canUndo,
-      ),
+      // The same key has another name on a Mac.
+      button('undo', undo, /Mac|iP(?:hone|ad)/.test(navigator.platform) ? '⌘Z' : 'Ctrl Z', !canUndo, noUndo),
       '</div>',
     ),
   );

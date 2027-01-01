@@ -1,14 +1,16 @@
 // The circus while something happens on its sand. The finished work is one picture, so whoever drives between its walls lies on it, and
 // then those parts of the work come again that are nearer to us: the wall in the middle, the stands, the gates and the rail.
 // All of it is cut into the same columns as the work itself, see drawInColumns() in buildings.ts.
+
 import { ImageSource, Sprite, Texture } from 'pixi.js';
 import { COLOURS, type Colour, RACES, taleOf } from '../data/circus';
 import { today } from '../sim/calendar';
 import { isFinished } from '../sim/greatWorks';
-import { circusOf, partiesOf } from '../sim/races';
+import { circusOf, hasHorses, partiesOf, racesNow } from '../sim/races';
 import type { Town } from '../sim/town';
 import type { Bld } from '../sim/types';
 import { hasArt, pixelsOf, sprite } from './art';
+import { drawGames, hasGames } from './games';
 import { tableOf, turnedPoint } from './greatParts';
 import { chance } from './life';
 import { reducedMotion } from './motion';
@@ -74,9 +76,9 @@ function forgetTeams() {
   teams.clear();
 }
 
-/** For so long the picture shows the day. */
-const racesNow = (t: Town, b: Bld) => !!b.races?.last && t.state.tick - b.races.last.tick < RACES.lasts;
-const hasTeams = (b: Bld) => b.work!.done >= RACES.teams && !b.work!.running;
+/** While somebody builds there, they run elsewhere. The layers of the giant are those of the finished one. */
+const hasTeams = (b: Bld) =>
+  b.kind === 'greatCircus' ? isFinished(b) : b.kind === 'circus' && hasHorses(b) && !b.work!.running;
 interface Scene {
   /** What lies on the work, from back to front. Only their pictures and places change. */
   bodies: Sprite[];
@@ -90,11 +92,11 @@ const FLOCK = 5;
 
 /** What lies on the circus now, over its own picture. Empty on most days. "figure" is the picture that they belong to. */
 export function raceBodies(v: View, t: Town, b: Bld, figure: object, side: number): Sprite[] {
-  // From its gates on there are teams. While somebody builds there, they run elsewhere.
-  const isRace = b.kind === 'circus' && hasTeams(b) && racesNow(t, b);
+  const isRace = hasTeams(b) && racesNow(t, b);
   const isGrass =
     b.kind === 'circus' && !isRace && isFinished(b) && GRASS_MONTHS.includes(today(t).month) && !v.hasSnow;
-  if (!isRace && !isGrass) {
+  const isGames = hasGames(t, b);
+  if (!isRace && !isGrass && !isGames) {
     if (scenes.has(figure)) forgetRace(figure);
     return [];
   }
@@ -117,7 +119,8 @@ export function raceBodies(v: View, t: Town, b: Bld, figure: object, side: numbe
     put(own.texture, 0, 0, own.pivot.x, own.pivot.y, alpha);
     own.destroy();
   };
-  if (isGrass) drawFlock(v, b, side, put);
+  if (isGames) drawGames(v, b, side, put, lay);
+  else if (isGrass) drawFlock(v, b, side, put);
   else drawRace(v, t, b, side, put, lay);
   for (const one of scene.bodies.splice(used)) one.destroy();
   return scene.bodies;
@@ -129,7 +132,7 @@ export function forgetRace(figure: object) {
   if (racing.delete(figure) && !racing.size) forgetTeams();
 }
 
-type Put = (texture: Texture, x: number, y: number, left: number, up: number, alpha?: number) => void;
+export type Put = (texture: Texture, x: number, y: number, left: number, up: number, alpha?: number) => void;
 function drawRace(
   v: View,
   t: Town,
@@ -138,7 +141,9 @@ function drawRace(
   put: Put,
   lay: (name: string, alpha?: number) => void,
 ) {
-  const { race } = tableOf('circus');
+  const isGiant = b.kind === 'greatCircus';
+  const { race } = tableOf(isGiant ? 'greatCircus' : 'circus');
+  const art = isGiant ? 'great_circus' : 'circus';
   const { last } = b.races!;
   if (!race) return;
   const still = reducedMotion();
@@ -159,7 +164,12 @@ function drawRace(
     return a - c;
   };
   const [cx] = race.middle;
-  const placed = racers.map((one, i) => ({ one, colour: COLOURS[i], at: near(one.x, one.y) }));
+  const placed = racers.map((one, i) => ({
+    one,
+    colour: COLOURS[i % COLOURS.length],
+    i,
+    at: near(one.x, one.y),
+  }));
   placed.sort((a, c) => a.at - c.at);
   const clock = still ? 0 : v.life.clock;
   const putPuff = (name: string, x: number, y: number, half: number, alpha: number) => {
@@ -167,11 +177,11 @@ function drawRace(
     put(own.texture, x, y, half, half, alpha);
     own.destroy();
   };
-  const team = ({ one, colour }: { one: Racer; colour: Colour }, light = 1) => {
+  const team = ({ one, colour, i }: { one: Racer; colour: Colour; i: number }, light = 1) => {
     if (one.alpha <= 0) return;
     const [dx, dy] = turnedPoint(one.dx, one.dy, side);
     const long = Math.hypot(dx, dy) || 1;
-    const step = Math.floor(clock / GALLOP.time + COLOURS.indexOf(colour) * 3) % GALLOP.pictures;
+    const step = Math.floor(clock / GALLOP.time + i * 3) % GALLOP.pictures;
     const own = teamTexture(colour, POSES[eighthOf(dx, dy)], still ? 0 : step);
     if (!own) return;
     const [x, y] = turnedPoint(one.x, one.y, side);
@@ -183,7 +193,7 @@ function drawRace(
         const size = 3 + age * 3;
         const far = 0.5 + age * DUST.far;
         const [dustX, dustY] = [x - (dx * far) / long, y - (dy * far) / long];
-        const shakes = (chance(COLOURS.indexOf(colour) + 11, k + Math.floor(clock / DUST.time)) - 0.5) * 9;
+        const shakes = (chance(i + 11, k + Math.floor(clock / DUST.time)) - 0.5) * 9;
         putPuff(
           name,
           (dustX + dustY) * 40 + shakes,
@@ -197,27 +207,44 @@ function drawRace(
   /** Does he drive behind the wall in the middle? The nearest point of the wall says it. */
   const isBehind = ({ one, at }: { one: Racer; at: number }) =>
     at < near(cx, Math.min(race.wall[1], Math.max(race.wall[0], one.y)));
-  const crowd = `gwl_circus_guests-${crowdOf(t, b)}${Math.floor(clock / CHEERS) % 2 ? 'b' : 'a'}_${end}`;
-  const [standNear, gateNear] = [near(-3, 0) > near(0, 0), near(0, 5) > near(0, 0)];
-  if (isOpen) lay(`gwl_circus_gates-open_${end}`);
+  const beat = Math.floor(clock / CHEERS) % 2 ? 'b' : 'a';
+  const full = crowdOf(t, b);
+  const wall = (name: string) => lay(`gwl_${art}_${name}_${end}`);
+  /** All who sit there. In the giant each crowd lies on the smaller one. */
+  const sit = () => {
+    if (!isGiant) wall(`guests-${full}${beat}`);
+    else for (let n = 1; n <= full; n++) wall(`crowd-${n}${beat}`);
+  };
+  const isNear = {
+    left: near(-3, 0) > near(0, 0),
+    right: near(3, 0) > near(0, 0),
+    gates: near(0, 5) > near(0, 0),
+    curve: near(0, -5) > near(0, 0),
+  };
   const hasStands = isFinished(b);
-  if (!standNear && hasStands) lay(crowd);
+  if (isOpen) wall('gates-open');
+  if (hasStands && (isGiant || !isNear.left)) sit();
   for (const one of placed.filter(isBehind)) team(one);
-  lay(`gwl_circus_spina_${end}`);
-  if (over) lay(`gwl_circus_laps-${over}_${end}`);
+  wall('spina');
+  if (over) wall(`laps-${over}`);
   for (const one of placed.filter((one) => !isBehind(one))) team(one);
-  if (standNear && hasStands) {
-    lay(`gwl_circus_stands_${end}`);
-    lay(crowd);
+  if (isGiant) {
+    for (const side of ['left', 'right', 'curve'] as const) if (isNear[side]) wall(side);
+    sit();
+  } else if (isNear.left && hasStands) {
+    wall('stands');
+    sit();
   }
-  if (gateNear) {
-    lay(`gwl_circus_gates_${end}`);
-    if (isOpen) lay(`gwl_circus_gates-open_${end}`);
+  if (isNear.gates) {
+    wall('gates');
+    if (isOpen) wall('gates-open');
   }
   // The near side is a wall between us and them. On this day one sees through it.
-  if (!still && (standNear || gateNear))
-    for (const one of placed)
-      if ((standNear && one.one.x < cx - 1) || (gateNear && one.one.y > race.turns[1])) team(one, SHINES);
+  const isCovered = ({ x, y }: Racer) =>
+    (isNear.left && x < cx - 1) ||
+    (isNear.gates && y > race.turns[1]) ||
+    (isGiant && ((isNear.right && x > cx + 1) || (isNear.curve && y < race.turns[0])));
+  if (!still) for (const one of placed) if (isCovered(one.one)) team(one, SHINES);
 }
 const crowds = new WeakMap<object, number>();
 /** A third, two thirds or all of the seats: by how many homes came. Counted once for each race: the seats do not empty while it runs. */
@@ -269,7 +296,7 @@ const winners = new WeakMap<Town, { key: string; homes: Set<number>; tint: numbe
 export function clothOfWinner(t: Town, home: Bld): number | undefined {
   const b = circusOf(t);
   const last = b?.races?.last;
-  if (!b || !last || b.work!.done < RACES.teams || t.state.tick - last.tick > RACES.cloth) return undefined;
+  if (!b || !last || !hasHorses(b) || t.state.tick - last.tick > RACES.cloth) return undefined;
   let known = winners.get(t);
   const key = `${last.tick} ${t.month()}`;
   if (known?.key !== key) {

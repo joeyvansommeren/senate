@@ -40,6 +40,8 @@ import {
 } from '../view/art';
 import { rectOfTown } from '../view/buildings';
 import { glideTo, middleOf, type Point, project } from '../view/camera';
+import { snowMemory } from '../view/greatPicture';
+import { prepareSides } from '../view/sidesAhead';
 import { roofs } from '../view/snowRoofs';
 import { forgetAnnals, picturedYears, stepAnnals, watchAnnals } from './annals';
 import { markSprings, placeAqueductCard, refreshAqueductCard } from './aqueductCard';
@@ -58,6 +60,7 @@ import { forgetFounding, levelFor, namesFor } from './founding';
 import { commands, game, lookAgain, storage } from './game';
 import { buildPlan } from './gardens';
 import { ageGoals, beginGoals, wireGoals } from './goals';
+import { wireGreatWorks } from './greatWork';
 import { GROUPS } from './groups';
 import { refreshGuide } from './guide';
 import { closeInfo, refreshInfo, showInfo } from './info';
@@ -727,6 +730,8 @@ function playFrame(now: number) {
   if (!box.guard('draw', () => draw(town, now, speed))) return;
   // A quiet frame looks at a piece of the coast, so that a port or a yard in the hand glows at once.
   if (performance.now() - view.begun < QUIET_FRAME) prepareCoast(town, COAST_TOOLS, COAST_TIME);
+  // And a quiet one lays a piece of the great works as the next turn of the map shows them.
+  if (performance.now() - view.begun < QUIET_FRAME) prepareSides(view, town);
   if (now - panelsAt > PANEL_TIME) {
     panelsAt = now;
     box.guard('refresh', () => refreshPanels(now));
@@ -1136,6 +1141,7 @@ readSettings();
 wireActions(() => play('click'), action);
 wireLate(save);
 wireDistricts();
+wireGreatWorks();
 for (const first of ['pointerdown', 'keydown']) addEventListener(first, startSound, { once: true });
 await view.start($('stage'));
 protectCanvas();
@@ -1222,5 +1228,7 @@ Object.assign(window, {
     waitsForArt,
     isArtComing,
     bringArt,
+    /** What the snow on the great works holds in memory. */
+    snowMemory,
   },
 });

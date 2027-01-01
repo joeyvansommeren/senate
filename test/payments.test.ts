@@ -1,6 +1,6 @@
 // The days on which a great work pays or takes coins: the look ahead knows each of them, in its own month.
 import { expect, test } from 'bun:test';
-import { GREAT, GREAT_WORKS, type Great } from '../src/data/greatWorks';
+import { GREAT, GREAT_WORKS, type Great, isGiant } from '../src/data/greatWorks';
 import { FREE_MAPS } from '../src/data/maps';
 import { partnersOf } from '../src/data/trade';
 import { MONTH } from '../src/data/year';
@@ -13,6 +13,7 @@ import { yearAhead } from '../src/sim/outlook';
 import { paymentsAhead } from '../src/sim/payments';
 import type { Town } from '../src/sim/town';
 import type { Bld } from '../src/sim/types';
+import { wholeGiant } from './giant-town';
 import { build, greatTown, live, withChannel } from './great-town';
 import { playWith } from './switches';
 
@@ -20,6 +21,12 @@ playWith({ brick: true, greatWorks: true, fields: true, water: true, elite: true
 
 /** A town with this work, finished, from the first moment of March on. */
 function finished(kind: Great) {
+  if (isGiant(kind)) {
+    const { t, b } = wholeGiant(kind === 'colosseum' ? 'amphitheatre' : 'circus');
+    do live(t, 1 / MONTH);
+    while (today(t).month !== 3);
+    return { t, b, house: undefined, keep: () => {} };
+  }
   const map = FREE_MAPS.find(({ key }) => GREAT[kind].maps.includes(key))!;
   const { t, near } = greatTown({ map, homes: Math.max(40, GREAT[kind].people / 30 + 2) });
   const free = t.state.freePlay!;
@@ -62,7 +69,7 @@ test('no finished work moves a coin in a year that the list of days does not kno
     if (kind === 'circus' || kind === 'amphitheatre') expect(isOnDoor(t, b)).toBe(true);
   }
   // Nobody has built anything in that year, so the basilica has nothing to give back.
-  expect(withDay.sort()).toEqual(['amphitheatre', 'circus', 'roundTomb']);
+  expect(withDay.sort()).toEqual(['amphitheatre', 'circus', 'colosseum', 'greatCircus', 'roundTomb']);
 }, 120000);
 
 test('the look ahead has each payment in the month of its day', () => {

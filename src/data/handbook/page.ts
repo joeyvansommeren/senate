@@ -99,6 +99,8 @@ const required: Record<string, keyof Rules> = {
   library: 'greatWorks',
   forum: 'greatWorks',
   amphitheatre: 'greatWorks',
+  colosseum: 'greatWorks',
+  greatCircus: 'greatWorks',
   fountainWall: 'greatWorks',
   master: 'greatWorks',
   brick: 'brick',

@@ -8,7 +8,7 @@ import { BUILDABLE, TERRAIN } from '../data/terrain';
 import { inside, tileAt, xyOf } from '../sim/ground';
 import { isHill } from '../sim/groveLand';
 import type { Town } from '../sim/town';
-import type { MapDef } from '../sim/types';
+import type { Kind, MapDef } from '../sim/types';
 import { cutsOf, DRY_STEPS, dryStepsOf, greenBeside } from './ditchLook';
 import { pitLandOf } from './pitShape';
 import { isTrodden, theatreGrounds } from './theatreGround';
@@ -240,8 +240,17 @@ function isSeaTile({ terrain, size }: MapDef, tile: number) {
 // ---------- what people do to it ----------
 const towns = new WeakMap<Town, { revision: number; cuts: unknown; dry: unknown; moods: Moods }>();
 /** Around homes, workplaces and streets the grass is worn so many tiles wide. */
-const WORN = { home: 0.75, work: 0.95, street: 0.55 };
+const WORN = { home: 0.75, work: 0.95, street: 0.55, track: 0.2 };
 const WORN_REACH = 2.4;
+/** Round a race track it stays a meadow. */
+const wornBy = (kind: Kind): keyof typeof WORN =>
+  kind === 'plot'
+    ? 'home'
+    : kind === 'farm'
+      ? 'street'
+      : kind === 'circus' || kind === 'greatCircus'
+        ? 'track'
+        : 'work';
 /** Quarters of a year after the last block. */
 const WORK_LASTS = 5;
 
@@ -270,8 +279,7 @@ export function moodsOf(t: Town): Moods {
       if (ground) {
         // People come only for a show. The grass stays, except on the place of the players.
         if (isTrodden(ground, tile % t.map.size, Math.floor(tile / t.map.size))) wear(tile, WORN.work, 1.5);
-      } else
-        wear(tile, b.kind === 'plot' ? WORN.home : b.kind === 'farm' ? WORN.street : WORN.work, WORN_REACH);
+      } else wear(tile, WORN[wornBy(b.kind)], WORN_REACH);
     } else if (t.state.roads[tile]) wear(tile, WORN.street, 1.3);
   });
   // Round a pit where somebody still cuts, sledges and oxen wear the turf down. Afterwards it comes back.

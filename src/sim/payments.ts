@@ -7,9 +7,9 @@ import { MONTH, SCHEDULE } from '../data/year';
 import { today } from './calendar';
 import { note } from './coins';
 import { bidsSaved } from './forum';
-import { dayOf, guestOf } from './games';
+import { dayOf, guestOf, hasDay } from './games';
 import { doorsOf } from './ground';
-import { priceOfRaces } from './races';
+import { hasRaces, priceOfRaces, raceStalls } from './races';
 import { giftOfTomb, heirOfTomb } from './tomb';
 import type { Town } from './town';
 import type { Bld } from './types';
@@ -23,17 +23,24 @@ interface Day {
   /** As it would be if the day were now. Below zero: the town pays. */
   coins: (t: Town, b: Bld) => number;
 }
+const gamesDay: Day = {
+  month: GAMES.month,
+  tick: GAMES.start,
+  coins: (t, b) =>
+    hasDay(b) && guestOf(t, b) && doorsOf(t, b).length ? dayOf(b).stalls - dayOf(b).coins : 0,
+};
+const racesDay: Day = {
+  month: RACES.month,
+  tick: RACES.start,
+  coins: (t, b) =>
+    hasRaces(b) && !b.races?.off && doorsOf(t, b).length ? raceStalls(b) - priceOfRaces(b) : 0,
+};
 const DAYS: Partial<Record<Great, Day>> = {
-  circus: {
-    month: RACES.month,
-    tick: RACES.start,
-    coins: (t, b) => (b.work!.done && !b.races?.off && doorsOf(t, b).length ? -priceOfRaces(b) : 0),
-  },
-  amphitheatre: {
-    month: GAMES.month,
-    tick: GAMES.start,
-    coins: (t, b) => (b.work!.done && guestOf(t, b) && doorsOf(t, b).length ? -dayOf(b).coins : 0),
-  },
+  circus: racesDay,
+  greatCircus: racesDay,
+  amphitheatre: gamesDay,
+  // It costs more, and who sells below its arches pays for his place.
+  colosseum: gamesDay,
   roundTomb: {
     month: TOMB.month,
     tick: TOMB.start,
@@ -68,10 +75,13 @@ export function payWarDay(t: Town, kind: WarDay) {
   note(t, 'raids', coins);
 }
 
+/** Without the coins for it there is no such day, and it costs nothing. */
+export const isAffordable = (t: Town, coins: number, money = t.state.money) =>
+  coins >= 0 || money + coins >= t.creditLimit;
 /** The coins of this day, in the chest and in the book. Undefined if the town cannot pay them. */
 export function payDay(t: Town, b: Bld): number | undefined {
   const coins = DAYS[b.kind as Great]!.coins(t, b);
-  if (coins < 0 && t.state.money + coins < t.creditLimit) return undefined;
+  if (!isAffordable(t, coins)) return undefined;
   t.state.money += coins;
   note(t, coins > 0 ? 'rewards' : 'works', coins);
   return coins;
@@ -81,6 +91,8 @@ export interface Payment {
   /** The tick since the start. */
   at: number;
   coins: number;
+  /** It was promised, so the town pays it in debt too. */
+  isOwed?: true;
 }
 /** What comes and goes on those days in the next months, as things are now. What a day brings in the shops nobody knows before. */
 export function paymentsAhead(t: Town, count: number): Payment[] {
@@ -95,7 +107,7 @@ export function paymentsAhead(t: Town, count: number): Payment[] {
           const due = first + year * 12 + month - 1;
           const at = due * MONTH + tick;
           const some = isAhead(at) ? coins(t, due) : 0;
-          return some ? [{ kind, at, coins: some }] : [];
+          return some ? [{ kind, at, coins: some, isOwed: true }] : [];
         }),
       )
     : [];

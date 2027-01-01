@@ -13,7 +13,7 @@ import { note } from './coins';
 import { isField } from './fieldLand';
 import { returnBids } from './forum';
 import { add, countUsed } from './goods';
-import { canPave, streetReason } from './ground';
+import { canPave, isTaken, streetReason, tilesIn, xyOf } from './ground';
 import { shareLand } from './herds';
 import { rollBlocks } from './pit';
 import { hasPieceLostGround } from './pitLand';
@@ -189,6 +189,9 @@ export const placePiece = (t: Town, kind: PieceKind, tile: number, across?: numb
 
 const refundOf = (t: Town, { kind, id }: BeautyBuilding) =>
   t.refundAfterRelief(id, Math.floor(PIECES[kind].coins * REFUND));
+/** A wall stands between two tiles, so a building on one of them does not take its place. */
+const isPieceTaken = (t: Town, { kind, tile, across }: BeautyBuilding) =>
+  across === undefined && isTaken(t, tilesIn(t, ...xyOf(t, tile), PIECES[kind].size));
 /** Passing the tile on the other side selects a wall instead of a building or a street. */
 export function removePieceAt(t: Town, tile: number, across?: number) {
   const piece = pieceAt(t, tile, across);
@@ -207,7 +210,7 @@ export function removePieceAt(t: Town, tile: number, across?: number) {
       updatePieces(t, [piece], [], false, true);
       return true;
     },
-    () => hasPieceLostGround(t, piece),
+    () => hasPieceLostGround(t, piece) || isPieceTaken(t, piece),
   );
   return true;
 }

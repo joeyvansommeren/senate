@@ -713,6 +713,8 @@ Figures: `ironpick` and `ironrake` have 6 pictures on the spot, `ironcarry` (ore
 
 `art/roofs.py` asks the models where their roofs are and writes `out/roofs.webp`. Nothing is rendered for it. Run it after each new pack of the sheets: its first lines say how. A test fails when it is forgotten.
 
+The great works are laid on a canvas in the page, so their snow is another thing. `great_grow.py -- WORK SIDE snow` hangs one lamp above each state (see `great_snow.py`), and `great_snow_sheets.py art/out WORK` writes the masks to `out/snow`, with the finished work in winter: its sail rolled up, its trees bare. They follow the names of the patches and not the sheets, so a new pack leaves them right. Make them again when a work is drawn again. `great_snow_paths.py` says where people walk. `src/view/greatSnowFiles.ts` names the works that the page reads.
+
 ## War
 
 [soldiers.py](soldiers.py), [horses.py](horses.py), [war_things.py](war_things.py), [warships.py](warships.py). Themes `war`, `horses`, `walls` and `warships`.

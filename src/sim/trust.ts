@@ -1,4 +1,5 @@
 // The town pays for time worked. It knows whose door lacks water, but has no individual wage records.
+
 import { BUILDINGS } from '../data/buildings';
 import { WORK_WORDS } from '../data/text/trust';
 import { WINTER_SHIFT, WORK_YEAR } from '../data/trust';
@@ -130,7 +131,9 @@ export function closeWork(t: Town, year: WorkYear) {
   if (!month) return 0;
   const hands = countWorkers(t);
   if (hands) {
-    const paid = t.state.freePlay!.pay.workerTicks + shift * WINTER_SHIFT.hands;
+    // Who has nothing to do for the town finds work in the houses of the colours. Nobody leaves his work for that.
+    const { workerTicks, guestTicks = 0 } = t.state.freePlay!.pay;
+    const paid = workerTicks + shift * WINTER_SHIFT.hands + guestTicks;
     year.unpaid += Math.max(0, 1 - paid / (hands * MONTH));
     year.months++;
   }

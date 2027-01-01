@@ -13,6 +13,7 @@ import {
   GREAT_WORKS,
   type Great,
   type GreatStage,
+  isGiant,
   isGreat,
   MASTER_COMES,
   MASTER_EATS,
@@ -36,6 +37,17 @@ import { layCartWays, shareErrands } from './errands';
 import { returnBids, stepForum } from './forum';
 import { stepEvenings, waterForWall } from './fountains';
 import { stepGames } from './games';
+import {
+  becomeGiant,
+  becomeSmall,
+  forgetSmall,
+  giantOf,
+  giantSpot,
+  mayGrow,
+  placesOf,
+  smallOf,
+  whyNotGrow,
+} from './giants';
 import { greatGodRefusal, greatTempleStageDone } from './gods';
 import { add, countUsed, foodMonths, type Wait } from './goods';
 import { fellTrees, storeLogs, treesReturn, treesStay, treesUnder } from './greatTrees';
@@ -67,6 +79,7 @@ export const isStaked = (b: Pick<Bld, 'kind' | 'work'>) =>
 /** This land knows the work, and the town is large enough to think of it. */
 export const mayStake = (t: Town, kind: Great) =>
   t.rules.greatWorks &&
+  !isGiant(kind) &&
   GREAT[kind].maps.includes(t.map.key) &&
   (countPeople(t) >= STAKES_FROM || greatsOf(t).some((b) => b.kind === kind));
 
@@ -122,7 +135,7 @@ const far = (a: Place, b: Place) => {
   return Math.max(a.x - b.x - other[0], b.x - a.x - one[0], a.y - b.y - other[1], b.y - a.y - one[1]) + 1;
 };
 /** The camp that serves this ground: the nearest one, ready or not. */
-export const campNear = (t: Town, b: Bld): Bld | undefined =>
+export const campNear = (t: Town, b: Place): Bld | undefined =>
   campsOf(t)
     .filter((camp) => far(camp, b) <= CAMP.reach)
     .sort((a, c) => Number(!!a.site) - Number(!!c.site) || far(a, b) - far(c, b) || a.id - c.id)[0];
@@ -264,14 +277,22 @@ export function monthsLeft(t: Town, b: Bld): number {
   return Math.ceil(ticksLeft / people / MONTH);
 }
 
+/** What the men wait for now, and then the other goods of this stage that are not at the site. */
+export function lacksNow(b: Bld, good: Good, loads: number): [Good, units: number][] {
+  const { goods } = greatStages(b)[b.work!.done];
+  const others = (Object.entries(goods) as [Good, number][])
+    .filter(([one]) => one !== good)
+    .map(([one, units]): [Good, number] => [one, units - (b.work!.got[one] ?? 0)]);
+  return [[good, loads * LOAD], ...others.filter(([, units]) => units > 0)];
+}
 // ---------- to begin ----------
-const begun = (t: Town) => greatsOf(t).filter((b) => !isStaked(b)).length;
+const begun = (t: Town) => greatsOf(t).reduce((sum, b) => sum + (isStaked(b) ? 0 : placesOf(b)), 0);
 /** The next place for a great work: which one it is, and how many people open it. Undefined when this land has no other work, or when
  * the town has all its places. */
 export function nextPlace(t: Town): { nth: number; people: number } | undefined {
   const nth = begun(t);
   const people = WORKS_FOR[nth];
-  const others = GREAT_WORKS.filter((kind) => GREAT[kind].maps.includes(t.map.key)).length;
+  const others = GREAT_WORKS.filter((kind) => !isGiant(kind) && GREAT[kind].maps.includes(t.map.key)).length;
   return people === undefined || nth >= others ? undefined : { nth: nth + 1, people };
 }
 /** An episode of a saga can ask for another number: its town did not grow as a free one. */
@@ -318,6 +339,32 @@ export function whyNotBegin(t: Town, b: Bld, answer?: string): string {
   const first = dueFor(stage, 0);
   return t.state.money - first < t.creditLimit ? STAGE_PROBLEMS.money(first, Math.floor(t.state.money)) : '';
 }
+/** Why a giant cannot grow round this work now, or an empty text. */
+export function whyNotGiant(t: Town, b: Bld): string {
+  const kind = giantOf(b.kind);
+  if (!kind || !mayGrow(t, b)) return STAGE_PROBLEMS.finished;
+  const other = greatsOf(t).find((one) => one.work!.running);
+  if (other) return GREAT_WORDS.other(other.kind);
+  const people = Math.max(GREAT[kind].people, WORKS_FOR[begun(t)] ?? Number.POSITIVE_INFINITY);
+  if (!Number.isFinite(people)) return GREAT_WORDS.noPlace;
+  if (countPeople(t) < people) return GREAT_WORDS.people(people);
+  const why = whyNotGrow(t, b);
+  if (why) return why;
+  // The camp serves the new ground, which is nearer to it than the small work.
+  if (!campNear(t, giantSpot(b))) return GREAT_WORDS.rest.noCamp;
+  const first = dueFor(GREAT[kind].stages[0], 0);
+  return t.state.money - first < t.creditLimit ? STAGE_PROBLEMS.money(first, Math.floor(t.state.money)) : '';
+}
+/** The small work becomes the giant, and its first stage begins. Gives the reason if that is not possible, else an empty text. */
+export function startGiant(t: Town, b: Bld): string {
+  const why = whyNotGiant(t, b);
+  if (why) return why;
+  becomeGiant(t, b);
+  // It was possible a moment ago, and the giant stands on the same middle. If not, nothing has happened.
+  const late = startGreat(t, b);
+  if (late) becomeSmall(t, b, GREAT[smallOf(b.kind)!].stages.length);
+  return late;
+}
 /** Begins the next stage. Gives the reason if that is not possible, else an empty text. */
 export function startGreat(t: Town, b: Bld, answer?: string): string {
   const why = whyNotBegin(t, b, answer);
@@ -330,12 +377,16 @@ export function startGreat(t: Town, b: Bld, answer?: string): string {
     return backOfStage(t, coinsUntil(stage, now?.work?.paid ?? 0), since, now);
   };
   const undo = () => takeBack(t, b.id, stage.id, since);
-  t.remember(Object.assign(undo, { gives }), () => stageOf(t, b.id)?.id !== stage.id);
+  t.remember(
+    Object.assign(undo, { gives, grows: work.small && b.id }),
+    () => stageOf(t, b.id)?.id !== stage.id,
+  );
   Object.assign(work, { running: true, ticksLeft: workIn(stage), got: {}, bill: billOf(stage) });
   if (stage.sets) {
     work.god = answer as God;
     b.god = { whole: false };
-  } else if (stage.asks) work.answer = answer;
+  } else if (stage.many) work.quarters = [...(work.quarters ?? []), answer!];
+  else if (stage.asks) work.answer = answer;
   if (b.kind === 'roundTomb' && !work.done) b.family = familyForTomb(t)?.family;
   if (stage.master) work.master = { due: t.month() + MASTER_COMES };
   layCartWays(t);
@@ -364,6 +415,9 @@ function takeBack(t: Town, id: number, stageId: string, since: number): boolean 
   if (stage.sets) {
     delete work.god;
     delete b.god;
+  } else if (stage.many) {
+    work.quarters!.pop();
+    if (!work.quarters!.length) delete work.quarters;
   } else if (stage.asks) delete work.answer;
   if (b.kind === 'roundTomb' && !work.done) delete b.family;
   endStage(t, b);
@@ -371,6 +425,8 @@ function takeBack(t: Town, id: number, stageId: string, since: number): boolean 
   t.state.walkers = t.state.walkers.filter((w) => w.job !== 'master' || w.bld !== id || w.left);
   recallBuilders(t, b, got, since);
   returnBids(t, 'works', coins);
+  // A giant that has nothing yet is the small one again.
+  if (work.small && !work.done) becomeSmall(t, b, GREAT[smallOf(b.kind)!].stages.length);
   t.state.money += coins;
   note(t, 'works', coins);
   t.rebuild();
@@ -433,7 +489,12 @@ export function stepGreatWorks(t: Town, tickOfMonth: number) {
     if (work.ticksLeft > 0) continue;
     work.done++;
     endStage(t, b);
-    if (work.done === 1) storeLogs(t, b);
+    if (work.done === 1) {
+      storeLogs(t, b);
+      // What stood on its new ground before belongs to the past.
+      if (work.small) t.settleGrowth(b);
+      forgetSmall(b);
+    }
     if (isFinished(b)) {
       delete work.when;
       work.ready = t.month();

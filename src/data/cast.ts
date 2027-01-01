@@ -16,8 +16,9 @@ export const RESIDENTS = [
   'manC',
   'womanE',
   'manB',
-  'womanB',
+  'oldwoman',
   'manE',
+  'womanB',
   'girl',
   'oldman',
 ];

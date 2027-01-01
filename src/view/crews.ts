@@ -22,12 +22,12 @@ import { hasArt } from './art';
 import type { BuildingPicture } from './buildings';
 import { floorOf, groundAt, turned } from './camera';
 import { type Moment, type Post, type Stop, whereIs } from './day';
-import { GREAT_LIMITS, menAt, partNow } from './greatParts';
+import { cartsAt, GREAT_LIMITS, helpersAt, menAt, partNow } from './greatParts';
 import { isQuayWatching } from './harbour';
 import { surfaceAt } from './height';
 import { chance, place } from './life';
 import { someResident } from './looks';
-import type { GreatPart } from './partsTable';
+import type { GreatPart, Man } from './partsTable';
 import { landingKind } from './pictures';
 import { portFloorAt, postCrew } from './port';
 import { beatOfPose, type Pose } from './poses';
@@ -285,21 +285,20 @@ interface PartCrew {
   walks: Worker[];
   all: Worker[];
 }
+const builderAt = ([x, y, up, looks]: Man, trade: string): Worker => ({
+  who: 'builder',
+  does: TRADES[trade] ?? 'hammer',
+  at: [x, y],
+  looks,
+  lift: up * TILE_HIGH,
+});
 const partCrews = new WeakMap<GreatPart, PartCrew>();
 /** A part has the same people each time, so they are made once. */
 function crewOfPart(kind: Kind, part: GreatPart): PartCrew {
   const known = partCrews.get(part);
   if (known) return known;
   const { size, depth = size } = BUILDINGS[kind];
-  const set = part.men.slice(0, GREAT_LIMITS.menAtPart).map(
-    ([x, y, up, looks]): Worker => ({
-      who: 'builder',
-      does: TRADES[part.who] ?? 'hammer',
-      at: [x, y],
-      looks,
-      lift: up * TILE_HIGH,
-    }),
-  );
+  const set = part.men.slice(0, GREAT_LIMITS.menAtPart).map((man) => builderAt(man, part.who));
   const before = workCrew(kind)
     .slice(-1)
     .map((one) => ({ ...one, at: [one.at[0], -depth / 2 - 0.3] as Post }));
@@ -307,6 +306,19 @@ function crewOfPart(kind: Kind, part: GreatPart): PartCrew {
   const crew = { set, walks, all: [...set, ...walks] };
   partCrews.set(part, crew);
   return crew;
+}
+/** The others at a giant, by how many carts stand there. They are chosen once for each part, and keep away from those who set it. */
+const helpersKnown = new WeakMap<GreatPart, Worker[][]>();
+function helpersOf(t: Town, b: Bld, part: GreatPart, crowd: number): Worker[] {
+  const known = helpersKnown.get(part) ?? [];
+  helpersKnown.set(part, known);
+  const carts = cartsAt(t, b, crowd).length;
+  known[carts] ??= chooseCrew(
+    helpersAt(t, b, crowd).map(({ man, who }) => builderAt(man, who)),
+    crewOfPart(b.kind, part).all,
+    () => true,
+  );
+  return known[carts];
 }
 function greatBuilders(v: View, t: Town, b: Bld): Worker[] {
   const crowd = t.state.walkers.length;
@@ -317,7 +329,8 @@ function greatBuilders(v: View, t: Town, b: Bld): Worker[] {
   const side = Number(v.buildings.get(b.id)?.name.slice(-1)) || 0;
   // He stays away when there is water or a cliff.
   const isOut = crowd <= GREAT_LIMITS.crowd && walks.every(({ at }) => isWayClear(v, t, b, side, at, at));
-  return [...set.slice(0, men.length), ...(isOut ? walks : [])];
+  const all = [...set.slice(0, men.length), ...(isOut ? walks : [])];
+  return crowd > GREAT_LIMITS.crowd ? all : [...all, ...helpersOf(t, b, part, crowd)];
 }
 /** On the steps, with the back to it. Now and then a place is empty, and later somebody else sits there. */
 const SEATS: Record<Great, { from: number; lift: number; at: Post[] }> = {
@@ -360,6 +373,8 @@ const SEATS: Record<Great, { from: number; lift: number; at: Post[] }> = {
     ],
   },
   amphitheatre: { from: 0, lift: 0, at: [] },
+  colosseum: { from: 0, lift: 0, at: [] },
+  greatCircus: { from: 0, lift: 0, at: [] },
   fountainWall: { from: 0, lift: 0, at: [] },
   // The lowest step.
   peaceAltar: {
@@ -448,6 +463,10 @@ export function drawCrews(v: View, t: Town) {
       // He lets his hands rest, and turns to her.
       else stand(v, t, b, picture, side, key, `P${who}_0`, { post: now.post, looks }, 0, isFlat);
     }
+    if (isGreat(b.kind) && b.work?.running)
+      for (const [i, [x, y, looks]] of cartsAt(t, b, t.state.walkers.length).entries())
+        for (const what of ['oxcart', `oxload_stone${i}`])
+          stand(v, t, b, picture, side, `${what} ${i}`, `P${what}_0`, { post: [x, y], looks });
     if (picture.state !== 'works') continue;
     const team = teamOf(t, b);
     if (team) drawTeam(v, t, b, picture, side, team);

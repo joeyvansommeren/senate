@@ -1,8 +1,9 @@
 // The ground of a great work. Most want level land. A temple on its terrace may also stand on a slope of one step: the terrace is as
 // high as two, so one step of it still looks over the high side. Its stairs go down to the low one.
 import { type Fronted, sidesOf } from '../data/footprint';
-import { GREAT, isGreat } from '../data/greatWorks';
-import type { MapDef } from './types';
+import { GIANTS, GREAT, type Great, isGiant, isGreat } from '../data/greatWorks';
+import type { Town } from './town';
+import type { Bld, MapDef } from './types';
 
 type Place = Fronted & { x: number; y: number };
 /** The level of its floor. For a building on level ground that is the level of every tile. */
@@ -35,7 +36,8 @@ export function carriesOnSlope(map: MapDef, b: Place): boolean {
   const low = lowestUnder(map, b);
   for (let y = b.y; y < b.y + deep; y++)
     for (let x = b.x; x < b.x + wide; x++) if (map.height[y * map.size + x] > low + 1) return false;
-  return lowSides(map, b).length > 0;
+  // A giant has no stairs that must go down to a low side.
+  return isGiant(b.kind) || lowSides(map, b).length > 0;
 }
 /** Does its ground rise at all? */
 export const isOnSlope = (map: MapDef, b: Place) => {
@@ -45,3 +47,8 @@ export const isOnSlope = (map: MapDef, b: Place) => {
     for (let x = b.x; x < b.x + wide; x++) if (map.height[y * map.size + x] !== low) return true;
   return false;
 };
+/** The works of this kind in the town. A small one and the giant that grows round it are one work, so a town never has both. */
+export function worksLike(t: Pick<Town, 'listOf'>, kind: Great): Bld[] {
+  const pair = (Object.entries(GIANTS) as [Great, Great][]).find((one) => one.includes(kind));
+  return pair ? t.listOf(`${pair[0]} or its giant`, pair) : t.listOf(kind, [kind]);
+}

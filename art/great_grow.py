@@ -5,6 +5,7 @@ Blender ... -- WORK 0 check     only asks if the table is whole: each part comes
 Blender ... -- WORK SIDE looks  only its looks and answers again, in seconds
 Blender ... -- WORK SIDE fresh  the same when the renders were thrown away: with its finished picture
 Blender ... -- WORK SIDE table  only its table, when no picture changes
+Blender ... -- WORK SIDE snow   where snow can lie on each state, and the finished work in winter: see great_snow.py
 Blender ... -- kit SIDE         the poles, heaps and the crane that all works share
 
 One Blender at a time: a work takes one to five minutes for each side.
@@ -16,7 +17,7 @@ from mathutils import Vector
 name, side = sys.argv[sys.argv.index('--')+1:][:2]; side=int(side); check='check' in sys.argv
 g = monuments.GROW[name]() if name != 'kit' else monuments.kit_table(); n = g.check(); print('PARTS', name, n)
 if check: sys.exit()
-OUT=f"{os.environ['TMPDIR']}/great/{name}_{side}"; os.makedirs(OUT, exist_ok=True); 'looks' in sys.argv or 'table' in sys.argv or [os.remove(f'{OUT}/{f}') for f in os.listdir(OUT)]
+OUT=f"{os.environ['TMPDIR']}/great/{name}_{side}"+('_snow' if 'snow' in sys.argv else ''); os.makedirs(OUT, exist_ok=True); 'looks' in sys.argv or 'table' in sys.argv or [os.remove(f'{OUT}/{f}') for f in os.listdir(OUT)]
 PX=80/math.sqrt(2); BIG=4
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; sc.render.engine='CYCLES'; c=sc.cycles
 pr=bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type='METAL'; pr.get_devices()
@@ -61,6 +62,8 @@ def region(keys):
     B=[box[k] for k in keys if box[k]]
     if not B: return None
     return max(0,math.floor(min(b[0] for b in B)-10)),max(0,math.floor(min(b[1] for b in B)-10)),min(W,math.ceil(max(b[2] for b in B)+10)),min(H,math.ceil(max(b[3] for b in B)+10))
+if 'snow' in sys.argv: # where snow can lie on each state, and how the finished work looks in winter: see great_snow.py
+    import great_snow; great_snow.draw(sys.modules['__main__']); sys.exit()
 if 'table' in sys.argv: # only the table is new: who stands where, heaps, rest. The pictures must need nothing
     old=json.load(open(f'{OUT}/log.json')); new=[(pi,si,list(a),list(t)) for pi,p in enumerate(g.parts) for si,(a,t) in enumerate(p.states)]; inside=lambda L:sorted(k for k in L if k not in g.aside); assert len(new)==len(old['rows'])
     for r,(pi,si,a,t) in zip(old['rows'],new): assert inside(r['adds'])==inside(a) and inside(r['takes'])==inside(t),(pi,si); r.update(part=pi,state=si,adds=a,takes=t)

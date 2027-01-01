@@ -67,6 +67,8 @@ const scopes: [string, string[]][] = [
       'b-greatArch',
       'b-peaceAltar',
       'b-fountainWall',
+      'b-greatCircus',
+      'b-colosseum',
       'b-amphitheatre',
       'b-forum',
       'b-library',

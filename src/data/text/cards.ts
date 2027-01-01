@@ -2952,6 +2952,160 @@ export const BUILDING_CARDS: Partial<Record<Kind, CardText>> = {
       ],
     },
   },
+  colosseum: {
+    about:
+      'Three floors of arches and a wall round the old ring of seats. On 1 May every town we trade with comes. Athletes only, and nobody is made to fight.',
+    who: 'Titus, who rakes the sand, with six helpers now',
+    truth:
+      'The Colosseum opened in Rome in 80 CE. No other town had one. People and animals died in it on the days of its games.',
+    says: {
+      any: [
+        'We rake in shifts. We meet in the middle and say good morning.',
+        'Somebody shouted a name. Forty people stood up.',
+        'I know door seven. Ask me nothing about door thirty.',
+        'A cushion fell from the third floor. It had time to think.',
+        'When all are in, one feels it in the sand.',
+        'My old rake hangs on the wall now. Nobody asked me.',
+      ],
+      site: [
+        'They want to build round me. I said, mind the sand.',
+        'Somebody measured my ring from outside. I felt small.',
+        'Stakes as far as the bean field.',
+      ],
+      works: [
+        'They lift stones over my sand with a cloth between. I trust the cloth.',
+        'A floor higher, and my shadow comes later each morning.',
+        'The games go on. We look at the builders in the breaks.',
+      ],
+      waits: [
+        'No stone. The crane turns with the wind.',
+        'One half is high, the other waits. I rake the sunny half.',
+        'The mason plays dice with the smith. Under arch nine.',
+      ],
+      nobody: [
+        'So large and so empty. I hum. It hums back.',
+        'The ropes swing a little by themselves.',
+        'A fox looked at me from the second floor.',
+      ],
+      paused: [
+        'They stopped. Even so, it is the largest thing I know.',
+        'Half a Colosseum. I have half of the helpers.',
+        'Later, they say. It takes an hour to walk round that word.',
+      ],
+      cutOff: [
+        'Nine doors on each side, and no street to one of them.',
+        'Four hundred guests in the thistles. I do not want to see that.',
+        'I come over the field with my rake.',
+      ],
+      spring: [
+        'All the towns come on 1 May. We have borrowed rakes.',
+        'Poppies on the third floor. Who carried them up?',
+        'They tie the ropes of the awning, and sing to count.',
+      ],
+      summer: [
+        'In the arches it is cool. Half the town lives there by day.',
+        'The cloth opens. A whole field of shade.',
+        'I water the sand before the sun is over the wall.',
+      ],
+      autumn: [
+        'Rain falls into it for a while before it lands.',
+        'Leaves go round in the ring all night.',
+        'They dry onions in the arches. It smells of supper.',
+      ],
+      winter: [
+        'Snow on three floors. Nobody ever swept that much white.',
+        'One lamp, far up. Somebody forgot it, or lives there.',
+        'We rake the snow into a man. He has the best seat.',
+      ],
+      hungry: [
+        'They sit in the arches and wait for the cart.',
+        'No games with empty stomachs. I keep the sand flat.',
+        'It is a large place to be quiet in.',
+      ],
+      rich: [
+        'They asked what it cost. I said, thirteen rakes.',
+        'A man wants his name on an arch. There are many arches.',
+        'Strangers walk round it twice and then need to sit.',
+      ],
+    },
+  },
+  greatCircus: {
+    about:
+      'The old track, twice as long, with arches and high seats on both sides. On 15 November eight teams race here, two for each colour.',
+    who: 'Publius, who rakes the track, and has a donkey for it now',
+    truth:
+      'The circus of Maxentius outside Rome was about 520 metres long. Its two gate towers stand there to this day.',
+    says: {
+      any: [
+        'The donkey pulls the rake. I walk behind and take the praise.',
+        'From gate to curve is a walk. I take bread.',
+        'Eight teams. I know all thirty-two horses, and six of the men.',
+        'My wife moved to the seats of the blues. We wave.',
+        'Somebody left one shoe in the top row. Only the left one.',
+        'When nobody is here I shout my name. It comes back older.',
+      ],
+      site: [
+        'They want to make it longer. It was long enough for my knees.',
+        'He put one stake here and one at the horizon.',
+        'The curve must go, they say. I had just raked it.',
+      ],
+      works: [
+        'They build on both sides, and I rake down the middle.',
+        'One more arch. The pigeons have drawn lots for it.',
+        'Mortar in the sand, sand in the mortar. We are even.',
+      ],
+      waits: [
+        'Nine arches, and then air. The air does not fall down.',
+        'No bricks today. The masons race my donkey.',
+        'The crane points at the road. So do we.',
+      ],
+      nobody: [
+        'All these seats, and one sparrow. It chose the front row.',
+        'I rake a straight line. Then I look at it for a while.',
+        'A dog ran seven laps. Nobody was there but me.',
+      ],
+      paused: [
+        'It stays like this for now. Long, and a bit lower on one side.',
+        'They took their hats and left. The donkey looked after them.',
+        'Later, the man said. I wrote it in the sand and raked over it.',
+      ],
+      cutOff: [
+        'The longest thing in town, and no street finds it.',
+        'Eight teams would have to walk through the beans.',
+        'I come over the ditch. The donkey stays on the other side.',
+      ],
+      spring: [
+        'Grass in the straight. The sheep know the way.',
+        'A boy practises with a goat cart. He loses to the goat.',
+        'They wash the cloths of all four colours. The river is purple.',
+      ],
+      summer: [
+        'Half the town walks in the shade of the arches.',
+        'I rake at dawn. At noon the sand is for lizards.',
+        'The foals run beside the wall. They turn left by themselves.',
+      ],
+      autumn: [
+        'November is near. The barber talks only of axles.',
+        'Country people come and ask where one can sleep. On hay, I say.',
+        'Each colour sings in its own arch. I sleep in the fifth one.',
+      ],
+      winter: [
+        'The sand is hard. The donkey and I look at it.',
+        'The grooms have a fire below the stand. I know which door.',
+        'One can slide from the gates to the first dolphin.',
+      ],
+      hungry: [
+        'There is hay. It makes one think.',
+        'Nobody bets. What should they bet?',
+        'The horses eat. People stand and look at that.',
+      ],
+      rich: [
+        'A man asked for a seat with a back. I showed him the wall.',
+        'They come in a litter, for a race. I like that.',
+        'He pays for blue and sits with green. I saw him.',
+      ],
+    },
+  },
   fountainWall: {
     about:
       'A curved wall with six columns and a basin as long as a street. Its water comes from the aqueduct and serves as many homes as three small fountains.',

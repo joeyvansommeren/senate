@@ -72,6 +72,8 @@ export const ANNAL_LINES = [
   'greatArch',
   'peaceAltar',
   'fountainWall',
+  'greatCircus',
+  'colosseum',
   'amphitheatre',
   'basilica',
   'library',
