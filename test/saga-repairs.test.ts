@@ -25,7 +25,7 @@ import type { Good } from '../src/sim/types';
 import { isAt } from '../src/ui/saveNames';
 import { filesIn } from '../tools/saga';
 import { GOODS_BOOK, TownLaw } from './law';
-import { playRivers, RIVER_ROADS } from './players/rivers';
+import { asPerson, playRivers, RIVER_ROADS, type RiverPlan } from './players/rivers';
 import { fillBoat, playEpisode } from './players/saga';
 
 let files: Record<string, Record<string, unknown>>;
@@ -472,32 +472,90 @@ test('after the last count nobody promises another one', () => {
 });
 
 // ---------- the first saga ----------
-test('both plans win episodes 1 to 3 of the first saga, and who does nothing loses the first one', () => {
+test('both plans win episodes 1 to 4 of the first saga, and who does nothing loses the first one', () => {
   for (const plan of RIVER_ROADS) {
     const years = playRivers(plan, 1);
     const isIdle = plan.name === 'idle';
     expect(
       years.map(({ isWon }) => isWon),
       plan.name,
-    ).toEqual(isIdle ? [false] : [true, true, true]);
+    ).toEqual(isIdle ? [false] : [true, true, true, true]);
     // The first count is enough, and a save of each end opens the same.
     if (!isIdle) expect(sagaOf(years[2].town)!.book.missed, years[2].goals).toBeUndefined();
     expect(new Set(years.map(({ town }) => town)).size).toBe(years.length);
     years.forEach(({ town, isWon }, i) => {
       // Each of them is the town of its own last day, and not the last town three times.
-      expect(sagaOf(town)!.book).toMatchObject({ id: `the-rivers/${i + 1}`, state: isWon ? 'won' : 'lost' });
+      const { id, state } = sagaOf(town)!.book;
+      expect([id.slice(0, `the-rivers/${i + 1}`.length), state]).toEqual([
+        `the-rivers/${i + 1}`,
+        isWon ? 'won' : 'lost',
+      ]);
       const twin = loadTown(saveTown(town)).town!;
       expect(twin.state).toEqual(JSON.parse(JSON.stringify(town.state)));
       const copy = new Town(town.map, structuredClone(town.state));
       for (const one of [twin, copy]) {
         live(one, 200);
-        if (nextEpisode(one)) expect(goOn(one, { withScar: true })).toBe(one);
+        // The other town is a town of its own, and the one at home stands still.
+        const next = nextEpisode(one) && goOn(one, { withScar: true });
+        if (next && i !== 2) expect(next).toBe(one);
         live(one, 200);
       }
       expect(twin.state).toEqual(copy.state);
     });
   }
 }, 120000);
+test('who builds the quay of the other town two months late still wins at the first count, on both roads', () => {
+  for (const plan of RIVER_ROADS.slice(0, 2)) {
+    const last = playRivers({ ...plan, quayAt: 14 }, 2, 4)[3];
+    expect([last.isWon, sagaOf(last.town)!.book.missed], `${plan.name}: ${last.goals}`).toEqual([
+      true,
+      undefined,
+    ]);
+  }
+}, 120000);
+test('a person who places things a fifth worse wins the other town at the first count, on both roads', () => {
+  for (const plan of RIVER_ROADS.slice(0, 2)) {
+    const last = playRivers(asPerson(plan, 4), 0, 4)[3];
+    expect([last.isWon, sagaOf(last.town)!.book.missed], `${plan.name}: ${last.goals}`).toEqual([
+      true,
+      undefined,
+    ]);
+  }
+}, 120000);
+/** The fifth episode: is it won, and was the first count enough? */
+function lightOf(plan: RiverPlan, start = 0, each?: (t: Town) => void) {
+  const last = playRivers(plan, start, 5, (t) => sagaOf(t)?.book.id === 'the-rivers/5' && each?.(t)).at(-1)!;
+  expect(sagaOf(last.town)!.book.id).toBe('the-rivers/5');
+  return { ...last, isFirst: last.isWon && !sagaOf(last.town)!.book.missed };
+}
+test('the light burns at the first count on both roads: after two lost months, and for a person', () => {
+  const [hill, valley] = RIVER_ROADS;
+  for (const plan of [
+    { ...hill, sleeps: 2 },
+    { ...valley, sleeps: 2 },
+    asPerson(hill, 4),
+    asPerson(valley, 4),
+  ]) {
+    const last = lightOf(plan, 2);
+    expect(last.isFirst, `${plan.name}: ${last.goals}`).toBe(true);
+  }
+}, 240000);
+test('who sent less has a year more to do, and who does nothing at home loses', () => {
+  const less = lightOf({ ...RIVER_ROADS[0], sent: 2 });
+  expect([less.isWon, less.isFirst], less.goals).toEqual([true, false]);
+  expect(lightOf({ ...RIVER_ROADS[1], sleeps: 99 }).isWon).toBe(false);
+}, 240000);
+test('the fifth episode at any month opens and lives on the same', () => {
+  let at = 0;
+  lightOf(RIVER_ROADS[1], 1, (t) => {
+    if (at++ % 4) return;
+    const twin = loadTown(saveTown(t)).town!;
+    const copy = new Town(t.map, structuredClone(t.state));
+    for (const one of [twin, copy]) for (let i = 0; i < 120 && !letterNow(one); i++) one.step();
+    expect(twin.state).toEqual(copy.state);
+  });
+  expect(at).toBeGreaterThan(30);
+}, 240000);
 test('the first saga at any month of any episode opens and lives on the same', () => {
   let at = 0;
   playRivers(RIVER_ROADS[0], 0, 3, (t) => {

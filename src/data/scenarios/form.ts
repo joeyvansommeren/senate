@@ -59,7 +59,9 @@ export type BookMeasure =
   | 'housePlots';
 /** Only in an episode of a saga: loads that were set aside, of one good, of any food, or of all. */
 export type AsideMeasure = `aside:${Good | 'food' | 'all'}`;
-export type ScenarioMeasure = SceneMeasure | BookMeasure | CountName | AsideMeasure;
+/** Only in a saga: loads that went home by raft. */
+export type HomeMeasure = `home:${Good | 'all'}`;
+export type ScenarioMeasure = SceneMeasure | BookMeasure | CountName | AsideMeasure | HomeMeasure;
 
 /** All of it must be true. Months count from the first day. */
 export interface When {
@@ -176,6 +178,8 @@ export interface ScenarioGoal extends GoalDef<string, ScenarioMeasure> {
   parts?: { measure: ScenarioMeasure; of: number }[];
   /** The last month for it, if that is before the end. */
   before?: number;
+  /** Or this is true: then it is done without anything else. */
+  or?: When;
   /** A smaller wish for who had already done something when the turn came. */
   easier?: { when: When; measure: ScenarioMeasure; of: number; parts?: ScenarioGoal['parts'] };
 }

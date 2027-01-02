@@ -81,7 +81,8 @@ export function refreshGuide() {
   const asked = isUrgent
     ? undefined
     : (orderAsked() ?? favourPanel() ?? patronPanel() ?? eliteGiftPanel() ?? aimPanel());
-  const now = asked ? null : thought;
+  // A question of somebody else stands beside the task, and never in its place.
+  const now = thought;
   const order = asked ? asked.says : orderLine() + favourLine();
   if (smallGuide() && !wasSmall) box.classList.remove('expanded');
   wasSmall = smallGuide();
@@ -113,8 +114,8 @@ export function refreshGuide() {
   const expanded = box.classList.contains('expanded');
   const first = task?.split('. ')[0] ?? '';
   const notice = $('notice').querySelector('.box:not(.unsaved) p')?.textContent;
-  const cue =
-    notice || warnings || (asked ? asked.title : first.length <= 24 ? first : tool ? nameOf(tool) : '');
+  const short = first.length <= 24 ? first : tool ? nameOf(tool) : '';
+  const cue = notice || warnings || [short, asked?.title].filter(Boolean).join(' · ');
   const play = playOf(town);
   const journey = play?.book.state === 'won' && play.def.after;
   const following = story?.ended
@@ -143,7 +144,7 @@ export function refreshGuide() {
   ].filter(Boolean);
   // The file of a story may come from somebody else: its words are text, and never a part of the page.
   const foot = html(
-    (asked || buttons.length > 0) && `<div class="buttons">${asked ? asked.buttons : buttons.join('')}</div>`,
+    buttons.length > 0 && `<div class="buttons">${buttons.join('')}</div>`,
     now?.gift && giftButtons(now.gift),
   );
   const draw = () =>
@@ -161,7 +162,7 @@ export function refreshGuide() {
         goals.length > 0 && goalsHtml(goals),
         rank,
         order,
-        now && `<section class="writer" data-key="${now.id}"><p>${asText(now.say)}</p>`,
+        now && `<section class="writer thought" data-key="${now.id}"><p>${asText(now.say)}</p>`,
         now?.gift && `<p class="gift">${now.gift.say}</p>`,
         now && '</section>',
         '</div>',
@@ -170,6 +171,8 @@ export function refreshGuide() {
           task &&
           `<section class="writer do" data-key="do-${now.id}"><p class="task">${now.done && !story?.ended ? mark('done') : ''}${asText(task)}</p></section>`,
         foot && `<footer>${foot}</footer>`,
+        asked &&
+          `<footer class="asked" data-key="asked"><b>${asked.title}</b><div class="buttons">${asked.buttons}</div></footer>`,
       ),
     );
   draw();
@@ -190,7 +193,8 @@ function fit(box: HTMLElement) {
   if (key === fitted) return;
   fitted = key;
   const told = box.querySelector<HTMLElement>('.told')!;
-  const say = told.querySelector<HTMLElement>('.writer p');
+  // Only his thought gives way. What somebody asks is read whole before it is answered.
+  const say = told.querySelector<HTMLElement>('.thought p');
   const goals = [...told.querySelectorAll('.goals:not(.rank)')];
   box.classList.remove('tight', 'mute', 'only', 'scrolls');
   for (const one of goals) one.classList.remove('line');

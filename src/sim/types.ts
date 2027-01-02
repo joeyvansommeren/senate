@@ -929,6 +929,8 @@ export interface FreePlay {
   saga?: SagaBook;
   /** Units that somebody brought and for which there was no room. They wait at the gate, and come in as soon as a store takes them. */
   atGate?: Stock;
+  /** Towns of ours that somebody else looks after: see otherTown.ts. */
+  others?: OtherTown[];
   /** Fishing boats that somebody gave, and for which there is no landing yet. */
   boats?: number;
   /** This version could not read its saga. It goes on as a free town in the place where it lies: see settleSaga() and saveNames.ts. */
@@ -960,12 +962,27 @@ export interface SagaBook {
   asked?: number;
   /** Another word for each beginning of an episode, also of the same one. Two lives of it never mix: see src/ui/saveCard.ts. */
   mark?: string;
+  /** The day of the parting: one word, in his own town and in the other one that he left for. Only two towns with the same word belong
+   * together. Nothing else proves it, because the same road can be played twice. */
+  parted?: string;
   /** Units that left the town with the last boat. */
   left?: Stock;
+  /** Families who left with the last boat. */
+  went?: number;
   /** The episode after whose loss the player went on. */
   scar?: string;
   /** So many years later than its file says the present episode began: a missed count costs a year. */
   late?: number;
+}
+
+/** A town that the player founded in a saga and that he does not play any more. It was written down when he left it. */
+export interface OtherTown {
+  name: string;
+  map: string;
+  /** Units that its boat brings every March. */
+  sends: Stock;
+  /** The month of the last boat. */
+  came: number;
 }
 
 /** See counts.ts. */
@@ -1102,6 +1119,9 @@ export interface ScenarioBook {
   missed?: true;
   /** The debt ended it before its last day. */
   broke?: true;
+  /** Units that went home by raft, and the month of the last one. They are in no store here. */
+  sentHome?: Stock;
+  raft?: number;
   /** Units that stand ready for who leaves. They are in no store, and nobody eats or sells them. */
   aside?: Stock;
   /** This town has already shown its last page. */
@@ -1607,6 +1627,10 @@ export interface Goal {
   atMost?: boolean;
   /** The turn of an episode took it away. The list shows it for one month more. */
   gone?: true;
+  /** What it misses now, or its day. */
+  note?: string;
+  /** Its last day, if that is not the day of the count. */
+  day?: string;
   /** "now" and "of" are good months, and this is how it stands today. */
   held?: { now: number; of: number };
 }

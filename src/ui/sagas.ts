@@ -2,10 +2,25 @@
 // "saga-the-rivers", so that it is never taken for a scenario.
 import { SAGAS, sagaCalled } from '../data/sagas';
 import { SCENARIOS, scenarioOf } from '../data/scenarios';
+import { DISK, END, TITLE } from '../data/text';
 import { SAGA_WORDS } from '../data/text/sagas';
 import { SCENARIO_INVITATIONS } from '../data/text/scenario';
-import { buildEpisode, episodeOf, isPeopled, nextEpisode, sagaOf } from '../sim/saga';
+import { countPeople } from '../sim/homes';
+import { isHomeOf } from '../sim/otherTown';
+import {
+  buildEpisode,
+  episodeOf,
+  isInOtherTown,
+  isPeopled,
+  lookAtGate,
+  nextEpisode,
+  sagaOf,
+} from '../sim/saga';
 import type { Town } from '../sim/town';
+import { asText, html, onAction } from './dom';
+import { commands } from './game';
+import { closeScreen, showScreen } from './screens';
+import { dateOf } from './title';
 
 const NAME = 'saga-';
 export const nameOfSaga = (id: string) => `${NAME}${id}`;
@@ -19,8 +34,8 @@ export interface LetterWords {
   line: string;
   paragraph: string;
   minutes: [number, number];
-  /** The plate that says if it was won. */
-  plate: string | number;
+  /** The plates of which one says that it was won: a saga can end on two roads. */
+  plates: (string | number)[];
   /** Some of its episodes are still to come. */
   here?: string;
   /** The end of this old episode comes first. */
@@ -32,7 +47,8 @@ export function letterWords(id: string): LetterWords {
     const { name, line, page, minutes, home, episodes } = saga;
     const { number } = episodes.at(-1)!.episode;
     return {
-      ...{ id, map: home.map, name, line, paragraph: page, minutes, plate: episodes.at(-1)!.id },
+      ...{ id, map: home.map, name, line, paragraph: page, minutes },
+      plates: episodes.filter(({ episode }) => episode.number === number).map((one) => one.id),
       ...(number < saga.all && { here: SAGA_WORDS.here(number, saga.all) }),
     };
   }
@@ -42,7 +58,7 @@ export function letterWords(id: string): LetterWords {
     ...{ id, map, name, minutes, after },
     line: invitation?.line ?? line,
     paragraph: invitation?.paragraph ?? cards[0],
-    plate: after ? after + 1 : id,
+    plates: [after ? after + 1 : id],
   };
 }
 /** All letters that lie on the land. */
@@ -71,6 +87,74 @@ export const mayGoFree = (t: Town) =>
   isPeopled(t) &&
   !nextEpisode(t);
 
+/** He opens his own town, and the other one lives. Who goes on here puts that one aside, so nobody does it by accident. */
+let waiting: { there: () => void; here: () => boolean } | undefined;
+export function askTwoTowns(
+  other: Town,
+  now: { there: () => void; here: () => boolean; neither?: () => void },
+) {
+  waiting = now;
+  let isFull = false;
+  const close = () => {
+    waiting = undefined;
+    closeScreen('two');
+  };
+  twoTowns = (isThere) => {
+    const mine = waiting;
+    if (!mine) return;
+    if (isThere) {
+      close();
+      mine.there();
+    } else if (mine.here()) close();
+    else {
+      isFull = true;
+      commands.refresh();
+    }
+  };
+  const name = episodeOf(other)?.name ?? '';
+  const words = SAGA_WORDS.two;
+  showScreen({
+    id: 'two',
+    label: words.title,
+    html: () =>
+      html(
+        `<h1>${words.title}</h1><p>${words.says}</p>`,
+        isFull && `<p class="warn">${DISK.noRoom}</p>`,
+        `<div class="buttons"><button class="main" data-do="two-there"><span>${words.there(asText(name))}</span><small>${TITLE.town(dateOf(other), countPeople(other))}</small></button>`,
+        `<button data-do="two-here"><span>${words.here}</span><small>${words.aside}</small></button></div>`,
+      ),
+    escape: () => {
+      close();
+      now.neither?.();
+    },
+    stopsClock: true,
+  });
+}
+let twoTowns: (isThere: boolean) => void = () => {};
+onAction({ 'two-there': () => twoTowns(true), 'two-here': () => twoTowns(false) });
+/** The gate says no, or his own town is gone. He hears why, and can go on in a ready town. The one on the screen stays as it is until then. */
+export function showShutDoor(t: Town, home: Town | null, because = '') {
+  const next = episodeAhead(t);
+  if (!next) return;
+  const own = isInOtherTown(t) ? home : t;
+  const isOurs = !!own && (own === t || isHomeOf(own, t));
+  const why = because || (isOurs && lookAtGate(own, next).says[0]) || SAGA_WORDS.noHome;
+  const hasReady = !!next.episode.ready;
+  const close = () => closeScreen('door');
+  showScreen({
+    id: 'door',
+    label: next.name,
+    html: () =>
+      html(
+        `<h1>${asText(next.name)}</h1><p>${why}${hasReady ? ` ${SAGA_WORDS.readySays}` : ''}</p><div class="buttons">`,
+        hasReady && `<button class="main" data-do="ready-town">${SAGA_WORDS.ready}</button>`,
+        `<button${hasReady ? '' : ' class="main"'} data-do="shut-door">${END.stay}</button></div>`,
+      ),
+    escape: close,
+    stopsClock: true,
+  });
+}
+onAction({ 'shut-door': () => closeScreen('door') });
 /** Who goes free leaves the debt behind, and hears it before he goes. */
 export const freeButton = (t: Town) =>
   mayGoFree(t) &&

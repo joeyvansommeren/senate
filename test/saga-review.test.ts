@@ -254,8 +254,8 @@ test('11: what is on board can come back, and then the goal counts again', () =>
 test('2: nobody hears of the boat before its goal, and everywhere stands the same count', () => {
   const t = at(3);
   const text = three.guide.at(-1)!;
-  expect(text.task).toBe('Open Goods and trade. Choose what goes on board.');
-  expect(three.episode.turn!.new[0].text).toBe('On board, 6 food, 2 pottery, 1 wood:');
+  expect(text.task).toBe('Open Trade. Choose what goes on board.');
+  expect(three.episode.turn!.new[0].text).toBe('On board');
   // All that stands before it in the guide is done.
   const before = three.guide.length;
   const shown = () => scenarioGuide(t)?.task;
@@ -628,10 +628,7 @@ test('second 13: goods that come back after a year leave no negative pace', () =
 });
 test('second 15: a feast behind a closed temple, and a delay without an end, are refused', () => {
   const files = {
-    saga: riverFiles.saga,
-    1: riverFiles['1'],
-    2: riverFiles['2'],
-    3: riverFiles['3'],
+    ...riverFiles,
   } as Record<string, Record<string, unknown>>;
   const problems = (name: string, more: object) =>
     readSaga({ ...files, [name]: { ...files[name], ...more } }).problems.join('\n');
@@ -669,8 +666,9 @@ test('third 13: whoever builds a stage is not asked to start it', () => {
     t.revision++;
     t.rebuild();
     const { task, tool } = scenarioGuide(t)!;
-    expect(task, `${done}`).toContain('The port is being built.');
-    expect(tool).toBeUndefined();
+    // No street comes to it here, and that is the next step.
+    expect(task, `${done}`).toContain('Draw a street to the port.');
+    expect(tool).toBe('street');
     port.work!.running = false;
     t.revision++;
     expect(scenarioGuide(t)!.task).not.toContain('is being built');

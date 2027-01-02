@@ -218,11 +218,14 @@ function judge(t: Town, home: Bld) {
     return;
   }
   if (!t.isTest) settle(t, home);
-  if (couldGrow(t, home) && !savesOnRooms(t, home) && foodLasts(t, countFloors(t) + 1)) {
+  if (wantsFloor(t, home, deserved) && foodLasts(t, countFloors(t) + 1)) {
     home.floors++;
     improve(t, home, 'floor');
   }
 }
+/** It neither loses nor gains a level, and water, places and coins allow one more floor. Only the food is still a question. */
+const wantsFloor = (t: Town, home: Bld, deserved = deservedQuality(t, home)) =>
+  deserved === home.q && couldGrow(t, home) && !savesOnRooms(t, home);
 /** A family that had its name here before keeps it. No two houses of a town have the same one. */
 export function nameFamily(t: Town, home: Bld) {
   if (home.family !== undefined) return;
@@ -252,7 +255,12 @@ const couldGrow = (t: Town, home: Bld) => home.floors < MAX_FLOORS[home.q] && !f
 
 /** The home is ready for one more floor, but the town has too little food for it. */
 export const waitsForFood = (t: Town, home: Bld) =>
-  home.live && couldGrow(t, home) && !foodLasts(t, countFloors(t) + 1);
+  home.live && wantsFloor(t, home) && !foodLasts(t, countFloors(t) + 1);
+/** How many wait. The food is the same question for all of them, so it is asked once. */
+export const homesWithoutFood = (t: Town): number =>
+  foodLasts(t, countFloors(t) + 1)
+    ? 0
+    : t.listOf('plot', ['plot']).filter((home) => home.live && wantsFloor(t, home)).length;
 
 function improve(t: Town, home: Bld, what: 'up' | 'floor') {
   if (!t.isTest) home.change = CHANGE_TICKS;

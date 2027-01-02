@@ -10,6 +10,7 @@ import { ARRETIUM, mapOf } from '../data/maps';
 import { scenarioOf } from '../data/scenarios';
 import { BUILDING_NAMES, DISK, GOOD_ICONS, GOOD_NAMES, MONTH_NAMES, NOT_SAVED } from '../data/text';
 import * as cards from '../data/text/cards';
+import { SAGA_WORDS } from '../data/text/sagas';
 import { MONTH, TICK_MS } from '../data/year';
 import { aimOwed, sawAim } from '../sim/aim';
 import { today } from '../sim/calendar';
@@ -19,9 +20,10 @@ import { tileAt, xyOf } from '../sim/ground';
 import { countPeople } from '../sim/homes';
 import { watchSuppers } from '../sim/lastSupper';
 import { whyLeft } from '../sim/leaving';
-import { goOn, keepTown, lookAtGate } from '../sim/saga';
+import { isHomeOf } from '../sim/otherTown';
+import { comeHome, episodeOf, firstSight, goOn, isInOtherTown, keepTown, readyTown } from '../sim/saga';
 import { loadTown, saveTown } from '../sim/save';
-import { bookOf } from '../sim/scenario';
+import { bookOf, playOf } from '../sim/scenario';
 import { Town } from '../sim/town';
 import type { Bld, Names, News } from '../sim/types';
 import { chooseWar } from '../sim/war/setting';
@@ -91,7 +93,8 @@ import { lookNow, mapMoved, refreshHand, wirePointer } from './pointer';
 import { placeQuarryCard, refreshQuarryCard } from './quarryCard';
 import { isCardOwed, openRank, rememberRank, sawCard, showRank, townAtLastRank } from './rankCard';
 import { action, protectCanvas, watchProblems } from './recovery';
-import { episodeAhead, firstDayOf, isSagaLetter, letterOfTown, letterWords } from './sagas';
+import { askTwoTowns, firstDayOf, isSagaLetter, letterOfTown, letterWords, showShutDoor } from './sagas';
+import { placeOf } from './saveNames';
 import {
   claimSave,
   endSave,
@@ -100,11 +103,14 @@ import {
   forgetProblems,
   freeSave,
   gameIdOf,
+  goesOnAt,
   goOnHere,
+  isLeft,
   isOfGame,
   isSameGame,
   januarySaveOf,
   leaveAside,
+  leaveOther,
   type MainSave,
   mainSaveOf,
   newId,
@@ -114,6 +120,7 @@ import {
   playsNow,
   readSave,
   type SaveName,
+  sagaSave,
   saveThere,
   savingProblem,
   scenarioSave,
@@ -275,6 +282,8 @@ function startPosition(): Point {
 
 /** The card is read. A map that opened on its best view goes to the gate now. */
 function goToStart() {
+  // He looks at what stands there, and begins beside it.
+  if (episodeOf(game.town)?.episode.stands) return;
   if (game.town.map.places.view !== undefined) glideTo(view, game.town, [0, 0], startPosition());
 }
 
@@ -294,7 +303,7 @@ function firstView() {
   else if (town.state.freePlay?.scenario) showTown();
   else {
     // Some land deserves a look before the work begins. After the card the camera goes to the gate: see goToStart().
-    const { view: sight } = town.map.places;
+    const sight = firstSight(town) ?? town.map.places.view;
     if (sight !== undefined && ask.openingCard(town)) view.centre(town, ...xyOf(town, sight));
     else view.world.position.set(...startPosition());
   }
@@ -451,23 +460,70 @@ function askEpisodeAgain() {
     name,
   );
 }
-/** Through the door to the next episode of a saga. A copy of the town goes, so that nothing has happened to the one on the screen before
- * the other one is ready. */
+/** The town of his own, while the player is in the other one of a saga. */
+const homeOfSaga = (town: Town) => readSave(sagaSave(town.state.freePlay!.saga!.id));
+/** Through the door to the next episode of a saga: on in the same town, away to another one, or home again. A copy of the town goes, so
+ * that nothing has happened to the one on the screen before the other one is ready. */
 function goThroughDoor() {
   const { town } = game;
-  const copy = loadTown(saveTown(town)).town;
-  const next = copy && goOn(copy, { withScar: true });
-  if (!next) {
-    const ahead = episodeAhead(town);
-    const why = ahead && lookAtGate(town, ahead).says[0];
-    return why ? sayNow(why) : undefined;
+  const isAbroad = isInOtherTown(town);
+  const home = isAbroad ? homeOfSaga(town) : null;
+  const from = isAbroad ? home : town;
+  const copy = from && loadTown(saveTown(from)).town;
+  const parted = newId();
+  const next = copy && (isAbroad ? comeHome(copy, town) : goOn(copy, { withScar: true, parted }));
+  if (!next) return showShutDoor(town, home);
+  // His own town gets the word of the parting too. Nobody leaves before it is saved with it: else there is no way back.
+  if (isInOtherTown(next)) {
+    const { saga } = town.state.freePlay!;
+    const was = saga!.parted;
+    box.change(() => {
+      saga!.parted = parted;
+    });
+    if (!save()) {
+      box.change(() => {
+        if (was) saga!.parted = was;
+        else delete saga!.parted;
+      });
+      return showShutDoor(town, home, `${NOT_SAVED[savingProblem() ?? 'failed']} ${SAGA_WORDS.saveFirst}`);
+    }
   }
-  if (!isPainted(next, goThroughDoor)) return;
-  passSave(town, next);
-  enter(next);
-  setSpeed(1);
-  beginEpisode();
+  enterNext(next, isAbroad ? home : town);
 }
+/** The ready town of the next episode takes the place of his own, which does not open or has no room for the story: see showShutDoor(). */
+function goToReady() {
+  const { town } = game;
+  const next = readyTown(town);
+  if (next) enterNext(next, isInOtherTown(town) ? homeOfSaga(town) : town);
+}
+/** "before" is the town that goes on as the next one. Where it has the same place, it keeps its save. Any other place may hold a town from
+ * another life of this saga, and nobody replaces that without a question. */
+function enterNext(next: Town, before: Town | null) {
+  const place = placeOf(next);
+  const isSame = !!before && placeOf(before) === place && belongsHere(before);
+  const begin = () => {
+    if (isSame) passSave(before, next);
+    else claimSave(next, place);
+    hold();
+    enter(next);
+    setSpeed(1);
+    beginEpisode();
+  };
+  const go = () =>
+    isSame
+      ? isPainted(next, go) && begin()
+      : askFresh(
+          () => townToLose(place),
+          playOf(next)!.def.name,
+          () => next,
+          begin,
+          place,
+        );
+  if (save()) go();
+  else askLeave(go);
+}
+/** Is this his own town of the same road? A ready town replaces it, and he was told why. */
+const belongsHere = (before: Town) => before === game.town || isHomeOf(before, game.town);
 /** A copy of the town of a saga, with all its parts open and a place of its own. The one of the saga stays where it is. */
 function playFree() {
   const { town } = game;
@@ -511,10 +567,26 @@ function goOnWith(name: MainSave) {
   const town = isAsShown(name) ? readSave(name) : null;
   // The save changed since the title came. The title says what is there now.
   if (!town) return refreshTitle();
+  if (isLeft(town)) return askWhere(town, () => goOnWith(name));
   if (!isPainted(town, () => goOnWith(name))) return;
   hold();
   playsNow(name);
   goOnIn(town);
+}
+/** He opens his own town of a saga while he is in the other one. "here" opens it once more, when the other one is put aside. */
+function askWhere(home: Town, here: () => void, neither?: () => void) {
+  const there = goesOnAt(mainSaveOf(home));
+  const other = readSave(there);
+  if (!other) return refreshTitle();
+  askTwoTowns(other, {
+    there: () => commands.openPlace(there),
+    here: () => {
+      if (!leaveOther(home)) return false;
+      here();
+      return true;
+    },
+    neither,
+  });
 }
 /** His town does not open any more, and its last 1 January does. What lies there is put aside first: a later version may open it. */
 async function goBack(name: MainSave, button: HTMLElement) {
@@ -573,6 +645,7 @@ async function playHere() {
     letGo();
     hold();
   };
+  if (isLeft(latest)) return askWhere(latest, () => void playHere(), waits);
   if (!isPainted(latest, playHere)) return waits();
   if (!hasOwnWork(town, monthOf(openedAt))) {
     playsNow(name);
@@ -1048,8 +1121,9 @@ onAction({
     closeScreen('settings');
     onlyHere(askNewGame);
   },
-  'go-on-scenario': (button) => goOnWith(scenarioSave(button.dataset.scenario!)),
+  'go-on-scenario': (button) => goOnWith(button.dataset.save as MainSave),
   'begin-scenario': (button) => onlyHere(() => askScenario(button.dataset.scenario!), button),
+  'ready-town': (button) => fromHere(goToReady, button),
   'play-free': (button) => fromHere(playFree, button),
   'free-play': (button) => goOnWith(button.dataset.save as MainSave),
   'free-fresh': (button) => onlyHere(() => foundTown(button.dataset.map!), button),
@@ -1150,6 +1224,8 @@ Object.assign(commands, {
   openPlace: (name: MainSave) => {
     const town = readSave(name);
     if (!town) return refreshTitle();
+    if (isLeft(town)) return askWhere(town, () => commands.openPlace(name));
+    if (!isPainted(town, () => commands.openPlace(name))) return;
     hold();
     playsNow(name);
     goOnIn(town);

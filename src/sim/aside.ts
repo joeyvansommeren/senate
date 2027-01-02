@@ -11,7 +11,7 @@ import { countMade, countUsed, foodUnits } from './goods';
 import { countFloors } from './homes';
 import { FOODS } from './meals';
 import { giveBack, openPlaces, payGoods, roomPlan } from './places';
-import { countAgain, goalsToday } from './scenario';
+import { countAgain, goalsToday, isSettled, scenarioGoals } from './scenario';
 import { availableAt } from './stores';
 import type { Town } from './town';
 import { foodLeaving } from './trade';
@@ -75,7 +75,9 @@ const asksFor = ({ measure, parts }: ScenarioGoal) =>
     part.measure.startsWith('aside:') ? [part.measure.slice(6)] : [],
   );
 /** The goal of this day that asks for goods. */
-const asideGoal = (t: Town) => goalsToday(t).find((goal) => asksFor(goal).length > 0);
+const asideGoal = (t: Town) => goalsToday(t).find((goal) => asksFor(goal).length > 0 && !isSettled(t, goal));
+/** The last day of that goal, if it is not the day of the count. */
+export const asideDay = (t: Town) => scenarioGoals(t).find(({ id }) => id === asideGoal(t)?.id)?.day ?? '';
 /** What they ask for, and how much of it is on board: six food, two pottery, one wood. */
 export function asideParts(t: Town): { what: string; now: number; of: number }[] {
   const goal = asideGoal(t);
@@ -132,7 +134,7 @@ export function setAside(t: Town, good: Good): string {
 /** Why this load cannot come back now. Empty if it can. */
 export function whyNotBack(t: Town, good: Good): string {
   const book = t.state.freePlay?.saga?.book;
-  if (book?.state !== 'open' || (book.aside?.[good] ?? 0) < LOAD) return SAGA_WORDS.nobody;
+  if (book?.state !== 'open' || !asideGoal(t) || (book.aside?.[good] ?? 0) < LOAD) return SAGA_WORDS.nobody;
   return hasRoomForAll(t, { [good]: 1 }) ? '' : SAGA_WORDS.noRoom(good);
 }
 /** Puts one load back into a store. The goal counts again: see updateGoals(). */

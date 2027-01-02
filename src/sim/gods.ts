@@ -38,6 +38,7 @@ import { monthlyTax } from './money';
 import { favourRuns, forgetFavour, markUsed } from './offerings';
 import { yearAhead } from './outlook';
 import { holdFeast } from './people';
+import { wantedFeast } from './sagaAdvice';
 import { spaceIn } from './stores';
 import { addNotice } from './story/wall';
 import { sendStranger } from './stranger';
@@ -53,8 +54,13 @@ const NONE: Bld[] = [];
 /** The temples that count, for each list of buildings. */
 const counted = new WeakMap<Bld[], { news: string; temples: Bld[] }>();
 const housesOf = (t: Town) => t.listOf('temples of the gods', GOD_HOUSES);
-/** So many places for gods has a town of this rank, beside Ceres. */
-export const godPlaces = (t: Town) => GOD_PLACES[t.state.freePlay?.rank ?? 0];
+/** So many places for gods has a town of this rank, beside Ceres. A saga that waits for a feast gives its god a place in a small town too,
+ * and he keeps it. */
+export function godPlaces(t: Town): number {
+  const places = GOD_PLACES[t.state.freePlay?.rank ?? 0];
+  return places || Number(!!wantedFeast(t) || (isOfSaga(t) && housesOf(t).length > 0));
+}
+const isOfSaga = ({ state: { freePlay } }: Town) => !!(freePlay?.saga || freePlay?.wasSaga);
 /** The temples of the eight, the oldest first, also those that are still built. A save of another version may hold two for one
  * god, or more than there are places: they stay, and only the oldest ones have a power, a feast and an offering. The altar of each
  * still serves the homes around it, so that no home of an older town loses its level. */
@@ -84,12 +90,15 @@ export const templeOfGod = (t: Town, god: God) => godTemples(t).find((b) => godO
 /** Its doors are open: offerings, a feast, a stranger. */
 export const isOpenTemple = (b: Bld | undefined): b is Bld => !!b && isTemple(b.kind) && templeHas(b, 'open');
 
+/** Is a place free for this god? Without a rank the only one is for the god of the story. */
+export const hasPlaceFor = (t: Town, god: God) =>
+  godsHere(t).size < godPlaces(t) && (!!GOD_PLACES[t.state.freePlay?.rank ?? 0] || god === wantedFeast(t));
 /** Why this god cannot come here now. The ground and the street are asked before this. */
 export function godProblem(t: Town, place: Place): 'sameGod' | 'godPlaces' | 'godWants' | undefined {
   if (!isGod(place.kind)) return undefined;
   const here = godsHere(t);
   if (here.has(place.kind)) return 'sameGod';
-  if (here.size >= godPlaces(t)) return 'godPlaces';
+  if (!hasPlaceFor(t, place.kind)) return 'godPlaces';
   return isWelcome(t, place.kind, place) ? undefined : 'godWants';
 }
 /** The gods who have a house, or a great temple that has begun. */

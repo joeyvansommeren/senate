@@ -17,8 +17,6 @@ export const EARLY_COUNT = {
   task: 'Count now or wait.',
 };
 
-export const PLAIN_PLOTS = 'Check streets, water and food. Plain homes hold two floors.';
-
 export const PAY_LOAN = {
   none: 'There is nothing to pay.',
   short: (coins: number) => `You have ${number(coins)} ${plural(coins, 'coin', 'coins')}.`,

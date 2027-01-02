@@ -1,6 +1,7 @@
 // The shape of a saga after its plain files were read: see read.ts, and docs/plan/40-sagas.md. An episode is a scenario with some
 // more lines. Its town is a free town with all rules, and the lines "hides" and "closed" only keep parts of it out of sight.
 import type { Partner, Stock, ToolName } from '../../sim/types';
+import type { PieceKind } from '../beauty';
 import { GREAT_WORKS, type Great } from '../greatWorks';
 import type { PersonDef, ScenarioDef, ScenarioGoal, ScenarioMeasure, When } from '../scenarios/form';
 
@@ -59,14 +60,23 @@ export interface EpisodeDef {
   closed: ToolName[];
   /** The ground must still have a place for each of these. */
   roomFor: ToolName[];
+  /** This great work stands on the first day, as far as the other town sent for it: its first stage, or a part of that. */
+  stands?: Great;
   /** People that a great work asks for here. */
   asks: Partial<Record<Great, number>>;
   /** The goods of the first day are those that the episode before set aside. */
   stockAside?: true;
   /** Who stays away in these months, counted from the first day. */
   away: { partner: Partner; from: number; until: number }[];
-  returns: { at: string; say: string }[];
+  returns: { at: string; say: string; when?: When; puts?: PieceKind }[];
+  /** Only in a town that the player leaves again: what it is called at home, and what its boat brings there each year. The first line whose
+   * answer was given is true. */
+  afterwards?: { name: string; sends: { when: When; goods: Stock }[] };
+  /** The town as the sign writer tells it, for who has none of his own. */
+  ready?: { map: string; coins: number; stock: Stock; town: string[] };
   turn?: TurnDef;
+  /** When all is done and the fate of its turn is told, the player may have it counted at once. */
+  mayCountEarly?: true;
   /** One sentence for who goes on after a loss. What it costs is not decided: see section 5 of the plan. */
   scar?: { says: string; cases?: Cases };
   /** Opening cards that depend on the town, by their place. */
@@ -97,4 +107,7 @@ export interface SagaDef {
 export const ASIDE_ROOM = 16;
 /** Months of food that must stay in the town when goods are set aside. */
 export const ASIDE_FOOD = 2;
+/** Loads that one raft takes home in a month, and loads that always stay in the town. */
+export const RAFT_ROOM = 2;
+export const RAFT_KEEPS: Stock = { wood: 2 };
 export type AsideKind = 'food' | keyof Stock;

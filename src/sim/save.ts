@@ -11,7 +11,7 @@ import { giveSurplus, renewBills } from './greatBills';
 import { foldGrowth, growthFolded } from './guideFold';
 import { rankOldTown } from './rank';
 import { settleSaga } from './saga';
-import { dropLateLetter } from './scenario';
+import { dropLateLetter, tickOnOpen } from './scenario';
 import { goals, guide, report, tools } from './story';
 import { Town } from './town';
 import { upgrade } from './upgrade';
@@ -90,6 +90,8 @@ export function loadTown(text: string, onError?: (error: unknown) => void): Read
     if (save.bathGrant === true) newBathGrant(town);
     fireOldTown(town);
     dropLateLetter(town);
+    // A kinder number may be reached already. The list shows that before the first step.
+    if (town.state.freePlay?.saga) tickOnOpen(town);
     return { town, stamp: stampOf(save) };
   } catch (error) {
     onError?.(error);

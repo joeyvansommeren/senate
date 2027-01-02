@@ -2,6 +2,7 @@
 // trusts it: a name that is not known, a text that is too long or a block in the wrong place gives one plain sentence with its
 // file, and never a broken page.
 import { BUILDINGS } from '../buildings';
+import { ALL_GOODS } from '../goods';
 import { FREE_MAPS } from '../maps';
 import type { PersonDef, ScenarioDef } from '../scenarios/form';
 import { FACES, plain, readScenario } from '../scenarios/read';
@@ -58,7 +59,8 @@ export function readSaga(files: Record<string, unknown>): SagaFile {
     return value.trim().replace(/\s*\n\s*/g, ' ');
   };
   const id = plain(raw.id);
-  if (!/^[a-z][a-z0-9-]{0,39}$/.test(id))
+  // "-away" is the name of its other town in the saves.
+  if (!/^[a-z][a-z0-9-]{0,39}$/.test(id) || id.endsWith('-away'))
     say('id', 'Use only small letters, numbers and "-", for example "the-rivers".');
   const [, least, most] = /^(\d+)\s*to\s*(\d+)$/.exec(plain(raw.minutes)) ?? [];
   if (!most) say('minutes', 'Write it like "150 to 210".');
@@ -102,8 +104,8 @@ export function readSaga(files: Record<string, unknown>): SagaFile {
     .sort((a, b) => numberOf(a) - numberOf(b) || (a < b ? -1 : 1))
     .slice(0, MOST_EPISODES);
   for (const name of Object.keys(files)) {
-    if (/^(endings|ready-.+)$/.test(name))
-      notYet.push(`${name}.yaml: Endings come with step 9, and ready towns with step 8.`);
+    if (name === 'endings') notYet.push('endings.yaml: Endings come with step 9.');
+    else if (/^ready-\d+$/.test(name)) continue;
     else if (name !== 'saga' && !names.includes(name))
       problems.push(`${name.slice(0, 40)}.yaml: Name an episode by its number, "1.yaml" or "4-hill.yaml".`);
   }
@@ -143,6 +145,19 @@ export function readSaga(files: Record<string, unknown>): SagaFile {
   }
   for (const one of remembers)
     if (!known.has(one)) say('remembers', `No letter of any episode is called "${one.slice(0, 40)}".`);
+  for (const [name, file] of Object.entries(files)) {
+    const [, number] = /^ready-(\d+)$/.exec(name) ?? [];
+    if (!number) continue;
+    const ready = readReady(file, plain(home.map), (at, what) =>
+      problems.push(`${name}.yaml, ${at}: ${what}`),
+    );
+    const whose = drafts.filter(
+      ({ episode }) => episode.number === Number(number) && episode.town === 'home',
+    );
+    if (!whose.length)
+      problems.push(`${name}.yaml: No episode with this number is played in the town of the player.`);
+    for (const { episode } of whose) episode.ready = ready;
+  }
   checkOrder(drafts, problems);
   checkRoads(drafts, problems);
   checkTools(drafts, problems);
@@ -168,6 +183,34 @@ export function readSaga(files: Record<string, unknown>): SagaFile {
     episodes: drafts,
   };
   return { def: problems.length || notYet.length ? null : def, draft: def, problems, notYet };
+}
+
+/** A town for who has none: coins, goods in loads, and the same lines as the town of a first episode. */
+function readReady(
+  raw: unknown,
+  map: string,
+  say: (at: string, what: string) => void,
+): Episode['episode']['ready'] {
+  const file = isFields(raw) ? raw : {};
+  for (const key of Object.keys(file))
+    if (!['coins', 'stock', 'town'].includes(key))
+      say('the file', `I do not know "${key.slice(0, 40)}". Here I know: coins, stock, town.`);
+  const isCount = (n: unknown, most: number): n is number =>
+    Number.isInteger(n) && Number(n) >= 0 && Number(n) <= most;
+  if (!isCount(file.coins, 100_000)) say('coins', 'Write a whole number from 0 to 100000.');
+  const stock = Object.entries(isFields(file.stock) ? file.stock : {});
+  for (const [good, loads] of stock)
+    if (!(ALL_GOODS as string[]).includes(good) || !isCount(loads, 200))
+      say('stock', `"${good.slice(0, 40)}" needs a good and a number of loads from 0 to 200.`);
+  const lines = Array.isArray(file.town) ? file.town.map(plain) : [];
+  if (!lines.length || lines.length > 400 || lines.some((line) => line.length > 80))
+    say('town', 'Write a list of 1 to 400 short lines, such as "street 3,24 to 9,24".');
+  return {
+    map,
+    coins: Number(file.coins),
+    stock: Object.fromEntries(stock),
+    town: lines.slice(0, 400),
+  } as Episode['episode']['ready'];
 }
 
 /** Does one episode lead to the next? */

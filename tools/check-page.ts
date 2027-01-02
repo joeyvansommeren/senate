@@ -6235,7 +6235,8 @@ Object.assign(checks, {
         const { town, view } = freeTown();
         town.state.money = 3000;
         game.setTool('forester');
-        step();
+        // The best woods take some frames to find.
+        for (let i = 0; i < 12; i++) step();
         const places = view.nearPlaces.map(({ street, coins }) => [street.length, coins] as const);
         const prices = view.layers.labels.children.length;
         game.setTool('hand');
@@ -8269,7 +8270,38 @@ Object.assign(checks, {
         game.setSpeed(0);
       });
       await count('won');
-      ok((await words(page, '#screen-end')).includes('Three more parts belong on this wall'));
+      // To the other town. The one at home keeps its save, and the saga goes on in a place of its own.
+      await press(page, 'next-episode');
+      await page.waitForFunction(() => game.town.state.freePlay!.saga!.book.id.startsWith('the-rivers/4'));
+      equal(
+        JSON.parse(await saved(page, 'scenario-saga-the-rivers')).state.freePlay.saga.book.id,
+        'the-rivers/3',
+      );
+      await page.evaluate(() => {
+        while (topScreen() === 'screen-cards') act('next-card');
+        game.setSpeed(0);
+      });
+      await count('won');
+      // He sees at the end that his own town waits, and the door leads there.
+      ok((await words(page, '#screen-end')).includes('Home waits until you come back'));
+      await shot('9-away');
+      await press(page, 'next-episode');
+      await page.waitForFunction(() => game.town.state.freePlay!.saga!.book.id === 'the-rivers/5');
+      equal(await page.evaluate(() => game.town.map.key), 'river-mouth');
+      // The mole lies in the middle of the picture while the first card is open. Nobody has sent anything, so these are its stakes.
+      const light = await page.evaluate(() => {
+        step();
+        const b = game.town.state.blds.find(({ kind }) => kind === 'lighthouse')!;
+        return [topScreen(), b.work!.done];
+      });
+      deepEqual(light, ['screen-cards', 0]);
+      await shot('9-home');
+      await page.evaluate(() => {
+        while (topScreen() === 'screen-cards') act('next-card');
+        game.setSpeed(0);
+      });
+      await count('won');
+      ok((await words(page, '#screen-end')).includes('One more part belongs on this wall'));
       await shot('9-last');
       // A copy goes free. The town of the saga stays as it is.
       await press(page, 'play-free');

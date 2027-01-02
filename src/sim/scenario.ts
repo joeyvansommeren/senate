@@ -4,7 +4,9 @@
 import type { CountName } from '../data/counts';
 import { OPENING_FLOORS, POET } from '../data/episodes/five';
 import { QUIET_MONTHS, RETURN, SPRING_VISIT } from '../data/episodes/four';
+import type { God } from '../data/gods';
 import { ALL_GOODS, FIRED, GOODS, LOAD } from '../data/goods';
+import { isGreat } from '../data/greatWorks';
 import { BEST_QUALITY, MAX_FLOORS, PEOPLE_PER_FLOOR } from '../data/homes';
 import { FISHING } from '../data/land';
 import { goodsWith, MODES, type ModeRules } from '../data/modes';
@@ -24,6 +26,8 @@ import type {
   BookMeasure,
   ChoiceDef,
   Does,
+  GuideDef,
+  HomeMeasure,
   MomentDef,
   ScenarioDef,
   ScenarioGoal,
@@ -37,18 +41,28 @@ import { MONTH_NAMES, yearName } from '../data/text';
 import { ageName } from '../data/text/format';
 import { poem } from '../data/text/poet';
 import { buildingCalled, SAGA_WORDS } from '../data/text/sagas';
-import { EARLY_COUNT, markCount, PAY_LOAN, PLAIN_PLOTS, SETTLE_PLOTS } from '../data/text/scenario';
+import { EARLY_COUNT, markCount, PAY_LOAN, SETTLE_PLOTS } from '../data/text/scenario';
 import { WALK_GUIDE } from '../data/text/shortWalk';
 import { WEDDING_SETTLING } from '../data/text/vines';
 import { BEER_PARTNERS, PARTNER_DEFS, partnersOf } from '../data/trade';
 import { MONTH } from '../data/year';
-import { asideNow, boatLeaves, bringGoods, hasRoomForAll, takeGoods, unitsToGive } from './aside';
+import {
+  asideNow,
+  asideParts,
+  asideRows,
+  boatLeaves,
+  bringGoods,
+  hasRoomForAll,
+  takeGoods,
+  unitsToGive,
+  whyNotAside,
+} from './aside';
 import { SUPPER_MEASURES } from './beerTables';
 import { today } from './calendar';
 import { BAG_MEASURES, knotGuide, sampleCoin, whyNotPledge } from './coinBags';
 import { note } from './coins';
 import { countNow } from './counts';
-import { countMade, countUsed, foodUnits, waiting as whatItWaitsFor } from './goods';
+import { countMade, countUsed, foodUnits } from './goods';
 import { doorsOf, isJoined, pathBetween, tileAt } from './ground';
 import { homesOf } from './hawkers';
 import { moveBeds, WATER_MEASURES, waterAdvice } from './highWater';
@@ -57,19 +71,34 @@ import { countPeople, emptyHome } from './homes';
 import { sellsFood } from './market';
 import { FOODS } from './meals';
 import { SCENE_MEASURES } from './measures';
+import { sentHome, stepRaft } from './otherTown';
 import { send, sendFamily } from './people';
 import { giveBack, placesFor } from './places';
 import { POET_MEASURES, poetGuide } from './poet';
 import { receiveRiverCart } from './riverYard';
-import { feastSays, saleSays, wantedFeast } from './sagaAdvice';
+import {
+  feastNote,
+  feastOn,
+  feastSays,
+  isOffered,
+  missingAboard,
+  raftSays,
+  saleSays,
+  wantedFeast,
+  wantsQuay,
+} from './sagaAdvice';
 import { boatsOf } from './ships';
 import { shortWalks, walkAdvice } from './shortWalk';
+import { type SlowLook, whyFewPeople } from './slowHomes';
+import { stageLook } from './stageGuide';
+import { feastAhead, monthsToBuild } from './stillTime';
 import { availableAt, roomFor } from './stores';
+import { isCutOff } from './story/advice';
 import { kindsOf, type Scene, sceneOf, settledHome } from './story/facts';
 import { addNotice } from './story/wall';
 import { supperAdvice } from './supperGuide';
 import type { Town } from './town';
-import type { Bld, Goal, Good, GuideStep, Partner, ScenarioBook } from './types';
+import type { Bld, Goal, Good, GuideStep, Kind, Partner, ScenarioBook } from './types';
 import { lampWindow, missedFirstSpring, WEDDING_MEASURES, weddingPlanting, weddingTrade } from './wedding';
 
 export const newBook = (def: ScenarioDef): ScenarioBook => ({
@@ -342,7 +371,10 @@ const STREET_MEASURES = {
     return homes.filter((home) => walk(home) === 'counted').length;
   },
 } satisfies Partial<Record<ScenarioMeasure, (f: Play) => number>>;
-const MEASURES: Record<Exclude<ScenarioMeasure, CountName | AsideMeasure>, (f: Play) => number> = {
+const MEASURES: Record<
+  Exclude<ScenarioMeasure, CountName | AsideMeasure | HomeMeasure>,
+  (f: Play) => number
+> = {
   // Also those that still wait for a family. No result keeps this number.
   housePlots: ({ t }) => t.listOf('plot', ['plot']).length,
   ...LOCAL_MEASURES,
@@ -373,8 +405,9 @@ const measureOf = (f: Play, name: ScenarioMeasure): number => {
   if (name === 'people' && f.def.episode) return countPeople(f.t);
   if (Object.hasOwn(MEASURES, name)) return MEASURES[name as keyof typeof MEASURES](f);
   const [what, good] = name.split(':');
-  return what === 'aside'
-    ? asideNow(f.book, good as Good | 'food' | 'all')
+  if (what === 'aside') return asideNow(f.book, good as Good | 'food' | 'all');
+  return what === 'home'
+    ? sentHome(f.book, good as Good | 'all')
     : countNow(f.t, name as CountName, beganIn(f.t));
 };
 const numbersOf = (f: Play, measures: Partial<typeof MEASURES>) =>
@@ -410,11 +443,11 @@ function isTrue(
 export const yearsLater = (text: string, years: number) =>
   years ? text.replace(/\b(\d+) CE\b/g, (_, year) => `${Number(year) + years} CE`) : text;
 /** Numbers in a text of the file: "{sent}", "{debt}". */
-function fill(f: Play, text: string, ends = f.book.ends, gift = 0) {
+function fill(f: Play, text: string, ends = f.book.ends, gift = 0, more = 0) {
   const { home } = f.book;
   const { start } = f.def;
   const late = f.t.state.freePlay?.saga?.late ?? 0;
-  const last = start.month - 1 + Math.min(f.book.ends, ends);
+  const last = start.month - 1 + Math.min(f.book.ends, ends) + more;
   const values: Record<string, number | string> = {
     ...(f.book.poet && poem(f.book.poet)),
     ...(f.t.rules.coin && { sampleCoin: sampleCoin(f.t) }),
@@ -458,9 +491,9 @@ export function cardsNow(t: Town): string[] | undefined {
   return episode ? cards.map((card, i) => inCase(f, card, episode.cards[i])) : cards;
 }
 /** "1 March 9 CE": the day on which the sign writer counts, also when he gave a year more. */
-export function countDay(t: Town): string {
+export function countDay(t: Town, later = 0): string {
   const f = factsOf(t);
-  return f ? fill(f, '{lastDay}') : '';
+  return f ? fill(f, '{lastDay}', f.book.ends, 0, 12 * later) : '';
 }
 export const FILLED = [
   ...Object.keys(MEASURES),
@@ -488,7 +521,8 @@ export const unknownInTexts = (def: ScenarioDef) => [
 ];
 
 // ---------- goals ----------
-function nowOf(f: Play, { id, measure, chosen, anyOf, of, months, parts }: ScenarioGoal) {
+function nowOf(f: Play, { id, measure, chosen, anyOf, of, months, parts, or }: ScenarioGoal) {
+  if (or && isTrue(f, or)) return months ?? of;
   if (f.def.id === RETURN && chosen === 'offer/wait') return Number(f.book.goals.own === 'done');
   if (anyOf) return Number(anyOf.some((one) => hasAnswer(f.t, one)));
   if (chosen) return Number(hasAnswer(f.t, chosen));
@@ -526,8 +560,22 @@ export function scenarioGoals(t: Town): Goal[] {
       state: f.book.goals[goal.id] ?? 'open',
       ...(goal.atMost && { atMost: true }),
       ...(isGone(f, goal) && { gone: true as const }),
+      ...noteOf(f, goal),
     };
   });
+}
+/** "1 November 14 CE": the first day of this month of the episode. */
+const dayIn = (f: Play, month: number) => fill(f, '{lastDay}', month);
+function noteOf(f: Play, goal: ScenarioGoal): { note?: string } {
+  if (!f.def.episode || f.book.state !== 'open' || isGone(f, goal)) return {};
+  const [what, which] = goal.measure.split(':');
+  const missing = what === 'aside' && missingAboard(f.t);
+  const note =
+    what === 'feast'
+      ? feastNote(f.t, which as God)
+      : missing && SAGA_WORDS.missing(missing, goal.or?.goalDone === 'light' ? SAGA_WORDS.orLight : '');
+  const day = goal.before === undefined || isPast(f, goal) ? '' : dayIn(f, goal.before);
+  return { ...(note && { note }), ...(day && { day }) };
 }
 const heldGoal = (f: Play, { id, main, text, measure, of, months }: ScenarioGoal): Goal => ({
   id,
@@ -574,7 +622,15 @@ function turnNow(f: Play) {
   // Who had reached the old goal keeps it. Look once more before it goes.
   updateGoals(f);
   const easier = turn.new.filter((goal) => goal.easier && isTrue(f, goal.easier.when)).map(({ id }) => id);
+  const isReached = turn.gone.every((id) => f.book.goals[id] === 'done');
   f.book.turned = { month: f.monthsIn, easier };
+  addNotice(
+    f.t,
+    f.t.state.freePlay!,
+    'important',
+    `turned-${f.book.id}`,
+    isReached ? SAGA_WORDS.turnedDone : SAGA_WORDS.turned,
+  );
   f.t.revision++;
 }
 /** On the first look of each month. */
@@ -587,6 +643,16 @@ function countHeld(f: Play) {
     book.held[id] = Math.min(months, (book.held[id] ?? 0) + 1);
   }
 }
+/** The last day of this goal has come. */
+const isPast = (f: Play, { before }: ScenarioGoal) => before !== undefined && f.monthsIn >= before;
+/** Can the player still do something for it? */
+export function isSettled(t: Town, goal: ScenarioGoal): boolean {
+  const f = factsOf(t);
+  if (!f) return false;
+  return (
+    (!!goal.or && isTrue(f, goal.or)) || (isPast(f, goal) && (f.book.goals[goal.id] ?? 'open') !== 'open')
+  );
+}
 function updateGoals(f: Play) {
   const { book, t } = f;
   for (const goal of goalsNow(f)) {
@@ -597,11 +663,24 @@ function updateGoals(f: Play) {
     const mayReturn = goal.measure.startsWith('aside:');
     if (before === 'lost' || (before === 'done' && !mayReturn && (!goal.main || goal.once || goal.months)))
       continue;
-    if (goal.before !== undefined && f.monthsIn >= goal.before && nowOf(f, goal) < (goal.months ?? goal.of)) {
+    // Its day is over. What was true on that morning stays true.
+    if (before === 'done' && isPast(f, goal)) continue;
+    if (isPast(f, goal) && nowOf(f, goal) < (goal.months ?? goal.of)) {
       book.goals[goal.id] = 'lost';
       continue;
     }
     if (f.def.id === RETURN && goal.chosen === 'offer/wait' && book.answers.includes('offer/early')) {
+      book.goals[goal.id] = 'lost';
+      continue;
+    }
+    // His letter was answered in another way, and nobody asks twice.
+    const ways = goal.anyOf ?? (goal.chosen ? [goal.chosen] : []);
+    if (
+      f.def.episode &&
+      !goal.main &&
+      ways.length &&
+      ways.every((one) => Object.hasOwn(book.told, one.split('/')[0]) && !hasAnswer(t, one))
+    ) {
       book.goals[goal.id] = 'lost';
       continue;
     }
@@ -621,7 +700,10 @@ export function whyNotAnswer(t: Town, choice: ChoiceDef): string {
   if (pledge) return pledge;
   const { coins = 0, food = 0, families = 0, goods = {} } = choice.does;
   if (families < 0 && livingHomes(t).length <= -families) return SAGA_WORDS.fewHomes(livingHomes(t).length);
-  if (coins < 0 && t.state.money < -coins) return PAY_LOAN.short(Math.max(0, Math.floor(t.state.money)));
+  if (coins < 0 && t.state.money < -coins)
+    return t.state.money < 0
+      ? SAGA_WORDS.owes(Math.ceil(-t.state.money))
+      : PAY_LOAN.short(Math.floor(t.state.money));
   if (food < 0 && foodToGive(t) < -food * LOAD) return PAY_LOAN.food(loadsOf(foodToGive(t)));
   if (coins < 0 && food > 0 && !t.state.freePlay?.saga) {
     const room = placesFor(t, 'grain').reduce((n, b) => n + (b.site ? 0 : roomFor(t, b, 'grain')), 0);
@@ -701,6 +783,8 @@ const livingHomes = (t: Town) => t.state.blds.filter((b) => b.kind === 'plot' &&
 export const peopleWhoGo = (t: Town, families: number) =>
   whoGoes(t, families).reduce((sum, { floors }) => sum + floors, 0) * PEOPLE_PER_FLOOR;
 function sendAway(t: Town, families: number) {
+  const saga = t.state.freePlay!.saga!;
+  saga.went = (saga.went ?? 0) + whoGoes(t, families).length;
   for (const home of whoGoes(t, families)) {
     const way = pathBetween(t, doorsOf(t, home), [t.map.gate]);
     if (way) send(t, 'mover', home.id, way, { leaves: true });
@@ -750,12 +834,16 @@ export function missedMeal(t: Town, home: Bld) {
   if (home.hungry < 0 && !home.meals?.length && hasLocalGoals(scenarioOf(book.id))) return;
   lastMiss.set(book, t.month());
   book.hungryMonths++;
-  // With full granaries nobody would think of it. The first time he says so, and why.
-  if (t.state.freePlay?.saga && book.hungryMonths === 1) {
-    const { far, empty } = SAGA_WORDS.hungry;
+  // With full granaries nobody would think of it. The first time he says so, and why, and he warns before the goal is gone.
+  const goal = scenarioOf(book.id).goals.find((one) => one.atMost && one.measure === 'hungryMonths');
+  const isLast = book.hungryMonths === goal?.of;
+  const isOver = !!goal && book.hungryMonths === goal.of + 1;
+  if (t.state.freePlay?.saga && (book.hungryMonths === 1 || isLast || isOver)) {
+    const { far, empty, last, gone } = SAGA_WORDS.hungry;
     const isPassed = t.state.blds.some((b) => sellsFood(b) && homesOf(t, b).includes(home));
     const at = tileAt(t, home.x, home.y);
-    addNotice(t, t.state.freePlay, 'important', `hungry-${book.id}`, isPassed ? empty : far, at);
+    const says = [isPassed ? empty : far, isLast && last, isOver && gone].filter(Boolean).join(' ');
+    addNotice(t, t.state.freePlay, 'important', `hungry-${book.id}-${book.hungryMonths}`, says, at);
   }
   delete book.readySince;
 }
@@ -862,12 +950,19 @@ function historyOf(f: Play, { when, says, oldNews, yearOf }: MomentDef) {
   const from = (when.from ?? 0) - 12 * ((saga?.late ?? 0) - (then?.late ?? 0));
   return from < 0 ? { when: { ...when, from: 1 }, says: oldNews! } : { when: { ...when, from }, says };
 }
+/** In a saga a letter with a last day goes before all others. */
+const hasLastDay = ({ from, when }: MomentDef) => Number(!!from && when.until !== undefined);
+const inTurn = ({ episode, moments }: ScenarioDef) =>
+  episode ? [...moments].sort((a, b) => hasLastDay(b) - hasLastDay(a)) : moments;
+/** It would be too late after the months of rest between two letters. */
+const isUrgent = ({ def, monthsIn }: Play, { when }: MomentDef) =>
+  !!def.episode && when.until !== undefined && when.until - monthsIn < LETTER_GAP;
 function tellMoments(f: Play) {
   const { t, def, book } = f;
   // The book also covers repeat letters and a save made just after an answer.
   const recent = def.moments.some(({ id, from }) => from && f.monthsIn - book.told[id] < LETTER_GAP);
-  for (const moment of def.moments) {
-    if (moment.from && (recent || book.letter)) continue;
+  for (const moment of inTurn(def)) {
+    if (moment.from && (book.letter || (recent && !isUrgent(f, moment)))) continue;
     const old = moment.oldNews ? historyOf(f, moment) : undefined;
     if (isOver(f, moment) || !isTrue(f, old?.when ?? moment.when)) continue;
     if (moment.from) {
@@ -926,12 +1021,34 @@ function monthsToEarlyCount(f: Play): number | undefined {
   return Math.max(0, Math.ceil((readyAt - t.state.tick) / MONTH));
 }
 
-/** "Start its warehouse", while the builders are at it. */
-function stageInWork({ t }: Play, { least }: When): Bld | undefined {
-  const kinds = Object.keys(least ?? {}).flatMap((name) =>
-    name.startsWith('stages:') ? [name.slice('stages:'.length)] : [],
+/** The work whose stages this step asks for, if it stands there and is not that far yet. */
+function workOf({ t }: Play, { until: { least } }: GuideDef): Bld | undefined {
+  const [[name, of] = ['', 0]] = Object.entries(least ?? {}).filter(([one]) => one.startsWith('stages:'));
+  const all = t.state.blds.filter(
+    (b) => b.kind === name.slice('stages:'.length) && (b.work?.done ?? 0) < of!,
   );
-  return t.state.blds.find((b) => kinds.includes(b.kind) && b.work?.running);
+  return all.find((b) => b.work?.running) ?? all[0];
+}
+/** One of the goods that the boat still misses lies in the stores. */
+const canLoad = (t: Town) =>
+  asideParts(t).some(
+    ({ what, now, of }) =>
+      now < of &&
+      asideRows(t).some(
+        ({ good }) =>
+          (what === 'all' || good === what || (what === 'food' && FOODS.includes(good))) &&
+          !whyNotAside(t, good),
+      ),
+  );
+/** The stages of this step take longer than the months before the count. */
+function tooShort(f: Play, { until: { least } }: GuideDef): string {
+  const [[name, of] = ['', 0]] = Object.entries(least ?? {}).filter(([one]) => one.startsWith('stages:'));
+  const isGoal = goalsNow(f).some((goal) => goal.main && goal.measure === name && !wasTurned(f, goal));
+  if (!f.def.episode || !name || !isGoal) return '';
+  const kind = name.slice('stages:'.length) as Kind;
+  const months = Math.ceil(monthsToBuild(f.t, kind, of!));
+  const left = Math.floor(f.book.ends - f.monthsIn);
+  return months > left ? SAGA_WORDS.tooShort(buildingCalled(kind), months, left) : '';
 }
 const wantsGone = (f: Play, { least }: When) =>
   f.def.goals.some((goal) => isGone(f, goal) && Object.hasOwn(least ?? {}, goal.measure));
@@ -953,13 +1070,27 @@ export function scenarioGuide(t: Town): GuideStep | null {
       done: false,
       counts: true,
     };
+  if (canCountEpisode(f))
+    return {
+      id: 'scenario-ready',
+      say: SAGA_WORDS.canCount,
+      task: SAGA_WORDS.countNow,
+      done: false,
+      counts: true,
+    };
   if (f.def.id === KNOT.id && f.people && left === undefined) {
     const advice = knotGuide(f);
     if (advice) return advice;
   }
   const wedding = f.def.id === 'the-wedding-ladder';
   const holdingSupper = f.def.id === SUPPER.id && (left !== undefined || keepsGoals(f));
-  const at = f.def.guide.findIndex(({ until, tool }) => {
+  // While he waits for a feast there is other work. The offering goes before the boat, and the boat before one more home.
+  const god = f.def.episode && wantedFeast(t);
+  const isGoal = (id: string | undefined, start: string) =>
+    !!id && goalsNow(f).some((goal) => goal.id === id && goal.measure.startsWith(start));
+  const isOfFeast = ({ goalDone }: When) => !!god && isGoal(goalDone, `feast:${god}`);
+  const isWaiting = !!god && isOffered(t, god);
+  const asks = ({ until, tool }: GuideDef) => {
     // After spring the harvest forecast takes over, even if a press has since gone.
     if (wedding && missedFirstSpring(f.monthsIn, tool)) return false;
     // Beer that has reached the table needs neither another shop nor another kettle.
@@ -970,9 +1101,33 @@ export function scenarioGuide(t: Town): GuideStep | null {
     if (wantsGone(f, until)) return false;
     // And nobody hears of a goal that is still to come.
     if (until.goalDone && !goalsNow(f).some(({ id }) => id === until.goalDone)) return false;
+    // Nor of one that is lost for ever.
+    if (f.def.episode && until.goalDone && f.book.goals[until.goalDone] === 'lost') return false;
     return !isTrue(f, until);
-  });
-  const step = f.def.guide[at];
+  };
+  const open = f.def.guide.filter(asks);
+  const boat = open.find(({ until }) => isGoal(until.goalDone, 'aside:'));
+  // While the builders of a great work have all that they want, there is other work.
+  const isBusy = (one: GuideDef) => {
+    const b = f.def.episode && workOf(f, one);
+    return !!b && isGreat(b.kind) && !!stageLook(t, b)?.isBusy;
+  };
+  const other =
+    open.find((one) => (!isWaiting || !isOfFeast(one.until)) && !isBusy(one)) ??
+    open.find(({ until }) => !isWaiting || !isOfFeast(until));
+  // Goods with a last day of their own wait for nothing, if one of them lies in the stores.
+  const isDated =
+    canLoad(t) && goalsNow(f).some(({ id, before }) => id === boat?.until.goalDone && before !== undefined);
+  // A temple that comes too late for the feast does not hold up the boat.
+  const feast = god && !isWaiting ? feastAhead(t, god) : undefined;
+  const isLate = !!feast && feast.ready > feast.feast;
+  const isFeastStep = (one: GuideDef | undefined) =>
+    !!one && (isOfFeast(one.until) || Object.keys(one.until.least ?? {}).includes(`stages:${god}`));
+  const step =
+    boat && (isDated || !other || other.tool === 'plot' || (isLate && isFeastStep(other) && canLoad(t)))
+      ? boat
+      : (other ?? open[0]);
+  const at = f.def.guide.indexOf(step);
   if (!step) return null;
   if (wedding) {
     const advice = weddingPlanting(t, f.def) ?? weddingTrade(t, step.tool);
@@ -991,33 +1146,54 @@ export function scenarioGuide(t: Town): GuideStep | null {
     const advice = target && walkAdvice(t, f.homes, target.of, f.book);
     if (advice) return { id: 'walk', ...advice, say: fill(f, advice.say), done: false };
   }
-  const site = f.def.episode && stageInWork(f, step.until);
-  if (site) {
-    const name = buildingCalled(site.kind);
-    const at = tileAt(t, site.x, site.y);
-    return {
-      id: `grows-${site.id}`,
-      say: fill(f, step.say),
-      task: SAGA_WORDS.grows(name, whatItWaitsFor(t, site)),
-      place: at,
-      done: false,
-    };
+  const late =
+    isLate && (step === boat || isFeastStep(step))
+      ? SAGA_WORDS.feastLate(Math.ceil(feast!.ready), feastOn(t, god as God), missingAboard(t))
+      : tooShort(f, step);
+  const building = f.def.episode && workOf(f, step);
+  const look = building && stageLook(t, building);
+  if (look) {
+    const { isBusy: _isBusy, ...advice } = look;
+    return { id: `grows-${building.id}`, say: late || fill(f, step.say), done: false, ...advice };
   }
   const place = step.place && t.map.places[step.place];
   // A new street needs time to fill. Count sites too, or the guide keeps asking for four more plots.
   let say = step.say;
   let waiting: string | undefined;
+  let slow: SlowLook | undefined;
   if (step.tool === 'plot') {
     const plots = t.listOf('plot', ['plot']);
-    const { settledHomes, plainPeople, lampHomes } = step.until.least ?? {};
+    const { settledHomes, plainPeople, people, lampHomes } = step.until.least ?? {};
     if (settledHomes && plots.length >= settledHomes) waiting = SETTLE_PLOTS(settledHomes);
     if (lampHomes && plots.filter((p) => lampWindow(t, p) !== 'bare').length >= lampHomes) {
       waiting = SETTLE_PLOTS(lampHomes);
       say = WEDDING_SETTLING;
     }
-    if (plainPeople) {
+    // A scenario counts its Plain homes, and a saga everybody.
+    const wanted =
+      plainPeople ?? people ?? f.def.goals.find(({ main, measure }) => main && measure === 'people')?.of;
+    if (f.def.episode && !step.until.least && wanted && countPeople(t) >= wanted)
+      waiting = SAGA_WORDS.waitFor(MONTH_NAMES[(f.def.start.month - 1 + step.until.from!) % 12]);
+    else if (wanted) {
       const room = plots.reduce((sum, h) => sum + Math.max(MAX_FLOORS[1], h.floors), 0);
-      if (room * PEOPLE_PER_FLOOR >= plainPeople) waiting = PLAIN_PLOTS;
+      const isEnough = room * PEOPLE_PER_FLOOR >= wanted;
+      if (isEnough || (f.def.episode && plots.some((b) => !b.site && isCutOff(t, b)))) slow = whyFewPeople(t);
+      // While they come he begins with the next work. What the homes lack is asked again after that.
+      if (slow && slow.tool !== 'street' && f.def.episode) {
+        // Not further than the step that waits for a day.
+        const day = open.findIndex(({ until }) => until.from !== undefined);
+        const next = open
+          .slice(open.indexOf(step), day < 0 ? undefined : day)
+          .find(({ tool }) => tool && tool !== 'plot');
+        if (next)
+          return {
+            id: `scenario-${f.def.guide.indexOf(next)}`,
+            say: fill(f, next.say),
+            task: fill(f, next.task),
+            tool: next.tool,
+            done: false,
+          };
+      }
     }
   }
   if (f.def.id === RETURN && step.until.from === f.def.months) {
@@ -1028,21 +1204,31 @@ export function scenarioGuide(t: Town): GuideStep | null {
   }
   if (f.def.episode) {
     const god = step.until.goalDone && wantedFeast(t);
+    const site =
+      step.tool && step.tool !== 'plot' && t.state.blds.find((b) => b.kind === step.tool && b.site);
     const known =
+      (site && SAGA_WORDS.grows(buildingCalled(site.kind), '')) ||
       (god && goalsNow(f).some(({ id, measure }) => id === step.until.goalDone && measure === `feast:${god}`)
         ? feastSays(t, god)
         : '') ||
-      (step.until.least?.fishSent && saleSays(t, 'fish'));
+      (step === boat && missingAboard(t) && SAGA_WORDS.aboard(missingAboard(t))) ||
+      (step.tool === 'portunus' && wantsQuay(t) && SAGA_WORDS.quayFirst) ||
+      (step.until.least?.fishSent && saleSays(t, 'fish')) ||
+      (Object.keys(step.until.least ?? {}).some((name) => name.startsWith('home:')) && raftSays(t));
     if (known) waiting = known;
   }
   const advice: GuideStep = {
     id: `scenario-${at}`,
     say:
-      left && f.def.earlyCount ? EARLY_COUNT.hold(f.def.earlyCount - left, f.def.earlyCount) : fill(f, say),
-    task: waiting ?? fill(f, step.task),
+      left && f.def.earlyCount
+        ? EARLY_COUNT.hold(f.def.earlyCount - left, f.def.earlyCount)
+        : late || fill(f, say),
+    task: waiting ?? slow?.task ?? fill(f, step.task),
     done: false,
-    ...(step.tool && !waiting && { tool: step.tool }),
-    ...(place !== undefined && { place }),
+    ...(step.tool && !waiting && !slow && { tool: step.tool }),
+    ...(slow?.tool && { tool: slow.tool }),
+    ...(slow?.offers && { offers: slow.offers }),
+    ...((slow?.place ?? place) !== undefined && { place: slow?.place ?? place }),
   };
   return f.book.poet ? poetGuide(f, advice, step.until.least) : advice;
 }
@@ -1124,9 +1310,27 @@ function canCountStreet(f: Play) {
   );
 }
 
+/** All main goals are true today, and nothing of the story is still to come. */
+function canCountEpisode(f: Play): boolean {
+  const { book, def } = f;
+  const { episode } = def;
+  if (!episode?.mayCountEarly || book.state !== 'open' || book.letter || (episode.turn && !book.turned))
+    return false;
+  const main = goalsNow(f).filter((goal) => goal.main && !wasTurned(f, goal));
+  const isTold = ({ id }: ScenarioGoal) =>
+    def.moments.some(
+      ({ id: moment, when, remember }) =>
+        remember && (when.goalDone === id || when.goalLost === id) && Object.hasOwn(book.told, moment),
+    );
+  return main.every((goal) =>
+    goal.before === undefined
+      ? nowOf(f, goal) >= (goal.months ?? goal.of) || (goal.once && book.goals[goal.id] === 'done')
+      : isPast(f, goal) && isTold(goal),
+  );
+}
 export function countScenarioNow(t: Town): boolean {
   const f = factsOf(t);
-  if (!f || (!canCountStreet(f) && monthsToEarlyCount(f) !== 0)) return false;
+  if (!f || (!canCountStreet(f) && monthsToEarlyCount(f) !== 0 && !canCountEpisode(f))) return false;
   updateGoals(f);
   endIf(f, true);
   return true;
@@ -1136,7 +1340,7 @@ function endIf(f: Play, asked = false) {
   const { book, def } = f;
   const main = def.goals.filter((goal) => goal.main);
   // A local count closes the whole agreement. The street still has to wait for its December lamp.
-  const isLast = f.monthsIn >= book.ends || (asked && !!def.earlyCount);
+  const isLast = f.monthsIn >= book.ends || (asked && (!!def.earlyCount || !!def.episode));
   if (def.episode) return endEpisode(f, isLast);
   const failed = main.some(({ id }) => book.goals[id] === 'lost');
   const isWon =
@@ -1210,6 +1414,20 @@ export function countAgain(t: Town) {
   const f = factsOf(t);
   if (f?.book.state === 'open') updateGoals(f);
 }
+/** When a save opens: a goal that is reached has its tick, and nothing else in the book changes. */
+export function tickOnOpen(t: Town) {
+  const f = factsOf(t);
+  if (f?.book.state !== 'open') return;
+  const was = { ...f.book.goals };
+  updateGoals(f);
+  for (const [id, state] of Object.entries(f.book.goals))
+    if (state !== 'done') {
+      if (was[id]) f.book.goals[id] = was[id];
+      else delete f.book.goals[id];
+    }
+  // It is no news: nobody was there when it came true.
+  t.news.length = 0;
+}
 export function closeForDebt(t: Town) {
   const f = factsOf(t)!;
   updateGoals(f);
@@ -1265,6 +1483,7 @@ export function stepScenario(t: Town) {
   const f = factsOf(t);
   if (f?.book.river) receiveRiverCart(t, f.book.river);
   if (f?.book.grainWaiting) deliverGrain(t, f.book, f.book.grainWaiting);
+  if (f?.def.episode) stepRaft(t);
   if (f?.book.state !== 'open') return;
   if (t.rules.flood && !f.def.episode) moveBeds(t);
   countHeld(f);
@@ -1304,7 +1523,13 @@ export function isBookWhole(now: ScenarioBook): boolean {
       : now.loan === null) &&
     (now.state === 'open' ? now.result === null : areNumbers(now.result)) &&
     (!def.episode
-      ? !now.held && !now.turned && !now.missed && !now.aside && !now.broke
+      ? !now.held &&
+        !now.turned &&
+        !now.missed &&
+        !now.aside &&
+        !now.broke &&
+        !now.sentHome &&
+        now.raft === undefined
       : (now.held === undefined ||
           (areNumbers(now.held) && Object.keys(now.held).every((id) => goals.includes(id)))) &&
         (now.turned === undefined ||
@@ -1314,6 +1539,12 @@ export function isBookWhole(now: ScenarioBook): boolean {
             now.turned.easier.every((id) => goals.includes(id)))) &&
         (now.missed === undefined || now.missed === true) &&
         (now.broke === undefined || now.broke === true) &&
+        (now.raft === undefined || isMonth(now.raft)) &&
+        (now.sentHome === undefined ||
+          (isBlock(now.sentHome) &&
+            Object.entries(now.sentHome).every(
+              ([good, units]) => ALL_GOODS.includes(good as Good) && isNumber(units) && units! >= 0,
+            ))) &&
         (now.aside === undefined ||
           (isBlock(now.aside) &&
             Object.entries(now.aside).every(
@@ -1325,4 +1556,10 @@ export function isBookWhole(now: ScenarioBook): boolean {
 export function goalsToday(t: Town): ScenarioGoal[] {
   const f = factsOf(t);
   return f?.book.state === 'open' ? goalsNow(f).filter((goal) => !wasTurned(f, goal)) : [];
+}
+
+/** Is this true in the town of today? */
+export function isTrueNow(t: Town, when: When): boolean {
+  const f = factsOf(t);
+  return !!f && isTrue(f, when);
 }

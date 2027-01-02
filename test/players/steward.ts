@@ -112,6 +112,8 @@ export interface Ways {
   plotTurn?: 1 | 2;
   /** Wells and Plain homes are enough for him: every plate that he does not put on his own tables can be sold. */
   staysPlain?: boolean;
+  /** His land gives him so much less than the best place would: 0.2 is a fifth. */
+  clumsy?: number;
   /** He stops with homes at so many people. */
   people: number;
   /** Coins that stay in the chest when he buys something that can wait. */
@@ -366,7 +368,10 @@ export class Steward {
             const way =
               problem || !isJoined(t, [t.map.gate], doorsAt(t, x, y, size)) ? this.wayTo(tiles) : [];
             if (!way) continue;
-            const worth = units / (full ?? 1) - way.length / 60;
+            const { clumsy } = this.ways;
+            const good = units / (full ?? 1);
+            // Who does not compare places takes one that gives less.
+            const worth = (clumsy && full ? -Math.abs(good - (1 - clumsy)) : good) - way.length / 60;
             if (!best || worth > best.worth) best = { spot: [x, y], way, worth };
           }
         if (!best) continue;

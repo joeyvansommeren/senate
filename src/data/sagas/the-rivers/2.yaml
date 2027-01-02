@@ -14,7 +14,7 @@ cards:
 
 goals:
   - { id: port, main: true, once: true, text: A warehouse, port stages: 2 }
-  - { id: people, main: true, text: People, at least: { people: 300 } }
+  - { id: people, main: true, text: People, at least: { people: 240 } }
   - { id: salt, once: true, text: Salt in a year, made in a year: { salt: 4 } }
   - { id: clear, text: The channel is ours, chosen: channel/ours }
 
@@ -33,7 +33,7 @@ guide:
   - say: "There are {people} of us. The port wants carriers, and they want roofs."
     task: Place more House plots and check their needs.
     tool: plot
-    until: { at least: { people: 300 } }
+    until: { at least: { people: 240 } }
 
 moments:
   - id: stone
@@ -162,7 +162,7 @@ won:
       - say: I saw your roof from outside the bar, and went on. Next time I look for a woman with a torch.
 lost:
   title: The heron stays
-  say: "{people} of 300 people, and the port has finished {portStages} of 2 stages. I count again on {lastDay}. The sand does not wait for that."
+  say: "{people} of 240 people, and the port has finished {portStages} of 2 stages. I count again on {lastDay}. The sand does not wait for that."
 scar:
   says:
     - when: { at least: { port stages: 2 } }

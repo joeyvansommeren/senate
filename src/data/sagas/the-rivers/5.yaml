@@ -1,0 +1,345 @@
+number: 5
+name: Three things changed
+town: home
+starts: March 12 CE
+ends: December 14 CE
+at least: { coins: 1500, people: 200 }
+room for: [lighthouse, camp]
+opens: [works, lighthouse, lenders]
+# The quarry waits for the last page. Every other great work would only take the builders away from the light.
+closed: [quarry, greatBronze, greatTemple, greatArch, peaceAltar, greatSundial, library, forum, amphitheatre]
+# What Marcus sent is the mole. It stands there as far as he sent it.
+stands: { lighthouse: what was sent home }
+# A free town needs 1,200 people for it. This one has waited for it longer.
+asks: { lighthouse: { people: 240 } }
+faces: { naevia: naevia20, marcus: marcus25 }
+
+return:
+  - at: quay
+    say: The boat from up the river has our lamp on her sail. She comes each March. The ferryman says good evening to her.
+  - at: lighthouse
+    when: { chosen: where/hill, at least: { lighthouse stages: 1 } }
+    say: There it is, in the sea. Larcius wrote to ask if his stone lies well. I said that it lies very still.
+  - at: lighthouse
+    when: { chosen: where/valley, at least: { lighthouse stages: 1 } }
+    say: There it is, in the sea. The boxes of oak have gone grey already. From the shore one could think that they were always there.
+  - at: lighthouse
+    when: { at most: { lighthouse stages: 0 } }
+    say: Stakes stand in the sea. Each morning somebody looks if a wall has come between them in the night.
+  - at: family
+    puts: bench
+    say: Your bench stands on the other side of the door. Nobody did it. It is better there.
+
+cards:
+  - - when: { chosen: marcus/home }
+      say: March 12 CE. Marcus and Naevia came home by river. He went to look at the boats first. She went to look at my wall.
+    - say: March 12 CE. Naevia came home by river, without her brother. She has a brush of her own now, and an opinion about mine.
+  - It is me again, the old one. Naevia stands on the ladder and I hold it. That is harder than it looks.
+  - - when: { at least: { lighthouse stages: 1 } }
+      say: Look at the sea. What Marcus sent is a mole now, and one can walk on it. Build the light on top, up to its fire. I count on {lastDay}.
+    - say: Look at the sea. A row of stakes shows how long the mole must be, and it is not. Finish it, and then the light. I count on {lastDay}.
+
+goals:
+  - { id: light, main: true, text: The light burns, great work: { lighthouse: 4 } }
+  - { id: friends, main: true, once: true, text: Partners in a year, at least: { partners this year: 3 } }
+  - { id: ours, text: No name over the door, chosen: name/ours }
+
+# Who has all of it does not wait for December. But first the captain.
+may count early: true
+
+# The captain is late. Who buys from us this year is no longer the question.
+turn:
+  when: { after: late + 0 months }
+  gone: [friends]
+  new:
+    - id: fire
+      main: true
+      before: November 14 CE
+      text: A fire for Himilco
+      set aside: { wood: 4 }
+      # A light that burns is a fire. It needs no wood beside it.
+      or: { goal done: light }
+
+guide:
+  - say: The builders want a roof before they make one for a fire. I call that fair.
+    task: Place a Builders' camp near the mole.
+    tool: camp
+    until: { at least: { builders' camps: 1 } }
+  - say: The divers go down with a rope and come up with an opinion.
+    task: Click the Lighthouse. Finish the mole.
+    until: { at least: { lighthouse stages: 1 } }
+  - say: A tower begins with a foot, like the rest of us.
+    task: Click the Lighthouse. Build its foot.
+    until: { at least: { lighthouse stages: 2 } }
+  - say: The tower looks at the sea from three sides. On the fourth side there is a ladder, and Naevia.
+    task: Bring bricks and wood for the floors.
+    until: { at least: { lighthouse stages: 3 } }
+  - say: He comes at night, and he comes whether we are ready or not. I have begun to look at chairs as if they were wood.
+    task: Open Trade. Set wood aside before November.
+    until: { goal done: fire }
+  - say: The top is empty. At dusk people look up at it, and then at you.
+    task: Click the Lighthouse. Choose for whom the fire burns.
+    until: { at least: { lighthouse stages: 4 } }
+  # While the builders have all that they want he speaks of this.
+  - say: Bricks come from far and arrive tired. Whoever sells to three towns can ask all three about the road.
+    task: Sell to three partners in one year. A Port or an Inn brings new ones.
+    until: { goal done: friends }
+
+moments:
+  # Only in the first month: a mole that is finished in July brings no second offer.
+  # Nobody near Pisae sells stone, and the foot of the tower takes 4 loads. Where the mole is not ready it takes up to 10 more. So each
+  # road brings what is missing: at once for coins, or half of it in summer for nothing. Without this no player could finish it.
+  - id: crooked
+    when: { date: March 12 CE, until: March 12 CE, chosen: where/hill, at least: { lighthouse stages: 1 } }
+    from: larcius
+    says: >-
+      My good blocks lie under water, and people walk on them. I sleep badly.
+      A tower wants a foot. I have four blocks that came out crooked. 40 coins, and they go down this month. Or take them for nothing, two now and two in summer. My ox is old, and so am I.
+    answers:
+      - id: all
+        button: Four loads for 40 coins
+        does: { stone: 4, coins: -40 }
+        then: Four crooked blocks lie by the gate. A boy has given each of them a name. They are all called after his uncles.
+      - id: ox
+        button: We wait for the ox
+        does: { stone: 2 }
+        then: Two came. Larcius sent word that the ox looked back at the other two for a long time.
+  - id: oxCame
+    when: { after: crooked + 4 months, chosen: crooked/ox }
+    says: The ox of Larcius brought the other two blocks. He lay down in front of the gate, and the street went round him until noon.
+    does: { stone: 2 }
+  - id: short
+    when: { date: March 12 CE, until: March 12 CE, chosen: where/hill, at most: { lighthouse stages: 0 } }
+    from: larcius
+    says: >-
+      I hear that your stakes are longer than your wall. A wall should know where it is going.
+      I have fourteen blocks that came out crooked. 80 coins, and they go down this month. Or take them for nothing, seven now and seven in summer. My ox is old, and so am I.
+    answers:
+      - id: all
+        button: 14 loads for 80 coins
+        does: { stone: 14, coins: -80 }
+        then: Fourteen crooked blocks lie by the gate. Marcus’s friends sat on them in the evening, each on his own.
+      - id: ox
+        button: We wait for the ox
+        does: { stone: 7 }
+        then: Seven came. Larcius sent word that the ox looked back at the other seven for a long time.
+  - id: oxAgain
+    when: { after: short + 4 months, chosen: short/ox }
+    says: The ox of Larcius brought the other seven blocks, one each day. By the fifth day the children walked to meet him.
+    does: { stone: 7 }
+
+  - id: rubble
+    when: { date: March 12 CE, until: March 12 CE, chosen: where/valley, at least: { lighthouse stages: 1 } }
+    from: saturius
+    says: >-
+      I went round your boxes in a boat, twice. They stand. I had not expected to be pleased.
+      A tower wants a foot of stone. Pisae is pulling down its old fish hall. 40 coins, and my carts bring 4 loads. Or your people come with baskets, and it takes them until summer.
+    answers:
+      - id: carts
+        button: Four loads for 40 coins
+        does: { stone: 4, coins: -40 }
+        then: Four loads of fish hall lie by the gate. When it rains they still smell of their work.
+      - id: baskets
+        button: We carry it ourselves
+        does: { stone: 2 }
+        then: We carried two loads. One basket had a whole step in it. Somebody wanted to keep that.
+  - id: basketsAgain
+    when: { after: rubble + 4 months, chosen: rubble/baskets }
+    says: We carried the other two loads of the fish hall. Where it stood one can see the river now. Pisae is not sure that it likes that.
+    does: { stone: 2 }
+  - id: halls
+    when: { date: March 12 CE, until: March 12 CE, chosen: where/valley, at most: { lighthouse stages: 0 } }
+    from: saturius
+    says: >-
+      Your stakes are longer than your wall. I say it as somebody who has to sail round them.
+      Pisae is pulling down its old fish hall. 80 coins, and my carts bring 14 loads of stone. Or your people come with baskets, and it takes them until summer. It belongs to nobody now.
+    answers:
+      - id: carts
+        button: 14 loads for 80 coins
+        does: { stone: 14, coins: -80 }
+        then: Fourteen loads of fish hall lie by the gate. When it rains the whole street knows what it was.
+      - id: baskets
+        button: We carry it ourselves
+        does: { stone: 7 }
+        then: We carried seven loads. In the evening everybody had grey hair, and we laughed at Naevia, and she at us.
+  - id: hallsAgain
+    when: { after: halls + 4 months, chosen: halls/baskets }
+    says: We carried the last seven loads of the fish hall. I kept one tile. It has a fish on it, and the thumb of whoever made it.
+    does: { stone: 7 }
+
+  - id: free
+    when: { date: July 12 CE, chosen: fee/hand }
+    from: nicon
+    says: >-
+      I have paid. They wrote it on a tablet before witnesses, and one coin in twenty went to the state.
+      By law I am Gaius Saturius Nicon. I did not choose the front part.
+      I came to ask what this harbour pays a pilot. I have also asked at Luna.
+    answers:
+      - id: ask
+        button: 60 coins and a bed
+        does: { coins: -60 }
+        then: He chose the bed from which he can see the bar. He has moved it twice, to be sure.
+      - id: house
+        button: A plot and our thanks
+        does: { families: 1 }
+        then: He took the plot. He said that one cannot eat the other thing, and went to pace out the walls.
+  - id: notFree
+    when: { date: July 12 CE, not chosen: fee/hand }
+    from: nicon
+    says: >-
+      I am {niconAge}, so the law would let me. I have not half of what the house of Saturius asks.
+      I do not ask you for the rest. I ask who is paid for the next ships, the house or the man who knows the water.
+    answers:
+      - id: him
+        button: 60 coins, to him
+        does: { coins: -60 }
+        then: Nicon put the 60 in a jar with a narrow neck. He let me hear how it sounds.
+      - id: owner
+        button: The house, as before
+        then: He said that now he knew. He brought the next ship in perfectly. It was strange to watch.
+
+  - id: name
+    when: { date: November 12 CE }
+    from: saturius
+    says: >-
+      A tower in the sea. I thought of it once, and then of the price. I give you 600 coins for the floors.
+      For that, SATVRIVS over the door, so high. And each November my man counts the ships and takes 40 coins.
+      I am {saturiusAge}. I would like to be read by somebody.
+    answers:
+      - id: ours
+        button: No name but ours
+        then: Saturius said that he had expected it. He asked if he may at least see the plan. He looked at it for a long time.
+      - id: his
+        button: Take 600 coins
+        does: { coins: 600 }
+        then: Naevia painted eight letters for over the door. She made them perfect. She did not sing while she did it.
+  # A toll is no rule yet. Until it is one, his man comes by letter, once a year.
+  - id: counted
+    when: { after: name + 12 months, chosen: name/his }
+    says: The man of Saturius counted our ships and took 40 coins. He counted the heron as well, and crossed it out again.
+    does: { coins: -40 }
+  - id: countedAgain
+    when: { after: counted + 12 months }
+    again after: 12 months
+    says: The man of Saturius was here for his 40 coins. Naevia asked if he wants to count the waves too. He thought about it.
+    does: { coins: -40 }
+
+  - id: dry
+    when: { at least: { lighthouse stages: 1 } }
+    says: At low water the top of the mole stays dry. Three people walked on the sea today. One went back to do it again.
+
+  # The floors take 14 loads of bricks and the fire one of bronze. Carts bring them slowly, and a player who waits for the last one cannot
+  # do anything about it. So the town gives a part.
+  - id: bricks
+    when: { at least: { lighthouse stages: 2 } }
+    says: The potters brought four loads of bricks for the floors. They were left over, they say. Nobody has four loads of bricks left over.
+    does: { brick: 4 }
+  - id: pots
+    when: { at least: { lighthouse stages: 3 } }
+    says: The fire needs a basket of bronze, so people bring what they have. It is enough. One of the pots was still warm.
+    does: { bronze: 1 }
+
+  - id: above
+    # Not in the last spring: the captain writes in July, and nobody may stand in his way.
+    when: { date: April 13 CE, until: March 14 CE, at least: { lighthouse stages: 3 } }
+    from: naevia
+    says: >-
+      There is room for one more line on the tower, on the side to the sea. Nobody on land will ever read it.
+      I can write Papa’s name. I can write: for whoever is late. Or we leave it white, and it can be seen better. What do you want there?
+    answers:
+      - id: titus
+        button: His name
+        then: She wrote it from a boat, on a calm day, with Nicon at the oars. It took her until evening. Nobody spoke on the way back.
+      - id: late
+        button: For whoever is late
+        then: The paint was still wet when the first boat came past. The man read it aloud. He was late.
+      - id: white
+        button: Leave it white
+        then: The sea side is white. At noon it hurts the eyes, and that is the use of it.
+
+  - id: boy
+    when: { date: December 13 CE, until: March 14 CE, at least: { lighthouse stages: 1 } }
+    from: nicon
+    says: >-
+      A boy stands on the mole, each day, also in the rain. He is called Secundus, and he is eleven.
+      The house of Saturius sent him, so that I teach him the bar. He is what I was.
+      He can hold my rope. Then somebody should pay him, and into his own hand.
+    answers:
+      - id: rope
+        button: 20 coins, to the boy
+        does: { coins: -20 }
+        then: Nicon gave him a jar with a narrow neck. The boy looked into it with one eye, to see where it goes.
+      - id: house
+        button: That is for Saturius
+        then: The boy comes each day all the same. Nicon gives him half of his bread. He does it where we can see it.
+
+  - id: late
+    when: { date: July 14 CE, until: July 14 CE }
+    from: himilco
+    says: >-
+      My ship lost her mast at Carales. The new one costs two months. I pass your mouth on the last night of October, with eleven people and your grain.
+      A fire would show me where the sand ends: your tower, or four loads of wood on the mole. Without one I come all the same.
+
+  # Before the last day on which it helps. The guide and the list say the same.
+  - id: month
+    when: { date: October 14 CE }
+    says:
+      - when: { goal done: light }
+        say: At the end of this month Himilco comes past in the dark. I went down to the sand to see if one can see our light. One can.
+      - when: { goal done: fire }
+        say: At the end of this month Himilco comes past in the dark. The wood for his fire lies ready. I went down and counted it, twice.
+      - say: At the end of this month Himilco comes past in the dark. A fire is all that he can see of us, and there is none yet.
+
+  - id: augustus
+    when: { date: September 14 CE }
+    says: Augustus died at Nola on 19 August. He was 75. I have never painted another emperor. Naevia asked me how the new name is spelled.
+    old news: Augustus is dead, and has been for a while. We still had his name on the wall. Naevia painted the new one beside it, and asked me twice how it is spelled.
+
+  - id: cameIn
+    when: { date: November 14 CE, until: November 14 CE, goal done: fire }
+    remember: himilco/came
+    from: himilco
+    says:
+      - when: { goal done: light }
+        say: >-
+          We saw it from so far that my steersman thought it was a star, and said so. Then it smoked.
+          I have slept ashore. I slept until noon. Your grain is on land, and the twelfth on board is a goat. She is for you.
+      - say: >-
+          There was a small fire on your mole, low on the water. My steersman said that it was a fisherman with cold hands. We followed it in.
+          I have slept ashore. I slept until noon. Your grain is on land, and the twelfth on board is a goat. She is for you.
+    does: { food: 8 }
+  - id: missing
+    when: { date: November 14 CE, goal lost: fire }
+    remember: himilco/missing
+    says: A steering oar came ashore, with the mark of Utica. Himilco and ten others are missing. You have put a lamp in your window.
+
+  - id: brush
+    when: { at least: { lighthouse stages: 4 } }
+    says: Naevia asked what I shall paint, now that the light is ready. I said that I would like to sit down. I gave her my second brush.
+
+won:
+  title: A light at the mouth
+  say: It burns on the sea and smells on the land. You can see it from your door. You could always see that place.
+  you:
+    - when: { chosen: [himilco/came, name/ours] }
+      say: Eleven people came up the street in the morning. You gave them breakfast, and counted the bowls afterwards.
+    - when: { chosen: himilco/missing }
+      say: The fire burns now. By the water lies an oar that nobody moves.
+    - when: { chosen: name/his }
+      say: Over the door stands a name that is not yours. At night nobody can read it, and that is when it is needed.
+    - when: {}
+      say: The first boat that used it was our own. They came in laughing. They had only been out for onions.
+  thanks:
+    who: The old sign writer
+    line:
+      - when: { not chosen: [name/his, above/titus, above/late] }
+        say: I have written thirty-one signs for this town. This one I read every night, and it has no letters.
+      - say: I have written thirty-one signs for this town. This one I read every night, and I did not write it.
+lost:
+  title: The tower is dark
+  say: "The light has finished {lighthouseStages} of 4 stages. I count again on {lastDay}. I have kept the paint closed, so that it does not dry."
+scar:
+  says:
+    - when: { at least: { lighthouse stages: 4 } }
+      say: The tower burns and the chest is empty. Saturius sends the wood, for his ships first.
+    - say: Saturius finished the tower. It burns, for his ships first.

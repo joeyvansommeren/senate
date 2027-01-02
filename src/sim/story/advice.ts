@@ -94,7 +94,7 @@ export const streetTo = (t: Town, b: Bld): Look =>
   gapBefore(t, doorsOf(t, b)) ??
   (t.rules.crossings && missingStreet(t, b) === Number.POSITIVE_INFINITY
     ? overRiver(t, besides(t, b))
-    : undefined) ?? { task: WAIT_WORDS.street, tool: 'street', place: tileAt(t, b.x, b.y) };
+    : undefined) ?? { task: WAIT_WORDS.street(b.kind), tool: 'street', place: tileAt(t, b.x, b.y) };
 
 // ---------- do they work? ----------
 /** Are there so many of this building, and do they work? If not, what to wait for. */

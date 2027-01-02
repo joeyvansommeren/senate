@@ -1,0 +1,10 @@
+# A small saga for the tests: one episode at home, one in another town, and the way back.
+id: up-the-river
+name: Up the river
+line: A sister goes up the river, and somebody waits for her wood.
+minutes: 30 to 40
+home: { map: river-mouth, family: Naevius }
+page: Two rivers meet at Pisae. Tertia wants to know what is at the other end of one of them.
+people:
+  tertia: { name: Tertia, who: your sister, face: polla }
+remembers: [rope, tertia]

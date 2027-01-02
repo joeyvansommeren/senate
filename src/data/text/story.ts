@@ -175,7 +175,8 @@ export const WAIT_WORDS = {
   hands: (kind: Kind) =>
     `${kind === 'family' ? 'Your kiln' : `The ${inSentence(kind)}`} ${verbOf(kind, 'has', 'have')} too few hands. Place more house plots.`,
   paused: 'You paused it. Click it and let it work.',
-  street: 'Draw a street to it. The builders come with carts.',
+  street: (kind: Kind) =>
+    `Draw a street to ${kind === 'family' ? 'your kiln' : `the ${inSentence(kind)}`}. The builders come with carts.`,
   families: 'Plots stand empty. Check water and food for new families.',
 };
 

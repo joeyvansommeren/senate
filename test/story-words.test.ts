@@ -216,9 +216,11 @@ test('the guide stops asking for four more plots while the first street fills', 
   }
   expect(scenarioGuide(t)?.tool).toBe('plot');
   expect(t.place('plot', 51, 36)).toBeTruthy();
+  // It looks at what these plots miss, and asks for that one thing at its place.
+  expect(scenarioGuide(t)).toMatchObject({ tool: 'well', place: tileAt(t, 51, 36) });
+  expect(scenarioGuide(t)?.task).toContain('no water');
+  expect(t.place('well', 50, 37)).toBeTruthy();
   expect(scenarioGuide(t)?.tool).toBeUndefined();
-  expect(scenarioGuide(t)?.task).toContain('streets');
-  expect(scenarioGuide(t)?.task).toContain('water and food');
 });
 
 test('the first two episodes teach only what their tools can build', () => {

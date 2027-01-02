@@ -139,7 +139,8 @@ export const nameGiven = (town: Town | null) => {
 export function placeName(save: MainSave, town: Town | null) {
   if (save === 'game') return town ? episodeWords(town.state.story!.episode).name : '';
   const scenario =
-    BOOKS.find(({ id }) => scenarioSave(id) === save) ?? LETTERS.find(({ id }) => scenarioSave(id) === save);
+    BOOKS.find(({ id }) => scenarioSave(id) === save) ??
+    LETTERS.find(({ id }) => scenarioSave(id) === save.replace(/-away$/, ''));
   const map = FREE_MAPS.find(({ key }) => freeSave(key) === plainName(save));
   return town?.state.freePlay?.names?.town ?? scenario?.name ?? MAP_WORDS[map?.key ?? '']?.name ?? '';
 }

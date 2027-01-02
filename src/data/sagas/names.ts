@@ -27,7 +27,9 @@ const KINDS = (Object.keys(BUILDINGS) as Kind[]).filter((kind) => kind !== 'plot
 const many = (name: string) =>
   name.endsWith('s') ? name : name.endsWith('y') ? `${name.slice(0, -1)}ies` : `${name}s`;
 /** "food shops", "quarries", "salt pans". */
-const BUILT = new Map(KINDS.map((kind) => [many(BUILDING_NAMES[kind].toLowerCase()), kind]));
+const BUILT = new Map(
+  KINDS.map((kind) => [many(BUILDING_NAMES[kind].replace(/^The /, '').toLowerCase()), kind]),
+);
 export const isKind = (name: string): name is Kind => (KINDS as string[]).includes(name);
 export const isGood = (name: string): name is Good => (ALL_GOODS as string[]).includes(name);
 export const isGodName = (name: unknown): name is God => (GOD_IDS as readonly unknown[]).includes(name);
@@ -41,6 +43,8 @@ export function sagaMeasure(name: string): ScenarioMeasure | undefined {
   if (Object.hasOwn(SIMPLE, name)) return SIMPLE[name];
   const [, work] = /^(.+) stages$/.exec(name) ?? [];
   if (work && isKind(work) && hasStages(work)) return `stages:${work}`;
+  const [, good] = /^(.+) sent home$/.exec(name) ?? [];
+  if (good && isGood(good)) return `home:${good}`;
   const kind = BUILT.get(name);
   return kind && `built:${kind}`;
 }
@@ -49,6 +53,7 @@ export const SAGA_NAMES = [...Object.keys(SIMPLE), 'port stages', ...BUILT.keys(
 /** The same in the braces of a text: "{fishMade}", "{portStages}", "{aside}". */
 const IN_TEXT: Record<string, ScenarioMeasure> = {
   aside: 'aside:all',
+  sentHome: 'home:all',
   decentPeople: 'people:2',
   comfortablePeople: 'people:3',
   partnersThisYear: 'partners',
@@ -58,6 +63,8 @@ export function measureInText(name: string): ScenarioMeasure | undefined {
   if (Object.hasOwn(IN_TEXT, name)) return IN_TEXT[name];
   const [, good] = /^(\w+)Made$/.exec(name) ?? [];
   if (good && isGood(good)) return `made:${good}`;
+  const [, home] = /^(\w+)SentHome$/.exec(name) ?? [];
+  if (home && isGood(home)) return `home:${home}`;
   const [, kind] = /^(\w+)Stages$/.exec(name) ?? [];
   return kind && isKind(kind) ? `stages:${kind}` : undefined;
 }
@@ -73,17 +80,12 @@ export const NOT_YET: Record<string, string> = {
   'light burns': 'Counts of the light come with step 10.',
   'dark nights': 'Counts of the light come with step 10.',
   'wood at the light': 'Counts of the light come with step 10.',
-  'sent home': 'Goods for the town at home come with step 8.',
-  'stone sent home': 'Goods for the town at home come with step 8.',
-  'wood sent home': 'Goods for the town at home come with step 8.',
-  'away families': 'Families in the other town come with step 8.',
   helpers: 'Help from the other town comes with step 8.',
   'low homes safe': 'Raised homes come with step 9.',
-  'forester reach': 'A longer way for carts comes with step 8.',
   flood: 'A flood on a day of the story comes with step 9.',
   'dry grain': 'The great water comes with step 9.',
   'dry granaries': 'The great water comes with step 9.',
   'low doors': 'The great water comes with step 9.',
   war: 'The war comes later.',
 };
-export const TEXTS_NOT_YET = ['sentHome', 'stoneSentHome', 'woodSentHome', 'darkNights'];
+export const TEXTS_NOT_YET = ['darkNights'];

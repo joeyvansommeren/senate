@@ -228,7 +228,7 @@ test('the guide waits for a building that is not ready, and says what it waits f
   expect(guide(t)!.task).toBe(words.STEP_WORDS.food.fetch);
   // Without a street no cart will ever come.
   Object.assign(shop, { x: 40, y: 40 });
-  expect(guide(t)).toMatchObject({ task: words.WAIT_WORDS.street, tool: 'street' });
+  expect(guide(t)).toMatchObject({ task: words.WAIT_WORDS.street('food'), tool: 'street' });
 });
 
 test('the guide never waits for a kiln without hands', () => {
@@ -300,7 +300,7 @@ test('episode 2 goes on to the temple, stage by stage', () => {
     add(t, kind);
   kindsOf(t, 'granary')[0].stock = { grain: 2000 };
   const conduit = t.state.blds.find((b) => b.kind === 'conduit')!;
-  expect(ids()).toMatchObject({ id: 'conduit', task: words.WAIT_WORDS.street, tool: 'street' });
+  expect(ids()).toMatchObject({ id: 'conduit', task: words.WAIT_WORDS.street('conduit'), tool: 'street' });
   // From here on every building stands beside the main street.
   const [house] = kindsOf(t, 'family');
   const streetIsAbove = doorsOf(t, house).some((door) => door < house.y * t.map.size);
@@ -724,7 +724,7 @@ function sentences(value: unknown, name: string): [string, string][] {
   if (typeof value === 'string') return [[name, value]];
   if (typeof value === 'function') {
     if (name === 'PAY_DEBT.short') return [[name, value(320)]];
-    if (name === 'WAIT_WORDS.hands') return [[name, value('food')]];
+    if (name === 'WAIT_WORDS.hands' || name === 'WAIT_WORDS.street') return [[name, value('food')]];
     const helps = Object.values(words.STAGE_HELP).map((help) => help('claypit'));
     if (name === 'STAGE_WAITS.goods') return helps.map((help) => [name, value('pottery', 30, help)]);
     if (name === 'STAGE_WAITS.coins') return helps.map((help) => [name, value(200, help)]);

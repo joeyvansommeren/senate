@@ -7,6 +7,7 @@ import { episodeAfter, HOME_EPISODES } from '../data/episodes';
 import { FREE_MAPS } from '../data/maps';
 import { hasSaga, SAGAS, sagaCalled } from '../data/sagas';
 import { BOOKS } from '../data/scenarios';
+import { isInOtherTown } from '../sim/saga';
 import type { Town } from '../sim/town';
 
 /** The save that a town goes on in. */
@@ -34,13 +35,15 @@ export const plainName = <T extends SaveName>(name: T): T => name.replace(/\.\w+
 export const hasTail = (name: SaveName) => name.includes('.');
 /** The save of a scenario. */
 export const scenarioSave = (id: string): MainSave => `scenario-${id}`;
+export const sagaSave = (id: string, isAway = false) => scenarioSave(`saga-${id}${isAway ? '-away' : ''}`);
 /** Where this town lies, from the town itself. Which of the towns there it is only the window knows: see mainSaveOf() in
  * saves.ts. */
 export function placeOf({ state }: Town): MainSave {
   const scenario = state.freePlay?.scenario;
   if (scenario) return scenarioSave(scenario.id);
   // Never the place of the free town on the same land. The page of the sagas gives them places of their own: plan 40, step 3.
-  if (state.freePlay?.saga) return scenarioSave(`saga-${state.freePlay.saga.id}`);
+  // A saga can have two towns: the player's own, and one that he leaves again.
+  if (state.freePlay?.saga) return sagaSave(state.freePlay.saga.id, isInOtherTown({ state }));
   return state.mode === 'freePlay' ? freeSave(state.map) : 'game';
 }
 /** The other saves of the town with this main one. */
@@ -57,7 +60,7 @@ export const PLACES_OF_TOWNS: MainSave[] = [
   'game',
   ...FREE_MAPS.map(({ key }) => freeSave(key)),
   ...BOOKS.map(({ id }) => scenarioSave(id)),
-  ...SAGAS.map(({ id }) => scenarioSave(`saga-${id}`)),
+  ...SAGAS.flatMap(({ id }) => [sagaSave(id), sagaSave(id, true)]),
 ];
 /** Everything that belongs to the town of this save. The town itself comes first. */
 export function savesOf(name: MainSave): SaveName[] {
@@ -72,17 +75,20 @@ export function townOf(name: SaveName): MainSave {
   const rest = name.slice(name.indexOf('-') + 1);
   return rest.startsWith('scenario-') ? (rest as MainSave) : freeSave(rest);
 }
+/** The land of his own town of this saga, or those of the others. */
+const landsOf = (id: string, isAway: boolean) => {
+  const { home, episodes } = sagaCalled(id);
+  return isAway
+    ? episodes.filter(({ episode }) => episode.town === 'new' && episode.number > 1).map(({ map }) => map)
+    : [home.map];
+};
 /** Does a town with this name belong here? Whoever changes the names in a file does not get a lake into the place of a valley. */
 export function isAt(name: SaveName, town: Town): boolean {
   const { story } = town.state;
   const place = plainName(townOf(name));
   // A saga that this version cannot read leaves a free town in its place, on its own land and with a mark: see settleSaga().
-  const id = place.slice('scenario-saga-'.length);
-  const isLeft =
-    !!town.state.freePlay?.wasSaga &&
-    place === scenarioSave(`saga-${id}`) &&
-    hasSaga(id) &&
-    sagaCalled(id).home.map === town.map.key;
+  const [, id, away] = /^scenario-saga-(.+?)(-away)?$/.exec(place) ?? [];
+  const isLeft = !!town.state.freePlay?.wasSaga && hasSaga(id) && landsOf(id, !!away).includes(town.map.key);
   if (town.isTest || (placeOf(town) !== place && !isLeft)) return false;
   return !name.startsWith('end-') || (!!story?.ended && name === endSave(story.episode));
 }

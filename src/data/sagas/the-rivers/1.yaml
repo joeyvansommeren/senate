@@ -49,7 +49,7 @@ cards:
 
 goals:
   - { id: fish, main: true, once: true, text: Fish in a year, made in a year: { fish: 10 } }
-  - { id: people, main: true, text: People, at least: { people in Plain homes: 200 } }
+  - { id: people, main: true, text: People, at least: { people: 200 } }
   - { id: meals, text: Hunger, never more than: { hungry months: 1 } }
   - { id: stone, text: A name for Titus, chosen: altar/titus }
 
@@ -71,12 +71,12 @@ guide:
     tool: food
     until: { at least: { food shops: 1 } }
   - say: Pisae has a sea of its own. Cortona has a lake, and says that our fish tastes of something.
-    task: Open Goods and trade. Sell fish to Cortona.
+    task: Open Trade. Sell fish to Cortona.
     until: { at least: { fish sent: 1 } }
-  - say: "I wrote {plainPeople} on the wall. Next to it I drew a second boat."
+  - say: "I wrote {people} on the wall. Next to it I drew a second boat."
     task: Place more House plots with water and food.
     tool: plot
-    until: { at least: { people in Plain homes: 200 } }
+    until: { at least: { people: 200 } }
 
 moments:
   # The news reached Pisae on 2 April. See section 9.
@@ -153,7 +153,7 @@ moments:
 
 won:
   title: Two boats and a dog
-  say: There are {plainPeople} of us by the water. I had to begin a second line, and I had not left room for one.
+  say: There are {people} of us by the water. I had to begin a second line, and I had not left room for one.
   you:
     - when: { chosen: boat/kept }
       say: Titus’s boat goes out with the others. In the evening somebody always looks who is in her.
@@ -166,7 +166,7 @@ won:
     line: I asked Fronto about the sand too. He put it on his tongue. He said, ask a pilot.
 lost:
   title: The water stays wide
-  say: "{plainPeople} of 200 people, and the last twelve months gave {fishMade} of 10 loads. I count again on {lastDay}. The fish have not moved."
+  say: "{people} of 200 people, and the last twelve months gave {fishMade} of 10 loads. I count again on {lastDay}. The fish have not moved."
 scar:
   says:
     - when: { at least: { landings: 1 } }

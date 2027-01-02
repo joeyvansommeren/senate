@@ -1,0 +1,206 @@
+number: 4
+when: { chosen: where/hill }
+name: Stone does not float
+map: faesulae
+starts: March 10 CE
+ends: November 11 CE
+coins: 2000
+stock: what was set aside
+hides:
+  [
+    port,
+    inn,
+    gods,
+    domus,
+    salt,
+    ships,
+    iron,
+    works,
+    lighthouse,
+    lenders,
+    silver,
+    flood,
+    storm,
+    theatre,
+    council,
+    favours,
+    visits,
+    news,
+    orders,
+  ]
+
+# Five years have passed since the first letter.
+faces: { naevia: naeviaYoung, marcus: marcus18 }
+
+town:
+  - street 3,28 to 12,28
+  - street 12,24 to 12,29
+  - street 12,24 to 30,24
+  - street 30,24 to 30,37
+  - street 12,29 to 30,29
+  - home 14,22 Plain 1
+  - home 16,22 Plain 1
+  - home 18,22 Plain 1
+  - home 14,25 Plain 1
+  - home 16,25 Plain 1
+  - home 18,25 Plain 1
+  - well 20,25
+  - food 11,25
+  - store 7,29
+  - granary 31,36
+  # His own. The first year asks for hands and not for a place.
+  - quarry 31,25
+
+cards:
+  - I am Naevia. The sign writer has bad knees. He sent me up the hill with a brush. I am {naeviaAge}. He calls that nearly grown up.
+  - Marcus has a few families, what we set aside, and a hill of hard stone. Larcius owns it. He has not said good morning yet.
+  - Send home 5 loads of stone by the river. I count 200 people on {lastDay}. I can count, too.
+
+goals:
+  - { id: stone, main: true, once: true, text: Stone for home, sent home: { stone: 5 } }
+  - { id: people, main: true, text: People, at least: { people: 200 } }
+  - { id: block, text: One in the air, chosen: block/air }
+
+guide:
+  - say: It is steep. At home I look up to see a roof. Here I look down and see six.
+    task: Place House plots along the street.
+    tool: plot
+    until: { at least: { people: 60 } }
+  - say: Larcius knocked on the rock and listened. Then he knocked on Marcus.
+    task: Place more House plots, and a Farmhouse for them.
+    tool: plot
+    until: { at least: { people: 130 } }
+  # The quay is for the second March: the letter of the first day says so.
+  - say: Marcus goes round in the evening and counts the bowls. He says that the quay will ask for the same people.
+    task: Place House plots for 200 people. The Quay comes next March.
+    tool: plot
+    until: { date: March 11 CE }
+  - say: One block, one ox, one word that I may not write down.
+    task: Place a Quay on the river below.
+    tool: quay
+    until: { at least: { quays: 1 } }
+  - say: When a raft leaves I wave at it until the bend. Somebody at home should know that it is from us.
+    task: Keep the stone in a store near the quay.
+    until: { at least: { stone sent home: 5 } }
+  - say: The blocks are on their way. Now it is our turn to be counted.
+    task: Place more House plots. Look at what the new homes lack.
+    tool: plot
+    until: { at least: { people: 200 } }
+
+moments:
+  - id: first
+    when: { date: March 10 CE }
+    from: marcus
+    says: >-
+      Mother, we are few, so we do one thing at a time. This year we build homes and cut stone. Larcius says that a block can wait, it is good at that.
+      The quay is for next spring, when there are hands for it. Home has to wait for us too.
+
+  - id: block
+    when: { date: July 10 CE }
+    from: larcius
+    says: >-
+      You want five good blocks. You want to drop them into the sea, where nobody sees them. I say it slowly so that you hear it too.
+      My father cut a temple step. One of these must stand in the air, with my name. Or pay me 80 coins for the shame.
+    answers:
+      - id: air
+        button: One stands in the air
+        then: Larcius chose the block himself. He has turned it to the wall, so that we do not get used to it.
+      - id: under
+        button: Pay him 80 coins
+        does: { coins: -80 }
+        then: He took the coins. He will cut all five the same, and make them beautiful. He said that twice.
+
+  - id: dog
+    when: { date: September 10 CE }
+    says: The dog of Larcius has moved in with us. Larcius says that he sent him, to count our bowls.
+
+  - id: spring
+    when: { date: November 10 CE }
+    from: ramtha
+    says: >-
+      Your people wash their tools in the spring. It is white until noon. My mother called that water by a name, and I still do.
+      A trough further down costs 50 coins. Or bring me water from below each morning, and somebody to carry it who can listen.
+    answers:
+      - id: trough
+        button: Build the trough
+        does: { coins: -50 }
+        then: The spring is clear. Ramtha told me its name. I asked how to spell it, and she said that nobody had ever needed to.
+      - id: carry
+        button: Carry it up to her
+        then: I carried it myself. It is a long hill and a long story. I know eleven names of stones now.
+
+  - id: home
+    when: { date: January 11 CE }
+    says: A letter from Mother. The river is low. The dog is fat. She writes that she does not ask when we come home.
+
+  - id: hum
+    when: { date: March 11 CE }
+    from: larcius
+    says: >-
+      Your boy hums while he splits. Nobody has hummed on this hill since my brother, and he knew one song.
+      Your boy has the same one, and only its first half. I can tell him to stop. Or I teach him the rest. I have thought about it for a week, so now you think.
+    answers:
+      - id: stop
+        button: Tell him to stop
+        then: It is quiet on the hill. Larcius has come down twice to ask if something is wrong.
+      - id: rest
+        button: Teach him the rest
+        then: They both hum now. They do not agree about the third line, and the ox stands between them.
+
+  - id: marcus
+    when: { date: July 11 CE }
+    from: marcus
+    says: >-
+      Mother, Larcius has no son, a good well and a bad back. Somebody should run this place, he said. He said it to the wall, but I was there.
+      I can stay, and send you 6 loads a year. Or I come home and carry my plate. I would do either, so I ask.
+    answers:
+      - id: stays
+        button: Stay there
+        then: Marcus read it standing. Then he asked Larcius where the broom is.
+      - id: home
+        button: Come home
+        then: Marcus told Larcius first. They split one more block together. It did not need splitting.
+
+  # Only who is counted a second time is still here.
+  - id: goat
+    when: { after: marcus + 6 months }
+    from: ramtha
+    says: >-
+      I said that you would stay. Larcius said that you would be gone by winter. So now he owes me a goat, and I have no grass.
+      It can live with you. Or I let him keep it, and he has to say thank you.
+    answers:
+      - id: takes
+        button: The goat lives with us
+        then: The goat sleeps behind the store. It has eaten a brush of mine, and half of a word.
+      - id: keeps
+        button: Let him keep it
+        then: Larcius kept his goat. He came down to say thank you, and called it something else.
+
+won:
+  title: Five splashes
+  say: They let the first block go where the wall will stand. Mother wrote that it made a small sound for something so heavy.
+  you:
+    - when: { chosen: marcus/stays }
+      say: My brother has a door of his own now. I painted nothing on it. He wants to think about it first.
+    - when: { chosen: [marcus/home, block/air] }
+      say: We came home with one block too many. It sat in front like a passenger.
+    - when: {}
+      say: Marcus looked back at the hill until the first bend. Then he asked me what there was to eat.
+  thanks:
+    who: Vel Larcius, quarry owner
+    line: The boy listens before he hits. I have known one other man who did that, and it was me.
+lost:
+  title: The stone stays up
+  say: "{stoneSentHome} of 5 loads went down the river, and {people} of 200 people live here. I count again on {lastDay}. Larcius counts too."
+scar:
+  says:
+    - when: { at least: { stone sent home: 5 } }
+      say: All of the stone came down the river. Few people had stayed up there to wave.
+    - say: Not all of the stone came down the river. They draw the wall again at home, and shorter.
+
+# What is left of it, once the player is at home again.
+afterwards:
+  name: Marcus’s hill
+  sends:
+    - { when: { chosen: marcus/stays }, stone: 6 }
+    - { stone: 2 }

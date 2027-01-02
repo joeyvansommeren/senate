@@ -20,7 +20,16 @@ import {
   WORTH_GOODS,
   WORTH_WORDS,
 } from '../data/text/gods';
-import { godPlaces, godShare, godTemples, isOpenTemple, isWelcome, likesPlace, worthOf } from '../sim/gods';
+import {
+  godPlaces,
+  godShare,
+  godTemples,
+  hasPlaceFor,
+  isOpenTemple,
+  isWelcome,
+  likesPlace,
+  worthOf,
+} from '../sim/gods';
 import { isHidden } from '../sim/hidden';
 import {
   favourNow,
@@ -55,7 +64,7 @@ function whyNotYet(kind: Temple): string {
   const { town } = game;
   if (kind === 'temple' || standing(kind)) return '';
   if (!isWelcome(town, kind)) return WANTS_SHORT[kind];
-  return godTemples(town).length >= godPlaces(town) ? GOD_PLACE.taken : '';
+  return hasPlaceFor(town, kind) ? '' : GOD_PLACE.taken;
 }
 /** Pixels of a small temple in the list. */
 const FACE = 44;

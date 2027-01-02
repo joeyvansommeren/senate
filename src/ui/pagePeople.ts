@@ -10,9 +10,10 @@ import {
   STAFF_GROUP_NAMES,
 } from '../data/text';
 import { ELITE_WORDS } from '../data/text/elite';
+import { SLOW_HOMES } from '../data/text/homes';
 import { stillHungry } from '../sim/doorShop';
 import { elitesOf } from '../sim/elite';
-import { countPeople } from '../sim/homes';
+import { countPeople, homesWithoutFood } from '../sim/homes';
 import { jobsOf } from '../sim/staff';
 import { hirePotters } from '../sim/trust';
 import type { Bld, Need, StaffGroup } from '../sim/types';
@@ -34,6 +35,7 @@ export function peoplePage(): PageHtml {
     .map((kind): Still[number] => [BUILDING_NAMES[kind], idle.filter((b) => b.kind === kind).length])
     .filter(([, count]) => count > 0);
   const people = countPeople(town);
+  const waits = homesWithoutFood(town);
   return {
     says: peopleSay({
       people,
@@ -41,7 +43,7 @@ export function peoplePage(): PageHtml {
       free: handsFree(town),
       still,
     }),
-    body: `${workLines(town)}<table class="people">${homeRows()}${workRows()}</table>${town.isTest ? '' : notFreeLine(notFree(people))}`,
+    body: `${workLines(town)}<table class="people">${homeRows()}${workRows()}</table>${waits ? `<p>${SLOW_HOMES.waits(waits)}</p>` : ''}${town.isTest ? '' : notFreeLine(notFree(people))}`,
   };
 }
 const notFreeLine = (count: number) =>

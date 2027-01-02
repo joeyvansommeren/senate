@@ -53,6 +53,13 @@ export async function checkSaga(folder: string) {
   if (!wrong.length)
     for (const episode of draft.episodes) {
       const { file, town } = episode.episode;
+      if (episode.episode.ready) {
+        // What is hidden in it depends on the episodes before.
+        addSaga(draft);
+        wrong.push(
+          ...buildEpisode(episode).problems.map((one) => `ready-${episode.episode.number}.yaml, ${one}`),
+        );
+      }
       if (town === 'new') wrong.push(...buildEpisode(episode).problems.map((one) => `${file}.yaml, ${one}`));
       for (const name of unknownInTexts(episode))
         notYet.push(`${file}.yaml, texts: Nobody can fill in {${name}} yet.`);

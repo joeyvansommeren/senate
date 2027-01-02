@@ -159,6 +159,8 @@ kbd{font:inherit;font-weight:400;color:var(--dim)}
 #guide.scrolls .told{padding-bottom:12px;mask:linear-gradient(#000 calc(100% - 14px),transparent)}
 #guide footer{flex:none;display:grid;gap:6px}
 #guide footer .buttons{gap:6px}
+#guide footer.asked{border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+#guide:not(.scrolls) footer.asked>b{display:none}
 #guide footer button{padding-inline:10px}
 #guide footer .choice,#info .choice{display:grid;justify-content:start;justify-items:start;gap:0;width:100%;height:auto;padding-block:6px;text-align:left;line-height:1.25}
 #guide footer .gift{border-top:1px solid var(--line);padding-top:8px}
@@ -643,10 +645,10 @@ body:has(:is(#screen-cards,#screen-letter,#screen-council)[open]) :is(#plans,#le
 .council-stone small{margin-left:12px;font-weight:400;font-size:11px}
 .maps h2 small{font-weight:400;color:var(--dim);margin-left:8px;display:inline-flex;align-items:center;gap:4px;vertical-align:bottom}
 #screen-ruin .marks{margin:-8px 0 24px}
-#screen-ruin button:has(small){flex-direction:column;align-items:flex-start;gap:0;padding-block:6px}
-#screen-ruin button small{font-weight:400;color:var(--dim)}
-#screen-fresh,#screen-ruin,#screen-recovery{width:420px}
-:is(#screen-fresh,#screen-ruin,#screen-recovery) p{margin:8px 0 24px;font-size:17px}
+:is(#screen-ruin,#screen-two) .buttons button:has(small){flex-direction:column;align-items:flex-start;gap:0;padding-block:6px}
+:is(#screen-ruin,#screen-two) button small{font-weight:400;opacity:.8}
+#screen-fresh,#screen-ruin,#screen-recovery,#screen-door,#screen-two{width:420px}
+:is(#screen-fresh,#screen-ruin,#screen-recovery,#screen-door,#screen-two) p{margin:8px 0 24px;font-size:17px}
 
 
 #screen-settings{width:380px}
@@ -1007,7 +1009,8 @@ body.fights :is(#desk,#subject-list,#info,#guide,#notice,#plans,#legend,#card,#s
 #guide .goals.line:not(.rank) .fold small i{display:none}
 #guide .goals.line:not(.rank) .marks li{grid-template-columns:18px minmax(0,1fr) auto}
 #guide .goals.line:not(.rank) .marks li>small{grid-column:auto}
-#guide.mute .told .writer{display:none}
+#guide.tight .marks li small.whole{white-space:normal;overflow:visible}
+#guide.mute .told .thought{display:none}
 /* He opened the list himself: the other lines wait until he folds it. */
 #guide.only .goals:has(.marks)~.goals{display:none}
 #ledger .aside{margin-bottom:20px}

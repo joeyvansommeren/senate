@@ -162,12 +162,39 @@ export function exchange(store: Store, name: MainSave, key: string): boolean {
 
 /** Puts these saves in the place of a town. They get a new number, so that their later years and their pictures never mix with
  * those of the town from which the file was made. False if they do not open or have no room: then all is as it was. */
-export function putTown(
+export const putTown = (
   store: Store,
   place: MainSave,
   saves: { name: string; text: string }[],
   id: string,
   isCopy = false,
+) => putTowns(store, [{ place, saves, id }], isCopy);
+/** The same for towns that belong together. Every set is written and read back before the first place turns to its own. */
+export function putTowns(
+  store: Store,
+  towns: { place: MainSave; saves: { name: string; text: string }[]; id: string }[],
+  isCopy = false,
+): boolean {
+  const before = towns.map(({ place }) => store.get(PLACE + place));
+  const areThere = towns.every((town) => writeSet(store, town, isCopy));
+  const turned = areThere ? towns.filter(({ place, id }) => store.set(PLACE + place, id)) : [];
+  if (turned.length === towns.length) {
+    for (const old of before) if (old) dropSet(store, old);
+    return true;
+  }
+  towns.forEach(({ place, id }, i) => {
+    if (turned.some((one) => one.id === id))
+      if (before[i]) store.set(PLACE + place, before[i]);
+      else store.remove(PLACE + place);
+    dropSet(store, id);
+  });
+  return false;
+}
+/** Writes the set of one town beside what lies in its place. */
+function writeSet(
+  store: Store,
+  { place, saves, id }: { place: MainSave; saves: { name: string; text: string }[]; id: string },
+  isCopy: boolean,
 ): boolean {
   const list = savesOf(place).flatMap((name) => {
     // In a file no town has a tail, and here it may get one.
@@ -178,7 +205,6 @@ export function putTown(
   if (list[0]?.name !== place) return false;
   const { card: first } = list[0];
   const was = first.game;
-  const before = store.get(PLACE + place);
   const isThere = list.every((one) => {
     // January or the end of an episode may be of another game. They keep the number of that one.
     const text =
@@ -190,13 +216,7 @@ export function putTown(
   });
   // The set of before goes at the end, so what does not open in it must be safe first.
   const isNoted = isThere && (isCopy || !was || store.set(FROM + id, was));
-  const isSafe = isNoted && savesOf(place).every((name) => putAside(store, name));
-  if (isSafe && store.set(PLACE + place, id)) {
-    if (before) dropSet(store, before);
-    return true;
-  }
-  dropSet(store, id);
-  return false;
+  return isNoted && savesOf(place).every((name) => putAside(store, name));
 }
 /** The saves in this file that do not come with its town: they do not open, or nothing proves that they are of the same game. */
 export function notWith(place: MainSave, saves: { name: string; text: string }[]): SaveName[] {

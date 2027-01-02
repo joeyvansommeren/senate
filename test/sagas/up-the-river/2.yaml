@@ -1,0 +1,62 @@
+number: 2
+name: The other end
+map: arretium-open
+starts: March 6 CE
+ends: March 8 CE
+coins: 1500
+stock: what was set aside
+hides: [gods, council, favours, news, visits, orders]
+town:
+  - street 3,24 to 31,24
+  - street 13,24 to 13,29
+  - street 13,29 to 31,29
+  - street 31,24 to 31,35
+  - street 5,19 to 5,24
+  - street 12,15 to 12,24
+  - home 15,22 Plain 2
+  - home 17,22 Plain 2
+  - home 19,22 Plain 2
+  - home 19,25 Plain 2
+  - home 21,25 Plain 2
+  - home 23,25 Plain 2
+  - well 16,25
+  - well 26,25
+  - food 32,30
+  - store 9,25
+  - granary 28,32
+  - claypit 6,18
+  - forester 12,13
+  - kiln 2,25
+cards:
+  - March 6 CE. Nobody here has seen the sea. They ask if it is true.
+goals:
+  - { id: wood, main: true, once: true, text: "Loads of wood sent home:", sent home: { wood: 4 } }
+  - { id: people, main: true, text: "People in the town:", at least: { people: 30 } }
+guide:
+  - say: "{woodSentHome} loads have gone. The last one had a bird on it."
+    task: Place a Quay on the river.
+    tool: quay
+    until: { at least: { wood sent home: 4 } }
+moments:
+  - id: tertia
+    when: { date: September 6 CE }
+    from: tertia
+    says: Somebody should stay here. I do not say who.
+    answers:
+      - { id: stays, button: Stay there, then: She had already bought a broom. }
+      - { id: home, button: Come home, then: She gave the broom away. }
+afterwards:
+  name: the other end
+  sends:
+    - { when: { chosen: tertia/stays }, wood: 6 }
+    - { wood: 2 }
+won:
+  title: A wood on the water
+  say: The last load went round the bend by itself.
+  you:
+    - { when: {}, say: We looked at the water a little longer. }
+  thanks: { who: Tertia, line: Write to me. }
+lost:
+  title: The wood stays dry
+  say: "{woodSentHome} of 4 loads have gone. I count again on {lastDay}."
+scar: { says: Half of the wood came down the river. }

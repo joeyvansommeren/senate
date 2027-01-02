@@ -2,7 +2,8 @@ import { episodeAfter } from '../data/episodes';
 import { isEpisode } from '../data/sagas/form';
 import type { ScenarioDef } from '../data/scenarios/form';
 import { coins, dateName, END, MONTH_NAMES, SCENARIO_END } from '../data/text';
-import { buildEpisode } from '../sim/saga';
+import { SAGA_WORDS } from '../data/text/sagas';
+import { buildEpisode, isInOtherTown } from '../sim/saga';
 import { beganIn, bookOf, playOf, scenarioReport } from '../sim/scenario';
 import { buildScenario } from '../sim/scenarioTown';
 import type { Town } from '../sim/town';
@@ -13,8 +14,9 @@ import { mark } from './icons';
 import { takePhotos } from './photo';
 import { plateSvg } from './plate';
 import { episodeAhead, freeButton, stillToCome } from './sagas';
-import { readBest, writeBest, writePlate } from './saves';
+import { homeThatWaits, mainSaveOf, readBest, readSave, writeBest, writePlate } from './saves';
 import { showScreen } from './screens';
+import { dateOf } from './title';
 
 export const plateKey = (def: ScenarioDef) => (def.after ? def.after + 1 : def.id);
 export const nameOfScenario = (town: Town) => playOf(town)?.def.name;
@@ -43,7 +45,12 @@ export function showWon(town: Town, first: Town | null) {
   const play = playOf(town);
   const report = scenarioReport(town);
   if (!play || !report) return;
-  photos = takePhotos(first, town);
+  const stands = play.def.episode?.stands;
+  photos = takePhotos(
+    first,
+    town,
+    town.state.blds.find(({ kind }) => kind === stands),
+  );
   const key = plateKey(play.def);
   before = readBest(key);
   writeBest(key, numbersOf(town));
@@ -70,13 +77,20 @@ export function lightScenarioLamps() {
     );
 }
 
+/** In the other town: his own one is still there, and on which day. */
+function homeSays(town: Town): string {
+  const there = isInOtherTown(town) ? homeThatWaits(mainSaveOf(town)) : undefined;
+  const home = there && readSave(there);
+  return home ? SAGA_WORDS.homeWaits(dateOf(home)) : '';
+}
+
 function wonHtml() {
   const { town } = game;
   const play = playOf(town);
   const report = scenarioReport(town);
   if (!play || !report || !photos) return '';
   const next = (play.def.after && episodeAfter(play.def.after + 1)) || episodeAhead(town);
-  const wet = stillToCome(town);
+  const wet = [stillToCome(town), homeSays(town)].filter(Boolean).join(' ');
   const lamps = lampsOf(town);
   const state = (lit: boolean) => (lit ? 'done' : 'open');
   const photo = (src: string, words: string) =>

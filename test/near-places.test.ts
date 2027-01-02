@@ -69,3 +69,22 @@ test('nothing that the player cannot pay, nothing beside a place that he sees, a
   t.state.money = t.creditLimit + wanted.coins + 1;
   expect(nearPlaces(t, t.map.gate, wanted)).toEqual([]);
 });
+test('while only the map moves, no wood is looked at twice, and a change of the town asks again', () => {
+  const t = begin(FREE_MAPS[0]!);
+  const look = (near: number) => {
+    const { gives, ...wanted } = wantedOf(t, 'forester');
+    let asked = 0;
+    const units = (x: number, y: number) => {
+      if (!gives!.isKnown(x, y)) asked++;
+      return gives!.units(x, y);
+    };
+    const places = nearPlaces(t, near, { ...wanted, gives: { ...gives!, units } });
+    return { asked, places };
+  };
+  const first = look(t.map.gate);
+  expect(first.asked).toBeGreaterThan(0);
+  expect(first.asked).toBeLessThanOrEqual(6);
+  expect(look(t.map.gate)).toEqual({ asked: 0, places: first.places });
+  t.revision++;
+  expect(look(t.map.gate)).toEqual(first);
+});

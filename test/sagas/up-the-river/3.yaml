@@ -1,0 +1,32 @@
+number: 3
+name: Somebody moved the bench
+town: home
+starts: March 9 CE
+ends: March 10 CE
+at least: { coins: 400, people: 30 }
+opens: [gods]
+return:
+  - at: store
+    say: The wood lies in the store. It smells of another hill.
+  - { at: gate, when: { chosen: rope/gives }, say: The long rope hangs at the gate. She sent it back. }
+  - { at: gate, when: { chosen: rope/keeps }, say: A short rope hangs at the gate. We do not know the knot. }
+  - at: family
+    puts: bench
+    say: There is a bench beside the door. Nobody put it there.
+cards:
+  - March 9 CE. You come home by river, and everything is smaller.
+goals:
+  - { id: people, main: true, text: "People in the town:", at least: { people: 30 } }
+guide:
+  - say: We are {people}. That is one bowl more than last year.
+    task: Keep the homes fed.
+    until: { at least: { people: 900 } }
+won:
+  title: The same table
+  say: Everybody sat where he always sat.
+  you:
+    - { when: {}, say: The bench stays. }
+  thanks: { who: Tertia, line: Who moved the bench? }
+lost:
+  title: Too quiet
+  say: There are {people} of us. I count again on {lastDay}.

@@ -1,0 +1,209 @@
+number: 4
+when: { chosen: where/valley }
+name: Oak stands in water
+map: arretium-open
+starts: March 10 CE
+ends: November 11 CE
+coins: 2000
+stock: what was set aside
+hides:
+  [
+    port,
+    inn,
+    gods,
+    domus,
+    salt,
+    ships,
+    iron,
+    works,
+    lighthouse,
+    lenders,
+    silver,
+    flood,
+    storm,
+    theatre,
+    council,
+    favours,
+    visits,
+    news,
+    orders,
+  ]
+
+# Five years have passed since the first letter.
+faces: { naevia: naeviaYoung, marcus: marcus18 }
+
+town:
+  - street 3,24 to 31,24
+  - street 13,24 to 13,29
+  - street 13,29 to 31,29
+  - street 31,24 to 31,35
+  - home 15,22 Plain 1
+  - home 17,22 Plain 1
+  - home 19,22 Plain 1
+  - home 19,25 Plain 1
+  - home 21,25 Plain 1
+  - home 23,25 Plain 1
+  - well 16,25
+  - food 32,30
+  - store 9,25
+  - granary 28,32
+
+cards:
+  - I am Naevia. The sign writer has bad knees. He sent me up the valley with a brush. I am {naeviaAge}. He calls that nearly grown up.
+  - Marcus has a few families, what we set aside, and old oaks. Caesia owns them. She counted them while we said good morning.
+  - Send home 7 loads of wood by the river. I count 200 people on {lastDay}. I can count, too.
+
+goals:
+  - { id: wood, main: true, once: true, text: Wood for home, sent home: { wood: 7 } }
+  - { id: people, main: true, text: People, at least: { people: 200 } }
+  - { id: young, text: The young oaks stay, chosen: oaks/young }
+
+guide:
+  - say: Nobody here has seen the sea. They ask if it is true that one cannot see across.
+    task: Place House plots beside the first homes.
+    tool: plot
+    until: { at least: { people: 60 } }
+  - say: A forester lies on his back under a tree for a while. Then he decides.
+    task: Place a Forester near the oaks.
+    tool: forester
+    until: { at least: { foresters: 1 } }
+  # The quay is for the second March: the letter of the first day says so.
+  - say: Marcus goes round in the evening and counts the bowls. He has never told me why it is always he who counts.
+    task: Place House plots for 200 people. Next March we need a Quay.
+    tool: plot
+    until: { date: March 11 CE }
+  - say: Oak floats badly and complains about it. They tie it between two trunks of pine.
+    task: Place a Quay on the river.
+    tool: quay
+    until: { at least: { quays: 1 } }
+  - say: When a raft leaves I run beside it until the bend. Wood is faster than it looks.
+    task: Keep 3 loads of wood in a store near the quay.
+    until: { at least: { wood sent home: 7 } }
+  - say: The oak is on its way. The people who cut it would like a neighbour or two.
+    task: Place more House plots, and give them what they lack.
+    tool: plot
+    until: { at least: { people: 200 } }
+
+moments:
+  - id: first
+    when: { date: March 10 CE }
+    from: marcus
+    says: >-
+      Mother, we are few, so we do one thing at a time. This year we build homes and cut wood. Caesia says that an oak is never in a hurry.
+      The quay is for next spring, when there are hands for it. You have to wait for us too.
+
+  - id: oaks
+    when: { date: July 10 CE }
+    from: caesia
+    says: >-
+      That one is two hundred years old. My family has owned it for sixty, so I do not say that it is mine.
+      Leave each young oak that stands beside an old one. You will not see why in your life.
+      Or take 3 loads of them, and pay me 80 coins. I will plant.
+    answers:
+      - id: young
+        button: Leave the young ones
+        then: Marcus tied a red thread round each young oak. I did the knots. There are two hundred and six.
+      - id: near
+        button: Pay her 80 coins
+        does: { coins: -80, wood: 3 }
+        then: Caesia planted eighty acorns along the road. She stepped on each one, once, quite hard.
+
+  - id: count
+    when: { date: September 10 CE }
+    says: Caesia walks past each morning and counts her oaks. On the way back she counts us.
+
+  - id: ford
+    when: { date: November 10 CE }
+    from: caesia
+    says:
+      - when: { at least: { wood sent home: 1 } }
+        say: >-
+          Your rafts tear up the ford. My neighbours cross there with their sheep, and now the sheep refuse.
+          A row of posts for the rafts costs 50 coins. Or your people carry the sheep across, until the sheep forget. It will be a while.
+      - say: >-
+          In spring your rafts will tear up the ford. My neighbours cross there with their sheep, and a sheep does not forget.
+          A row of posts for the rafts costs 50 coins. Or your people carry the sheep across, each time. I would like to see that.
+    answers:
+      - id: posts
+        button: Set the posts
+        does: { coins: -50 }
+        then: Forty posts stand in the ford. Rafts shall keep left, and sheep shall keep right. One sheep has not agreed yet.
+      - id: carry
+        button: Carry the sheep
+        then: We carried forty sheep, to see if it can be done. Marcus says that he now understands why people build bridges.
+
+  - id: home
+    when: { date: January 11 CE }
+    says: A letter from Mother. It is about the roof, the fish and the dog. On the back she writes that she does not ask when we come home.
+
+  - id: names
+    when: { date: March 11 CE }
+    from: caesia
+    says: >-
+      Your son asks me the name of each tree. A tree is an oak, I told him, and that is the name. He looked so sad that I gave him one. He came back for another.
+      I have begun to invent them. Do I tell him?
+    answers:
+      - id: tell
+        button: Tell him
+        then: She told him. He had known since the third tree. He asked her to go on.
+      - id: silent
+        button: Say nothing
+        then: Marcus made me greet an oak called Aunt of Rufus. I greeted it. One never knows.
+
+  - id: marcus
+    when: { date: July 11 CE }
+    from: marcus
+    says: >-
+      Mother, Caesia has asked me how long I think ahead. I said until autumn. She said that it was a beginning.
+      I can stay and run the wood, and send you 6 loads a year. Or I come home and carry my own plate. I would do either. That is why I ask.
+    answers:
+      - id: stays
+        button: Stay there
+        then: Marcus read it twice. Then he went to look at the smallest tree, which does nothing yet.
+      - id: home
+        button: Come home
+        then: Marcus told Caesia first. She looked at his hands for a while. Then she said that they would do.
+
+  # Only who is counted a second time is still here.
+  - id: one
+    when: { after: marcus + 6 months }
+    from: caesia
+    says: >-
+      My neighbour says that you will be gone by spring. I said that nobody plants an oak and leaves.
+      There is room for one by the road. Plant it yourselves. Or I do it, and tell him that it was you.
+    answers:
+      - id: we
+        button: We plant it
+        then: We all went, with one spade. The tree is as tall as my thumb. Marcus says good evening to it.
+      - id: she
+        button: You plant it
+        then: Caesia planted it. She tells everybody that it was us, and that we did it badly.
+
+won:
+  title: A wood on the water
+  say: The carpenters made boxes of it, as large as a room. They filled them with rubble and let them go. Mother wrote that they stand.
+  you:
+    - when: { chosen: marcus/stays }
+      say: My brother has a door of his own now. It is oak. He did not want me to paint it.
+    - when: { chosen: [marcus/home, oaks/young] }
+      say: We came home. Behind us stood two hundred and six small trees with red threads, waiting for somebody we will not meet.
+    - when: {}
+      say: Marcus looked back at the wood until the first bend. Then he asked me what there was to eat.
+  thanks:
+    who: Caesia, who owns the wood
+    line: He asked me what I want it to look like when he is old. Nobody who buys wood has asked me that.
+lost:
+  title: The wood stays dry
+  say: "{woodSentHome} of 7 loads went down the river, and {people} of 200 people live here. I count again on {lastDay}. The oaks have more time."
+scar:
+  says:
+    - when: { at least: { wood sent home: 7 } }
+      say: All of the wood came down the river. Few people had stayed up there to wave.
+    - say: Not all of the wood came down the river. They draw the wall again at home, and shorter.
+
+# What is left of it, once the player is at home again.
+afterwards:
+  name: Marcus’s wood
+  sends:
+    - { when: { chosen: marcus/stays }, wood: 6 }
+    - { wood: 2 }

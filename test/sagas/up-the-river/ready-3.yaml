@@ -1,0 +1,13 @@
+coins: 900
+stock: { grain: 12, wood: 2, clay: 2, pottery: 4 }
+town:
+  - street 39,33 to 62,33
+  - street 56,31 to 56,32
+  - home 52,31 Plain 1
+  - home 54,31 Plain 1
+  - home 49,34 Plain 1
+  - home 47,34 Plain 1
+  - home 45,31 Plain 1
+  - home 43,31 Plain 1
+  - well 51,34
+  - store 54,34

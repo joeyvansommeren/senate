@@ -13,7 +13,7 @@ import { CART_END } from '../data/text/foodRoad';
 import { GROVE } from '../data/vines';
 import { isCold } from '../sim/baths';
 import { type PieceSite, pieceAt, piecesOf, pieceTiles } from '../sim/beautyLayout';
-import { buildSites } from '../sim/buildSites';
+import { buildSites, layoutOf } from '../sim/buildSites';
 import { coastFronts } from '../sim/coastSites';
 import { crossingAt, crossingLine, crossingsOf } from '../sim/crossingLine';
 import { isWorn } from '../sim/crossingSites';
@@ -42,7 +42,7 @@ import {
 } from '../sim/ground';
 import { plantGround } from '../sim/groves';
 import { missingNeeds } from '../sim/homes';
-import { nearPlaces, type Wanted, wantedOf } from '../sim/nearPlaces';
+import { type Gives, type NearPlace, nearPlaces, type Wanted, wantedOf, worthRing } from '../sim/nearPlaces';
 import { rockLeft } from '../sim/pit';
 import { hasPits } from '../sim/pitLand';
 import { isPoetRoom, poetRoad } from '../sim/poet';
@@ -702,23 +702,101 @@ function drawSprings(v: View, t: Town, labels: Label[]) {
   }
 }
 
+interface OnScreen {
+  tile: number;
+  x: number;
+  y: number;
+  far: number;
+}
+/** The woods that the player sees last, and how far the look at a changed town has come. */
+interface Woods {
+  town: Town;
+  key: string;
+  step: number;
+  near: NearPlace[];
+  rings: { tile: number; units: number }[];
+}
+const woodsOf = new WeakMap<View, Woods>();
+/** So many places are looked at closely in one frame. */
+const LOOKS = 3;
+/** The best woods for a forester. To look at all of them takes longer than one frame has, so a changed town takes some frames. Until then
+ * the rings stay where they were, and while only the map moves nothing is counted twice. */
+function drawWoods(v: View, t: Town, wanted: Wanted, labels: Label[], onScreen: (tile: number) => OnScreen) {
+  const key = layoutOf(t);
+  const last = woodsOf.get(v);
+  const old = last?.town === t ? last : undefined;
+  const now: Woods =
+    old?.key === key ? old : { town: t, key, step: 0, near: old?.near ?? [], rings: old?.rings ?? [] };
+  woodsOf.set(v, now);
+  const known = wanted.gives!;
+  let looks = now.step < 2 ? 0 : LOOKS;
+  let isWhole = true;
+  const gives: Gives = {
+    ...known,
+    units: (x, y) => {
+      if (known.isKnown(x, y) || looks-- > 0) return known.units(x, y);
+      isWhole = false;
+      return 0;
+    },
+  };
+  const isSeen = ({ far }: OnScreen) => far < 0.24;
+  const find = () => {
+    const near = nearPlaces(t, middleTile(v, t), { ...wanted, gives });
+    if (!isWhole) return;
+    const shown = near.map((one) => ({ ...one, ...onScreen(one.tile) }));
+    // He compares only with what he sees.
+    const best = Math.max(0, ...shown.filter(isSeen).map(({ units = 0 }) => units));
+    const places = new Map(
+      buildSites(t, 'forester')
+        .map(onScreen)
+        .filter(isSeen)
+        .map((one) => [one.tile, one]),
+    );
+    const apart = (tile: number, chosen: number[]) => {
+      const { x, y } = places.get(tile)!;
+      return [...chosen.map((one) => places.get(one)!), ...shown].every(
+        (one) => Math.hypot(one.x - x, (one.y - y) * 2) > RING * 6,
+      );
+    };
+    const rings = worthRing(t, gives, [...places.keys()], best, apart);
+    if (isWhole) Object.assign(now, { near, rings });
+  };
+  if (now.step === 0) {
+    buildSites(t, 'forester');
+    isWhole = false;
+  } else find();
+  now.step++;
+  // The next frame goes on.
+  if (!isWhole) v.marks.key = '';
+  v.nearPlaces = now.near;
+  drawStreetsTo(v, t, now.near, labels);
+  for (const { tile, units } of now.rings) {
+    const [x, y] = middleOf(v, t, tile);
+    drawRing(v, x, y, 0.95);
+    labels.push({ x, y: y - 34, words: SIGNS.wood(units), colour: COLOURS.ink });
+  }
+}
 // The ring is on the first tile of the footprint. A click there picks that exact site.
 function drawSites(v: View, t: Town, kind: Kind, labels: Label[]) {
   const { width, height } = v.app.screen;
   const { world } = v;
+  const placeOnScreen = (tile: number) => {
+    const [x, y] = middleOf(v, t, tile);
+    const dx = (world.x + x * world.scale.x) / width - 0.5;
+    const dy = (world.y + y * world.scale.y) / height - 0.5;
+    return { tile, x, y, far: dx * dx + dy * dy };
+  };
+  const wanted = wantedOf(t, kind);
+  // The best wood goes first, also where a poorer one stands beside the street already.
+  if (wanted.gives) return drawWoods(v, t, wanted, labels, placeOnScreen);
   const near = buildSites(t, kind)
-    .map((tile) => {
-      const [x, y] = middleOf(v, t, tile);
-      const dx = (world.x + x * world.scale.x) / width - 0.5;
-      const dy = (world.y + y * world.scale.y) / height - 0.5;
-      return { tile, x, y, far: dx * dx + dy * dy };
-    })
+    .map(placeOnScreen)
     .filter(({ far }) => far < 0.24)
     .sort((a, b) => a.far - b.far);
   drawNearPlaces(
     v,
     t,
-    wantedOf(t, kind),
+    wanted,
     labels,
     near.map(({ tile }) => tile),
   );
@@ -743,23 +821,35 @@ function drawRing(v: View, x: number, y: number, alpha: number) {
 const LOOKS_AGAIN = 6;
 /** Pale rings where only a street is missing, with a dot on each tile of that street, and its price. */
 function drawNearPlaces(v: View, t: Town, wanted: Wanted, labels: Label[], taken: number[]) {
+  v.nearPlaces = nearPlaces(t, middleTile(v, t), wanted, taken);
+  drawStreetsTo(v, t, v.nearPlaces, labels);
+}
+/** The tile in the middle of the picture, in steps: a small move asks for nothing new. */
+function middleTile(v: View, t: Town) {
   const { width, height } = v.app.screen;
   const { x, y } = pointUnder(v, t, width / 2, height / 2);
   const [atX, atY] = [x, y].map((n) =>
     Math.max(0, Math.min(t.map.size - 1, Math.round(n / LOOKS_AGAIN) * LOOKS_AGAIN)),
   );
-  v.nearPlaces = nearPlaces(t, tileAt(t, atX, atY), wanted, taken);
+  return tileAt(t, atX, atY);
+}
+function drawStreetsTo(v: View, t: Town, places: NearPlace[], labels: Label[]) {
   const { top } = v.layers;
   // Two streets that begin together have their dots once.
-  for (const tile of new Set(v.nearPlaces.flatMap(({ street }) => street)))
+  for (const tile of new Set(places.flatMap(({ street }) => street)))
     top
       .circle(...middleOf(v, t, tile), 5)
       .fill({ color: COLOURS.white, alpha: 0.75 })
       .stroke({ width: 1.5, color: COLOURS.ink, alpha: 0.5 });
-  for (const { tile, coins } of v.nearPlaces) {
+  for (const { tile, coins, units } of places) {
     const [ringX, ringY] = middleOf(v, t, tile);
     drawRing(v, ringX, ringY, 0.55);
-    labels.push({ x: ringX, y: ringY - 34, words: SIGNS.street(coins), colour: COLOURS.ink });
+    labels.push({
+      x: ringX,
+      y: ringY - 34,
+      words: [units && SIGNS.wood(units), SIGNS.street(coins)].filter(Boolean).join('. '),
+      colour: COLOURS.ink,
+    });
   }
 }
 

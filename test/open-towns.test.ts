@@ -9,8 +9,8 @@ const WAYS: Record<string, string> = {
   newFreePlay: 'foundTown() waits. A town of free play takes an empty place',
   goOnIn: 'goOnWith(), goBack() and playHere() wait and read the save again. openPlace: see disk.ts',
   goOnInto: 'next-episode waits before it writes the end, and play-episode in askFresh()',
-  goThroughDoor:
-    'waits for the town behind the door. The one before it stays on the screen, and the save stays as it is',
+  enterNext:
+    'waits for the town behind the door of a saga. In another place than that of the town on the screen askFresh() waits and asks',
   askEpisodeAgain: 'askFresh() waits, and then compares the save with the one in its question',
   playFree: 'waits for the copy. It takes an empty place, and the town of the saga keeps its own',
   'to-january': 'waits, and looks if another window wrote the save',
@@ -52,7 +52,8 @@ test('in each of them the wait stands before the first change of a save', async 
   };
   first(bodyOf(main, 'function foundTown('), /newFreePlay\(/);
   first(bodyOf(main, 'function goOnWith('), /playsNow\(/);
-  first(bodyOf(main, 'function goThroughDoor('), /passSave\(|beginEpisode\(/);
+  first(main.slice(main.indexOf('  openPlace: (')), /playsNow\(/);
+  expect(bodyOf(main, 'function enterNext(')).toContain('isPainted(next, go) && begin()');
   first(bodyOf(main, 'function playFree('), /claimSave\(|save\(\)/);
   first(bodyOf(main, 'async function goBack('), /goOnHere\(|playsNow\(/);
   first(bodyOf(main, 'async function playHere('), /playsNow\(|leaveAside\(|goOnHere\(/);

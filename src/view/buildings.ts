@@ -217,6 +217,17 @@ export function rectOfTown(v: View, t: Town): Rect {
   };
 }
 
+/** The part of the picture that a building covers. */
+export function rectOfBuilding(v: View, t: Town, b: Bld): Rect {
+  const [x, y] = footOf(v, t, b);
+  const size = halfWide(b);
+  return {
+    left: x - size * TILE_X,
+    right: x + size * TILE_X,
+    top: y - Math.max(size * TILE_Y, tallness(v, t, b)),
+    bottom: y + size * TILE_Y,
+  };
+}
 /** The part of the screen that a building covers. */
 export function screenRectOf(v: View, t: Town, b: Bld): Rect {
   const [x, y] = footOf(v, t, b);

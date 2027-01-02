@@ -200,8 +200,10 @@ export function shortLine(goal: Goal) {
   // "2 of 5" stays on one line, and so does the day behind it.
   const count = of > 1 && GUIDE_WORDS.countOf(now, of).replaceAll(' ', '\u00a0');
   const label = game.town.state.story ? (SHORT_GOALS[id] ?? text) : text;
-  const day = count ? untilDay().replace(/^U/, 'u') : untilDay();
-  return `<span>${asText(label)}</span><small>${count ? (now >= of ? `<b>${count}</b>` : count) : ''}${day && `${count ? '<i>\u00a0·</i> ' : ''}<i>${day}</i>`}</small>`;
+  // A goal with a day of its own says that one, and not the day of the count.
+  const last = goal.day ? SAGA_WORDS.before(goal.day) : untilDay();
+  const day = count ? last.replace(/^./, (first) => first.toLowerCase()) : last;
+  return `<span>${asText(label)}</span><small>${count ? (now >= of ? `<b>${count}</b>` : count) : ''}${day && `${count ? '<i>,</i> ' : ''}<i>${day}</i>`}</small>`;
 }
 /** One notch for each month of sailing. In winter the river is empty. */
 function sailingMonths(goal: Goal) {
@@ -265,7 +267,9 @@ function cellsOf(goal: Goal) {
     const detail = open ? `<p>${GOAL_DETAILS[id]}${message ? ` ${asText(message.text)}` : ''}</p>` : '';
     return `${mark(state)}<div><button class="read-goal" data-do="read-goal" data-goal="${id}" aria-expanded="${open}">${asText(text)}</button>${detail}</div><small>${count}</small>`;
   }
-  return `${mark(state)}<span>${asText(text)}${sailingMonths(goal)}</span><small>${count}</small>`;
+  const notes = state === 'open' ? [goal.day && SAGA_WORDS.before(goal.day), goal.note].filter(Boolean) : [];
+  const note = notes.length ? `<small class="whole">${asText(notes.join('. '))}</small>` : '';
+  return `${mark(state)}<span>${asText(text)}${note}${sailingMonths(goal)}</span><small>${count}</small>`;
 }
 
 export function wireGoals() {

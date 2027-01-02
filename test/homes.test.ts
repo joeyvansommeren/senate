@@ -173,9 +173,11 @@ test('a home waits with a new floor while the food would not last, and grows whe
   const { t, home } = oneHome(1);
   familyOf(t).stock.grain = 6;
   t.setPolicy({ buyBelow: 0 });
-  expect(waitsForFood(t, home)).toBe(true);
+  // Without water and a seller it waits for those, and not for the granary.
+  expect(waitsForFood(t, home)).toBe(false);
   live(t, home, 1, { food: 3 });
   expect(home.floors).toBe(1);
+  expect(waitsForFood(t, home)).toBe(true);
   put(t, 'farm', SOUTH + 1, 33);
   familyOf(t).stock.grain = 60;
   expect(waitsForFood(t, home)).toBe(false);

@@ -16,12 +16,12 @@ cards:
       say: March 8 CE. The port has a pier and no wall. In October the sea walked over it. It took two planks and my door.
     - say: March 8 CE. We have no port yet. In October the sea came up to look at the houses. It took my door.
   - A wall in the sea wants 8 loads of hard stone. Our own rock turns back into sand. Saturius sells stone from Luna.
-  - Portunus keeps the keys of harbours. Build his temple, and give him 2 loads of grain before 17 August, 9 CE. I count 400 people on {lastDay}.
+  - Portunus keeps the keys of harbours. Build his temple, and give him 2 loads of grain before 17 August, 9 CE. I count 240 people on {lastDay}.
 
 goals:
   - { id: wall, main: true, once: true, text: A wall at sea, port stages: 5 }
   - { id: feast, main: true, once: true, text: Feast of Portunus, feast: portunus }
-  - { id: people, main: true, text: People, at least: { people: 400 } }
+  - { id: people, main: true, text: People, at least: { people: 240 } }
   - { id: meals, text: Hunger, never more than: { hungry months: 1 } }
 
 turn:
@@ -31,7 +31,7 @@ turn:
     - id: aside
       main: true
       once: true
-      text: "On board, 6 food, 2 pottery, 1 wood:"
+      text: On board
       set aside: { food: 6, pottery: 2, wood: 1 }
 
 guide:
@@ -48,9 +48,9 @@ guide:
   - say: "{people} names. The new families ask which of us has seen a flood. We all look at the sign writer."
     task: Place more House plots. Then look at what the new homes lack.
     tool: plot
-    until: { at least: { people: 400 } }
+    until: { at least: { people: 240 } }
   - say: The boat for the new place lies by the water. She is a good boat. Nine loads, then she sits as deep as she likes.
-    task: Open Goods and trade. Choose what goes on board.
+    task: Open Trade. Choose what goes on board.
     until: { goal done: aside }
 
 moments:
@@ -153,6 +153,34 @@ moments:
         button: Nobody goes with you
         then: Marcus said that the boat was small anyway. She is not.
 
+  # Only who is counted a second time is still here. Until the next feast there is time for two letters.
+  - id: bread
+    when: { after: families + 4 months }
+    from: naevia
+    says: >-
+      Marcus bakes his own bread now, so that he can do it over there. It is flat, and he says that it is meant to be.
+      He asks each evening if it is good. Somebody has to say something, and you are his mother.
+    answers:
+      - id: good
+        button: It is good
+        then: He baked three more. The dog took one into the garden and buried it.
+      - id: flat
+        button: It is flat
+        then: He nodded for a while. Then he asked who bakes at our corner, and went there before it was light.
+  - id: knots
+    when: { after: bread + 4 months }
+    from: nicon
+    says: >-
+      Your son ties a knot as if he wanted to be rid of the rope. In a boat one sleeps behind such a knot.
+      I can show him mine in the evenings. Or he learns it from the river, and the river shows it once.
+    answers:
+      - id: show
+        button: Show him yours
+        then: There are knots on our door, on the bench and on the cat. The cat got out of hers.
+      - id: river
+        button: Let him find out
+        then: The boat was gone in the morning. She lay at the next bend, and Marcus brought her back without a word. Now he ties three.
+
 won:
   title: The boat is full
   say: The boat lies deep. Marcus stood in her and asked if he had forgotten anything. Nobody could say it, so we said no.
@@ -165,10 +193,13 @@ won:
       say: You gave him the good rope. He said that it was too much. You were already on the stairs.
   thanks:
     who: Marcus Naevius, on the last day
-    line: I will send the stone or the oak. And I will write. Naevia has shown me how long a letter has to be.
+    line:
+      - when: { chosen: where/hill }
+        say: I will send the stone. And I will write. Naevia has shown me how long a letter has to be.
+      - say: I will send the oak. And I will write, as long as Naevia says that a letter must be.
 lost:
   title: The boat waits
-  say: "Set aside, {aside} of 9 loads. People, {people} of 400. Portunus has his own opinion. I count again on {lastDay}."
+  say: "Set aside, {aside} of 9 loads. People, {people} of 240. Portunus has his own opinion. I count again on {lastDay}."
 scar:
   says:
     - when: { at least: { goods aside: 9 } }

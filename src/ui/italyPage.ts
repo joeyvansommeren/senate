@@ -4,6 +4,7 @@
 import { PACKED_PICTURE_ERROR } from '../boot/pageParts';
 import { EPISODE_LIST, episodeOf } from '../data/episodes';
 import { FREE_MAPS } from '../data/maps';
+import { SAGAS } from '../data/sagas';
 import { BOOKS } from '../data/scenarios';
 import {
   DISK,
@@ -17,6 +18,7 @@ import {
   SCENARIO_TITLE,
   TITLE,
 } from '../data/text';
+import { SAGA_WORDS } from '../data/text/sagas';
 import { countPeople } from '../sim/homes';
 import { FAMILY, LONGEST_NAME } from '../sim/names';
 import { bookOf } from '../sim/scenario';
@@ -55,12 +57,16 @@ import {
   endSave,
   type Found,
   freeTowns,
+  goesOnAt,
+  homeThatWaits,
   lastSave,
   type MainSave,
   plainName,
+  plateOf,
   readPlate,
   readSave,
   renameTown,
+  sagaSave,
   saveThere,
   scenarioSave,
   usedPlaces,
@@ -103,6 +109,7 @@ function lookAtAll() {
     ...[...towns.values()].flat(),
     ...BOOKS.map(({ id }) => scenarioSave(id)),
     ...LETTERS.map(({ id }) => scenarioSave(id)),
+    ...SAGAS.map(({ id }) => sagaSave(id, true)),
   ];
   found = new Map(names.map((name) => [name, lookOnce(name)]));
   isFirst = !usedPlaces().length;
@@ -307,7 +314,7 @@ function siteHtml(key: string) {
     '</div>',
     ...LETTERS.filter(({ map }) => map === key).map(({ id, name: title }, i) => {
       const state = stateOf(id);
-      const { town } = at(scenarioSave(id));
+      const { town } = at(saveOf(id));
       const says = state === 'open' ? `${PLACES.letter.open}. ${dateOf(town!)}` : PLACES.letter[state];
       const place = letterPlace(board, i);
       return `<button class="on-land letter ${state}" data-key="letter-${id}" data-do="letter" data-scenario="${id}" aria-expanded="${isSame({ letter: id }, chosen)}" ${named(asText(title), says)} ${placed(place)}>${painted(TABLETS[state], !isFirst)}${label(asText(title), says)}</button>`;
@@ -329,11 +336,13 @@ function stakes(wide: number, deep: number) {
     '</svg>',
   );
 }
+/** Where the town of this letter goes on. A saga may have two. */
+const saveOf = (id: string) => (isSagaLetter(id) ? goesOnAt(scenarioSave(id)) : scenarioSave(id));
 type LetterState = 'sealed' | 'open' | 'won';
 function stateOf(id: string): LetterState {
-  const { town } = at(scenarioSave(id));
+  const { town } = at(saveOf(id));
   if (town && bookOf(town)?.state === 'open') return 'open';
-  if (readPlate(letterWords(id).plate)?.[0]) return 'won';
+  if (plateOf(letterWords(id).plates)?.[0]) return 'won';
   // Between two episodes of a saga it is still open.
   return town && isSagaLetter(id) ? 'open' : 'sealed';
 }
@@ -549,14 +558,26 @@ onAction({
   },
   'all-towns': ({ dataset }) => choose({ place: dataset.map! }),
 });
+/** His own town, while he is in the other one. The button asks first, for only one of the two lives. */
+function homeOf(id: string): { says: string; button: string } | undefined {
+  const there = homeThatWaits(saveOf(id));
+  const { town } = there ? at(there) : {};
+  return town
+    ? {
+        says: `<p class="waits">${SAGA_WORDS.homeWaits(dateOf(town))}</p>`,
+        button: button('go-on-scenario', SAGA_WORDS.homeTown, false, `data-save="${there}"`),
+      }
+    : undefined;
+}
 function letterHtml(id: string) {
   const def = letterWords(id);
   const isFree = !def.after || open.includes(def.after + 1);
-  const now = at(scenarioSave(id));
+  const now = at(saveOf(id));
   const { town } = now;
+  const home = homeOf(id);
   // The town of a saga goes on through its door, also after a count.
   const isOver = !!town && !isSagaLetter(id) && bookOf(town)?.state !== 'open';
-  const plate = readPlate(def.plate);
+  const plate = plateOf(def.plates);
   const data = `data-scenario="${id}"`;
   const again = plate?.[0]
     ? SCENARIO_TITLE.replay
@@ -571,11 +592,13 @@ function letterHtml(id: string) {
     `<p>${asText(def.paragraph)}</p>`,
     town ? nowHtml(now) : `<p class="dim">${SCENARIO_TITLE.minutes(def.minutes)}</p>`,
     def.here && `<p class="dim">${def.here}</p>`,
+    home?.says,
     problemHtml(now),
     plate && plateSvg(plate, 88),
     '<div class="buttons">',
-    town && button('go-on-scenario', TITLE.goOn, !isOver, data),
-    backHtml(scenarioSave(id), now),
+    town && button('go-on-scenario', TITLE.goOn, !isOver, `${data} data-save="${saveOf(id)}"`),
+    home?.button,
+    backHtml(saveOf(id), now),
     isFree && button('begin-scenario', again, !town || isOver, data),
     '</div>',
   );

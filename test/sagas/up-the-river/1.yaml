@@ -1,0 +1,54 @@
+number: 1
+name: A rope and a boat
+map: river-mouth
+starts: March 4 CE
+ends: March 5 CE
+coins: 2000
+stock: { grain: 12, wood: 2, clay: 2, pottery: 4 }
+hides: [gods, council, favours, news, visits, orders, flood, storm]
+town:
+  - street 39,33 to 62,33
+  - street 56,31 to 56,32
+  - home 52,31 Plain 1
+  - home 54,31 Plain 1
+  - home 49,34 Plain 1
+  - home 47,34 Plain 1
+  - home 45,31 Plain 1
+  - home 43,31 Plain 1
+  - well 51,34
+  - store 54,34
+
+cards:
+  - March 4 CE. Tertia has packed since January. The boat is small and she has a list.
+goals:
+  - { id: aside, main: true, once: true, text: "Set aside for Tertia:", set aside: { food: 2, pottery: 2 } }
+  - { id: people, main: true, text: "People in the town:", at least: { people: 40 } }
+guide:
+  - say: The boat is there and it is empty. Tertia sits in it already.
+    task: Open Goods and trade. Set food and pottery aside.
+    until: { at least: { goods aside: 4 } }
+moments:
+  - id: rope
+    when: { date: May 4 CE }
+    from: tertia
+    says: May I have the long rope? I will send it back. I say that because one says it.
+    answers:
+      - { id: gives, button: Give her the rope, then: She tied it round the list. }
+      - { id: keeps, button: It stays here, then: She took a shorter one and said nothing. }
+  - id: families
+    when: { date: September 4 CE }
+    from: tertia
+    says: Two families want to come with me. One of them has a goat.
+    answers:
+      - { id: go, button: They may go, does: { families: -2 }, then: The goat went first. }
+      - { id: stay, button: They stay, then: The goat looked at the boat for a long time. }
+won:
+  title: The boat is small
+  say: She waved until the bend. Then we heard her laugh, so the boat still swam.
+  you:
+    - { when: {}, say: The table is large tonight. }
+  thanks: { who: Tertia, line: I forgot the list. }
+lost:
+  title: She waits
+  say: "{aside} of 4 loads are on board. I count again on {lastDay}."
+scar: { says: She left with half a boat. }

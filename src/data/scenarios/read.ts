@@ -9,7 +9,7 @@ import { RIVER_GATES } from '../episodes/four';
 import { GOD_IDS } from '../gods';
 import { GOLD_BANKS } from '../gold';
 import { ALL_GOODS, GOOD_DEFS, GOODS } from '../goods';
-import { GREAT_WORKS, isGreat } from '../greatWorks';
+import { GREAT_WORKS, type Great, isGreat } from '../greatWorks';
 import { HIGH_WATER } from '../highWater';
 import { FREE_MAPS } from '../maps';
 import { FREE_PLAY_START } from '../modes';
@@ -168,8 +168,11 @@ const EPISODE_LINES = [
     'closed',
     'room for',
     'asks',
+    'stands',
     'return',
+    'afterwards',
     'turn',
+    'may count early',
     'scar',
     'flood',
   ],
@@ -516,6 +519,7 @@ export function readScenario(raw: unknown, saga?: SagaContext): ScenarioFile {
     };
     each('made in a year', ALL_GOODS, (good) => `made:${good as Good}`);
     each('set aside', ['food', ...ALL_GOODS], (good) => `aside:${good as Good}`);
+    each('sent home', ALL_GOODS, (good) => `home:${good as Good}`);
     each('great work', GREAT_WORKS, (kind) => `stages:${kind as Good & Kind}` as ScenarioMeasure);
     if (now.feast !== undefined)
       parts.push({ measure: `feast:${oneOf(now.feast, `${at}, feast`, GOD_IDS)}`, of: 1 });
@@ -536,12 +540,12 @@ export function readScenario(raw: unknown, saga?: SagaContext): ScenarioFile {
       say(at, `The boat carries ${ASIDE_ROOM} loads, and this asks for ${of}.`);
     return { measure: parts[0].measure, of, ...(parts.length > 1 && { parts }) };
   }
-  const WAYS = ['made in a year', 'set aside', 'great work', 'feast', 'at least'];
+  const WAYS = ['made in a year', 'set aside', 'sent home', 'great work', 'feast', 'at least'];
   function sagaGoal(value: unknown, at: string): ScenarioGoal {
     const own = isFields(value) ? Object.keys(value).filter((name) => sagaMeasure(name)) : [];
     const before = notYet.length;
     const now = fieldsAt(value, at, [
-      ...['id', 'text', 'main', 'once', 'held', 'before', 'easier', 'never more than', 'chosen'],
+      ...['id', 'text', 'main', 'once', 'held', 'before', 'or', 'easier', 'never more than', 'chosen'],
       ...WAYS,
       ...own,
     ]);
@@ -560,6 +564,7 @@ export function readScenario(raw: unknown, saga?: SagaContext): ScenarioFile {
       ...(now.once === true && { once: true as const }),
       ...(held && { months: Number(held) }),
       ...(now.before !== undefined && { before: since(now.before, `${at}, before`) }),
+      ...(now.or !== undefined && { or: when(now.or, `${at}, or`) }),
     };
     const ways = [...WAYS, ...own, 'never more than', 'chosen'].filter((name) => now[name] !== undefined);
     if (ways.length !== 1) {
@@ -780,20 +785,55 @@ export function readScenario(raw: unknown, saga?: SagaContext): ScenarioFile {
             ]),
         ),
         ...(file.stock === 'what was set aside' && { stockAside: true as const }),
+        ...(file.stands !== undefined && { stands: standsFor(town) }),
         away,
         returns: listAt(file.return, 'return').map((one, i) => {
           const at = `return, number ${i + 1}`;
-          const now = fieldsAt(one, at, ['at', 'say']);
+          const now = fieldsAt(one, at, ['at', 'say', 'when', 'puts']);
           const place = plain(now.at);
           if (!isKind(place) && !(PLACES as string[]).includes(place))
             say(at, `"${short(place)}" is no building and no place.`);
-          return { at: place, say: text(now.say, `${at}, say`, 25) };
+          return {
+            at: place,
+            say: text(now.say, `${at}, say`, 25),
+            ...(now.when !== undefined && { when: when(now.when, `${at}, when`) }),
+            ...(now.puts !== undefined && { puts: oneOf(now.puts, `${at}, puts`, ['bench'] as const) }),
+          };
         }),
+        ...(file.afterwards !== undefined && { afterwards: readAfterwards(town) }),
         ...(file.turn !== undefined && { turn: readTurn() }),
+        ...(file['may count early'] === true && { mayCountEarly: true as const }),
         ...(scar && { scar: scarOf(scar.says) }),
         cards: {},
       },
     };
+  }
+  /** "stands: { lighthouse: what was sent home }" */
+  function standsFor(town: 'new' | 'home'): Great {
+    const [[kind, what] = ['', '']] = Object.entries(fieldsAt(file.stands, 'stands', GREAT_WORKS));
+    if (town === 'new') say('stands', 'Only his own town can have what the other one sent.');
+    if (plain(what) !== 'what was sent home')
+      say('stands', 'Write it like "stands: { lighthouse: what was sent home }".');
+    return kind as Great;
+  }
+  /** A town that the player leaves again. */
+  function readAfterwards(town: 'new' | 'home'): EpisodeDef['afterwards'] {
+    const at = 'afterwards';
+    const now = fieldsAt(file.afterwards, at, ['name', 'sends']);
+    if (town === 'home') say(at, 'Only a town that the player leaves again has this line.');
+    const sends = listAt(now.sends, `${at}, sends`).map((one, i) => {
+      const here = `${at}, sends, number ${i + 1}`;
+      const line = fieldsAt(one, here, ['when', ...ALL_GOODS]);
+      const goods = Object.entries(line).filter(([name]) => name !== 'when');
+      return {
+        when: line.when === undefined ? {} : when(line.when, `${here}, when`),
+        goods: Object.fromEntries(goods.map(([good, n]) => [good, count(n, `${here}, ${good}`, 1)])),
+      };
+    });
+    const last = sends.at(-1);
+    if (last && Object.keys(last.when).length)
+      say(`${at}, sends`, 'The last line has no "when". It is true when no other one is.');
+    return { name: text(now.name, `${at}, name`, 5), sends };
   }
   const scarOf = (value: unknown): EpisodeDef['scar'] => {
     const { say: says, cases } = told(value, 'scar, says', 25);

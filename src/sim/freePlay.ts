@@ -18,6 +18,7 @@ import {
   FREE_DEEDS,
   FREE_EVENTS,
   FREE_STEPS,
+  FROM_ROME,
   type FreeDeed,
   type FreeEventId,
   type FreeStepId,
@@ -141,6 +142,7 @@ import { chestOf, monthlyBalance } from './money';
 import { FAMILY } from './names';
 import { endOfStreet, newStreetFor } from './nearPlaces';
 import { favourRuns } from './offerings';
+import { stepOtherTowns } from './otherTown';
 import { coinsLast } from './outlook';
 import { stepPatron, walkRequest } from './patron';
 import { landRequest } from './patronHouse';
@@ -555,7 +557,7 @@ function foodOnOrder(t: Town): Look | null {
   if (isWinterBreak(t)) return null;
   if (orders.some(({ why }) => !why)) return null;
   if (orders.some(({ why }) => why === TRADE_WAITS.street))
-    return { task: WAIT_WORDS.street, tool: 'street' };
+    return { task: WAIT_WORDS.street(kindsOf(t, 'granary').length ? 'granary' : 'family'), tool: 'street' };
   return placeToLie(
     t,
     orders.map(({ good }) => good),
@@ -668,9 +670,12 @@ function nextStep(t: Town): GuideStep | null {
   // In a saga hunger and an empty chest go first, then the story, and then what a free town is told.
   const story = freePlay.saga ? sagaGuide(t) : null;
   if (story && (!isPressing(f) || goesFirst(f, story))) return story;
+  // The episode is lost. The page of the loss asks what comes now, and nobody gives advice beside it.
+  if (freePlay.saga?.book.state === 'lost') return null;
   const step = freeStep(f);
-  // Without coins only what brings coins is worth a word before the story.
-  if (story && f.food > FOOD_WARNING.last && !(step && ABOUT_COINS.includes(step.id))) return story;
+  // Without coins only what brings coins is worth a word before the story, and nothing that costs some.
+  if (freePlay.saga && f.food > FOOD_WARNING.last && f.money < 0 && !(step && ABOUT_COINS.includes(step.id)))
+    return story && !story.tool ? story : { ...spared(f), id: 'debt' };
   return step?.tool && isToolHidden(t, step.tool) ? null : step;
 }
 const ABOUT_COINS = ['hunger', 'earn', 'debt'];
@@ -1337,11 +1342,16 @@ export function stepFreePlay(t: Town, tickOfMonth: number) {
   else stepTasks(f);
   if (freePlay.saga) stepScenario(t);
   fetchFromGate(t);
+  stepOtherTowns(t);
   if (freePlay.boats) giveBoats(t);
   dropOld(freePlay, (notice) => isTrue(f, notice));
   runList(f, freePlay, {
     list: freePlay.scenario ? SCENARIO_WARNINGS : [...FREE_EVENTS],
-    when: (id) => !(ABOUT[id] && isToolHidden(t, ABOUT[id])) && (WHEN[id]?.(f) ?? true),
+    when: (id) =>
+      !(ABOUT[id] && isToolHidden(t, ABOUT[id])) &&
+      // It has its own year, and the towns of a saga live a generation later.
+      !(FROM_ROME.includes(id) && (freePlay.saga || freePlay.wasSaga)) &&
+      (WHEN[id]?.(f) ?? true),
     again: (id) => AGAIN[id]?.(f) ?? false,
     say: (id) => ({ text: lineOf(f, id), place: placeOfEvent(f, id) }),
   });

@@ -20,6 +20,8 @@ export interface SaveCard {
   began?: number;
   mark?: string;
   late?: number;
+  /** The word of the parting, in both towns of a saga. */
+  parted?: string;
 }
 interface Kept {
   map?: unknown;
@@ -28,7 +30,14 @@ interface Kept {
   freePlay?: {
     start?: number;
     scenario?: { id?: string };
-    saga?: { id?: string; book?: { id?: string }; began?: number; mark?: string; late?: number };
+    saga?: {
+      id?: string;
+      book?: { id?: string };
+      began?: number;
+      mark?: string;
+      late?: number;
+      parted?: string;
+    };
   } | null;
 }
 const word = (value: unknown) => (typeof value === 'string' ? value : undefined);
@@ -50,6 +59,7 @@ function cardFrom(state: Kept, game: unknown, revision: unknown): SaveCard {
     began: count(saga?.began),
     mark: word(saga?.mark),
     late: count(saga?.late),
+    parted: word(saga?.parted),
   };
 }
 /** Null if this is no save at all. A damaged one may still say what it was. */
@@ -69,6 +79,9 @@ export const isOneGame = (one: SaveCard, two: SaveCard) =>
   one.game || two.game
     ? one.game === two.game
     : one.start !== undefined && one.start === two.start && one.map === two.map;
+/** His own town and the other one of a saga that he left it for. Their numbers say nothing: each of them has its own. */
+export const isPair = (home: SaveCard, away: SaveCard) =>
+  !!home.saga && home.saga === away.saga && !!home.parted && home.parted === away.parted;
 /** The same saga or none, the same story or none. */
 export const isSameTale = (one: SaveCard, two: SaveCard) =>
   one.map === two.map &&

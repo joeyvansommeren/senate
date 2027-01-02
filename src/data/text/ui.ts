@@ -168,6 +168,7 @@ export const SIGNS = {
   cut: 'cut',
   /** At a good place that no street reaches yet. */
   street: (coins: number) => `Street: ${number(coins)} coins`,
+  wood: (units: number) => `${number(units)} wood a year`,
 };
 
 // ---------- the sign writer ----------
@@ -784,6 +785,7 @@ export const DISK = {
     rank: 'the picture of its last rank',
     end: 'the end of its episode',
     pictures: 'the pictures of its annals',
+    home: 'the town at home',
   },
   without: (parts: string[]) =>
     `Without ${[parts.slice(0, -1).join(', '), parts.at(-1)].filter(Boolean).join(' and ')}`,

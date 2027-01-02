@@ -1305,7 +1305,7 @@ const checks: Record<string, () => Promise<void>> = {
         });
       for (const [way, goal] of [
         ['restart-episode', 'the-rivers/3 open'],
-        ['play-free', 'free'],
+        ['next-episode', 'the-rivers/4-hill open'],
       ]) {
         // The temple stood there on the first day, and is gone now. Its pictures are still on the website.
         faults.set('gods', { fault: 'held', times: 999 });

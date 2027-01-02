@@ -6,7 +6,7 @@ import { GOOD_NAMES, LEDGER, loadCount, loadsOf, months, WAITING } from '../data
 import { coinsOf } from '../sim/coins';
 import { countPeople } from '../sim/homes';
 import type { Good } from '../sim/types';
-import { asideSection, gateLine } from './asideGoods';
+import { asideSection, gateLine, raftSection } from './asideGoods';
 import { ask } from './ask';
 import { goodsSay } from './conclusions';
 import { html, onAction } from './dom';
@@ -44,7 +44,7 @@ export function goodsPage(): PageHtml {
   return {
     says: goodsSay({ missing: missing.map((good) => GOOD_NAMES[good]), sold, any: goods.length > 0 }),
     body: town.state.freePlay
-      ? html(asideSection(), gateLine(), newsSection(), tradeTable(goods, lastsOf))
+      ? html(asideSection(), raftSection(), gateLine(), newsSection(), tradeTable(goods, lastsOf))
       : html(goods.length > 0 && goodsTable(goods), town.state.story && merchantHtml()),
   };
 }

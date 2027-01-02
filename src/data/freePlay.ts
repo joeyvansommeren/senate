@@ -154,6 +154,8 @@ export const FREE_EVENTS = [
   { id: 'games', kind: 'news', year: 11, month: 6 },
 ] as const satisfies EventDef[];
 export type FreeEventId = (typeof FREE_EVENTS)[number]['id'];
+/** True in one year only: a free town begins in 27 BCE. */
+export const FROM_ROME: FreeEventId[] = ['janus', 'grain', 'virgil', 'games'];
 
 /** Scenarios share these warnings. News of a new town would be wrong there. */
 const STUCK: FreeEventId[] = ['noLand', 'farFish', 'refuses', 'quayWinter', 'limit', 'carts', 'mixedLoaf'];

@@ -26,10 +26,15 @@ const VERSION = 1;
 /** Nobody has a list or a save of this size. Whoever sends one wants to fill the memory. */
 const LONGEST = { file: 1_000_000_000, line: 64, list: 5_000_000, save: 5_000_000, picture: 5_000_000 };
 const MOST = { towns: 60, saves: 60, pictures: 100, pixels: 2400 };
-/** The reader has a fixed limit. A browser can hold more towns now that one map may have many. */
-export function townGroups<T>(towns: T[]): T[][] {
+/** The reader has a fixed limit. A browser can hold more towns now that one map may have many. Two that belong together stand beside each
+ * other in the list, and never come into two files. */
+export function townGroups<T>(towns: T[], belong: (one: T, next: T) => boolean = () => false): T[][] {
   const groups = [];
-  for (let i = 0; i < towns.length; i += MOST.towns) groups.push(towns.slice(i, i + MOST.towns));
+  for (let i = 0, end = 0; i < towns.length; i = end) {
+    end = Math.min(i + MOST.towns, towns.length);
+    if (end < towns.length && belong(towns[end - 1], towns[end])) end--;
+    groups.push(towns.slice(i, end));
+  }
   return groups;
 }
 
@@ -166,7 +171,7 @@ export async function unpackTowns(file: Blob): Promise<TownFile | FileProblem> {
     // Something behind the last part does not belong to it.
     if (at !== file.size) throw new Error('longer');
     const marks = Object.entries(list.marks ?? {}).filter(
-      ([key, mark]) => /^(plate|best)-[\w-]+$/.test(key) && typeof mark === 'string',
+      ([key, mark]) => /^(plate|best)-[\w-]+(\/[\w-]+)?$/.test(key) && typeof mark === 'string',
     );
     return { towns, marks: Object.fromEntries(marks) };
   } catch {

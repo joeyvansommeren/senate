@@ -352,7 +352,7 @@ export const FREE_LINES: Record<FreeEventId, FreeLine> = {
   ditch:
     'Our fields wait for rain, and good water lies beside them. Take Ditch under Food. Drag from the water to a field.',
 
-  arrival: 'The first family is in. They asked who lived here before. Reeds, I said.',
+  arrival: 'A new family is in. They asked who lived here before. Nobody who complained, I said.',
   vine: 'A vine, a goat, a painted door. Somebody plans to stay.',
   gravel: 'Gravel in the street. People stamp their feet on it, to hear it.',
   fish: 'The first fish of our own. By evening it was twice as long as this morning.',

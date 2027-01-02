@@ -3,7 +3,15 @@
 import { box as boxLog } from '../blackbox/box';
 import { PEOPLE_FOR_DISTRICTS } from '../data/districts';
 import { FARM } from '../data/goods';
-import { CLOSE, FREE_EARN, FREE_POOR, HUNGER_WORDS, PAGE_NAMES, type PageName } from '../data/text';
+import {
+  CLOSE,
+  FREE_EARN,
+  FREE_POOR,
+  GROUP_NAMES,
+  HUNGER_WORDS,
+  PAGE_NAMES,
+  type PageName,
+} from '../data/text';
 import { today } from '../sim/calendar';
 import { districtsOf } from '../sim/districts';
 import { countPeople } from '../sim/homes';
@@ -132,6 +140,8 @@ export function pageOfGuide(): PageName | undefined {
   const isAboutTrade =
     task.endsWith(FREE_EARN.sell) ||
     step?.good !== undefined ||
+    // The lines of a saga name the subject.
+    (!!game.town.state.freePlay?.saga && new RegExp(`\\b${GROUP_NAMES.trade}\\b`).test(task)) ||
     [HUNGER_WORDS.buy, FREE_POOR.debt].includes(task);
   return isAboutTrade ? pageFor('goods') : undefined;
 }

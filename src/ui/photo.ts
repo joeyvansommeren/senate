@@ -1,7 +1,8 @@
 // The before and after pictures: the same place, seen by the same camera, without signs and marks.
 import { Matrix } from 'pixi.js';
 import type { Town } from '../sim/town';
-import { rectOfTown } from '../view/buildings';
+import type { Bld } from '../sim/types';
+import { rectOfBuilding, rectOfTown } from '../view/buildings';
 import type { Rect } from '../view/camera';
 import { newCanvas } from '../view/snapshot';
 import { game } from './game';
@@ -15,9 +16,16 @@ const WIDEST = 2100;
 const MARGIN = 90;
 
 /** What the photos show: the whole town as it is now, with some land around it. */
-function frameOf(town: Town): Rect {
-  const { left, right, top, bottom } = rectOfTown(game.view, town);
+function frameOf(town: Town, work?: Bld): Rect {
   const shape = WIDTH / HEIGHT;
+  if (work) {
+    // What he built for years stands in the middle, as near as a photo goes.
+    const around = rectOfBuilding(game.view, town, work);
+    const x = Math.round((around.left + around.right - NARROWEST) / 2);
+    const y = Math.round((around.top + around.bottom - NARROWEST / shape) / 2);
+    return { left: x, right: x + NARROWEST, top: y, bottom: y + NARROWEST / shape };
+  }
+  const { left, right, top, bottom } = rectOfTown(game.view, town);
   const wanted = Math.max(right - left + 2 * MARGIN, (bottom - top + 2 * MARGIN) * shape);
   const width = Math.min(WIDEST, Math.max(NARROWEST, wanted));
   const x = Math.round((left + right - width) / 2);
@@ -50,14 +58,14 @@ function takePhoto(town: Town, frame: Rect): string {
 }
 
 /** The town as it was and as it is. Both are taken now, so that the camera knows how far the town has grown. */
-export function takePhotos(before: Town | null, after: Town) {
+export function takePhotos(before: Town | null, after: Town, work?: Bld) {
   const { view } = game;
   const { layers, turn, lens, hints, chosen } = view;
   Object.assign(view, { turn: 0, lens: 'none', hints: {}, chosen: {} });
   const hidden = [layers.top, layers.signs, layers.labels];
   const seen = hidden.map((layer) => layer.visible);
   for (const layer of hidden) layer.visible = false;
-  const frame = frameOf(after);
+  const frame = frameOf(after, work);
   const photos = { before: before && takePhoto(before, frame), after: takePhoto(after, frame) };
   hidden.forEach((layer, i) => {
     layer.visible = seen[i];

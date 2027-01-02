@@ -20,10 +20,10 @@ import {
   keyOf,
   originsOf,
   putAside,
-  putTown,
+  putTowns,
   townsOn,
 } from './places';
-import { cardOf, isSameEpisode, isSameTale } from './saveCard';
+import { cardOf, cardOfTown, isPair, isSameEpisode, isSameTale } from './saveCard';
 import {
   endSave,
   freeSave,
@@ -41,6 +41,7 @@ import {
   type RankSave,
   rankOfSave,
   type SaveName,
+  sagaSave,
   savesOf,
   townOf,
 } from './saveNames';
@@ -51,6 +52,7 @@ export {
   type MainSave,
   plainName,
   type SaveName,
+  sagaSave,
   scenarioSave,
   startOf,
 } from './saveNames';
@@ -147,7 +149,51 @@ export function newPlace(mapKey: string): MainSave {
 export function lastSave(): MainSave {
   const all = allTowns();
   const last = all.find((name) => name === storage.get(LAST));
-  return [last, ...all].find((name) => name && saveThere(name)) ?? 'game';
+  return goesOnAt([last, ...all].find((name) => name && saveThere(name)) ?? 'game');
+}
+
+// ---------- the two towns of a saga ----------
+/** The two places of this saga, his own first. Undefined for every other save. */
+function pairOf(name: MainSave): [home: MainSave, away: MainSave] | undefined {
+  const [, id] = /^scenario-saga-(.+?)(?:-away)?$/.exec(name) ?? [];
+  return id ? [sagaSave(id), sagaSave(id, true)] : undefined;
+}
+/** The save of the other town that belongs to this one. Undefined if it has none, or if the two are from different lives. "open" is the town
+ * of this name on the screen: its own save may be missing, when the browser has no room for it. */
+export function partnerOf(name: MainSave, open?: Town): MainSave | undefined {
+  const [home, away] = pairOf(name) ?? [];
+  if (!home || !away) return undefined;
+  const card = (one: MainSave) => (open && one === name ? cardOfTown(open, '') : cardOf(saveThere(one)));
+  const [own, other] = [card(home), card(away)];
+  return own && other && isPair(own, other) ? (name === home ? away : home) : undefined;
+}
+/** Where the saga of this save goes on: in the other town as long as the player is there. His own stands still until he comes home. An old
+ * other town may still lie there from another life. Without his own town the other one is all that there is. */
+export function goesOnAt(name: MainSave): MainSave {
+  const [home, away] = pairOf(name) ?? [];
+  if (!home || !away) return name;
+  return partnerOf(home) || (!saveThere(home) && saveThere(away)) ? away : home;
+}
+/** The save of his own town, if he is in the other one now. */
+export function homeThatWaits(name: MainSave): MainSave | undefined {
+  const [home, away] = pairOf(name) ?? [];
+  return home && away && goesOnAt(home) === away && partnerOf(away) ? home : undefined;
+}
+/** Is this his own town, while he is in the other one? Nobody may play it on then: the way home would not find it again. */
+export function isLeft(town: Town): boolean {
+  const name = mainSaveOf(town);
+  const [home, away] = pairOf(name) ?? [];
+  if (!away || name !== home || !town.state.freePlay?.saga?.parted) return false;
+  const other = cardOf(saveThere(away));
+  return !!other && isPair(cardOfTown(town, ''), other);
+}
+/** He goes on in his own town after all. The other one is put aside, and can be taken back from there. False if there is no room. */
+export function leaveOther(home: Town): boolean {
+  if (!isLeft(home)) return true;
+  const [, away] = pairOf(mainSaveOf(home))!;
+  if (!keepAside(storage, away, saveThere(away))) return false;
+  storage.remove(keyOf(storage, away));
+  return true;
 }
 export type Found = { town: Town } | { town: null; problem: SaveProblem | 'missing' };
 
@@ -303,7 +349,7 @@ export function ownsSave(town: Town) {
   if (isAway()) return false;
   const name = mainSaveOf(town);
   // An empty place belongs to a new town, never to an old window left open after Delete.
-  return saveThere(name) === papersOf(town).replaces && !hiddenOn(storage, name);
+  return saveThere(name) === papersOf(town).replaces && !hiddenOn(storage, name) && !isLeft(town);
 }
 /** He removed or deleted this town in another window. Nothing is left here that could go on. */
 export function isGone(town: Town) {
@@ -462,8 +508,12 @@ export const usedPlaces = () => allTowns().filter((name) => wholeTown(name).leng
 /** Puts a town from a file in this place, with a number of its own. Gives that number, or an empty text if it has no room. A copy
  * is another town from then on, so it does not remember from which one it came. */
 export function openWhole(name: MainSave, saves: SaveText[], isCopy = false): string {
-  const id = FILE_NUMBER + newId();
-  return putTown(storage, name, saves, id, isCopy) ? id : '';
+  return openTogether([{ name, saves }], isCopy)[0] ?? '';
+}
+/** The same for towns that belong together: all of them, or none. Gives their numbers in the same order. */
+export function openTogether(towns: { name: MainSave; saves: SaveText[] }[], isCopy = false): string[] {
+  const all = towns.map(({ name, saves }) => ({ place: name, saves, id: FILE_NUMBER + newId() }));
+  return putTowns(storage, all, isCopy) ? all.map(({ id }) => id) : [];
 }
 /** The lamps and the best numbers. */
 export const allMarks = () =>
@@ -493,6 +543,11 @@ export type Plate = boolean[];
 export function readPlate(play: number | string): Plate | undefined {
   const plate = storage.getJson<Plate>(`plate-${play}`);
   return Array.isArray(plate) ? plate : undefined;
+}
+/** Of more roads: the plate of one that was won, or else of one that was played. */
+export function plateOf(plays: (number | string)[]): Plate | undefined {
+  const all = plays.map(readPlate).filter((plate) => !!plate);
+  return all.find(([isWon]) => isWon) ?? all[0];
 }
 /** A lamp that burned once stays lit, also when you play the episode again. */
 export function writePlate(play: number | string, now: Plate) {

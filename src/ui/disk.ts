@@ -12,19 +12,22 @@ import { isPainted } from './late';
 import { sayNow, waitingNotices } from './notices';
 import { isAway, takeOver } from './oneWindow';
 import { asides, deleteTown, exchange, hasRoom, notWith, readStoredTown, showTown } from './places';
+import { cardOf, isPair } from './saveCard';
 import { hasTail, isAt, isMain, PLACES_OF_TOWNS } from './saveNames';
 import {
   addMarks,
   allMarks,
   fileStatus,
   findSave,
+  goesOnAt,
   hiddenTowns,
   isEmptyAt,
   type MainSave,
   mainSaveOf,
   newPlace,
-  openWhole,
+  openTogether,
   ownsSave,
+  partnerOf,
   plainName,
   removeTown,
   saveThere,
@@ -99,9 +102,11 @@ function oneToDisk(button: HTMLElement) {
   const now = place ? isLater(place) : played();
   const name = place ?? mainSaveOf(game.town);
   const town = now?.town ?? findSave(name).town;
+  // A saga with two towns is one story. Without the other one nobody could come home.
+  const other = partnerOf(name, now?.town);
   return toDisk(
     button,
-    [fileTownOf(name, now)],
+    [fileTownOf(name, now), ...(other ? [fileTownOf(other)] : [])],
     plain('senate', placeName(name, town), town ? dateOf(town) : ''),
   );
 }
@@ -112,6 +117,8 @@ interface Row {
   name: MainSave;
   found: Town | null;
   problem: string;
+  /** His own town, which waits until he comes home from this one. They go together. */
+  home?: Row;
   /** What does not come with it. */
   without: string[];
   /** It was put aside in this browser, under this key. */
@@ -145,7 +152,7 @@ function chooseFile() {
 function showFile(inside: TownFile | FileProblem) {
   if (typeof inside === 'string') return say(DISK.problems[inside]);
   marks = inside.marks;
-  rows = inside.towns.flatMap((town) => rowOf(town) ?? []);
+  rows = withHomes(inside.towns.flatMap((town) => rowOf(town) ?? []));
   if (!rows.length) return say(DISK.problems.other);
   showRows(DISK.title);
 }
@@ -162,6 +169,22 @@ function rowOf(town: FileTown): Row | undefined {
   );
   if (town.lacksPictures) without.push(pictures);
   return { town, name, found, problem: read.town ? 'damaged' : read.problem, without };
+}
+const cardOfRow = ({ name, town }: Row) => cardOf(town.saves.find((one) => one.name === name)?.text ?? '');
+/** The two towns of one saga are one line: the one in which he is. */
+function withHomes(all: Row[]): Row[] {
+  const homes = new Set<Row>();
+  for (const row of all) {
+    const card = cardOfRow(row);
+    if (!row.found || !row.name.endsWith('-away') || !card) continue;
+    row.home = all.find((one) => {
+      const own = one !== row && one.found && cardOfRow(one);
+      return own && one.name === row.name.slice(0, -'-away'.length) && isPair(own, card);
+    });
+    if (row.home) homes.add(row.home);
+    else row.without.push(DISK.parts.home);
+  }
+  return all.filter((row) => !homes.has(row));
 }
 let title = '';
 function showRows(words: string) {
@@ -206,10 +229,12 @@ function asideHtml() {
 
 const mapOfSave = (name: MainSave) =>
   name.startsWith('free-') ? plainName(name).slice('free-'.length) : undefined;
-const statusOf = ({ name, town, isHidden, found }: Row) =>
-  !isHidden &&
-  found &&
-  fileStatus(name, town.saves.find((one) => one.name === plainName(name))!.text, town.saves);
+const statusOf = ({ name, town, isHidden, found, home }: Row): ReturnType<typeof fileStatus> | false => {
+  if (isHidden || !found) return false;
+  const own = fileStatus(name, town.saves.find((one) => one.name === plainName(name))!.text, town.saves);
+  const other = home && statusOf(home);
+  return !other || other === own ? own : 'known';
+};
 const missing = () => rows.filter((row) => !row.aside && statusOf(row) === 'missing');
 
 function diskHtml() {
@@ -250,7 +275,7 @@ function diskHtml() {
 
 /** True if the town is in its place now. "left" are pictures for which the browser has no room. */
 async function putIn(
-  { name, town }: Pick<Row, 'name' | 'town'>,
+  { name, town, home }: Pick<Row, 'name' | 'town' | 'home'>,
   itsMarks: TownFile['marks'] = {},
   isCopy = false,
 ): Promise<{
@@ -260,9 +285,12 @@ async function putIn(
   // The caller has just taken the lock and checked what stands here. Write before the first wait.
   const map = mapOfSave(name);
   const at = map ? newPlace(map) : name;
-  const id = openWhole(at, town.saves, isCopy);
+  const towns = [{ name: at, ...town }, ...(home ? [{ name: home.name, ...home.town }] : [])];
+  const ids = openTogether(towns, isCopy);
+  const [id] = ids;
   if (!id) return { left: 0 };
-  for (const one of town.pictures) await keepPicture({ ...one, game: id });
+  for (const [i, { pictures }] of towns.entries())
+    for (const one of pictures) await keepPicture({ ...one, game: ids[i] });
   addMarks(itsMarks);
   const kept = await keptYears(id);
   return { at, left: Math.min(town.pictures.length, PICTURES_KEPT) - kept.length };
@@ -288,14 +316,17 @@ async function openOne(row: Row): Promise<void> {
   const held = !isAway() || (await takeOver());
   if (!page.isConnected) return;
   if (!held) return say(NOT_SAVED.stays);
-  const there = saveThere(name);
+  const places = [name, ...(row.home ? [row.home.name] : [])];
+  const textsThere = () => places.map((one) => saveThere(one)).join('\n');
+  const areEmpty = () => places.every((one) => isEmptyAt(one));
+  const there = textsThere();
   const goIn = async (): Promise<void> => {
     // The other window may play again since the question came. It saves first. Only then the texts are compared: the player
     // said yes to the loss of the town that he read about, and of no other.
     const held = await takeOver();
     if (!page.isConnected) return;
     if (!held) return say(NOT_SAVED.stays);
-    if (saveThere(name) !== there || (!there && !isEmptyAt(name))) return openOne(row);
+    if (textsThere() !== there || (!there.trim() && !areEmpty())) return openOne(row);
     // All of this comes again when its pictures are here. Nothing is written before that.
     if (
       !isPainted(
@@ -307,8 +338,9 @@ async function openOne(row: Row): Promise<void> {
     return goInto(row, page);
   };
   // Among the towns of free play there is always room for one more.
-  if (isEmptyAt(name) || row.isHidden || (mapOfSave(name) && !row.aside)) return goIn();
-  const { town } = findSave(name);
+  if (areEmpty() || row.isHidden || (mapOfSave(name) && !row.aside)) return goIn();
+  // The one in which he is now: the saga of the browser may have two towns as well.
+  const { town } = findSave(goesOnAt(name));
   const loses = row.aside ? DISK.swaps : DISK.loses;
   askLoss(
     DISK.question(placeName(name, row.found)),
@@ -358,9 +390,10 @@ async function putBack() {
   say(left > 0 ? DISK.picturesLeft(left) : DISK.back);
 }
 
+const groupsNow = () => townGroups(usedPlaces(), (one, next) => partnerOf(one) === next);
 /** Each file needs its own click. Browsers can block a second download from the same click. */
 function keepButtons() {
-  const groups = townGroups(usedPlaces());
+  const groups = groupsNow();
   if (!groups.length) return '';
   if (groups.length === 1) return `<button data-do="keep-all">${DISK.keepAll}</button>`;
   return html(
@@ -452,7 +485,7 @@ function askDelete({ name, found, town }: Row) {
 onAction({
   'keep-on-disk': oneToDisk,
   'keep-all': (button) => {
-    const groups = townGroups(usedPlaces());
+    const groups = groupsNow();
     const part = Number(button.dataset.part ?? 0);
     const numbered = button.dataset.part !== undefined;
     if (!groups[part] || numbered !== groups.length > 1) return commands.refresh();

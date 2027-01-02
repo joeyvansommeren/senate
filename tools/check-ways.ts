@@ -5,18 +5,23 @@ import { deepEqual, equal, ok } from 'node:assert/strict';
 import type { BrowserContext, Page } from 'playwright-core';
 import { mapOf } from '../src/data/maps';
 import { MONTH } from '../src/data/year';
-import { beginSaga, goOn, sagaOf } from '../src/sim/saga';
+import { beginSaga, comeHome, goOn, sagaOf } from '../src/sim/saga';
 import { saveTown } from '../src/sim/save';
 import { bookOf, letterNow } from '../src/sim/scenario';
 import { Town } from '../src/sim/town';
+import { five, live } from '../test/players/fifth';
+import { playRivers, RIVER_ROADS } from '../test/players/rivers';
 
 declare const act: (name: string) => void;
 declare const step: (ms?: number) => void;
 declare const topScreen: () => string;
+declare const turnPage: (name: string) => void;
 declare const game: { town: Town; setSpeed(speed: number): void };
 
 const MAIN = 'scenario-saga-the-rivers';
 const [HOME, JANUARY, START, FREE] = [MAIN, `january-${MAIN}`, `start-${MAIN}`, 'free-river-mouth'];
+/** The other town of the fourth episode. */
+const AWAY = `${MAIN}-away`;
 const key = (name: string) => `senate-save-${name}`;
 type Saves = Record<string, string>;
 
@@ -63,16 +68,23 @@ function savesOf(): { now: Saves; first: Saves; last: Saves } {
   free.state.money = 5678;
   read(free);
   now[FREE] = text(free, 1, 'free');
-  // The third one is lost with a debt, so only the free copy and the two ways back are left.
+  // The fourth one is lost in the other town, and the fifth one at home again, with a debt. That is the last one that is here, so its town
+  // may go free.
   goOn(t, { withScar: true });
-  const last: Saves = { [START]: text(t, 8), [FREE]: now[FREE]! };
-  read(t);
-  live(t, 10);
-  last[JANUARY] = text(t, 9);
-  live(t, 1);
-  over(t, 'lost');
-  t.state.money = -1500;
-  last[HOME] = text(t, 10);
+  over(read(t), 'lost');
+  const away = goOn(t, { withScar: true })!;
+  sagaOf(t)!.parted = 'word';
+  sagaOf(away)!.parted = 'word';
+  over(read(away), 'lost');
+  const home = comeHome(t, away)!;
+  const last: Saves = { [START]: text(home, 8), [FREE]: now[FREE]! };
+  read(home);
+  live(home, 10);
+  last[JANUARY] = text(home, 9);
+  live(home, 1);
+  over(home, 'lost');
+  home.state.money = -1500;
+  last[HOME] = text(home, 10);
   return { now, first, last };
 }
 /** What lies in place of the first day, or of January. */
@@ -109,6 +121,24 @@ const spoilt = (
   }
 };
 
+/** The third episode, won by a player who sends Marcus to the hill. */
+let third = '';
+function wonThird() {
+  if (!third)
+    playRivers(RIVER_ROADS[0]!, 0, 3, (t) => {
+      const saga = sagaOf(t)!;
+      if (saga.book.id.endsWith('/3') && saga.book.state === 'open')
+        third = saveTown(t, { town: 'mine', revision: 20, waiting: [] });
+    });
+  const save = JSON.parse(third);
+  const { book, began } = save.state.freePlay.saga;
+  const months = Math.floor(save.state.tick / MONTH) - began;
+  Object.assign(book, { state: 'won', letter: null, result: { months } });
+  for (const id of Object.keys(book.goals)) book.goals[id] = 'done';
+  if (!book.answers.some((one: string) => one.startsWith('where/'))) book.answers.push('where/hill');
+  return JSON.stringify(save);
+}
+const text = (t: Town, revision: number) => saveTown(t, { town: 'mine', revision, waiting: [] });
 export function wayChecks(tools: {
   newVisitor(options?: object): Promise<BrowserContext>;
   open(context: BrowserContext): Promise<Page>;
@@ -132,7 +162,10 @@ export function wayChecks(tools: {
           localStorage.setItem('senate-filled', '1');
           for (const [name, text] of Object.entries(texts))
             if (text) localStorage.setItem(name, text as string);
-          localStorage.setItem('senate-last-save', 'scenario-saga-the-rivers');
+          localStorage.setItem(
+            'senate-last-save',
+            `scenario-saga-the-rivers${texts['senate-save-scenario-saga-the-rivers-away'] ? '-away' : ''}`,
+          );
         },
         Object.fromEntries(Object.entries(saves).map(([name, text]) => [key(name), text])),
       );
@@ -224,7 +257,7 @@ export function wayChecks(tools: {
         const names = await buttons(page);
         deepEqual(names.map(([name]) => name).sort(), ['play-free', 'restart-episode', 'to-january']);
         ok(
-          names.some(([, words]) => words!.includes('The chest begins at 0 coins')),
+          names.some(([, words]) => words!.includes('Begins at 0 coins')),
           names.join(),
         );
         const before = await look(page);
@@ -232,7 +265,7 @@ export function wayChecks(tools: {
         const after = await look(page);
         // His own save may be written once more on the way: the same town, a number higher.
         for (const [name, text] of Object.entries(before))
-          if (name === key(HOME)) equal(JSON.parse(after[name]!).state.freePlay.saga.book.id, 'the-rivers/3');
+          if (name === key(HOME)) equal(JSON.parse(after[name]!).state.freePlay.saga.book.id, 'the-rivers/5');
           else ok(after[name] === text, `${name} was changed`);
         const fresh = Object.keys(after).filter((name) => !(name in before));
         ok(
@@ -289,7 +322,10 @@ export function wayChecks(tools: {
               localStorage.setItem('senate-filled', '1');
               for (const [name, text] of Object.entries(texts as Record<string, string>))
                 localStorage.setItem(name, text);
-              localStorage.setItem('senate-last-save', 'scenario-saga-the-rivers');
+              localStorage.setItem(
+                'senate-last-save',
+                `scenario-saga-the-rivers${texts['senate-save-scenario-saga-the-rivers-away'] ? '-away' : ''}`,
+              );
             }
             Storage.prototype.setItem = function (name, text) {
               if (name === full) throw new DOMException('Full', 'QuotaExceededError');
@@ -345,7 +381,7 @@ export function wayChecks(tools: {
         await press(page, 'play-free');
         await page.evaluate(() => Object.assign(window, { refuse: 0 }));
         const after = await look(page);
-        ok(after[key(FREE)] === before[key(FREE)], `${times}: free Pisae was changed`);
+        ok(after[key(FREE)] === before[key(FREE)], `${times}: the free town was changed`);
         equal((await townNow(page)).episode, undefined);
         await page.close();
       }
@@ -582,6 +618,332 @@ export function wayChecks(tools: {
           ),
         );
         if (process.env.SAGA_SHOTS) await page.screenshot({ path: `${process.env.SAGA_SHOTS}/late.png` });
+      },
+    'ways 10: the other town has a place of its own, goes on after a reload, and leads back to its own first day and month':
+      async () => {
+        const visitor = await filled(await tools.newVisitor(), {
+          [HOME]: wonThird(),
+          [FREE]: all.now[FREE]!,
+        });
+        let page = await tools.open(visitor);
+        await page.evaluate(() => {
+          act('continue');
+          for (let i = 0; i < 20; i++) step();
+        });
+        const at = (one: Page) =>
+          one.evaluate(() => {
+            const { saga } = game.town.state.freePlay!;
+            return [saga!.book.id, saga!.book.state, game.town.map.key].join(' ');
+          });
+        equal(await at(page), 'the-rivers/3 won river-mouth');
+        const before = await look(page);
+        await page.evaluate(() => {
+          act('next-episode');
+          for (let i = 0; i < 20; i++) step();
+        });
+        equal(await at(page), 'the-rivers/4-hill open faesulae');
+        // The town at home and the free one are as they were.
+        const after = await look(page);
+        for (const name of [HOME, FREE]) {
+          const [was, now] = [before, after].map((saves) => JSON.parse(saves[key(name!)]!).state);
+          // Only the word of the parting is new.
+          if (name === HOME)
+            ok(now.freePlay.saga.parted === JSON.parse(after[key(AWAY)]!).state.freePlay.saga.parted);
+          delete now.freePlay.saga?.parted;
+          deepEqual(now, was, name);
+        }
+        ok(after[key(AWAY)] && after[key(`start-${AWAY}`)], 'the other town is saved, and its first day');
+        // A year later it is January there, and the last saved month is its own.
+        await page.evaluate((ticks) => {
+          while (game.town.state.freePlay!.card >= 0) game.town.nextCard();
+          for (let i = 0; i < ticks; i++) {
+            game.town.step();
+            if (game.town.state.freePlay!.saga!.book.letter) game.town.answerLetter();
+            if (i % 840 === 0) step();
+          }
+          dispatchEvent(new Event('pagehide'));
+        }, 3 * MONTH);
+        await page.close();
+        page = await tools.open(visitor);
+        await page.evaluate(() => {
+          act('continue');
+          for (let i = 0; i < 20; i++) step();
+        });
+        equal(await at(page), 'the-rivers/4-hill open faesulae', 'after a reload');
+        // The letter on the map of Italy names the town at home, and its button asks before one of the two is put aside.
+        await page.close();
+        page = await tools.open(visitor);
+        await page.evaluate(() => {
+          act('places');
+          for (let i = 0; i < 10; i++) step();
+          document.querySelector<HTMLElement>('.letter[data-scenario="saga-the-rivers"]')!.click();
+          for (let i = 0; i < 10; i++) step();
+        });
+        ok((await page.innerText('#screen-places .waits')).includes('Home waits until you come back'));
+        if (process.env.SAGA_SHOTS)
+          await page.screenshot({ path: `${process.env.SAGA_SHOTS}/home-waits.png` });
+        await page.evaluate(() => {
+          document
+            .querySelector<HTMLElement>(`#screen-places [data-save="scenario-saga-the-rivers"]`)!
+            .click();
+          for (let i = 0; i < 10; i++) step();
+        });
+        equal(await page.evaluate(() => topScreen()), 'screen-two');
+        await page.evaluate(() => {
+          act('two-there');
+          for (let i = 0; i < 20; i++) step();
+        });
+        equal(await at(page), 'the-rivers/4-hill open faesulae', 'from the question');
+        await page.evaluate(() => {
+          const { saga } = game.town.state.freePlay!;
+          Object.assign(saga!.book, { state: 'lost', letter: null, result: { months: 3 } });
+          for (let i = 0; i < 20; i++) step();
+        });
+        equal(await page.evaluate(() => topScreen()), 'screen-ruin');
+        const names = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('#screen-ruin [data-do]')].map((one) => one.dataset.do),
+        );
+        ok(names.includes('restart-episode'), names.join());
+        const lost = await look(page);
+        await page.evaluate(() => {
+          act('restart-episode');
+          step();
+          if (topScreen() === 'screen-fresh') act('lose-town');
+          for (let i = 0; i < 20; i++) step();
+        });
+        equal(await at(page), 'the-rivers/4-hill open faesulae');
+        equal(await page.evaluate(() => game.town.state.tick < 840), true, 'its first day');
+        const again = await look(page);
+        for (const name of [HOME, FREE]) equal(again[key(name!)], lost[key(name!)], name);
+      },
+    'ways 13: nobody leaves for the other town before the one at home is saved': async () => {
+      const visitor = await filled(await tools.newVisitor(), { [HOME]: wonThird() });
+      await visitor.addInitScript((name) => {
+        const real = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (one, text) {
+          if (one === name && (window as unknown as { full?: boolean }).full)
+            throw new DOMException('Full', 'QuotaExceededError');
+          real.call(this, one, text);
+        };
+      }, key(HOME));
+      const page = await tools.open(visitor);
+      const leave = (full: boolean) =>
+        page.evaluate((isFull) => {
+          Object.assign(window, { full: isFull });
+          act('next-episode');
+          for (let i = 0; i < 10; i++) step();
+          const { saga } = game.town.state.freePlay!;
+          return [topScreen(), saga!.book.id, saga!.parted ? 'parted' : ''];
+        }, full);
+      await page.evaluate(() => {
+        act('continue');
+        for (let i = 0; i < 20; i++) step();
+      });
+      const before = await look(page);
+      deepEqual(await leave(true), ['screen-door', 'the-rivers/3', '']);
+      ok((await page.innerText('#screen-door')).includes('You can leave your town when it is saved.'));
+      deepEqual(await look(page), before);
+      await page.evaluate(() => {
+        act('shut-door');
+        step();
+      });
+      equal((await leave(false))[1], 'the-rivers/4-hill');
+    },
+    'ways 14: the day of the fire is whole at each size, a question stands beside the task, and the last page shows the light':
+      async () => {
+        const t = five(3);
+        live(t, 28);
+        t.state.freePlay!.order = {
+          partner: 'cortona',
+          good: 'fish',
+          units: 80,
+          sent: 0,
+          due: t.month() + 9,
+          state: 'asked',
+        };
+        for (const [width, height] of [
+          [1440, 900],
+          [1180, 820],
+          [900, 640],
+        ] as const) {
+          const visitor = await filled(await tools.newVisitor({ viewport: { width, height } }), {
+            [HOME]: text(t, 30),
+          });
+          const page = await tools.open(visitor);
+          await page.evaluate(() => {
+            act('continue');
+            for (let i = 0; i < 20; i++) step();
+            game.setSpeed(0);
+            const fold = document.querySelector<HTMLElement>('#guide .guide-fold');
+            if (fold?.offsetParent && fold.getAttribute('aria-expanded') !== 'true') act('fold-guide');
+            step();
+            if (document.querySelector('#guide .goals .fold')!.getAttribute('aria-expanded') !== 'true')
+              act('goals');
+            for (let i = 0; i < 5; i++) step();
+          });
+          if (process.env.SAGA_SHOTS)
+            await page.screenshot({ path: `${process.env.SAGA_SHOTS}/fire-${width}.png` });
+          const day = await page.evaluate(() => {
+            const line = document.querySelector<HTMLElement>('#guide li small.whole')!;
+            return [line.textContent, line.scrollWidth <= line.clientWidth + 1, line.offsetHeight > 0];
+          });
+          deepEqual(
+            day,
+            ['Before 1 November 14 CE. Missing: 4 wood, or a light that burns', true, true],
+            `${width}`,
+          );
+          ok(await page.locator('#guide .task').isVisible(), `${width}: the task`);
+          ok((await page.locator('#guide .asked button').count()) >= 2, `${width}: the answers`);
+          // The page with the goods names the same day.
+          await page.evaluate(() => {
+            turnPage('goods');
+            for (let i = 0; i < 5; i++) step();
+          });
+          ok((await page.innerText('#ledger .aside')).includes('On 1 November 14 CE'), `${width}: the page`);
+          if (process.env.SAGA_SHOTS)
+            await page.screenshot({ path: `${process.env.SAGA_SHOTS}/goods-${width}.png` });
+          await page.context().close();
+        }
+        // The count, with the light as the first thing that he sees.
+        const done = five(4);
+        live(done, 1);
+        bookOf(done)!.goals.friends = 'done';
+        live(done, 32);
+        const visitor = await filled(await tools.newVisitor({ viewport: { width: 1440, height: 900 } }), {
+          [HOME]: text(done, 31),
+        });
+        const page = await tools.open(visitor);
+        await page.evaluate(() => {
+          act('continue');
+          for (let i = 0; i < 20; i++) step();
+        });
+        ok(await page.locator('#guide [data-do=count-now]').isVisible(), 'he can have it counted');
+        await page.evaluate(() => {
+          act('count-now');
+          for (let i = 0; i < 60; i++) step();
+        });
+        await page.waitForSelector('#screen-end');
+        const words = await page.innerText('#screen-end');
+        ok(words.includes('A light at the mouth') && !words.includes('comes home'), words);
+        if (process.env.SAGA_SHOTS)
+          await page.screenshot({ path: `${process.env.SAGA_SHOTS}/end-light.png` });
+      },
+    'ways 11: a window that still shows the town at home asks first, and never saves over it while the other town lives':
+      async () => {
+        for (const way of ['two-there', 'two-here', 'escape']) {
+          const visitor = await filled(await tools.newVisitor(), {
+            [HOME]: wonThird(),
+            [FREE]: all.now[FREE]!,
+          });
+          const open = async () => {
+            const page = await tools.open(visitor);
+            await page.evaluate(() => {
+              act('continue');
+              for (let i = 0; i < 20; i++) step();
+              if (topScreen() === 'screen-end') act('stay');
+              step();
+            });
+            return page;
+          };
+          const first = await open();
+          const second = await open();
+          // The second one plays now, and leaves for the other town.
+          await second.waitForFunction(() => {
+            step();
+            return !!document.querySelector('#notice [data-do=play-here]');
+          });
+          await second.evaluate(() => act('play-here'));
+          await second.waitForFunction(() => {
+            step();
+            return !document.querySelector('#notice [data-do=play-here]');
+          });
+          await second.evaluate(() => {
+            act('next-episode');
+            for (let i = 0; i < 20; i++) step();
+            dispatchEvent(new Event('pagehide'));
+          });
+          await second.waitForFunction(() => game.town.map.key === 'faesulae');
+          await second.evaluate(() => dispatchEvent(new Event('pagehide')));
+          const before = await look(second);
+          await second.close();
+          // The first one still shows the town at home.
+          await first.bringToFront();
+          await first.evaluate(() => {
+            for (let i = 0; i < 5; i++) step();
+            game.town.state.money += 777;
+            dispatchEvent(new Event('pagehide'));
+          });
+          deepEqual(await look(first), before, `${way}: nothing is written from a window that only looks on`);
+          await first.evaluate(() => act('play-here'));
+          await first.waitForSelector('#screen-two');
+          deepEqual(await look(first), before, `${way}: nor by the question`);
+          if (process.env.SAGA_SHOTS) await first.screenshot({ path: `${process.env.SAGA_SHOTS}/two.png` });
+          if (way === 'escape') await first.keyboard.press('Escape');
+          else await first.click(`#screen-two [data-do=${way}]`);
+          await first.waitForTimeout(600);
+          await first.evaluate(() => {
+            for (let i = 0; i < 10; i++) step();
+          });
+          const after = await look(first);
+          const where = await first.evaluate(() => game.town.map.key);
+          equal(where, way === 'two-there' ? 'faesulae' : 'river-mouth', way);
+          if (way !== 'two-here') equal(after[key(HOME)], before[key(HOME)], `${way}: the town at home`);
+          if (way !== 'two-there')
+            equal(after[key(AWAY)], way === 'escape' ? before[key(AWAY)] : undefined, way);
+          // What he gave up lies aside, to the letter.
+          if (way === 'two-here')
+            ok(
+              await first.evaluate((text) => Object.values(localStorage).includes(text), before[key(AWAY)]!),
+            );
+          await visitor.close();
+        }
+      },
+    'ways 12: a file of the other town brings both towns into an empty browser, and both titles open the same one':
+      async () => {
+        const visitor = await filled(await tools.newVisitor(), { [HOME]: wonThird() });
+        const page = await tools.open(visitor);
+        await page.evaluate(() => {
+          act('continue');
+          for (let i = 0; i < 20; i++) step();
+          act('next-episode');
+          for (let i = 0; i < 20; i++) step();
+          while (topScreen() === 'screen-cards') act('next-card');
+          act('settings');
+          step();
+        });
+        const download = page.waitForEvent('download');
+        await page.click('[data-do=keep-on-disk]');
+        const path = await (await download).path();
+        const empty = await tools.newVisitor();
+        const other = await tools.open(empty);
+        await other.evaluate(() => act('settings'));
+        const chooser = other.waitForEvent('filechooser');
+        await other.click('[data-do=choose-file]');
+        await (await chooser).setFiles(path);
+        await other.waitForSelector('#screen-disk');
+        equal(await other.locator('#screen-disk .file li').count(), 1, 'the two are one line');
+        ok(!(await other.innerText('#screen-disk')).includes('Without'));
+        await other.click('[data-do=open-from-file]');
+        await other.waitForFunction(() => game.town.map.key === 'faesulae');
+        await other.evaluate(() => dispatchEvent(new Event('pagehide')));
+        const saved = Object.keys(await look(other)).filter((name) =>
+          /-scenario-saga-the-rivers(-away)?$/.test(name),
+        );
+        equal(saved.filter((name) => !/january|start/.test(name)).length, 2, saved.join());
+        // Whatever the browser remembers as the last one, "Continue" and the map lead to the same town.
+        for (const last of [HOME, AWAY, '']) {
+          await other.close();
+          const again = await tools.open(empty);
+          await again.evaluate((name) => localStorage.setItem('senate-last-save', name!), last);
+          await again.close();
+          const title = await tools.open(empty);
+          await title.evaluate(() => {
+            act('continue');
+            step();
+          });
+          equal(await title.evaluate(() => game.town.map.key), 'faesulae', `last: ${last}`);
+          await title.close();
+        }
       },
     'ways: another window goes on, and this one goes nowhere': async () => {
       for (const name of ['restart-episode', 'to-january', 'next-episode']) {

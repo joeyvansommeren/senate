@@ -277,6 +277,28 @@ export function monthsLeft(t: Town, b: Bld): number {
   return Math.ceil(ticksLeft / people / MONTH);
 }
 
+// ---------- what others brought ----------
+/** The first stage of a work that somebody else began, as far as they came: "share" is from 0 to 1. What they brought lies in it and is
+ * paid. All of it is a whole stage, and without any of it the stakes stand there. */
+export function beginWith(t: Town, b: Bld, share: number) {
+  const [stage] = greatStages(b);
+  const pieces = piecesIn(stage);
+  const laid = Math.min(pieces, Math.floor(share * pieces + 1e-9));
+  const work = b.work!;
+  if (laid === pieces) work.done = 1;
+  else if (laid) {
+    const got: Partial<Record<Good, number>> = {};
+    for (const good of stage.loads.slice(0, laid)) got[good] = (got[good] ?? 0) + LOAD;
+    Object.assign(work, {
+      running: true,
+      ticksLeft: Math.floor((workIn(stage) * (pieces - laid)) / pieces),
+      got,
+      paid: laid,
+      bill: billOf(stage),
+      ...(stage.master && { master: { due: t.month() + MASTER_COMES } }),
+    });
+  }
+}
 /** What the men wait for now, and then the other goods of this stage that are not at the site. */
 export function lacksNow(b: Bld, good: Good, loads: number): [Good, units: number][] {
   const { goods } = greatStages(b)[b.work!.done];

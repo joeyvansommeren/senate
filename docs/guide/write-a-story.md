@@ -102,7 +102,7 @@ In stories with `features` or `cart to`, a town without families has zero months
 
 **Moments** happen once, when all of `when` is true. Without `from` the sign writer paints the line on the wall. With `from` it is a letter, and the clock waits.
 
-Leave at least four months between letters. After a June letter the next can come in October. A letter that falls too soon waits until its conditions still fit and the four months have passed. If its `until` date passes first, it never comes. The wall can speak in any month.
+Leave at least four months between letters. After a June letter the next can come in October. A letter that falls too soon waits until its conditions still fit and the four months have passed. If its `until` date passes first, it never comes. The wall can speak in any month. In a saga a letter with an `until` goes before all others, and does not wait four months if it would then be too late.
 
 For a letter from home, write the ordinary `says` and `does` for a player without a saved count. See `home` in [The mark](../../src/data/scenarios/the-mark.yaml). Under `carried`, the game adds `temple` if the temple opened and `counted` if the family had eight months of food. Every saved final count gives `carried.food`. The words in `carried.says` can use `{homeFamily}`, `{homeTown}`, `{homePeople}`, `{homeKilns}` and `{gift}`.
 
@@ -144,6 +144,8 @@ A saga is a folder: `saga.yaml` with the page and the people, and one file for e
 | `closed` | Buildings that only this episode does not have |
 | `partners` | `{ pisae: { away: March 4 CE to May 4 CE } }` |
 | `asks` | `{ circus: { people: 450 } }`: a smaller town may begin a great work |
+| `stands` | `{ lighthouse: what was sent home }`: this great work stands on the first day, as far as the other town sent for it. All of it is its whole first stage, less is a part of that, nothing is a row of stakes. The goods lie in the work and not in the stores. The first look goes there. Only for `town: home` |
+| `may count early` | `true`: when all main goals are true and the fate of each goal with a last day is told, the player may have it counted at once |
 | `stock` | `what was set aside`, in a new town |
 | `return` | Up to three lines on the wall, each with a place: `{ at: port, say: … }` |
 | `turn` | `when`, one goal that is `gone`, and one `new` one. Not in the first or last three months |
@@ -155,6 +157,7 @@ A saga is a folder: `saga.yaml` with the page and the people, and one file for e
 - `held: 12 months`: it must be so on the first day of that many months. A bad month takes no good one away.
 - `before: November 14 CE`: a day of its own. If it passes, the story goes on, and a letter can ask for `goal lost: fire`.
 - `easier: { if: { goal done: light }, set aside: { wood: 2 } }`: less, for who had already done something when the turn came.
+- `or: { goal done: light }`: then the goal is done without anything else. Its text and its letter name both ways.
 
 **Letters** can also give and take goods, `does: { wood: -1, food: 6 }`. `remember: himilco/came` writes a fact down as if it were an answer. `goal done` and `goal lost` stand beside `chosen` in `when`.
 
