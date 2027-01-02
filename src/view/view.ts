@@ -13,7 +13,7 @@ import { isSnowNear, snowNow } from '../sim/weather';
 import { ICONS, iconCanvas } from '../ui/icons';
 import { loadPaint } from '../ui/paint';
 import { type AqueductPictures, aqueductUnder, drawAqueducts, forgetAqueducts } from './aqueducts';
-import { giveArtTo, IN_HAND, loadArt } from './art';
+import { drawIn, giveArtTo, IN_HAND, loadArt } from './art';
 import { type BuildingPicture, buildingUnder, drawBuildings, forgetAllBuildings, pop } from './buildings';
 import {
   centre,
@@ -426,6 +426,9 @@ export class View {
 
   /** "part" is the part of a tick that has passed, so that people move smoothly. */
   draw(t: Town, now: number, part: number, stamp: string) {
+    drawIn(t, () => this.drawTown(t, now, part, stamp));
+  }
+  private drawTown(t: Town, now: number, part: number, stamp: string) {
     stepLife(this, t, now, part);
     // Whole pixels of the screen, also when the drawing is finer than that.
     const pixels = screenResolution();

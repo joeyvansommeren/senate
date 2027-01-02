@@ -1,5 +1,5 @@
 import { BOOK } from '../data/handbook/reader';
-import { FREE_MAPS } from '../data/maps';
+import { MAPS } from '../data/maps';
 import { BOOKS } from '../data/scenarios';
 import {
   backTo,
@@ -141,8 +141,10 @@ export function placeName(save: MainSave, town: Town | null) {
   const scenario =
     BOOKS.find(({ id }) => scenarioSave(id) === save) ??
     LETTERS.find(({ id }) => scenarioSave(id) === save.replace(/-away$/, ''));
-  const map = FREE_MAPS.find(({ key }) => freeSave(key) === plainName(save));
-  return town?.state.freePlay?.names?.town ?? scenario?.name ?? MAP_WORDS[map?.key ?? '']?.name ?? '';
+  const map = MAPS.find(({ key }) => freeSave(key) === plainName(save));
+  return (
+    town?.state.freePlay?.names?.town ?? scenario?.name ?? MAP_WORDS[map?.key ?? '']?.name ?? map?.name ?? ''
+  );
 }
 /** A save that does not open keeps its place in the list, so that nobody thinks it is gone. */
 function continueHtml(save: MainSave, saved: Found, primary: boolean) {

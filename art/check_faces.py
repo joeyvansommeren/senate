@@ -22,6 +22,8 @@ STREET = set("""
     mover digger woodman merchant porter smith shepherd pigboy fishwife seller sellerB
     weigher bather stoker driverA driverB driverC driverD carrierA carrierB carrierC sow
     driverE driverF driverG driverH carrierE carrierF carrierG carrierH watchmanB bakerB builderB
+    nman nwoman nroman nmother ncold nbride nsmallholder nromana nboy nveteran ngoosewoman nchild noldman ngirl ntannerman ncowherd nbuyer
+    ndairy npotman nbaker nfoodwoman nbuilder nfarmer nwoodcutter nfisher nwatchman
     senator elder diner lady daughter priest priestess steward
 """.split())
 

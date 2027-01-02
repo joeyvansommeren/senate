@@ -19,6 +19,7 @@ import {
   turned,
 } from '../view/camera';
 import { surfaceAt } from '../view/height';
+import { landOf } from '../view/lands';
 import { $ } from './dom';
 import { game } from './game';
 import { freeMiddle } from './look';
@@ -156,9 +157,10 @@ function fillTiles(pen: CanvasRenderingContext2D, t: Town, tiles: number[], colo
 
 function drawLand(t: Town, isWhite: boolean) {
   const pen = penOf(land);
+  const colours = { ...LAND, ...landOf(t.map)?.smallMap };
   const byColour = new Map<string, number[]>([[COLOURS.land, []]]);
   t.map.terrain.forEach((kind, tile) => {
-    const colour = LAND[kind] ?? COLOURS.land;
+    const colour = colours[kind] ?? COLOURS.land;
     const tiles = byColour.get(colour);
     if (tiles) tiles.push(tile);
     else byColour.set(colour, [tile]);

@@ -7,6 +7,8 @@ export interface PlantKind {
   /** In these months of the year (0 = 1 January, 12 = the end) it shows; else "closed" takes its place. */
   open?: [from: number, to: number];
   closed?: string;
+  /** It looks different in each season of the north, and has a shade: see growthAt() in src/view/northLand.ts. */
+  isGrowth?: boolean;
 }
 const GRASS: PlantKind = { name: 'deco_1_0_0' };
 const FLOWERS: PlantKind = { name: 'deco_1_1_0', open: [2.4, 9.5], closed: 'deco_1_0_0' };

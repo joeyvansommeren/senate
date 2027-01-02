@@ -13,6 +13,10 @@ export const WEATHER_YEARS: Record<string, Partial<Record<Weather, Part>>> = {
   comum: { snow: [0, 0.33], storm: [0.75, 0.92] },
 };
 
+/** A map from outside Italy brings its own. */
+export const weathersOf = ({ key, weather }: { key: string; weather?: (typeof WEATHER_YEARS)[string] }) =>
+  weather ?? WEATHER_YEARS[key];
+
 /** The tick of a month at which the town looks at its weather: after the wages, so that a bill of the river is seen alone. */
 export const WEATHER_AT = 15;
 

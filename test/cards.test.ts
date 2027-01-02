@@ -14,6 +14,7 @@ import {
   THING_CARDS,
   WEATHER_CARDS,
 } from '../src/data/text/cards';
+import { NORTH_CARDS, NORTH_NAMES } from '../src/data/text/northCards';
 import { WALL_CARDS } from '../src/data/text/wallCards';
 import { tileAt } from '../src/sim/ground';
 import { Town } from '../src/sim/town';
@@ -42,6 +43,7 @@ const ALL = {
   ...CROSSING_CARDS,
   ...WALL_CARDS,
   ...THING_CARDS,
+  ...NORTH_CARDS,
   ...Object.fromEntries(Object.entries(WEATHER_CARDS).map(([id, card]) => [`weather:${id}`, card])),
 };
 const MOMENTS: CardMoment[] = [
@@ -131,6 +133,7 @@ test('everything that can have a card has a name', () => {
   for (const name of [
     ...Object.values(JOB_NAMES),
     ...Object.values(THING_NAMES),
+    ...Object.values(NORTH_NAMES),
     ...Object.values(WEATHER_CARDS).map((card) => card.name),
   ]) {
     expect(name).toBeTruthy();

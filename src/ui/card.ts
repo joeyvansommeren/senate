@@ -23,6 +23,7 @@ import {
   buildingCard,
   type CardMoment,
   type CardText,
+  type CardThing,
   CROSSING_CARDS,
   GATE_CARDS,
   PIECE_CARDS,
@@ -45,9 +46,11 @@ import { tileAt } from '../sim/ground';
 import { groveAt, yearsOf } from '../sim/groves';
 import { ruinsOf } from '../sim/ruins';
 import { isWharf } from '../sim/shoreSide';
+import type { Town } from '../sim/town';
 import type { Bld } from '../sim/types';
 import { wallsOf } from '../sim/war/wallLine';
 import { glideTo, type Point, type Rect } from '../view/camera';
+import { landOf } from '../view/lands';
 import { hiders, isBuildable, isSame, type Met, metAt, onScreen, placeOf } from '../view/meet';
 import { drawPortrait, renewPortrait } from '../view/portrait';
 import type { Person, Thought } from './answer';
@@ -203,7 +206,7 @@ function wordsOf(met: Met, turn: number): Words | undefined {
         ? CARD_WORDS.stoneOf(COUNCIL_NAMES[member].name)
         : ownName
           ? CARD_WORDS.gateOf(ownName)
-          : THING_NAMES[what];
+          : thingName(town, what);
       const book = town.state.freePlay?.scenario;
       if (what === 'gate' && book?.state === 'open' && SCENARIO_GATES[book.id])
         return told(SCENARIO_GATES[book.id], book.id, momentsNow(town), { name, buttons: [] });
@@ -211,7 +214,7 @@ function wordsOf(met: Met, turn: number): Words | undefined {
       const topic = weatherCardAt(town, what, tile);
       const text = topic && WEATHER_CARDS[topic];
       const key = topic ? `weather:${topic}` : gate ? town.map.key : what;
-      const words = told(text ?? gate ?? THING_CARDS[what], key, momentsNow(town), {
+      const words = told(text ?? gate ?? cardOfThing(town, what), key, momentsNow(town), {
         name: text?.name ?? name,
         buttons: [],
       });
@@ -304,11 +307,16 @@ function wordsOfPlot(home: Bld, turn: number): Words | undefined {
     : { ...rest, about, says: homeSays(town, home) };
 }
 
+/** A land outside Italy brings the cards of its own trees and animals. */
+const cardOfThing = (t: Town, what: CardThing) => THING_CARDS[what] ?? landOf(t.map)?.cards[what];
+const thingName = (t: Town, what: CardThing) =>
+  THING_NAMES[what as keyof typeof THING_NAMES] ?? landOf(t.map)?.names[what];
+
 /** Is there a card for it? Nobody counts this as a question. */
 function hasWords(met: Met): boolean {
   const { town } = game;
   if (met.is === 'person') return true;
-  if (met.is === 'thing') return met.what in THING_CARDS;
+  if (met.is === 'thing') return !!cardOfThing(town, met.what);
   if (met.is === 'ruin') return ruinsOf(town).some(({ id }) => id === met.id);
   if (met.is === 'building') {
     const b = town.bld(met.id);

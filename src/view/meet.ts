@@ -37,6 +37,7 @@ import {
 } from './camera';
 import { standingStones } from './councilStones';
 import { coverAt } from './covered';
+import { landOf } from './lands';
 import type { Creature } from './life';
 import { isFlat } from './plans';
 import { placeOfStone } from './scenery';
@@ -86,7 +87,7 @@ function metCreature(t: Town, key: string, { pose }: Creature): Met | undefined 
   const visitor = VISIT.exec(key)?.[1] as CardThing | undefined;
   if (visitor) return { is: 'thing', what: visitor, key };
   const crew = Number(CREW.exec(key)?.[1]);
-  const what = BEASTS[/^P([a-z]+)_/.exec(pose)?.[1] ?? ''];
+  const what = BEASTS[/^P([a-z]+)_/.exec(pose)?.[1] ?? ''] ?? landOf(t.map)?.thingOf(pose);
   if (what === 'goat' && key.startsWith('yard')) return { is: 'thing', what: 'yardGoat', key };
   if (what) return { is: 'thing', what, key };
   if (t.bld(crew)) return { is: 'building', id: crew };
@@ -125,23 +126,23 @@ interface Tree {
   sprite: Sprite;
 }
 /** All trees on the screen, the front ones first. */
-function treesInSight(v: View): Tree[] {
+function treesInSight(v: View, t: Town): Tree[] {
   const screen = screenRect(v);
   return v.ground.blocks
     .filter((block) => block.isAwake && isOnScreen(screen, block.bounds))
     .flatMap(({ seasonal }) => seasonal)
-    .flatMap(({ sprite, name }): Tree[] => {
-      const what = TREES[name.split('_')[0]];
+    .flatMap(({ sprite, name = '', what: own }): Tree[] => {
+      const what = own ?? TREES[name.split('_')[0]] ?? landOf(t.map)?.thingOf(name);
       return what ? [{ met: { is: 'thing', what, key: `tree ${sprite.x} ${sprite.y}` }, name, sprite }] : [];
     })
     .sort((a, b) => b.sprite.zIndex - a.sprite.zIndex);
 }
-const treeUnder = (v: View, [px, py]: Point) =>
-  treesInSight(v).find(({ name, sprite }) => isSolidAt(name, px - sprite.x, py - sprite.y));
+const treeUnder = (v: View, t: Town, [px, py]: Point) =>
+  treesInSight(v, t).find(({ name, sprite }) => isSolidAt(name, px - sprite.x, py - sprite.y));
 function placeOfTree({ name, sprite: { x, y } }: Tree): Place {
   const high = heightOf(name);
   // Four trees that grow together are one picture.
-  const wide = /grove|macchia/.test(name) ? 90 : 34;
+  const wide = name.startsWith('nedge') ? 130 : /grove|macchia/.test(name) ? 90 : 34;
   return { rect: around([x, y], wide, high, 8), face: [x, y - high / 2] };
 }
 
@@ -306,7 +307,7 @@ function metOn(v: View, t: Town, screenX: number, screenY: number): Met | undefi
   const stone = isFlat(v) ? undefined : councilStoneUnder(v, t, [x, y]);
   if (stone) return stone;
   const b = v.buildingUnder(t, screenX, screenY);
-  const tree = isFlat(v) ? undefined : treeUnder(v, [x, y]);
+  const tree = isFlat(v) ? undefined : treeUnder(v, t, [x, y]);
   const isCovered = coverAt(v, t, { x, y });
   // A tree may stand before a house, and a hill before both.
   const depth = tree?.sprite.zIndex ?? 0;
@@ -343,7 +344,7 @@ export function hiders(v: View, t: Town, met: Met, [x, y]: Point): Container[] {
     const wider = typeof ground === 'number' ? ground + 0.5 : ([ground[0] + 0.5, ground[1] + 0.5] as const);
     return covers(picture.foot, wider, picture.high, x, y) ? [picture.box] : [];
   });
-  const trees = treesInSight(v)
+  const trees = treesInSight(v, t)
     .filter(({ sprite }) => sprite.zIndex > depth)
     .filter((tree) => {
       const { left, right, top, bottom } = placeOfTree(tree).rect;
@@ -408,7 +409,7 @@ export function placeOf(v: View, t: Town, met: Met): Place | undefined {
         return roundPoints([middleOf(v, t, met.tile)], met.what === 'gate' ? 70 : 20);
       const body = v.life.creatures.get(met.key)?.body;
       if (!body) {
-        const tree = treesInSight(v).find((one) => isSame(one.met, met));
+        const tree = treesInSight(v, t).find((one) => isSame(one.met, met));
         return tree && placeOfTree(tree);
       }
       const { wide, high, face } = CREATURE;

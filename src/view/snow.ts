@@ -2,7 +2,7 @@
 // roof, a wall or a tree turns white where its own colours say that it lies open to the sky. See docs/plan/24-weather.md.
 import { UniformGroup } from 'pixi.js';
 import palette from '../../art/out/palette.json';
-import { straw } from '../../art/out/roofs.json';
+import { sheets, straw } from '../../art/out/roofs.json';
 
 /** From shade to light. A little warm, so that a white town still belongs to this game. */
 const TONE_COLOURS = [0x8d959c, 0xabb1b5, 0xc5c9ca, 0xd9dad7, 0xe7e6e0, 0xf2f0e8];
@@ -51,7 +51,7 @@ export function setSnow(depth: number) {
 
 /** People, animals, carts and boats shake it off, and it never lies on a shade, a fire, smoke or somebody at work. */
 const WITHOUT =
-  /^(P|puff|glint|ash|bathers|bathfire|falling|hew|troupe|loose|pile|ironadit_out|winetread|winelids|port(wet|corner|foam)|slipfo|pier_|breakwater|wharf(stage|low|steps))|^(store|granary|food|fold|pighut|elite)_[a-z]|_(s|cloth|fire|work|sign|weeds)(_|$)/;
+  /^(P|puff|glint|ash|bathers|bathfire|n?falling|hew|troupe|loose|pile|ironadit_out|winetread|winelids|port(wet|corner|foam)|slipfo|pier_|breakwater|wharf(stage|low|steps))|^(store|granary|food|fold|pighut|elite)_[a-z]|_(s|cloth|fire|work|sign|weeds)(_|$)/;
 export const takesSnow = (name: string) => !WITHOUT.test(name);
 /** The same chance and the same soft drifts as in the program below, for pictures that are painted on a canvas: see greatSnow.ts. */
 export function snowDice(x: number, y: number): number {
@@ -89,7 +89,8 @@ float snowPlace(ivec2 at) {
   return clamp((0.75 * snowDrift(at) + 0.25 * snowDice(at.x / 2 + 91, at.y) - 0.12) / 0.76, 0.0, 1.0);
 }`;
 
-/** For the pictures of art/. "textures" is how many of them one batch holds. */
+/** For the pictures of art/. Behind the sheets of Italy come those of the north: its reed is cold and smooth and holds more than straw, and its
+ * yards are of dark mud, on which snow is nearly as white as on grass. "textures" is how many of them one batch holds. */
 export const sheetSnow = (textures: number) => {
   const all = palette.map(snowOn);
   const list = (numbers: number[]) => `int[${numbers.length}](${numbers.join(', ')})`;
@@ -134,10 +135,10 @@ export const sheetSnow = (textures: number) => {
       // Open ground has both bits, that of a roof and that of green paint: see GROUND in art/roofs.py.
       bool isGround = isRoof && KIND[number] != ${LEAF} && (sheet - 1) % ${ON_PAGE} < ${PAINTED} && isBitAt(at, sheet, ${PAINT_FROM});
       if (isGround) {
-        if (snowDrift(at) < uSnow * 1.01) tone = TONE[number];
+        if (snowDrift(at) < uSnow * 1.01) tone = sheet > ${sheets.length} ? min(4, TONE[number] + 1) : TONE[number];
       } else if (isRoof) {
         // Straw is warm and rough, and holds only a thin layer. At the lower edge and before a wall the roof looks out.
-        bool isStraw = STRAW[number] == 1;
+        bool isStraw = STRAW[number] == 1 && sheet <= ${sheets.length};
         bool isEdge = !isRoofAt(at + ivec2(0, 5), sheet) || !isRoofAt(at + ivec2(0, -5), sheet) && !isNearSky && kindAt(at + ivec2(0, -5)) != ${SKY};
         float place = snowPlace(at);
         if (place < uSnow * (isStraw ? 0.55 : isEdge ? 0.7 : 0.97)) tone = TONE[number];

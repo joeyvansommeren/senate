@@ -27,7 +27,7 @@ import { FIRST_VISIT, weigh } from './pageSize';
 declare const game: {
   town: Town;
   view: View;
-  open(map: string, fresh: boolean): void;
+  open(map: string, fresh: boolean): void | Promise<void>;
   setSpeed(speed: number): void;
   setTool(tool: string): void;
   frame(now: number): void;
@@ -531,6 +531,59 @@ const checks: Record<string, () => Promise<void>> = {
     equal(await mapNow(page), 'arretium-open true');
     deepEqual(asked, []);
   },
+  'the pictures, the map and the snow of the north come with the first town there, and no town of Italy fetches them':
+    async () => {
+      const isNorthern = (theme: string) => theme.startsWith('north') || theme.endsWith('_north');
+      const page = await open(await newVisitor());
+      for (const map of [...FREE_MAPS.map(({ key }) => key), 'north-test', 'arretium-open']) {
+        asked = [];
+        await page.evaluate((map) => game.open(map, true), map);
+        await until(page, () => !game.waitsForArt() && !game.isArtComing());
+        equal(await page.evaluate(() => game.town.map.key), map);
+        // Winter, and snow if the town has it: each of them may need the roofs.
+        await page.evaluate(() => {
+          for (let year = 0; year < 12; year++) {
+            game.town.state.tick = Math.round((year * 12 + 10.35) * 840);
+            game.refresh();
+            game.frame(performance.now());
+          }
+        });
+        await page.waitForTimeout(1500);
+        equal(askedThemes().some(isNorthern), map === 'north-test', `${map}: ${askedThemes()}`);
+        if (map === 'north-test') ok(askedThemes().includes('roofs_north'), 'its snow');
+        console.log(`      ${map}: ${asked.length} files, ${askedBytes()} bytes`);
+      }
+    },
+  'a saved town in the north goes on with Continue, also as the first thing in a visit, and a later choice wins':
+    async () => {
+      const context = await newVisitor();
+      const page = await open(context);
+      await page.evaluate(() => game.open('north-test', true));
+      await until(page, () => game.town.map.key === 'north-test' && !game.waitsForArt());
+      await page.evaluate(() => {
+        game.town.state.money = 777;
+        act('settings');
+        act('to-title');
+      });
+      await page.close();
+      const again = await open(context);
+      await press(again, 'continue');
+      await until(again, () => game.town.state.money === 777 && !game.waitsForArt());
+      equal(await mapNow(again), 'north-test true');
+      await again.close();
+      // Two presses while the land is on its way, and then a town in Italy.
+      faults.set('north', { fault: 'held', times: 1 });
+      const slow = await open(await newVisitor());
+      await slow.evaluate(() => {
+        void game.open('north-test', true);
+        void game.open('north-test', true);
+      });
+      await slow.waitForTimeout(500);
+      await slow.evaluate(() => game.open('comum', true));
+      release();
+      await slow.waitForTimeout(2500);
+      equal(await mapNow(slow), 'comum true');
+    },
   'both forms open the same saves': async () => {
     const context = await newVisitor();
     const whole = await open(context, 'offline');

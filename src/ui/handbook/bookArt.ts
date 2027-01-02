@@ -1,6 +1,5 @@
-import sprites from '../../../art/out/sprites.json';
 import type { Point } from '../../data/handbook/scenes';
-import { pictureOf, pictureOfAll, preparePicture } from '../../view/art';
+import { pictureOf, pictureOfAll, preparePicture, rowOf } from '../../view/art';
 import { TILE_X, TILE_Y } from '../../view/camera';
 import { PATCH } from '../../view/groundNoise';
 import { emptyParts } from '../../view/halls';
@@ -26,8 +25,6 @@ export async function bookPicture(name: string, isOpen: () => boolean) {
   if (!isOpen()) return undefined;
   const picture =
     parts.length === 1 && parts[0].name === name ? pictureOf(name) : pictureOfAll(`book ${name}`, parts);
-  const table = sprites as Record<string, number[]>;
-  const rowOf = (name: string) => table[name];
   const left = Math.max(...parts.map((p) => rowOf(p.name)[5] - p.at[0]));
   const top = Math.max(...parts.map((p) => rowOf(p.name)[6] - p.at[1]));
   return { ...picture, left, top };

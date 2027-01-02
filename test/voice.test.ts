@@ -36,6 +36,7 @@ import {
   WEATHER_CARDS,
 } from '../src/data/text/cards';
 import { HOUSE_VOICES } from '../src/data/text/elite';
+import { NORTH_CARDS } from '../src/data/text/northCards';
 import { WALL_CARDS } from '../src/data/text/wallCards';
 import { noticeWords } from '../src/sim/story/wall';
 import type { Kind } from '../src/sim/types';
@@ -112,6 +113,14 @@ const things = [
   'boat',
   'barge',
   'cart',
+  'beech',
+  'northernOak',
+  'alder',
+  'willow',
+  'hazel',
+  'cow',
+  'goose',
+  'beaver',
 ] as const;
 
 const cards: Record<string, Record<string, CardText>> = {
@@ -120,7 +129,7 @@ const cards: Record<string, Record<string, CardText>> = {
   crossing: CROSSING_CARDS,
   wall: WALL_CARDS,
   scenarioGate: SCENARIO_GATES,
-  thing: THING_CARDS,
+  thing: { ...THING_CARDS, ...NORTH_CARDS },
   gate: GATE_CARDS,
   weather: WEATHER_CARDS,
   person: PEOPLE_CARDS,
@@ -128,7 +137,7 @@ const cards: Record<string, Record<string, CardText>> = {
 
 test('a card for every subject and all the voices of each walker', () => {
   expectTypeOf<(typeof things)[number]>().toEqualTypeOf<CardThing>();
-  expect(Object.keys(THING_CARDS).sort()).toEqual([...things].sort());
+  expect(Object.keys(cards.thing).sort()).toEqual([...things].sort());
   expect(Object.keys(BUILDING_CARDS).sort()).toEqual(Object.keys(BUILDINGS).sort());
   expect(Object.keys(PIECE_CARDS).sort()).toEqual(Object.keys(PIECES).sort());
   expect(Object.keys(CROSSING_CARDS).sort()).toEqual(Object.keys(CROSSINGS).sort());

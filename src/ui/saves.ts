@@ -4,6 +4,7 @@
 // revision that it does not know leaves the save alone.
 import { box } from '../blackbox/box';
 import { FREE_MAPS } from '../data/maps';
+import { farMaps, isMapHere } from '../data/maps/far';
 import { hasScenario, scenarioOf } from '../data/scenarios';
 import { namesFrom } from '../sim/names';
 import { loadTown, readStamp, type SaveProblem, saveTown } from '../sim/save';
@@ -133,11 +134,17 @@ export const hiddenTowns = () =>
     const on = hiddenOn(storage, name);
     return on ? [{ name, ...on }] : [];
   });
-/** Every town that can go on, and every place without one. */
+/** The map of the town that was played last, if it lies outside Italy. */
+export function lastFarMap() {
+  const last = storage.get(LAST);
+  return farMaps.find((key) => last && plainName(last as MainSave) === freeSave(key));
+}
+/** Every town that can go on, and every place without one. A land outside Italy counts from the moment at which he plays there. */
 const allTowns = (): MainSave[] =>
-  PLACES_OF_TOWNS.flatMap((name) =>
-    name.startsWith('free-') ? freeTowns(name.slice('free-'.length)) : [name],
-  );
+  [
+    ...PLACES_OF_TOWNS,
+    ...farMaps.filter((key) => isMapHere(key) || key === lastFarMap()).map(freeSave),
+  ].flatMap((name) => (name.startsWith('free-') ? freeTowns(name.slice('free-'.length)) : [name]));
 /** Where a new town on this map goes. It never meets another one: the first has the name of the place, and each further one a
  * tail that nobody has. The tails stand in the order in which the towns came. */
 export function newPlace(mapKey: string): MainSave {

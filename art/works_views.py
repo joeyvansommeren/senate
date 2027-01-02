@@ -17,8 +17,8 @@ BURNS = tuple(name + '_burns' for name in (
     'bakery', 'food', 'goods', 'weaver', 'forester', 'granary', 'store', 'pighut',
     'fold', 'brewhouse', 'winepress', 'oilpress', 'yard', 'watch',
 ))
-GRANARY = ('grain', 'bread', 'beans', 'pork', 'fish', 'vegetables', 'barley', 'shellfish')
-STORE = ('pottery', 'wood', 'clay', 'wool', 'cloth', 'wine', 'oil', 'beer', 'silver', 'brick', 'bronze', 'iron', 'salt', 'sauce',
+GRANARY = ('grain', 'bread', 'beans', 'pork', 'fish', 'vegetables', 'barley', 'shellfish', 'cheese')
+STORE = ('pottery', 'wood', 'clay', 'wool', 'cloth', 'wine', 'oil', 'beer', 'silver', 'brick', 'bronze', 'iron', 'salt', 'sauce', 'hides',
          'stone0', 'stone1', 'stone2', 'stone3')
 LOADS = tuple('granary_' + g for g in GRANARY) + tuple('store_' + g for g in STORE)
 HEAPS = tuple('pile_' + g for g in GRANARY + STORE)

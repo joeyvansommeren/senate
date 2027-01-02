@@ -9,6 +9,7 @@ import { KNOT } from '../scenarios/knot';
 import { FLOOD, STORM } from '../weather';
 import { GOD_CARDS } from './godCards';
 import { KNOT_GATE } from './knot';
+import type { NorthThing } from './northCards';
 import { WAR_CARDS } from './warCards';
 import { WATER_CARDS } from './waterCards';
 
@@ -195,7 +196,9 @@ export type CardThing =
   | 'ox'
   | 'boat'
   | 'barge'
-  | 'cart';
+  | 'cart'
+  /** Its card comes with the land of the north. */
+  | NorthThing;
 
 export const BUILDING_CARDS: Partial<Record<Kind, CardText>> = {
   ...GOD_CARDS,

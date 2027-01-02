@@ -4,6 +4,7 @@ import type { Job, Kind } from '../../sim/types';
 import type { CardThing } from './cards';
 import { FIELD_NAMES } from './fieldWater';
 import { plural } from './format';
+import type { NorthThing } from './northCards';
 
 /** Who walks there. A round has a name for each kind of building that sends it. */
 export const JOB_NAMES: Record<Exclude<Job, 'round'> | 'porter', string> = {
@@ -30,7 +31,8 @@ export const ROUND_NAMES: Partial<Record<Kind, string>> = {
   yard: 'Builder',
   watch: 'Watchman',
 };
-export const THING_NAMES: Record<CardThing, string> = {
+/** Those of another land come with it: see src/view/lands.ts. */
+export const THING_NAMES: Record<Exclude<CardThing, NorthThing>, string> = {
   ditch: FIELD_NAMES.ditch,
   intake: FIELD_NAMES.intake,
   fieldTrough: FIELD_NAMES.fieldTrough,

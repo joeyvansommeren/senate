@@ -43,6 +43,7 @@ import {
 import { rectOfTown } from '../view/buildings';
 import { glideTo, middleOf, type Point, project } from '../view/camera';
 import { snowMemory } from '../view/greatPicture';
+import { bringLand, isFar, newChoice, whenHere } from '../view/lands';
 import { prepareSides } from '../view/sidesAhead';
 import { roofs } from '../view/snowRoofs';
 import { forgetAnnals, picturedYears, stepAnnals, watchAnnals } from './annals';
@@ -109,6 +110,7 @@ import {
   isOfGame,
   isSameGame,
   januarySaveOf,
+  lastFarMap,
   leaveAside,
   leaveOther,
   type MainSave,
@@ -313,6 +315,7 @@ function firstView() {
 let nextPictures: ReturnType<typeof setTimeout> | undefined;
 /** Puts this town on the screen. */
 function enter(town: Town, playing = true) {
+  newChoice();
   closeCard();
   closeAllScreens();
   setCalm(false);
@@ -728,7 +731,8 @@ function townBefore(now: Town): Town | null {
 }
 
 /** For automatic checks: opens a map without the title. Test maps are never saved. */
-function open(mapKey: string, fresh = false) {
+function open(mapKey: string, fresh = false): void | Promise<void> {
+  if (isFar(mapKey)) return whenHere(mapKey, () => open(mapKey, fresh));
   const map = mapOf(mapKey);
   const isFree = map.modes[0] === 'freePlay';
   const name = isFree ? freeSave(mapKey) : 'game';
@@ -1253,6 +1257,9 @@ wireGoals();
 wireLedger();
 wireSmallMap();
 wireCard();
+// A town outside Italy cannot be read before its land is here.
+const farMap = lastFarMap();
+if (farMap) await bringLand(farMap).catch(() => {});
 const first = ownTown();
 // The first picture is whole. On a website the last town may still have to come: the title does not wait for it, and it goes on
 // coming while the player reads.

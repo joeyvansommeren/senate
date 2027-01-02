@@ -12,7 +12,9 @@ import { isNear } from './life';
 import { openAround, roam, type Tour, tourOver } from './roam';
 import type { View } from './view';
 
-type Pet = Beast & ('dog' | 'hen' | 'goat' | 'dove');
+type Pet = Beast & ('dog' | 'hen' | 'goat' | 'dove' | 'cow' | 'goose');
+/** What a family in the north keeps in the place of these. */
+const IN_NORTH: Partial<Record<Pet, Pet>> = { hen: 'goose', goat: 'cow' };
 interface Yard {
   pet: Pet;
   bld: number;
@@ -33,11 +35,11 @@ const HOMES = 13;
 const AT_HOME: Pet[] = ['dog', 'hen', 'goat', 'hen'];
 const FARMS: Bld['kind'][] = ['farm', 'beans', 'pigs', 'sheep'];
 const DOVES: Bld['kind'][] = ['granary', 'temple'];
-const COUNT: Record<Pet, number> = { dog: 1, hen: 3, goat: 1, dove: 3 };
+const COUNT: Record<Pet, number> = { dog: 1, hen: 3, goat: 1, dove: 3, cow: 1, goose: 3 };
 /** Two yards with the same animal are never nearer than this, in tiles. */
 const APART = 7;
 /** How far they go from the first tile. */
-const RANGE: Record<Pet, number> = { dog: 3, hen: 1, goat: 2, dove: 0 };
+const RANGE: Record<Pet, number> = { dog: 3, hen: 1, goat: 2, dove: 0, cow: 2, goose: 1 };
 
 function petOf(b: Bld): Pet | undefined {
   if (b.site) return undefined;
@@ -60,7 +62,7 @@ export function yardOf(t: Town, b: Bld, pet: Pet): Yard | undefined {
   const free = beside.filter(isFree);
   const doors = doorsOf(t, b);
   // A dog lies on the street, a goat needs grass, and the others take what there is.
-  const isOnStreet = pet === 'dog' || (pet !== 'goat' && !free.length);
+  const isOnStreet = pet === 'dog' || (pet !== 'goat' && pet !== 'cow' && !free.length);
   const places = isOnStreet ? doors : free;
   if (!places.length) return undefined;
   const isOpen = isOnStreet ? isStreet : isFree;
@@ -72,8 +74,9 @@ export function yardOf(t: Town, b: Bld, pet: Pet): Yard | undefined {
 function findYards(t: Town): Yard[] {
   const yards: Yard[] = [];
   for (const b of t.state.blds) {
-    const pet = petOf(b);
-    if (!pet) continue;
+    const usual = petOf(b);
+    if (!usual) continue;
+    const pet = (t.map.land === 'north' && IN_NORTH[usual]) || usual;
     const size = BUILDINGS[b.kind].size;
     const isTaken = yards.some(
       (yard) => yard.pet === pet && Math.hypot(yard.x - b.x - size / 2, yard.y - b.y - size / 2) < APART,

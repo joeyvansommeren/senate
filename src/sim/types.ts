@@ -21,6 +21,7 @@ import type { Piece } from '../data/war/pieces';
 import type { OurUnit } from '../data/war/units';
 import type { WallPart } from '../data/war/walls';
 import type { Ware } from '../data/wares';
+import type { WEATHER_YEARS } from '../data/weather';
 import type { Fight } from './war/fight';
 
 /** story: the episodes. freePlay: the full economy, no goals and no end. test: goods never run out, buildings are ready
@@ -1524,11 +1525,16 @@ export interface Spring {
   water: number;
 }
 /** Tiles are numbered row by row: tile = y * size + x. */
+export type Land = 'north';
 export interface MapDef {
   key: string;
   /** Rock in the land that is not drawn in rockFields.ts: only small maps of the tests. */
   rockFields?: RockField[];
   name: string;
+  /** Where the map lies, if that is not Italy: this chooses its homes, people, trees and the colours of its ground, and no rule. */
+  land?: Land;
+  /** Its kinds of weather, as in WEATHER_YEARS in src/data/weather.ts, where every map of Italy has them. */
+  weather?: (typeof WEATHER_YEARS)[string];
   /** Tiles along one side. */
   size: number;
   /** Level of each tile, from 0 on. The picture is made for up to 8. */

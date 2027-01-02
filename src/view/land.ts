@@ -13,6 +13,7 @@ import {
   type TextureSource,
   UniformGroup,
 } from 'pixi.js';
+import type { GroundColours } from '../data/look';
 import { TERRAIN } from '../data/terrain';
 import { inside, tileAt } from '../sim/ground';
 import type { Town } from '../sim/town';
@@ -204,6 +205,8 @@ uniform float uFlood;
 uniform float uMud;
 // Who washes gold makes the water brown: from this place down, and so much. See brownWater.ts.
 uniform vec2 uBrown;
+// 1 for a wide slow river, far from Italy.
+uniform float uCalm;
 out vec4 finalColor;
 
 // The patches of groundPatches.ts.
@@ -268,6 +271,12 @@ int riverLines(ivec2 q, int time) {
   // Over the same cycle the wake moves (4320, 1680), nine staggered patches.
   wake += ivec2(wake.y >> 2, -(wake.x >> 4));
   return numberIn(RIPPLE, scattered(q - ivec2(2, 1) * time)) + numberAt(RIPPLE, wake + ivec2(331, 144));
+}
+// The same lines three times as long and half as fast, for a river that has all the time.
+int slowLines(ivec2 q, int time) {
+  vec2 at = vec2(q);
+  float along = (at.x * 0.5 + at.y) * 0.5, across = (at.y - at.x * 0.5) * 0.5;
+  return riverLines(ivec2(floor(vec2(2.0, 1.0) * along / 3.0 + vec2(-2.0, 1.0) * across)), time / 6);
 }
 // Waves along a side of a tile. They are 0 at both ends, so that the next tile goes on.
 float wavy(float along, float seed) {
@@ -496,6 +505,7 @@ void main() {
     // tongue of mud can run out beyond both neighbouring banks.
     float bare = smoothstep(0.27, 0.67, kind * 0.66 + cloud * 0.34);
     mud *= mix(0.0, 1.45, max(bare, sand * 0.72));
+    if (uCalm > 0.0) mud = mud * 1.5 + 0.03 * kind;
     float deep = d - 0.05 - mud;
     if (d < 0.05) isEdge = d > 0.02;
     else if (deep < 0.0) {
@@ -525,6 +535,11 @@ void main() {
       // Long swell, short bright lip. The same two drifting wave fields
       // carry both, so a gleam travels downstream with its trough.
       number += lines > 26 ? 4 : lines > 22 ? 2 : lines > 18 ? 1 : lines < 7 ? -2 : lines < 11 ? -1 : 0;
+      if (uCalm > 0.0 && !isPond) {
+        // Its depth grows slowly from the bank to the middle, and its long lines hardly show.
+        lines = slowLines(q, time);
+        number = int(clamp(9.3 - depth * 2.55, 0.0, 9.0) + 0.5) + (lines > 26 ? 1 : lines < 6 ? -1 : 0);
+      }
       if (isPond) number = lines > 24 ? 6 : int(clamp(5.0 - depth * 6.0, 1.0, 5.0) + 0.5);
       number = clamp(number, 0, 10);
       // Close to the bank you see the bottom.
@@ -548,6 +563,7 @@ void main() {
       }
       // Keep the weaker reflections attached to the same travelling crest.
       light = 1.0 + (cloud - 0.5) * 0.083 + (grain - 0.5) * 0.16 + 0.009 * float(lines - 15);
+      if (uCalm > 0.0) light = 1.0 + (grain - 0.5) * 0.045 + 0.003 * float(lines - 15);
     }
     if (d > -0.09 && deep < 0.39) bankStone(p, d, deep, sand, row, number, light);
   }
@@ -659,6 +675,8 @@ interface LandLook {
   moods?: Moods;
   /** The season that the colours show. */
   season: number;
+  /** Whose colours they are, if not those of Italy. */
+  of?: GroundColours[];
 }
 let look: LandLook | undefined;
 
@@ -679,6 +697,7 @@ export function landLook(): LandLook {
     uLoam: { value: 0, type: 'f32' },
     uFlood: { value: 0, type: 'f32' },
     uMud: { value: 0, type: 'f32' },
+    uCalm: { value: 0, type: 'f32' },
     uBrown: { value: new Float32Array([3, 0]), type: 'vec2<f32>' },
   });
   const place = new UniformGroup({
@@ -723,17 +742,20 @@ export function stepLand(
   hasFields = false,
   brown: [number, number] = [3, 0],
   rain = 0,
+  of?: GroundColours[],
 ) {
   const it = landLook();
   const season = Math.floor(place * SEASON_STEPS) / SEASON_STEPS;
-  if (season !== it.season) {
+  if (season !== it.season || of !== it.of) {
     it.season = season;
-    (it.colours.resource as Uint8Array).set(groundColours(season).colours);
+    it.of = of;
+    (it.colours.resource as Uint8Array).set(groundColours(season, of).colours);
     it.colours.update();
   }
   it.uniforms.uniforms.uWet = Math.max(rain, 1 - Math.abs(((place + 6) % 12) - 6.5) / 2.2);
   it.uniforms.uniforms.uLoam = Number(hasFields);
   (it.uniforms.uniforms.uBrown as Float32Array).set(brown);
+  it.uniforms.uniforms.uCalm = Number(!!of);
   it.uniforms.uniforms.uTime = reducedMotion() ? 0 : Math.floor(now / WATER_STEP) % 5760;
 }
 

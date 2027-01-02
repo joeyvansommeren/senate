@@ -4,6 +4,7 @@
 import { Matrix, RenderTarget, RenderTexture, Sprite } from 'pixi.js';
 import { COLOURS } from '../data/look';
 import type { Town } from '../sim/town';
+import { drawIn } from './art';
 import type { Rect } from './camera';
 import { forgetSomeGround, prepareGround } from './ground';
 import { View } from './view';
@@ -91,7 +92,10 @@ const isQuiet = (v: View) => performance.now() - v.begun <= QUIET;
 export function prepareSnapshot(v: View, t: Town, { eye, frame, width, height }: Snapshot): boolean {
   if (!isQuiet(v)) return false;
   eye.begun = v.begun;
-  const isReady = prepareGround(eye, t, rectOf(frame, width, height));
+  let isReady = false;
+  drawIn(t, () => {
+    isReady = prepareGround(eye, t, rectOf(frame, width, height));
+  });
   v.waits = !isReady;
   return isReady;
 }

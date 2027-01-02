@@ -7,6 +7,7 @@ import { quarryBank } from '../sim/quarry';
 import type { Town } from '../sim/town';
 import type { Bld } from '../sim/types';
 import type { Post } from './day';
+import { landOf } from './lands';
 import { chance } from './life';
 import { drynessAt } from './moods';
 import { rockNumber, stoneOf } from './rockKinds';
@@ -70,7 +71,11 @@ export function quarryLook(t: Town, b: Bld): QuarryLook {
     isWorking,
     helpers: isWorking ? Math.min(1, (b.helpers ?? 0) / QUARRY.helpers) : 0,
     blocks: Math.min(2, Math.ceil(((b.stock.stone ?? 0) + (b.stock.marble ?? 0)) / LOAD)),
-    grass: grassTint(Math.floor(placeInYear(t) * GRASS_STEPS) / GRASS_STEPS, drynessAt(t, b.x + 1, b.y + 1)),
+    grass: grassTint(
+      Math.floor(placeInYear(t) * GRASS_STEPS) / GRASS_STEPS,
+      drynessAt(t, b.x + 1, b.y + 1),
+      landOf(t.map)?.colours,
+    ),
   };
 }
 /** A quarry that nobody has opened yet, for a panel and for the hand of the player. */

@@ -1,6 +1,7 @@
 # Where snow can lie on a building: one small picture that holds the roofs of all sheets. No render and no new sheet is needed: the
 # models say themselves which face is a roof. Use, after art/make.sh or after a change of a model with a roof:
 #   Blender -b --factory-startup --python-exit-code 1 -P art/roofs.py -- WORK && python3 art/roofs.py WORK art/out
+# After art/out and before "&&" you may name the models that changed, if WORK still knows the others.
 # The picture has half the size of a sheet, and each sheet with a roof has a bit for them, and one for what is painted green: see src/view/snowRoofs.ts.
 import json, math, os, re, sys, zlib
 import numpy as np
@@ -31,12 +32,21 @@ GROUND = 4
 AQUEDUCT = ('aqtop', 'aqlow', 'aqpier', 'aqfoot', 'aqbend', 'aqtwin', 'aqtwinbend', 'aqground', 'aqgroundbend', 'aqlink', 'aqtower', 'aqspring', 'aqbasin',
     'saqtop', 'saqlow', 'saqpier', 'saqfoot', 'saqbend') # the same parts in dressed stone: see MODELS in stone.py
 OPEN.update(dict.fromkeys(AQUEDUCT)); WARM |= {'aqW', 'aqF', 'wetS', 'slimeA', 'rope', 'iron', 'bronzeL', 'bronze', 'verdigris'}
-WORN = ('plot', 'homesite', 'site1', 'site2', 'site3')
+# The land of the north, see north.py.
+NORTH = ('nlong', 'nstrip', 'nstone', 'ntanner', 'ncheese', 'nbyre', 'nbrewhouse', 'nedge', 'nlogroad', 'nplot', 'nhomesite', 'nhome0', 'nhome1', 'nhome1s', 'nhome2', 'nhome2s', 'nhome3', 'nhome4', 'nhome4foot', 'nhome4mid', 'nhome4top', 'nhome1_roof', 'nhome2_roof', 'nhome3_roof')
+OPEN.update(dict.fromkeys(NORTH))
+# Walls, towers and the theatre while they are built. What looks up there is narrow, and it takes snow as a roof does.
+SITES = ('signalsite', 'wallsite', 'towersite', 'gatesite', 'thsite'); OPEN.update(dict.fromkeys(SITES))
+# Only there: a site in Italy has cloth and trim too, and snow lies on those.
+NORTH_WARM = {'nWarm', 'nPool', 'nCurd', 'nTanA', 'nTanB', 'nTanC', 'nHideP', 'nHideR', 'nHideD', 'nHideW', 'nCheese', 'nCheeseL', 'nCheeseD', 'nMuck', 'nGlass', 'nGlassL', 'nWoad', 'nWeld', 'nCowR', 'nCowD', 'nCowK', 'face', 'trim', 'nPath', 'beechT', 'beechTD', 'alderT', 'catkin', 'cone', 'brushB', 'nStripe', 'clothW', 'wCream', 'goose', 'gooseG', 'bill', 'wort', 'kettle', 'lip'}
+WORN = ('plot', 'homesite', 'site1', 'site2', 'site3', 'nplot', 'nhomesite')
 def lies_open(key, x, y, z, up, name, stage, dry):
-    if name not in OPEN or OPEN[name] and stage not in OPEN[name] or key in WARM or up <= (.42 if name.startswith(('iron', 'stone')) else UP): return False
+    if name not in OPEN or OPEN[name] and stage not in OPEN[name] or key in WARM or name in NORTH and key in NORTH_WARM or up <= (.42 if name.startswith(('iron', 'stone')) else UP): return False
     # A player looks for an empty plot, a small site and red earth in winter too. So on that ground it lies only here and there.
     # Elsewhere a few places stay bare too, where many feet go.
     if z < .03 and name not in AQUEDUCT and math.sin(x * 5.3 + 1) + math.sin(y * 4.7 + 2.2) + .7 * math.sin(x * 11 - y * 9) < (.25 if name in WORN or key.startswith('red') else -1.25): return False
+    # A roof keeps the tones of its reed, and its yard is as white as the land: see src/view/snow.ts.
+    if name in SITES or name in NORTH and z > .1: return 1
     return GROUND * (not any(z < h and math.hypot(x - a, y - b) < r for a, b, r, h in dry)) # below a roof of canvas it stays dry
 def look(parts, size, side, name='', stage=0, dry=()):
     """The picture of one side: 1 where the nearest face is a roof that looks up, 2 where it is painted green."""
@@ -69,8 +79,9 @@ if 'bpy' in sys.modules or '--python' in sys.argv or '-P' in sys.argv:
     def snow(key, point, normal, name):
         if key in PAINT:
             return 2
-        if lies_open(key, *point, abs(normal.z), name, stage, dry):
-            return GROUND
+        lies = lies_open(key, *point, abs(normal.z), name, stage, dry)
+        if lies:
+            return lies
         if name == 'elite':
             # Bronze and its rims are as green as a leaf, so they need both bits. The terraces and the dome of the bath lie open to the sky too.
             if key.startswith('tilePalace') or key == 'tileWineCap':
@@ -105,9 +116,11 @@ if 'bpy' in sys.modules or '--python' in sys.argv or '-P' in sys.argv:
     out = args[1] if len(args) > 1 else os.path.join(HERE, 'out')
     with open(os.path.join(out, 'sprites.json')) as file:
         table = json.load(file)
-    found = {}
+    # With names it looks only at those models, and keeps what it knows of all others.
+    named = args[2:]; old = work + '/roofs.npz'
+    found = {n: a for n, a in np.load(old).items() if re.sub(r'(_\d+)+$', '', n) not in named} if named else {}
     for name, (fn, size, floors, variants) in models.ALL.items():
-        if name.endswith('_burns') or name.startswith('ruin'): continue
+        if name.endswith('_burns') or name.startswith('ruin') or named and name not in named: continue
         # The same pans and holdouts as the picture, including the garden wall caps.
         detailed = name in detail_views.OWNER
         kit.Model.slope = slope if detailed else plain
@@ -155,14 +168,20 @@ else:
     def read(a, name):
         a = a.astype(np.uint8); ground = patches(a == GROUND, name.startswith(AQUEDUCT)); return np.where(ground, 3, grooves(np.where(a == GROUND, 0, a))), int(ground.sum())
     # What lies or works under a roof takes no snow: see WITHOUT in src/view/snow.ts.
-    names = [n for n in found.files if not re.search(r'_work_|^(winetread|winelids|store_cloth|bathers|hallstall|hewstage)_', n)]
+    themes = json.load(open(out + '/sheets.json'))
+    names = [n for n in found.files if themes[table[n][0]] != 'northRest' and not re.search(r'_work_|^(winetread|winelids|store_cloth|bathers|hallstall|hewstage)_', n)]
     found = {n: read(found[n], n) for n in names}; land = {n: k for n, (_, k) in found.items()}; found = {n: a for n, (a, _) in found.items()}
     # A page holds 16 sheets: bits 0 to 15 are roofs, and eight are left for green paint. So the sheets with most paint take
     # those places. The pages lie below each other in one picture.
     paint = {}; [paint.__setitem__(table[n][0], paint.get(table[n][0], 0) + int((found[n] >= 2).sum()) + 1000 * land[n]) for n in names] # open ground cannot do without its second bit
-    most = sorted(paint, key=lambda s: (-paint[s], s)); ground = {table[n][0] for n in names if land[n]}; pages = max(-(-len(most) // 16), -(-len(ground) // 8)) # each sheet with open ground needs one of the eight
-    most += [-1 - i for i in range(pages * 16 - len(most))] # empty places, so that every page has its eight for paint
-    places = sorted(range(len(most)), key=lambda i: (i % 16 > 7, i)); sheets = [s for _, s in sorted(zip(places, most))]
+    ground = {table[n][0] for n in names if land[n]}
+    def arrange(own, empty): # "empty": so many empty places there are already
+        most = sorted(own, key=lambda s: (-paint[s], s)); pages = max(-(-len(most) // 16), -(-len(ground & set(own)) // 8)) # each sheet with open ground needs one of the eight
+        most += [-1 - empty - i for i in range(pages * 16 - len(most))] # empty places, so that every page has its eight for paint
+        places = sorted(range(len(most)), key=lambda i: (i % 16 > 7, i)); return [s for _, s in sorted(zip(places, most))]
+    # The north has pages of its own, the last ones. So it takes no place for paint from a sheet of Italy.
+    sheets = arrange([s for s in paint if themes[s] != 'north'], 0); north = len(sheets)
+    sheets += arrange([s for s in paint if themes[s] == 'north'], sum(s < 0 for s in sheets)); pages = len(sheets) // 16
     big = np.zeros((24, pages * SIZE // 2, SIZE // 2), bool)
     for n in names:
         s, x, y, *_ = table[n]; page, place = divmod(sheets.index(s), 16); y += page * SIZE
@@ -173,7 +192,9 @@ else:
             at = big[bit + place, y // 2:y // 2 + half.shape[0], x // 2:x // 2 + half.shape[1]]; at |= half[:at.shape[0], :at.shape[1]]
     image = np.zeros((pages * SIZE // 2, SIZE // 2, 3), np.uint8)
     for i, a in enumerate(big): image[..., i // 8] |= a.astype(np.uint8) << (i % 8)
-    path = out + '/roofs.webp'; Image.fromarray(image).save(path, 'WEBP', lossless=True, quality=100, method=6); assert (np.asarray(Image.open(path).convert('RGB')) == image).all()
+    def save(path, image): Image.fromarray(image).save(path, 'WEBP', lossless=True, quality=100, method=6); assert (np.asarray(Image.open(path).convert('RGB')) == image).all(); return os.path.getsize(path) // 1024
+    # A file of its own for the north, which only a town there fetches: see src/lands/north.ts.
+    cut = north // 16 * SIZE // 2; kb = save(out + '/roofs.webp', image[:cut]), save(out + '/roofs-north.webp', image[cut:])
     # A test asks if the sheets are still those of this picture.
     from roof_steps import straw
-    json.dump({'sheets': sheets, 'straw': straw(), 'sprites': zlib.crc32(open(out + '/sprites.json', 'rb').read())}, open(out + '/roofs.json', 'w')); print(len(names), 'roofs on sheets', sheets, os.path.getsize(path) // 1024, 'KB')
+    json.dump({'sheets': sheets[north:]}, open(out + '/roofs-north.json', 'w')); json.dump({'sheets': sheets[:north], 'straw': straw(), 'sprites': zlib.crc32(open(out + '/sprites.json', 'rb').read())}, open(out + '/roofs.json', 'w')); print(len(names), 'roofs on sheets', sheets, kb, 'KB')

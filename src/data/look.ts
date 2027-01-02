@@ -69,7 +69,7 @@ export const MONTH_TINTS = [
 /** Dark, middle and light: in winter, spring, summer and autumn, or once when it never changes. */
 export type SeasonRamp =
   [number[]] | [winter: number[], spring: number[], summer: number[], autumn: number[]];
-interface GroundColours {
+export interface GroundColours {
   /** The numbers 0 to 7 of a patch of grass. */
   ramp?: SeasonRamp;
   /** The numbers after that. */

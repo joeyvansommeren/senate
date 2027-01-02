@@ -86,7 +86,7 @@ import { THEATRE } from '../data/theatre';
 import { grainSellerOf, partnersOf, withPartners } from '../data/trade';
 import { GROVE, PLANTS, PRESSES } from '../data/vines';
 import { BOATMAN } from '../data/visits';
-import { SNOW_LIES, WEATHER_YEARS } from '../data/weather';
+import { SNOW_LIES, weathersOf } from '../data/weather';
 import { WORKS } from '../data/works';
 import { MONTH } from '../data/year';
 import { aimGuide, stepAim } from './aim';
@@ -243,9 +243,9 @@ export const newFreePlay = (map: MapDef, level: Level = 'roman'): FreePlay => ({
     MODES.freePlay.water &&
     MODES.freePlay.drought &&
     level !== 'calm' && { drought: {} }),
-  ...(MODES.freePlay.snow && WEATHER_YEARS[map.key]?.snow && { snow: true }),
-  ...(MODES.freePlay.flood && WEATHER_YEARS[map.key]?.flood && level !== 'calm' && { flood: {} }),
-  ...(MODES.freePlay.storm && WEATHER_YEARS[map.key]?.storm && level !== 'calm' && { storm: {} }),
+  ...(MODES.freePlay.snow && weathersOf(map)?.snow && { snow: true }),
+  ...(MODES.freePlay.flood && weathersOf(map)?.flood && level !== 'calm' && { flood: {} }),
+  ...(MODES.freePlay.storm && weathersOf(map)?.storm && level !== 'calm' && { storm: {} }),
   ...(level !== 'roman' && { level, ...(MODES.freePlay.levels && { levelRules: true as const }) }),
   start: textHash(map.key),
   ...(MODES.freePlay.news && { news: { events: {} } }),

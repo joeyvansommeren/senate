@@ -59,8 +59,8 @@ const [PLAIN, DRY] = [0, 3];
 /** The grey of a layer of grass in art/stone.py: the game makes it as light as the land with it. */
 const SOD_LIGHT = 0.86;
 /** The colour for grass that is a picture and lies on a rock: between plain and dry, as the land beside it. */
-export function grassTint(place: number, dryness: number) {
-  const middle = (row: number) => onRamp(rampAt(GROUND_COLOURS[row].ramp!, place), 0.55);
+export function grassTint(place: number, dryness: number, of = GROUND_COLOURS) {
+  const middle = (row: number) => onRamp(rampAt(of[row].ramp!, place), 0.55);
   const colour = between(middle(PLAIN), middle(DRY), dryness);
   return SHIFTS.reduce(
     (sum, shift) => sum | (Math.min(255, Math.round(part(colour, shift) / SOD_LIGHT)) << shift),
@@ -71,10 +71,10 @@ export function grassTint(place: number, dryness: number) {
 /** The numbers 0 to 7 of a patch of grass are its ramp. */
 const RAMP_STEPS = 8;
 /** The colour of each number of each patch, as the picture card wants it. */
-export function groundColours(place: number) {
+export function groundColours(place: number, of = GROUND_COLOURS) {
   const rows = GROUND_COLOURS.length;
   const colours = new Uint8Array(rows * 16 * 4);
-  GROUND_COLOURS.forEach(({ ramp, rest, flowers }, row) => {
+  of.forEach(({ ramp, rest, flowers }, row) => {
     const now = ramp ? rampAt(ramp, place) : [];
     const list = ramp ? Array.from({ length: RAMP_STEPS }, (_, i) => onRamp(now, i / (RAMP_STEPS - 1))) : [];
     for (const colour of rampAt(rest, place)) list.push(colour);

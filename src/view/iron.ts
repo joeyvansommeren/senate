@@ -14,6 +14,7 @@ import type { Bld } from '../sim/types';
 import { hasArt } from './art';
 import { depthOf, groundAt, headingTo, type Point, SIDES } from './camera';
 import points from './ironPoints.json';
+import { landOf } from './lands';
 import { isNear, place as put } from './life';
 import { drynessAt } from './moods';
 import { grassTint, placeInYear } from './season';
@@ -80,7 +81,7 @@ function tinted(v: View, t: Town, key: string, name: string, x: number, y: numbe
   layer(v, t, key, name, x, y, side, 0.01);
   const one = v.life.creatures.get(`ore ${key}`);
   const at = Math.floor(placeInYear(t) * GRASS_STEPS) / GRASS_STEPS;
-  if (one) one.body.tint = grassTint(at, drynessAt(t, Math.floor(x), Math.floor(y)));
+  if (one) one.body.tint = grassTint(at, drynessAt(t, Math.floor(x), Math.floor(y)), landOf(t.map)?.colours);
 }
 
 /** Loose ribs of rock before anybody digs, counted from the middle of the place. */

@@ -1,4 +1,5 @@
 // Read a subject without playing. Try "bun tools/voice.ts temple", "person:cart" "--list" or "--all".
+
 import { PIECES, type PieceKind } from '../src/data/beauty';
 import { aqueductStages, MARKET_HALL } from '../src/data/bigTown';
 import { COUNCIL_MEMBERS, COUNCIL_WANTS } from '../src/data/council';
@@ -58,6 +59,7 @@ import {
   WEATHER_CARDS,
 } from '../src/data/text/cards';
 import { FAVOUR_LINES, FAVOUR_WORDS } from '../src/data/text/favours';
+import { NORTH_CARDS } from '../src/data/text/northCards';
 import * as panels from '../src/data/text/ui';
 import { OWN_REASONS, REASONS } from '../src/data/townOrder';
 import { FIELD_PARTNERS } from '../src/data/trade';
@@ -349,7 +351,8 @@ function subjects() {
     const kind = id as keyof typeof CROSSING_NAMES;
     add(`crossing:${id}`, CROSSING_NAMES[kind], [...cardText(card), CROSSING_CARD.passes[kind]]);
   }
-  for (const [id, card] of Object.entries(THING_CARDS)) add(`thing:${id}`, id, cardText(card));
+  for (const [id, card] of Object.entries({ ...THING_CARDS, ...NORTH_CARDS }))
+    add(`thing:${id}`, id, cardText(card));
   for (const [id, card] of Object.entries(WEATHER_CARDS)) add(`weather:${id}`, card.name, cardText(card));
   for (const [id, card] of Object.entries(PEOPLE_CARDS))
     add(`person:${id}`, id, cardText(card, JOB_TOPICS[id as Job | 'porter']));

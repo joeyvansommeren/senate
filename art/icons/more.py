@@ -967,6 +967,37 @@ def ironworks(i):
     i.put(i.line(11.7, 20.6, 19.6, 21.6, 1.7), FIRE, 0.7)
 
 
+@icon
+def hides(i):
+    # One whole skin with its neck and legs, laced in a frame: what hangs at the tanner.
+    for x0, y0, x1, y1 in ((3.4, 1.4, 3.4, 22.8), (20.6, 1.4, 20.6, 22.8), (1.6, 3.4, 22.4, 3.4), (1.6, 20.8, 22.4, 20.8)):
+        i.put(i.line(x0, y0, x1, y1, 1.9), WOOD, 0.9 - 0.02 * i.X)
+    for x, y in ((3.4, 7.6), (3.4, 16.8), (20.6, 7.6), (20.6, 16.8)):
+        i.put(i.line(x, y, 12, 12.2, 0.8), WALL, 0.9)
+    m = i.poly((10, 4.6), (14, 4.6), (14.6, 7.2), (18.6, 6.4), (18.8, 9), (16.4, 10.4), (16.2, 14.4), (18.8, 16.2), (18, 18.6), (14.4, 17.6), (12.4, 19.6), (11.6, 19.6), (9.6, 17.6), (6, 18.6), (5.2, 16.2), (7.8, 14.4), (7.6, 10.4), (5.2, 9), (5.4, 6.4), (9.4, 7.2))
+    i.put(m, CLAY, 1.06 - 0.045 * (i.X - 5) - 0.02 * (i.Y - 5))
+    i.put(m & i.line(12, 6, 12, 17.6, 1), CLAY, 0.2)
+    i.edge(m, LINE)
+
+
+@icon
+def cheese(i):
+    # A round cheese with a wedge cut out of it, and the wedge before it.
+    low = (i.ell(11, 14.4, 9.6, 5.2) | i.rect(1.4, 9, 20.6, 14.4)) & ~i.ell(11, 9, 9.6, 5)
+    i.put(low, GOLD, 0.8 - 0.035 * (i.X - 2))
+    top = i.ell(11, 9, 9.6, 5)
+    i.put(top, STRAW, 0.99)
+    gap = i.poly((11, 9), (22, 9.6), (22, 21), (13.4, 20.6), (13.4, 13.8))
+    i.put(gap & (low | top), WALL, 0.94)
+    i.put(gap & (low | top) & i.poly((11, 9), (13.4, 13.8), (13.4, 20.6), (11, 15.6)), WALL, 0.6)
+    i.put(i.ell(16.4, 12.4, 1), GOLD, 0.3)
+    m = i.poly((11.6, 18.4), (20.4, 14.4), (22.6, 17.4), (22.6, 21.4), (13.4, 22.6), (11.6, 21))
+    i.put(m, WALL, 0.98)
+    i.put(m & i.poly((11.6, 18.4), (20.4, 14.4), (22.6, 17.4), (13.4, 19.6)), STRAW, 0.99)
+    i.edge(m, LINE)
+    i.put(i.ell(16.6, 20.4, 0.9) | i.ell(20, 19.2, 0.8), GOLD, 0.3)
+
+
 ROWS = [
     ["rockField", "greatBlock", "wedge", "oxCart", "crane", "ladder", "crackedWall"],
     ["vine", "oliveTree", "winePress", "olivePress", "coinBlank", "die", "mint"],
@@ -985,3 +1016,6 @@ ROWS = [
 if __name__ == "__main__":
     sheet("more-24", ROWS, 1)
     sheet("more-48", ROWS, 2)
+    # Goods of the north. No panel shows them yet, so they lie on a sheet of their own, and every page of Italy stays without them.
+    sheet("north-24", [["hides", "cheese"]], 1)
+    sheet("north-48", [["hides", "cheese"]], 2)

@@ -5,11 +5,14 @@
 # salt       a white cone above a basket or above an open sack
 # sauce      small slim jars without handles, close together: a black sealed neck and a painted white line
 # shellfish  a dark wet basket with green weed over its rim, blue mussels and pale oysters
+# hides      a flat folded pile tied with a cord, brown, black and pale, with a leg that hangs out. The north only
+# cheese     yellow wheels on each other, the oldest and darkest below. The north only
 import math
 from mathutils import Vector
 from kit import Model, S
 from people import FIGURE, Build, body, burden, firm, person, walk
 import water # its colours: pitch and mussels
+from north import wheel # and the paints of hides and cheese
 
 S.update({
     'barA': ('#55524c', '#47443f', 7, ''), 'barB': ('#3f3c38', '#33302d', 7, ''), 'barF': ('#a3a5a3', '#8c8e8d', 9, ''), 'barR': ('#aa6040', '#904d33', 7, ''), 'barRD': ('#6e432f', '#5a3626', 7, ''),
@@ -17,7 +20,7 @@ S.update({
     'wetReed': ('#6b4f35', '#553d2a', 12, ''), 'wetReedL': ('#8f6f4a', '#77593a', 12, ''),
     'sauceP': ('#b26353', '#994b3e', 7, ''), 'sauceC': ('#c27c5e', '#aa6e54', 7, ''), 'saltW': ('#fbf5e4', '#f1e6cb', 8, ''), 'saltS': ('#d3d1c9', '#bcb5a5', 8, ''),
 })
-WARES = ('iron', 'salt', 'sauce', 'shellfish')
+WARES = ('iron', 'salt', 'sauce', 'shellfish', 'hides', 'cheese')
 
 
 # ---------- one piece of each ----------
@@ -85,22 +88,43 @@ def shellfish(m, x, y, z=0, k=1, i=0):
             m.rod(u, v, .0135*k, .011*k, 'wrackL' if a < 2+i else 'wrackD', 5)
 
 
-THINGS = {'iron': irons, 'salt': salt, 'sauce': sauce, 'shellfish': shellfish}
+HIDES = (('nHideD', 'nHideR', 'nCowR'), ('nCowK', 'nHideD', 'nHideR'), ('nHideR', 'nHideD', 'nCowK'), ('nHideD', 'nHideR', 'nCowD'))
+def hides(m, x, y, z=0, k=1, i=0):
+    if i % 4 == 1: # two skins, rolled and standing
+        for j, (a, b, h) in enumerate(((-.036, .012, .15), (.036, -.01, .135))):
+            c = HIDES[i % 4][j]; m.cyl(x+a*k, y+b*k, z, z+h*k, .036*k, .033*k, c, 10); m.cyl(x+a*k, y+b*k, z+h*k, z+(h+.002)*k, .024*k, None, 'nHideP' if c != 'nHideP' else 'nHideR', 8); m.cyl(x+a*k, y+b*k, z+h*.45*k, z+h*.55*k, .038*k, None, 'rope', 10)
+        return
+    # Whole skins on each other, hair up. Their legs stick out on all sides, so nobody takes the pile for a box.
+    for j, c in enumerate(HIDES[i % 4]):
+        q = i*1.3+j*.5; w, d, h = (.088-.006*j)*k, (.07-.004*j)*k, z+.026*j*k; P = [(0, .5), (.16, .46), (.24, .34), (.52, .44), (.54, .3), (.36, .18), (.34, -.14), (.52, -.34), (.46, -.48), (.2, -.38), (0, -.52), (-.2, -.38), (-.46, -.48), (-.52, -.34), (-.34, -.14), (-.36, .18), (-.54, .3), (-.52, .44), (-.24, .34), (-.16, .46)]
+        at = lambda a, b, n=1.: (x+(a*2*w*math.cos(q)-b*2*d*math.sin(q))*n, y+(a*2*w*math.sin(q)+b*2*d*math.cos(q))*n); m.prism([at(a, b) for a, b in P], h, h+.022*k, c); m.prism([at(a*.62, b*.72) for a, b in P[::2]], h+.022*k, h+.03*k, c)
+    top = z+.026*3*k+.004*k; patch = 'nCowW' if c != 'nHideP' else 'nHideR'; i % 2 == 0 and m.ball(*at(.12, .12), top-.006*k, .026*k, patch, .32, 8); m.box(x-.0065*k, y-.07*k, z, x+.0065*k, y+.07*k, top+.003*k, 'rope')
+def cheese(m, x, y, z=0, k=1, i=0):
+    TONE = ('nCheeseD', 'nCheese', 'nCheeseL')
+    if i % 3 == 2: # small ones in a flat basket, from this week
+        m.turn(x, y, z, [(.055*k, 0), (.08*k, .035*k), (.07*k, .035*k)], 'cane', 11); [wheel(m, x+a*k, y+b*k, z+.026*k+c*k, .037*k, .034*k, 'nCurd' if j == 3 else 'nCheeseL') for j, (a, b, c) in enumerate(((-.034, -.018, 0), (.034, -.02, 0), (0, .036, 0), (0, -.002, .034)))]; return
+    for j in range(3): a = i*1.9+j*2.2; wheel(m, x+.007*k*math.cos(a), y+.007*k*math.sin(a), z+.041*j*k, (.073-.005*j)*k, .039*k, TONE[j])
+    m.rod((x-.03*k, y+.02*k, z+.123*k), (x+.03*k, y-.02*k, z+.123*k), .004*k, None, 'nCheeseD', 4) # the line along which one cuts it
+
+
+THINGS = {'iron': irons, 'salt': salt, 'sauce': sauce, 'shellfish': shellfish, 'hides': hides, 'cheese': cheese}
 def thing(m, what, x, y, z=0, k=1, i=0): THINGS[what](m, x, y, z, k, i)
 
 
 # ---------- in the hands, on a cart ----------
-HELD = {'iron': (.95, .02), 'salt': (.9, .03), 'sauce': (.92, .06), 'shellfish': (.95, .03)} # size, and how far it hangs below the hands
+HELD = {'iron': (.95, .02), 'salt': (.9, .03), 'sauce': (.92, .06), 'shellfish': (.95, .03), 'hides': (1.05, .03), 'cheese': (.95, .04)} # size, and how far it hangs below the hands
 CART = {
     'iron': (((-.075, .2), (.075, .2), (-.075, .38), (.075, .38)), 1.02),
     'salt': (((-.08, .18), (.08, .18), (-.08, .35), (.08, .35), (-.08, .52), (.08, .52)), 1.02),
     'sauce': (((-.078, .17), (.078, .17), (-.078, .33), (.078, .33), (-.078, .49), (.078, .49)), .98),
     'shellfish': (((-.08, .18), (.08, .18), (-.08, .35), (.08, .35), (-.08, .52), (.08, .52)), 1.02),
+    'hides': (((-.08, .18), (.08, .18), (-.08, .345), (.08, .345), (-.08, .51), (.08, .51)), .98), 'cheese': (((-.08, .18), (.08, .18), (-.08, .345), (.08, .345), (-.08, .51), (.08, .51)), .98),
 }
 def cart(m, what, half=False):
     """The bed goes from x -.16 to .16, y .1 to .6, z = .19. Iron lies low over the axle and fills only a part of it."""
     spots, k = CART[what]
     if what == 'sauce': m.box(-.155, .1, .19, .155, .6, .212, 'straw')
+    if what == 'cheese': m.box(-.155, .1, .19, .155, .6, .208, 'straw')
     if what == 'shellfish': # they lie on weed, and water runs out of the cart
         for j in range(9): m.rod((-.15+.036*j, .1, .196), (-.13+.034*j, .6, .197), .013, None, 'wrackD' if j % 3 else 'wrackL', 5)
     for i, (x, y) in enumerate(spots[:(len(spots)+1)//2] if half else spots): thing(m, what, x, y, .2, k, i)
@@ -120,10 +144,19 @@ def carrier(m, p, what, **look):
     if what == 'salt': # a deep basket on his shoulder
         B = person(m, p, arms='bundle', load=(.4, 1.1), **look); up = walk(p, .084)['hip'][2]-.19; m.at(*B['shift']); z = .322+up
         firm(m, z, lambda q: (q.basket(.128, .02, z, 1.12), cone(q, .128, .02, z+.086, .074, .095))); m.at(); return
+    if what == 'hides': # a skin over his shoulder, before and behind, with the legs at its ends
+        B = person(m, p, arms='bundle', load=(.34, 1.0), **look); up = walk(p, .084)['hip'][2]-.19; m.at(*B['shift']); z = .345+up; lag = .012*math.sin(p*math.tau)
+        def drape(q):
+            for d, c, e in ((0, 'nHideD', .0), (.012, 'nHideR', .022)):
+                path = [(-.11+e, -.17+e+lag), (-.085, -.04), (-.03, .035), (.035, .04), (.085, -.045), (.115-e, -.21+e-lag)]; V = [(.105+s*(.062-.006*(j in (0, 5))), y_+.01, z+h+d) for j, (y_, h) in enumerate(path) for s in (-1, 1)]; n = len(path)
+                q.add(V+[(a+.004, b, h-.01) for a, b, h in V], [(2*j, 2*j+1, 2*j+3, 2*j+2) for j in range(n-1)]+[(2*j+2*n, 2*j+2+2*n, 2*j+3+2*n, 2*j+1+2*n) for j in range(n-1)], c)
+                for j, y_ in ((0, -.0), (5, .0)): [q.rod((.105+s*.05, path[j][0]+.01, z+path[j][1]+d), (.105+s*.062, path[j][0]+.01, z+path[j][1]-.045+d), .014, .008, c, 5) for s in (-1, 1)]
+        firm(m, z, drape); m.at(); return
     import people
     B = person(m, p, arms='yoke', load=(.33, 1), **look)
     def hang(q, x, y):
         if what == 'shellfish': shellfish(q, x, y, .14, 1.12, int(x > 0)); return
+        if what == 'cheese': q.turn(x, y, .135, [(.06, 0), (.082, .02), (.074, .02)], 'nPlankL', 11); cheese(q, x, y, .148, .98, 0); return
         q.turn(x, y, .13, [(.05, 0), (.072, .04), (.062, .04)], 'cane', 10); sauce(q, x, y, .14, .98, int(x > 0))
     people.yoke(m.at(*B['shift']), p, hang); m.at()
 
@@ -137,7 +170,7 @@ def stock(m, what, f, high, w):
         for x in (-.27, -.05, .18, .34): m.box(x-.022, rows[0]-.09, .01, x+.022, rows[-1]+.09, .035, 'wood')
         for i, (x, y) in enumerate(spots[:2*f]): irons(m, x, y, .035, 1.12, i, 3 if f > 1 or i else 2)
         return
-    gap = {'salt': .165, 'sauce': .155}[what]; n = int(w/gap); X = [(k-(n-1)/2)*gap for k in range(n)]
+    gap = {'salt': .165, 'sauce': .155, 'hides': .18}[what]; n = int(w/gap); X = [(k-(n-1)/2)*gap for k in range(n)]
     if high:
         for r in range(f):
             y, z = ((.06, 0), (.26, .12), (.02, .27))[r]
@@ -146,7 +179,7 @@ def stock(m, what, f, high, w):
                 for x in (-w/2, w/2): m.box(x-.012, y-.072, 0, x+.012, y-.038, z-.024, 'wood')
             for k, x in enumerate(X): thing(m, what, x, y, z, .96, k+r)
         return
-    m.box(-w/2, .0, 0, w/2, .08+f*.16, .02, 'woodL' if what == 'salt' else 'sand')
+    m.box(-w/2, .0, 0, w/2, .08+f*.16, .02, 'sand' if what == 'sauce' else 'woodL')
     for r in range(f):
         for k, x in enumerate(X): thing(m, what, x+.02*(r % 2), .09+r*.16, .02, 1.05, k+2*r)
 

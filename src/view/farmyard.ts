@@ -23,9 +23,10 @@ export const isCold = (t: Town) => [12, 1, 2].includes(today(t).month);
 /** Work and rest in the yard, but nobody is there when the house has no people. */
 export const EMPTY_YARD: State[] = ['nobody', 'paused', 'cutOff', 'burns', 'site'];
 
-/** The picture of the scene that goes on now, without the side of the house. Undefined between two scenes. */
+/** The picture of the scene that goes on now, without the side of the house. Undefined between two scenes, and in the north, where
+ * the yard of the long house has other places. */
 export function yardScene(t: Town, b: Pick<Bld, 'id'>, state: State, clock: number): string | undefined {
-  if (EMPTY_YARD.includes(state)) return undefined;
+  if (EMPTY_YARD.includes(state) || t.map.land === 'north') return undefined;
   const now = clock + b.id * 4711;
   const turn = Math.floor(now / LENGTH);
   // Nobody hones a sickle in the snow, and the hens want their grain all year.
@@ -37,6 +38,6 @@ export function yardScene(t: Town, b: Pick<Bld, 'id'>, state: State, clock: numb
   return `yard_${name}_work_${1 + ('isOnce' in scene ? Math.min(3, beat) : beat % 4)}_0`;
 }
 export function ovenSmoke(t: Town, b: Pick<Bld, 'id'>, state: State, clock: number): string | undefined {
-  if (EMPTY_YARD.includes(state) || !isCold(t)) return undefined;
+  if (EMPTY_YARD.includes(state) || !isCold(t) || t.map.land === 'north') return undefined;
   return `yard_smoke_work_${1 + (Math.floor(clock / SMOKE_TIME + b.id) % 4)}_0`;
 }

@@ -505,7 +505,7 @@ def vegetables(m, x, y, z, k, fill): # a basket: 1 cabbages, 2 leeks, 3 all toge
     if fill != 1: # leeks stand in it, with their green up
         for i in (-1, 0, 1): a, b = (x + .02 * i * k, y - .01, t - .02), (x + (.02 * i + .03) * k, y + .02, t + .045 * k); m.rod(a, b, .012 * k, None, 'leekW', 5); [m.rod(b, (b[0] + q * k, b[1] + .02 * k, t + .12 * k), .01 * k, .004, 'leek', 4) for q in (-.02, .015, .04)]
     if fill == 3: m.ball(x - .03 * k, y - .03 * k, t + .012, .024 * k, 'gourd', .8, 7)
-WARES = ('iron', 'salt', 'sauce', 'shellfish') # see wares.py
+WARES = ('iron', 'salt', 'sauce', 'shellfish', 'hides', 'cheese') # see wares.py
 PACKED = ('pottery', 'wine', 'oil', 'barley', 'wool') # as a load they have a shape of their own: see packed.py
 def good(m, what, x, y, z=0, k=1, i=0):
     """One piece of a good. i makes neighbours a little different."""
@@ -1085,7 +1085,7 @@ def half(m, p, what): # the cart when half of the load is gone. What stays lies 
         for x, e in ((-.11, 0), (-.02, .02), (.07, .04)): m.rod((x, .04 + e, .235), (x, .72 + e, .235), .045, None, 'bark', 9); m.rod((x, .035 + e, .235), (x, .04 + e, .235), .038, None, 'cut', 9); m.rod((x, .72 + e, .235), (x, .726 + e, .235), .038, None, 'cut', 9)
 
 # ---- a small load goes with a man and not with a cart: the drivers themselves, so the same man stands at the door (give, take) ----
-CARRIES = {'grain': 'B', 'barley': 'B', 'beer': 'A', 'bread': 'B', 'pork': 'B', 'wood': 'B', 'fish': 'A', 'clay': 'A', 'pottery': 'A', 'beans': 'C', 'wool': 'C', 'cloth': 'C', 'wine': 'A', 'oil': 'C', 'silver': 'C', 'brick': 'A', 'bronze': 'B', 'iron': 'A', 'salt': 'B', 'sauce': 'A', 'shellfish': 'A'} # A has a wide hat, so nothing lies on his shoulder
+CARRIES = {'grain': 'B', 'barley': 'B', 'beer': 'A', 'bread': 'B', 'pork': 'B', 'wood': 'B', 'fish': 'A', 'clay': 'A', 'pottery': 'A', 'beans': 'C', 'wool': 'C', 'cloth': 'C', 'wine': 'A', 'oil': 'C', 'silver': 'C', 'brick': 'A', 'bronze': 'B', 'iron': 'A', 'salt': 'B', 'sauce': 'A', 'shellfish': 'A', 'hides': 'B', 'cheese': 'A'} # A has a wide hat, so nothing lies on his shoulder
 def yoke(m, p, hang, out=.2):
     """A pole over both shoulders, and something on ropes at each end. The two swing against each other, a little."""
     z = .352; tool(m, (-out - .02, .012, z), (out + .02, .012, z), .0115)

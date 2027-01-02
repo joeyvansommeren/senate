@@ -4,7 +4,7 @@
 import { Container } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { type Fronted, sidesOf } from '../data/footprint';
-import { WINTER_REED } from '../data/look';
+import { type GroundColours, WINTER_REED } from '../data/look';
 import { PIT } from '../data/rockFields';
 import { TERRAIN } from '../data/terrain';
 import { STORM } from '../data/weather';
@@ -28,6 +28,7 @@ import { floorsOf } from './floors';
 import { renewGroveSoil } from './grovePlants';
 import { findShape, type Shape, shapeOf } from './height';
 import { growGrass, landMesh, stepLand } from './land';
+import { landOf } from './lands';
 import { isWet, MOOD_COUNT, type Moods, moodsOf } from './moods';
 import { deepOf, FLOOR_DEEP, type PitLand, pitLandOf } from './pitShape';
 import { isFlat } from './plans';
@@ -201,6 +202,7 @@ export function drawGround(v: View, t: Town, now: number) {
     t.rules.fields,
     brownOf(t),
     stormPuddles(t.state.tick, t.state.freePlay?.storm?.last),
+    landOf(t.map)?.colours,
   );
   growGrass(v, t);
 
@@ -804,7 +806,7 @@ function showBlock(v: View, t: Town, block: Block, cliffs: Cliffs) {
   block.isDrawn = true;
   block.isStale = false;
   block.season = -1;
-  tint(block, v.ground.place, seasonTint(t));
+  tint(block, v.ground.place, seasonTint(t), landOf(t.map)?.colours);
   v.ground.layout = '';
   setAwake(block, block.isAwake);
 }
@@ -904,16 +906,16 @@ function tintBlocks(v: View, t: Town) {
   for (let i = 0; i < TINTED_AT_ONCE; i++) {
     v.ground.nextTint = (v.ground.nextTint + 1) % blocks.length;
     const block = blocks[v.ground.nextTint];
-    if (block.isDrawn) tint(block, place, colour);
+    if (block.isDrawn) tint(block, place, colour, landOf(t.map)?.colours);
   }
 }
-function tint(block: Block, place: number, colour: number) {
+function tint(block: Block, place: number, colour: number, of?: GroundColours[]) {
   const season = Math.floor(place * SEASON_STEPS);
   if (block.season === season) return;
   block.season = season;
   const reed = place > REED_SLEEPS || place < REED_WAKES ? WINTER_REED : colour;
   for (const { sprite, isReed, dryness } of block.soft)
-    sprite.tint = isReed ? reed : dryness === undefined ? colour : grassTint(place, dryness);
+    sprite.tint = isReed ? reed : dryness === undefined ? colour : grassTint(place, dryness, of);
   dressForSeason(block, place);
 }
 

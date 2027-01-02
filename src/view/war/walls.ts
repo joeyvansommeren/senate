@@ -18,6 +18,7 @@ import { covers } from '../buildings';
 import { depthOf, headingTo, LEVEL, type Point, project, toPicture } from '../camera';
 import { alphaStep } from '../fade';
 import { surfaceAt } from '../height';
+import { landOf } from '../lands';
 import { drynessAt } from '../moods';
 import { isFlat } from '../plans';
 import { grassTint, placeInYear } from '../season';
@@ -114,7 +115,8 @@ interface Piece {
   tint?: number;
 }
 /** The grass of this month, and dry where the land is dry. */
-const turfAt = (t: Town, x: number, y: number) => grassTint(turfStep(t) / TURF_STEPS, drynessAt(t, x, y));
+const turfAt = (t: Town, x: number, y: number) =>
+  grassTint(turfStep(t) / TURF_STEPS, drynessAt(t, x, y), landOf(t.map)?.colours);
 const TURF_STEPS = 48;
 export const turfStep = (t: Town) => Math.floor(placeInYear(t) * TURF_STEPS);
 /** The ram is at its blow on this tile. */

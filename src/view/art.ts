@@ -46,12 +46,13 @@ import {
 import { canTakeSnow, masksFor } from './greatSnow';
 import { loadGroundNoise } from './groundNoise';
 import { loadGroundPatches } from './groundPatches';
+import { type FarLand, landOf } from './lands';
 import type { PictureFile } from './pictureFiles';
 import { rockNumber, rocksOf } from './rockKinds';
 import { loadFaces } from './rocks';
 import { inColours, letSnowOn, SheetSource } from './sheetBatcher';
 import { onlyRoofs, takesSnow } from './snow';
-import { roofs } from './snowRoofs';
+import { roofsFor, snowsIn } from './snowRoofs';
 import { drawStandIn } from './standin';
 import { warThemes } from './war/pictures';
 
@@ -68,6 +69,21 @@ export type Row = [
 const rows = table as unknown as Record<string, Row>;
 const textures = new Map<string, Texture>();
 
+// ---------- the land ----------
+/** Where the town lies that is drawn now. The whole game names its pictures as in Italy, and here they become those of this land. */
+let land: FarLand | undefined;
+const here = (name: string) => (land ? land.nameOf(name) : name);
+/** Draws with the pictures of this town. A photo may be of another one than the town on the screen. */
+export function drawIn(t: Town, draw: () => void) {
+  const before = land;
+  land = landOf(t.map);
+  try {
+    draw();
+  } finally {
+    land = before;
+  }
+}
+
 // ---------- sheets ----------
 /** Sheets of one theme lie together: see THEMES in art/pack.py. The town is there from the start. The others wait in the
  * page as text, and cost no time and no memory before a town needs them. */
@@ -83,6 +99,7 @@ type Theme =
   | 'large'
   | 'fire'
   | 'free'
+  | 'north'
   | 'aqueduct'
   | 'fields'
   | 'beer'
@@ -400,7 +417,7 @@ function extrasOf(t?: Town): PictureFile[] {
   const works = t.state.blds.flatMap((b) =>
     isGreat(b.kind) ? [b.kind, ...(isFinished(b) ? [] : [smallOf(b.kind) ?? b.kind])] : [],
   );
-  return [roofs, ...masksOf(works.map(artName))];
+  return [...roofsFor(t.map), ...masksOf(works.map(artName))];
 }
 const masksOf = (works: string[]) => [...new Set(works)].filter(canTakeSnow).flatMap(masksFor);
 const areExtrasHere = (t?: Town) => extrasOf(t).every(({ isInPlace }) => isInPlace);
@@ -408,9 +425,10 @@ const areExtrasHere = (t?: Town) => extrasOf(t).every(({ isInPlace }) => isInPla
  * town. So no preview, no town of before and nothing that only comes ahead stops the clock. */
 const missingNow = (): PictureFile[] =>
   townNow && snowNow(townNow) > 0
-    ? [roofs, ...masksOf(worksSeen(({ parent }) => !!parent && placeOfBox(parent) === 'town'))].filter(
-        (one) => !one.isInPlace,
-      )
+    ? [
+        ...roofsFor(townNow.map),
+        ...masksOf(worksSeen(({ parent }) => !!parent && placeOfBox(parent) === 'town')),
+      ].filter((one) => !one.isInPlace)
     : [];
 /** Time stands still as long as this is true. The complete game never waits. What is damaged there stays so, and the page says it. */
 export const waitsForArt = () =>
@@ -533,6 +551,7 @@ export function themesOf(t: Town): Theme[] {
   if (backdrops.has(t)) return ['town'];
   // Sites, second porters, herds: every town meets them in its first months.
   const wanted: Theme[] = ['town', 'soon'];
+  if (t.map.land) wanted.push(t.map.land);
   const has = (...kinds: Kind[]) => state.blds.some(({ kind }) => kinds.includes(kind));
   // One step before the first home needs them.
   const isLate = ({ q = 0, floors = 0 }: Bld) => q >= LATE_HOME.quality || floors >= LATE_HOME.floors;
@@ -644,6 +663,8 @@ export const shareOfArt = (t: Town) => globalThis.pageParts!.shareOf(sheetsOfTow
 /** This town is on the screen now. Call it after the old one has left. */
 export function showArtOf(t: Town) {
   townNow = t;
+  land = landOf(t.map);
+  snowsIn(t.map);
   needs.at = '';
   const wanted = needsOfTown();
   load(wanted).catch(() => {});
@@ -705,9 +726,10 @@ export function isUnpacked(name: string) {
 }
 /** Pictures that art/ has not drawn. The game never stops on a missing picture. */
 export const missingSprites = new Set<string>();
-export const hasArt = (name: string) => name in rows && !missingSprites.has(name);
+export const hasArt = (name: string) => here(name) in rows && !missingSprites.has(here(name));
 
-export function rowOf(name: string): Row {
+export function rowOf(of: string): Row {
+  const name = here(of);
   const great = readGreatName(name);
   if (great) return greatRow(great);
   rows[name] ??= standIn(name);
@@ -723,7 +745,8 @@ function standIn(name: string): Row {
 /** Pixels from the ground point up to the top of the picture. */
 export const heightOf = (name: string) => rowOf(name)[6];
 
-function textureOf(name: string) {
+function textureOf(of: string) {
+  const name = here(of);
   const great = readGreatName(name);
   if (great) return greatPicture(name).texture;
   const row = rowOf(name);
@@ -748,7 +771,7 @@ function textureOf(name: string) {
 export const isThere = (name: string): boolean => {
   const great = readGreatName(name);
   if (great) return picturesOf(great).every(isThere);
-  return missingSprites.has(name) || sheetOf(name, rowOf(name)).isReady;
+  return missingSprites.has(here(name)) || sheetOf(name, rowOf(name)).isReady;
 };
 
 /** The pixels of a picture in its colours, and where its foot is. Undefined as long as its sheet is packed: then it is asked for. */
@@ -760,7 +783,7 @@ export function pixelsOf(name: string) {
 
 /** The palette numbers of a picture, pixel for pixel. Undefined as long as its sheet is not unpacked. */
 export function numbersOf(name: string) {
-  if (!(name in rows) || !isThere(name)) return undefined;
+  if (!(here(name) in rows) || !isThere(name)) return undefined;
   const row = rowOf(name);
   const { frame, source } = textureOf(name);
   const { x, y, width, height } = frame;
@@ -792,7 +815,8 @@ export function drawAlone(name: string, raw = false): Piece {
   return { canvas, pen, width, height };
 }
 /** The same picture for a panel, which is a part of the page and not of the map. */
-export function pictureOf(name: string): PagePicture {
+export function pictureOf(of: string): PagePicture {
+  const name = here(of);
   let picture = pagePictures.get(name);
   if (!picture) {
     const { canvas, width, height } = drawAlone(name);
@@ -820,9 +844,10 @@ function inColour(picture: HTMLCanvasElement, tint?: number) {
 
 /** A picture for a panel that is made of parts, from back to front. "at" is the ground point of each one. */
 export function pictureOfAll(
-  key: string,
+  what: string,
   parts: { name: string; at: [x: number, y: number]; tint?: number }[],
 ): PagePicture {
+  const key = land ? `far ${what}` : what;
   const old = pagePictures.get(key);
   if (old) return old;
   const boxes = parts.map(({ name, tint, at: [x, y] }) => {
@@ -848,7 +873,8 @@ const pixels = new Map<string, Uint8ClampedArray>();
 /** Fainter than this is only the shade on the water. */
 const SOLID = 128;
 /** Is there something of this picture at "x, y", counted from its ground point? */
-export function isSolidAt(name: string, x: number, y: number): boolean {
+export function isSolidAt(of: string, x: number, y: number): boolean {
+  const name = here(of);
   const row = rowOf(name);
   const { width, height } = textureOf(name).frame;
   const [px, py] = [Math.round(x + row[5]), Math.round(y + row[6])];
@@ -900,7 +926,8 @@ function waitFor(name: string, s: Sprite) {
   sheetOf(name, row, true);
 }
 /** Changes the picture and keeps the ground point in the same place. */
-export function show(s: Sprite, name: string) {
+export function show(s: Sprite, of: string) {
+  const name = here(of);
   const row = rowOf(name);
   const picture = readGreatName(name) && pictureToShow(name);
   const isSoft = name.startsWith('smoke_') || name.startsWith('yard_smoke_work_');

@@ -1,7 +1,7 @@
 // Which weather a year has, and how it is now. All of it was settled on the first day of the town, so nobody finds better
 // weather in a save, and nothing here uses the chance of the walkers. See docs/plan/24-weather.md.
 import { textHash } from '../data/hash';
-import { SNOW, WEATHER_YEARS, type Weather } from '../data/weather';
+import { SNOW, type Weather, weathersOf } from '../data/weather';
 import { MONTH } from '../data/year';
 import type { Town } from './town';
 
@@ -13,7 +13,7 @@ const GOLDEN = (Math.sqrt(5) - 1) / 2;
  * year. */
 export function weatherIn(t: Town, year: number): Weather | undefined {
   const { start } = t.state.freePlay ?? {};
-  const parts = WEATHER_YEARS[t.map.key];
+  const parts = weathersOf(t.map);
   if (start === undefined || !parts) return undefined;
   const place = (textHash(start, 'weather') / 2 ** 32 + year * GOLDEN) % 1;
   return (Object.keys(parts) as Weather[]).find((one) => {

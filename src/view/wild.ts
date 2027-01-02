@@ -9,11 +9,12 @@ import type { MapDef } from '../sim/types';
 import { isBelowLine } from './aqueductPlan';
 import { type Beast, drawBeast, GAITS } from './beasts';
 import { herdLand, isOpenLand } from './flocks';
+import { surfaceAt } from './height';
 import { chance, isNear } from './life';
 import { along, openAround, type Place, roam, type Tour, tourOver, wayOut } from './roam';
 import type { View } from './view';
 
-type Kind = 'deer' | 'boar' | 'hare' | 'heron' | 'duck';
+type Kind = 'deer' | 'boar' | 'hare' | 'heron' | 'duck' | 'beaver';
 interface Habit {
   /** Tiles between two places of this kind. */
   apart: number;
@@ -32,6 +33,8 @@ const HABITS: Record<Kind, Habit> = {
   boar: { apart: 21, shy: 9, most: 2, range: 2, leaves: 1200 },
   hare: { apart: 14, shy: 6, most: 2, range: 2, leaves: 450 },
   duck: { apart: 12, shy: 3, most: 3, range: 2, leaves: 2200 },
+  // Only in the north. One swims, and the second one sits on the bank at a trunk.
+  beaver: { apart: 11, shy: 3, most: 2, range: 2, leaves: 1600 },
 };
 const KINDS = Object.keys(HABITS) as Kind[];
 
@@ -71,7 +74,10 @@ function lairsOf(t: Town): Lair[] {
   let lairs = known.get(t.map);
   if (!lairs) {
     lairs = [];
-    for (const kind of KINDS) lairs.push(...findLairs(t, kind, lairs));
+    // A beaver finds few good places, so it chooses before all others.
+    const south = KINDS.filter((kind) => kind !== 'beaver');
+    for (const kind of t.map.land === 'north' ? (['beaver', ...south] as const) : south)
+      lairs.push(...findLairs(t, kind, lairs));
     known.set(t.map, lairs);
   }
   return lairs;
@@ -114,14 +120,24 @@ function isHome(t: Town, kind: Kind, tile: number, isMarshy: boolean) {
   if (kind === 'boar') return here === TERRAIN.wood && beside.some((ground) => OPEN.includes(ground));
   if (kind === 'hare') return OPEN.includes(here) && beside.every((ground) => OPEN.includes(ground));
   if (kind === 'duck') return here === TERRAIN.water && beside.every((ground) => ground === TERRAIN.water);
+  if (kind === 'beaver') return here === TERRAIN.water && bankOf(t, tile) !== undefined;
   if (isMarshy) return here === TERRAIN.marsh;
   return OPEN.includes(here) && beside.includes(TERRAIN.water);
 }
 
+/** Dry land with a tree beside this water. */
+const bankOf = (t: Town, tile: number) =>
+  neighbours(t, tile).find(
+    (next) =>
+      OPEN.includes(t.map.terrain[next]) &&
+      t.map.height[next] === t.map.height[tile] &&
+      neighbours(t, next).some((one) => t.map.terrain[one] === TERRAIN.wood),
+  );
+
 /** Where animals of this kind walk. */
 function groundOf(t: Town, kind: Kind): (tile: number) => boolean {
   const { terrain } = t.map;
-  if (kind === 'duck')
+  if (kind === 'duck' || kind === 'beaver')
     return (tile) => terrain[tile] === TERRAIN.water && !crossingAt(t, tile) && !isBelowLine(t, tile);
   if (kind === 'heron')
     return (tile) =>
@@ -218,6 +234,19 @@ function drawLair(v: View, t: Town, lair: Lair, news: News, clock: number) {
   const tour = tourOfLair(t, lair, news);
   for (let i = 0; i < lair.count; i++) {
     const seed = lair.seed + i;
+    if (lair.kind === 'beaver' && i) {
+      const [x, y] = xyOf(t, bankOf(t, lair.tile)!);
+      const at = {
+        x: x + 0.5,
+        y: y + 0.5,
+        up: surfaceAt(t, x + 0.5, y + 0.5),
+        dx: x - lair.x,
+        dy: y - lair.y,
+        way: 0,
+      };
+      drawBeast(v, t, `wild ${lair.key} ${i}`, 'gnawing', seed, at);
+      continue;
+    }
     const at = roam(t, tour, GAITS[lair.kind], seed, i, clock);
     drawBeast(v, t, `wild ${lair.key} ${i}`, beastOf(lair, i), seed, at);
   }

@@ -43,6 +43,11 @@ const sheets =
 if (wish?.startsWith('without:'))
   for (const [i, theme] of themes.entries()) if (theme === wish.slice('without:'.length)) sheets.delete(i);
 const table = rowsOn(drawn, sheets);
+/** A land outside Italy is a program of its own, and only that one knows the places of its pictures: see src/view/lands.ts. */
+const LANDS = ['north'];
+const rowsOf = (isIn: (theme: string) => boolean) =>
+  rowsOn(table, new Set([...sheets].filter((i) => isIn(themes[i]))));
+const home = isGame ? rowsOf((theme) => !LANDS.includes(theme)) : table;
 const left = new Set(themes.filter((_, i) => !sheets.has(i)));
 if (left.size)
   console.log(`not in the game yet: ${themes.length - sheets.size} sheets of`, [...left].join(', '));
@@ -67,12 +72,17 @@ const packer = await bundle('src/blackbox/packWorker.ts');
 const painter = await bundle('src/view/italyWorker.ts');
 /** Pictures in art/out that the code imports by themselves. */
 const pictures = new Map<string, Uint8Array>();
-const artConfig: Partial<Bun.BuildConfig> = {
+const artConfig = (rows: typeof table): Partial<Bun.BuildConfig> => ({
   // The names stay in the page that measures, so that a profile can be read.
   plugins: [
     {
       name: 'art-tables',
       setup(build) {
+        // The programs for the graphics card stand in these files as text, so their comments would travel to every player.
+        build.onLoad({ filter: /\/src\/view\/.*\.ts$/ }, async ({ path }) => ({
+          contents: (await Bun.file(path).text()).replace(/^[ \t]*\/\/.*$/gm, ''),
+          loader: 'ts',
+        }));
         // Keep the desk pictures inside the compressed program, even in a build with no output folder.
         build.onLoad({ filter: /\/art\/icons\/.*\.png$/ }, async ({ path }) => ({
           contents: `data:image/png;base64,${Buffer.from(await Bun.file(path).bytes()).toString('base64')}`,
@@ -83,7 +93,7 @@ const artConfig: Partial<Bun.BuildConfig> = {
           path: resolve(dir, path.split('/art/out/').at(-1)!),
         }));
         build.onLoad({ filter: /\/sprites\.json$/ }, () => ({
-          contents: JSON.stringify(table),
+          contents: JSON.stringify(rows),
           loader: 'json',
         }));
         // Those of the artist that are no sheets are parts of their own, and on the website files of their own, which a town fetches
@@ -102,11 +112,11 @@ const artConfig: Partial<Bun.BuildConfig> = {
       },
     },
   ],
-};
+});
 const commit =
   Bun.spawnSync(['git', 'rev-parse', '--short=12', 'HEAD']).stdout.toString().trim() || 'unknown';
 const code = await bundle(entry, {
-  ...artConfig,
+  ...artConfig(home),
   define: {
     BUILD_COMMIT: JSON.stringify(commit),
     REPORT_WORKER: JSON.stringify(packer),
@@ -120,8 +130,17 @@ const code = await bundle(entry, {
 
 /** Packed as small as the browser can still read it. */
 const pack = (text: string) => Bun.deflateSync(text, { level: 12, library: 'libdeflate' });
+const landPacks = isGame
+  ? await Promise.all(
+      LANDS.map(async (land): Promise<[string, Uint8Array]> => {
+        const own = rowsOf((theme) => theme === land);
+        return [land, pack(await bundle(`src/lands/${land}.ts`, { ...artConfig(own), format: 'iife' }))];
+      }),
+    )
+  : [];
 const parts: [name: string, bytes: Uint8Array][] = [
   ['code', pack(code)],
+  ...landPacks,
   ...(await Promise.all(
     sheetFiles(drawn)
       .map((file, i) => ({ file, i }))
@@ -145,8 +164,9 @@ const text = parts.map(([name, bytes]) => partOf(name, bytes));
 /** The same part as a file. Its name holds a hash of what is in it, so a browser may keep it for ever: other bytes have another name. */
 function fileOf(name: string, bytes: Uint8Array) {
   const hash = new Bun.CryptoHasher('sha256').update(bytes).digest('hex').slice(0, 16);
-  const kind = /^(?:code|sheet)/.exec(name)?.[0] ?? 'picture';
-  return `files/${kind}-${hash}.${name === 'code' ? 'bin' : 'webp'}`;
+  const isCode = name === 'code' || LANDS.includes(name);
+  const kind = isCode ? name : name.startsWith('sheet') ? 'sheet' : 'picture';
+  return `files/${kind}-${hash}.${isCode ? 'bin' : 'webp'}`;
 }
 const linkOf = (name: string, bytes: Uint8Array) =>
   `<script type="text/plain" data-part="${name}" data-file="${fileOf(name, bytes)}" data-size="${bytes.length}" data-sum="${Bun.hash.crc32(bytes)}"${marksOf(name)}></script>\n`;
@@ -227,7 +247,7 @@ if (isGame && out === 'dist/index.html') {
   const reader = await bundle('src/ui/handbook/standalone.ts', {
     define: { BOOK_ART: JSON.stringify(art) },
     plugins: [
-      ...artConfig.plugins!,
+      ...artConfig(home).plugins!,
       {
         name: 'handbook-pages',
         setup(build) {

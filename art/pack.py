@@ -73,12 +73,22 @@ THEMES = {
     'later': r'baths_|weaver_|watch_|PwatchmanB?_|(store|granary)_(wool|cloth)_|P(cart|cartless|carrier)_(wool|cloth|vegetables)_',
     'soon': r'Poxcart_|site[123]_|homesite_|home2_[134]_|family_[23]_|conduit_[24]_|kiln_2_|bakery_2_|pighut|fold|granary_(beans|fish|pork)_|Pcarrier_|P(cart|cartless)_(beans|bread|clay|fish|pork|wood)_|P(pigboy|shepherd|netB?|boat|ploughB?|farmer[BC]|sack[BC]|potwoman|potmanB?|foodmanB?|foodwoman|fisher|bind|cut|weed|chop|nurse|sow|prune|ferryman|pour)_',
 }
+# The land of the north, see docs/plan/44-the-pictures-of-the-north.md: its woods, its ground, its animals, the few works that only it has and
+# who serves them. It counts before every other theme, because a burning tannery belongs to no town of Italy.
+NORTH = r'n(tanner|cheese|byre|brewhouse|long|oak|willow|hazel|young|shoot|stump|grove|edge|falling|under|logroad|pool|litter)(_|$)|beech_|alder_|(store|pile)_hides_|(granary|pile)_cheese_|P(cart|cartless|carrier|piece)_(hides|cheese)_|Pn(beaver|calf|cow[ABC]|cowherd|dairy|goose[ABC]|tannerman)_'
+# Homes and people that rest. In the north too people build Roman homes and dress as Romans (the owner, 2 January 2027). The pictures stay here
+# for a later land, and tools/neededSheets.ts leaves their sheets out of every page.
+REST = r'n(plot|homesite|home\d\w*|strip|stone)(_|$)|P((seated|lawn)[01]_)?n(boy|bride|child|cold|girl|goosewoman|man|mother|oldman|roman|romana|smallholder|veteran|woman|baker|builder|buyer|farmer|fisher|foodwoman|mover|potman|watchman|woodcutter)_'
+# Their sheets come last, so that no other sheet gets a new number.
+FAR = {'north': NORTH, 'northRest': REST}
+THEMES.update(FAR)
 # The page never shows these. What stands before a door is hidden from behind, a line for the washing always hangs along the wall,
 # reeds take only the shade of their first picture, and lilies and the bushes of a mountain have none.
 UNSEEN = r'(door|beside|tools|trestle)_1_\d+_[12](_s)?$|washing_1_\d_[03](_s)?$|(reeds_2_\d_0|lilies_\d_\d_0|(deco|plant)_1_3_0)_s$'
 # A town can have any of these without the others. So a picture that one of them shares with another theme lies in "town", which is always there.
 ALONE = {'lateHomes', 'temple', 'oldFarms', 'river', 'later', 'soon'}
-def theme(n): return next((t for t, names in THEMES.items() if re.match(names, n)), 'town')
+def far(n): return next((t for t, names in FAR.items() if re.match(names, n)), '')
+def theme(n): return far(n) or next((t for t, names in THEMES.items() if re.match(names, n)), 'town')
 # A separate proof may keep the colours themselves. Its sheets have no
 # palette.json, so unpack.py can tell them apart from indexed sheets.
 direct = '--detail' in sys.argv[4:]
@@ -149,7 +159,8 @@ def snow_offset(name, ax, ay):
 keys = {}
 uniq = []
 for i, (n, a, ax, ay) in enumerate(items):
-    key = (a.shape, a.tobytes(), snow_offset(n, ax, ay))
+    # Nor do the north and the south share one: then a town in Italy would read a sheet of the north, or the other way round.
+    key = (a.shape, a.tobytes(), snow_offset(n, ax, ay), far(n))
     first = keys.setdefault(key, i)
     uniq.append(a if first == i else None)
     items[i] = (n, a, ax, ay, first)

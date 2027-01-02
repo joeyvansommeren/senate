@@ -147,6 +147,8 @@ function landOf(map: MapDef): Moods {
       grass[DRY] += 1.5 * is(TERRAIN.dry) + 0.6 * is(TERRAIN.rock);
       grass[TRODDEN] += 0.5 * is(TERRAIN.rock);
       grass[MARSH] = 1.8 * is(TERRAIN.marsh);
+      // Outside Italy a meadow is wet: between the flowers stand rushes and small pools.
+      if (map.land) grass[MARSH] += 2.4 * is(TERRAIN.meadow) * soft(waves(x, y, 4, 46), 0, 0.5);
       grass[SAND] = 1.8 * is(TERRAIN.sand);
       land.grass.set(grass, at * MOOD_COUNT);
     }

@@ -1,7 +1,7 @@
 // What stands on the ground and is no building: trees, rocks, plants, reeds, small gardens, the old channel, the gate
 // and the ready water tower of the test maps. All of it belongs to one block of the ground.
 
-import { type Container, Graphics, type Sprite } from 'pixi.js';
+import { type Container, Graphics, Sprite } from 'pixi.js';
 import { BUILDINGS } from '../data/buildings';
 import { tileHash } from '../data/hash';
 import { TREES } from '../data/land';
@@ -9,6 +9,7 @@ import { COLOURS, MOTION } from '../data/look';
 import { waves } from '../data/maps/shape';
 import { PLANTS, type PlantKind } from '../data/plants';
 import { BUILDABLE, TERRAIN, TREE } from '../data/terrain';
+import type { CardThing } from '../data/text/cards';
 import { pieceAt } from '../sim/beautyLayout';
 import { inside, neighbours, tileAt, xyOf } from '../sim/ground';
 import { waterNow } from '../sim/irrigation';
@@ -27,6 +28,7 @@ import { cutsOf, dryStep, troughsOf } from './ditchLook';
 import { seenOn } from './edge';
 import type { Block } from './ground';
 import { shapeOf, surfaceAt } from './height';
+import { type FarLand, landOf } from './lands';
 import { drynessAt, isWet, MOOD_COUNT, MOODS, moodsOf } from './moods';
 import { rockNumber } from './rockKinds';
 import { MIST_FRAMES } from './standin';
@@ -50,11 +52,15 @@ export function treeStage(t: Town, tile: number): TreeStage {
 }
 
 /** A thing that looks different in some months, and the picture for a place in the year. */
+type Lying = NonNullable<ReturnType<FarLand['lyingAt']>>;
 interface Seasonal {
   sprite: Sprite;
   shade?: Sprite;
-  nameAt: (place: number) => string;
-  name: string;
+  /** Nothing in the months in which it is not there. */
+  nameAt: (place: number) => string | undefined;
+  name?: string;
+  /** Its card, where the picture alone does not tell. */
+  what?: CardThing;
 }
 
 export interface Scenery {
@@ -113,7 +119,35 @@ export function drawScenery(v: View, t: Town, block: Block, x: number, y: number
   if (troughsOf(t).includes(tile)) drawTrough(v, t, block, tile);
   const garden = v.ground.gardens[tile];
   if (garden) drawGarden(v, t, block, tile, garden - 1);
+  const lying = landOf(t.map)?.lyingAt(v, t, x, y);
+  if (lying) drawLying(v, t, block, x, y, seen, lying);
   drawLandmarks(v, t, block, tile);
+}
+
+/** Rain in the ruts of the north has the colour of the other water there, and ice has its own. */
+const tintOf = (name?: string) => (name?.startsWith('npool_1') ? 0xd8dcc2 : 0xffffff);
+/** In the north: logs over wet ground, rain in the ruts, fallen leaves. */
+function drawLying(
+  v: View,
+  t: Town,
+  block: Block,
+  x: number,
+  y: number,
+  seen: number,
+  { nameAt, aside }: Lying,
+) {
+  const tile = tileAt(t, x, y);
+  const up = t.map.height[tile] * LEVEL;
+  const [cx, cy] = project(v, t, x + 0.5 + aside[0], y + 0.5 + aside[1], up).map(Math.round);
+  const name = nameAt(v.ground.place);
+  const thing = name ? sprite(name, cx, cy) : new Sprite();
+  thing.position.set(cx, cy);
+  thing.renderable = !!name;
+  thing.alpha = seen;
+  thing.tint = tintOf(name);
+  block.box.addChild(thing);
+  block.plants.push({ tile, sprite: thing });
+  block.seasonal.push({ sprite: thing, nameAt, name });
 }
 
 /** What comes over the cliffs: small plants, and the channel where it goes down. "depth" is given on ground that hides something. */
@@ -163,6 +197,8 @@ const OTHER: Kind[] = ['olive', 'olive', 'cypress', 'olive'];
 const ALONE: Kind[] = ['fruit', 'oak', 'fruit', 'cypress', 'pine'];
 /** Trees of one kind stand together. A tree that stands alone may bear fruit. */
 function treeKind(t: Town, x: number, y: number): Kind {
+  // There every tree is good wood, as an oak is. Which one it is says tree() in northLand.ts.
+  if (landOf(t.map)) return 'oak';
   const tile = tileAt(t, x, y);
   const chance = tileHash(x + 91, y + 17);
   const noted = t.map.trees?.[tile];
@@ -190,9 +226,18 @@ function isGrove(t: Town, x: number, y: number) {
     if (!inside(t, tx, ty)) return false;
     const tile = tileAt(t, tx, ty);
     const isSame = t.map.terrain[tile] === TERRAIN.wood && t.map.height[tile] === t.map.height[first];
+    if (edgeAt(t, tx, ty)) return false;
     return isSame && treeStage(t, tile) === 'old' && isLike(treeKind(t, tx, ty), kind);
   });
 }
+
+const edgeAt = (t: Town, x: number, y: number) =>
+  landOf(t.map)?.edgeOfWood(
+    t,
+    x,
+    y,
+    (tile) => t.map.terrain[tile] === TERRAIN.wood && treeStage(t, tile) === 'old' && !isBelowLine(t, tile),
+  );
 
 /** Oaks turn brown in autumn, stand bare in winter and are green again in spring. Not all on one day. */
 function oakLook(place: number, own: number) {
@@ -223,15 +268,33 @@ function drawTree(v: View, t: Town, block: Block, x: number, y: number, seen: nu
   }
   const { kind, own, variant, shift, isPine } = treeOf(t, x, y);
   const age = treeStage(t, tileAt(t, x, y));
-  const add = (nameAt: (place: number) => string, px: number, py: number) => {
+  const add = (nameAt: (place: number) => string, px: number, py: number, what?: CardThing) => {
     const name = nameAt(v.ground.place);
     const { thing, shade } = stand(v, t, block, name, px, py);
     block.trees.push({ sprite: thing, seen });
     block.soft.push({ sprite: thing });
-    block.seasonal.push({ sprite: thing, shade, nameAt, name });
+    block.seasonal.push({ sprite: thing, shade, nameAt, name, what });
   };
+  const far = landOf(t.map);
+  const tree = far?.tree(t, x, y);
+  const edge = edgeAt(t, x, y);
+  if (far && edge) {
+    // The whole edge belongs to its first tile.
+    if (x !== edge.left || y !== edge.top) return;
+    const side = (edge.side + v.turn) % 4;
+    add((p) => `nedge_${far.look(p, own)}_${edge.variant}_${side}`, x + 1.5, y + 1.5);
+    return;
+  }
   if (isGrove(t, x, y)) {
     if (x % 2 || y % 2) return;
+    if (far && tree) {
+      add(
+        (p) => `ngrove_${far.look(p, own)}_${far.grove(tree)}_0`,
+        x + 1 + shift(8, 0.03),
+        y + 1 + shift(12, 0.03),
+      );
+      return;
+    }
     const group = woodVariant(x >> 1, y >> 1);
     const nameAt = (p: number) => {
       if (kind === 'oak') return `grove_${oakLook(p, own)}_${group}_0`;
@@ -242,6 +305,16 @@ function drawTree(v: View, t: Town, block: Block, x: number, y: number, seen: nu
   }
   const stem = isPine ? 1 : 0;
   const place = treeOf(t, x, y);
+  if (far && tree) {
+    const isGrown = age === 'young' || age === 'old';
+    add(
+      (p) => far.treeName(tree, age, far.look(p, own), variant),
+      place.x,
+      place.y,
+      isGrown ? far.cardOf(tree) : undefined,
+    );
+    return;
+  }
   if (hasPits(t) && age !== 'old') {
     drawCut(age, add, place, own);
     return;
@@ -284,11 +357,15 @@ export function treeOf(t: Town, x: number, y: number) {
 /** The picture of the grown tree here, also where it stands in a group. */
 export function standingTree(v: View, t: Town, x: number, y: number) {
   const { kind, own, variant } = treeOf(t, x, y);
+  const far = landOf(t.map);
+  if (far) return far.treeName(far.tree(t, x, y), 'old', far.look(v.ground.place, own), variant);
   return grownTree(kind, v.ground.place, own, variant);
 }
 /** How the leaves of an oak are here today. */
 export function leavesOf(v: View, t: Town, x: number, y: number): 'green' | 'brown' | 'bare' {
-  return (['green', 'brown', 'bare'] as const)[oakLook(v.ground.place, treeOf(t, x, y).own) - 1];
+  const { own } = treeOf(t, x, y);
+  const look = (landOf(t.map)?.look ?? oakLook)(v.ground.place, own);
+  return (['green', 'brown', 'bare', 'green'] as const)[look - 1];
 }
 
 /** A clearing, in a town that cuts its rock from the land: light ground with chips, then a grey stump in the grass with
@@ -318,7 +395,8 @@ function drawCut(
 const BESIDE_STUMP = 0.16;
 
 /** What grows on a mountain, up to which height of the rock in pixels. Nobody would believe one tree many times. */
-const ON_ROCK: [to: number, trees: string[], bushes: string[]][] = [
+export type OnRock = [to: number, trees: string[], bushes: string[]][];
+const ON_ROCK: OnRock = [
   [
     46,
     [
@@ -345,11 +423,18 @@ const ROCK_PLACES = 5;
 function drawPines(v: View, t: Town, block: Block, x: number, y: number) {
   const { mountain, level } = shapeOf(t);
   const ground = level[tileAt(t, x, y)] * LEVEL;
+  const far = landOf(t.map);
+  /** In the north they have their seasons here too. */
+  const change = (thing: Sprite, first: string, shade?: Sprite) => {
+    if (!far) return;
+    const nameAt = (place: number) => far.growthAt(first, place);
+    block.seasonal.push({ sprite: thing, shade, nameAt, name: first });
+  };
   for (let i = 0; i < ROCK_PLACES; i++) {
     const chance = tileHash(x * 7 + i, y * 7 + 41);
     const [px, py] = [x + ((chance >>> 3) % 64) / 64, y + ((chance >>> 9) % 64) / 64];
     const rock = mountain?.at(px, py) ?? 0;
-    const zone = ON_ROCK.find(([to]) => rock < to);
+    const zone = (far?.onRock ?? ON_ROCK).find(([to]) => rock < to);
     if (rock < 6 || !zone) continue;
     const thick = waves(px, py, 2.1, 62) + 0.3 * waves(px, py, 0.8, 63) - rock / 160;
     if (thick < 0.05) continue;
@@ -358,7 +443,9 @@ function drawPines(v: View, t: Town, block: Block, x: number, y: number) {
     if (isHidden(v, t, px, py, ground + rock + (isTree ? TRUNK : 6))) continue;
     if (!isTree) {
       const [cx, cy] = project(v, t, px, py, ground + rock).map(Math.round);
-      const bush = sprite(bushes[(chance >>> 18) % bushes.length], cx, cy);
+      const name = bushes[(chance >>> 18) % bushes.length];
+      const bush = sprite(name, cx, cy);
+      change(bush, name);
       bush.alpha = seenOn(t, x, y);
       addStanding(v, block, bush, depthOf(v, t, px, py));
       block.soft.push({ sprite: bush });
@@ -366,6 +453,7 @@ function drawPines(v: View, t: Town, block: Block, x: number, y: number) {
     }
     const name = trees[(chance >>> 18) % trees.length];
     const { thing, shade } = stand(v, t, block, name, px, py, depthOf(v, t, px, py), rock);
+    change(thing, name, shade);
     // The rock falls away under it, so only a part of its shade lies there.
     shade.alpha *= 0.55;
     block.trees.push({ sprite: thing, seen: seenOn(t, x, y) });
@@ -461,7 +549,8 @@ function drawWater(v: View, t: Town, block: Block, x: number, y: number, seen: n
     return;
   }
   const quiet = waves(x, y, REEDS.size, REEDS.seed);
-  if (quiet < REEDS.from || !shores.length) return;
+  // Along a slow river they stand nearly everywhere.
+  if (quiet < (landOf(t.map) ? -0.45 : REEDS.from) || !shores.length) return;
   const [bx, by] = xyOf(t, shores[chance % shores.length]);
   drawReeds(v, t, block, x, y, seen, quiet > REEDS.many ? 2 : 1, [bx - x, by - y]);
 }
@@ -534,7 +623,8 @@ function moodOn(t: Town, tile: number) {
 function drawPlant(v: View, t: Town, block: Block, tile: number, depth?: number) {
   const [x, y] = xyOf(t, tile);
   if (moodsOf(t).paths[tile]) return;
-  const { often, kinds } = PLANTS[moodOn(t, tile)];
+  const far = landOf(t.map);
+  const { often, kinds } = (far?.plants ?? PLANTS)[moodOn(t, tile)];
   const up = t.map.height[tile] * LEVEL;
   const [cx, cy] = middleOf(v, t, tile);
   for (let i = 0; i < 2; i++) {
@@ -542,6 +632,7 @@ function drawPlant(v: View, t: Town, block: Block, tile: number, depth?: number)
     if ((chance % 100) / 100 >= often) continue;
     const kind: PlantKind = kinds[(chance >>> 7) % kinds.length];
     const nameAt = (place: number) => {
+      if (far && kind.isGrowth) return far.growthAt(kind.name, place);
       const isOpen = !kind.open || (place > kind.open[0] && place < kind.open[1]);
       return isOpen ? kind.name : (kind.closed ?? kind.name);
     };
@@ -550,12 +641,15 @@ function drawPlant(v: View, t: Town, block: Block, tile: number, depth?: number)
     if (!standsFree(v, t, plantX, plantY + up, up)) continue;
     const name = nameAt(v.ground.place);
     const plant = sprite(name, plantX, plantY);
-    if ((chance >>> 20) & 1) plant.scale.x = -1;
+    // A plant with a shade of its own always has the light from the same side.
+    const shade = kind.isGrowth ? block.shades.addChild(sprite(`${name}_s`, plantX, plantY)) : undefined;
+    if (shade) block.plants.push({ tile, sprite: shade });
+    else if ((chance >>> 20) & 1) plant.scale.x = -1;
     if (depth !== undefined) addStanding(v, block, plant, depth);
     else block.box.addChild(plant);
     block.plants.push({ tile, sprite: plant });
     block.soft.push({ sprite: plant });
-    if (kind.open) block.seasonal.push({ sprite: plant, nameAt, name });
+    if (kind.open || shade) block.seasonal.push({ sprite: plant, shade, nameAt, name });
   }
 }
 
@@ -727,7 +821,11 @@ export function dressForSeason(block: Block, place: number) {
     const name = it.nameAt(place);
     if (name === it.name) continue;
     it.name = name;
+    // The ground itself says with "visible" whether a building stands there.
+    it.sprite.renderable = !!name;
+    if (!name) continue;
     show(it.sprite, name);
+    if (name.startsWith('npool')) it.sprite.tint = tintOf(name);
     if (it.shade) show(it.shade, `${name}_s`);
   }
 }

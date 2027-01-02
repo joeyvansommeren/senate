@@ -21,6 +21,8 @@ export async function wordsOfCode(folder = 'src'): Promise<Set<string>> {
   return words;
 }
 
+/** Drawn, and kept for a later land: see docs/plan/44-the-pictures-of-the-north.md. */
+const RESTING = ['northRest'];
 /** A great work: the game finds its pictures in the table of that work and nowhere else. */
 const GREAT = /^gw[a-z]?_/;
 /** A word of the code may be a part of a name: "plot" and "barley" make "plotbarley". */
@@ -49,6 +51,8 @@ export function neededSheets(
   const needed = new Set<number>();
   const open = new Set<string>(['town']);
   for (const [name, [sheet]] of Object.entries(rows)) {
+    // "goose" and "woman" may stand in the code, and still she rests.
+    if (RESTING.includes(themes[sheet])) continue;
     if (!GREAT.test(name)) {
       // A theme is loaded as a whole. So one picture of it that the code names brings all its sheets.
       if (!open.has(themes[sheet]) && isNamed(name, words)) open.add(themes[sheet]);

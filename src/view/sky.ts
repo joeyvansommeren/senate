@@ -4,8 +4,10 @@ import { Graphics } from 'pixi.js';
 import { windNow } from '../sim/storm';
 import type { Town } from '../sim/town';
 import { snowFalls } from '../sim/weather';
+import { landOf } from './lands';
 import { chance } from './life';
 import { reducedMotion } from './motion';
+import { placeInYear } from './season';
 import type { View } from './view';
 
 export const newSky = () => new Graphics();
@@ -15,6 +17,7 @@ const STEP = 30;
 const shown = new WeakMap<Graphics, string>();
 
 const CLOUD = { colour: 0x2f3a46, alpha: 0.2 };
+const MIST = 0xc3cdca;
 const RAIN = { colour: 0xdfe4e2, alpha: 0.55, drops: 240, time: 1500, long: 17, slant: 0.55 };
 const FLAKES = { colour: 0xf6f4ec, alpha: 0.9, count: 120, time: 15000, sway: 26 };
 /** A part of the screen beyond each edge, so that slanted rain also begins there. */
@@ -23,13 +26,25 @@ const BEYOND = 0.35;
 export function drawSky(v: View, t: Town) {
   const { sky } = v;
   const [wind, snow] = v.isPhoto ? [0, 0] : [windNow(t), snowFalls(t)];
-  sky.visible = wind > 0 || snow > 0;
+  // Far from Italy the air itself is pale.
+  const mist = (!v.isPhoto && landOf(t.map)?.mistAt(placeInYear(t))) || 0;
+  sky.visible = wind > 0 || snow > 0 || mist > 0;
   if (!sky.visible) return;
   const { width, height } = v.app.screen;
-  const now = [width, height, wind, snow, Math.floor(v.life.clock / STEP), reducedMotion()].join();
+  const isStill = !wind && !snow;
+  const now = [
+    width,
+    height,
+    wind,
+    snow,
+    mist,
+    isStill || Math.floor(v.life.clock / STEP),
+    reducedMotion(),
+  ].join();
   if (shown.get(sky) === now) return;
   shown.set(sky, now);
   sky.clear();
+  if (mist) sky.rect(0, 0, width, height).fill({ color: MIST, alpha: mist });
   if (wind) sky.rect(0, 0, width, height).fill({ color: CLOUD.colour, alpha: CLOUD.alpha * wind });
   if (reducedMotion()) return;
   const { clock } = v.life;
