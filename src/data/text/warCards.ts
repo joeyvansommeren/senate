@@ -648,4 +648,85 @@ export const WAR_CARDS: Partial<Record<Kind, CardText>> = {
       ],
     },
   },
+  shipshed: {
+    about:
+      'Three bays under one roof, open to the water. A ship that dries here stays sound for twelve years. Rowers work here while she is on guard.',
+    who: 'Somebody who rows',
+    truth: 'Suetonius says that Augustus kept one fleet at Misenum and one at Ravenna, to guard both seas.',
+    says: {
+      any: [
+        'She is lighter than she looks. I am the other way round.',
+        'Weed grows on her like a beard. We shave her.',
+        'I sit behind Titus. I know his back better than his face.',
+        'The one with the pipe keeps the time. He never rows.',
+        'A dry ship is a fast ship. A dry rower is a rare one.',
+        'Leather goes round the oar, or the sea comes in by the hole.',
+      ],
+      works: [
+        'In, and lean, and out. Somebody is always late. Not me.',
+        'We rowed to the point and back. Nobody was there. Good.',
+        'They pay me for the summer. My shoulders keep it until winter.',
+      ],
+      waits: [
+        'It is a very large roof for some sparrows.',
+        'I swept the bays. Then the wind brought all of it back.',
+        'I rub the beams with fat, so that a keel would slide.',
+      ],
+      nobody: [
+        'The oars hang on their pegs, all in a row.',
+        'One man at twelve oars goes round in a circle.',
+        'They went to the harvest. I still know the beat.',
+      ],
+      paused: [
+        'We were told to stop. She lies dry, and so do we.',
+        'I hung my cushion on a nail. It has a hole in it.',
+        'The water comes up to look, and goes away again.',
+      ],
+      cutOff: [
+        'You can leave by water. To come to work you swim.',
+        'No street ends here. I walk in through the reeds.',
+        'We could row to the baker. We cannot walk there.',
+      ],
+      site: [
+        'It slopes down to the water. That is on purpose.',
+        'Count the pillars. He set one too many and looks the other way.',
+        'The roof first, then the ship. I have seen it done wrong.',
+      ],
+      spring: [
+        'In April my hands are soft and everybody laughs.',
+        'We push her down. The water is colder than last year.',
+        'New leather, new fat, old bench.',
+      ],
+      summer: [
+        'The bench burns. I sit on my tunic.',
+        'We row before the sun is up. The fish jump beside us.',
+        'I drink, I row, it comes out again at the neck.',
+      ],
+      autumn: [
+        'The wind has turned. One more month on the water.',
+        'My shoulders say October before the calendar does.',
+        'Leaves on the water, and we go through them.',
+      ],
+      winter: [
+        'She sleeps, and we scrape her. It sounds like a barber.',
+        'I am a potter again until April. Ask me about jars.',
+        'Ice in the ropes. We hang them by the fire.',
+      ],
+      burns: [
+        'Push her out. She floats, and the roof does not.',
+        'So much water before the door, and two buckets.',
+        'The fat on the beams burns first. I put it there.',
+      ],
+      hungry: [
+        'Nobody rows far on thin soup.',
+        'We look at the nets as we go past them.',
+        'The one with the pipe has no breath today.',
+      ],
+      rich: [
+        'Somebody asked if she also goes out for pleasure.',
+        'A lady sent cushions. We all sit higher now.',
+        'They want to paint her. I said, paint the top.',
+      ],
+    },
+  },
 };

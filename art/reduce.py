@@ -170,7 +170,7 @@ def shadow(path):
     a = np.asarray(Image.open(path).convert('RGBA'), float)[..., 3] / 255; P = np.pad(a, 1, mode='edge'); a = np.median([P[y:y+a.shape[0], x:x+a.shape[1]] for y in range(3) for x in range(3)], 0); lv = np.select([a > .34, a > .17], [92, 40], 0); out = np.zeros((*a.shape, 4), np.uint8); out[..., 0], out[..., 1], out[..., 2] = 38, 30, 44; out[..., 3] = lv; out[lv == 0] = 0; return out
 # The shade of a thin shaft breaks into loose specks. These figures ask for one whole shade: soldiers.py, horses.py, war_things.py, warships.py.
 WHOLE_SHADE = re.compile(r'^P(shield_)?(levy[BC]?|roadman[BC]?|valleyman|slinger|peltast|archer|spearman|soldier[BC]?|veteran|officer|signman|scout|carry|camp[a-z]+[A-C]?'
-                         r'|horse[BC]?|riderhorse|farmhorseB?|rider|roadriderB?|roadslingerB?|breeder|mare|ballista|onager|ram|trireme|liburna)(_[a-z]+)?(_\d+){3}_o$')
+                         r'|horse[BC]?|riderhorse|farmhorseB?|rider|roadriderB?|roadslingerB?|breeder|mare|ballista|onager|ram|trireme|liburna|guardboat|raidboat)(_[a-z]+)?(_\d+){3}_o$')
 def without_specks(a, least=26):
     """Take away every piece of shade that is smaller than `least` pixels, corners included."""
     on = a[..., 3] > 0; seen = ~on

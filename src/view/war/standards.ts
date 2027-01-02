@@ -8,6 +8,7 @@ import { UNITS } from '../../data/war/units';
 import type { Town } from '../../sim/town';
 import { fightOf } from '../../sim/war/battle';
 import { AHEAD, type FightBand, isThere } from '../../sim/war/fight';
+import { signOf } from '../../sim/war/fleet';
 import { headingTo, project } from '../camera';
 import { surfaceAt } from '../height';
 import { isFlat } from '../plans';
@@ -76,16 +77,16 @@ export function drawStandards(v: View, t: Town) {
     if (layer.children.length) for (const one of layer.removeChildren()) one.destroy();
     return;
   }
-  const bands = t.state.freePlay!.war!.bands;
   // At least as large on the screen as on the map at its own size.
   const size = Math.max(1, 1 / v.world.scale.x);
   const seen = new Set<string>();
   for (const [i, b] of f.bands.entries()) {
     if (!isThere(b)) continue;
+    const ship = v.war.ships.get(i);
     // On the flat map there are no men, and it stands in the middle of its band.
     const man = isFlat(v) ? undefined : v.war.men.get(`fight ${i} ${Math.min(CARRIES_IT, b.men - 1)}`);
-    const [mx, my] = man ? [man.x, man.y] : [b.x / FINE, b.y / FINE];
-    const sign = bands.find(({ id }) => id === b.band)?.sign ?? 0;
+    const [mx, my] = man ? [man.x, man.y] : ship ? [ship.x, ship.y] : [b.x / FINE, b.y / FINE];
+    const sign = signOf(t, b);
     const { rides: isHigh = false, engine } = UNITS[b.unit];
     const isBearer = !b.side && !!man && !isHigh && !engine && b.men > CARRIES_IT;
     const label = nameOf(b, i, sign, isHigh, isBearer);

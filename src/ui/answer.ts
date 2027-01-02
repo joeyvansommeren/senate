@@ -216,6 +216,9 @@ const memories: Record<string, Subject> = {
   raidWon: 'oldRaid',
   raidPaid: 'oldRaid',
   raidTalk: 'oldRaid',
+  seaLost: 'oldRaid',
+  seaWon: 'oldRaid',
+  seaTalk: 'oldRaid',
   vicus: 'oldRank',
   forum: 'oldRank',
   praefectura: 'oldRank',
@@ -344,7 +347,14 @@ export function thoughts(
       : FACT.raid(MONTH_NAMES[(month - 1 + monthsToRaid(t, raid)) % 12]);
     town('raid', due, isAsked(t, raid) ? t.bld(raid.aim) : undefined);
     if (home && speaker !== 'child' && isBandOut(t))
-      add('raid', rotate(VOICES.bandOut, textHash(w.id, 'bandOut')).slice(0, 2), due);
+      add(
+        'raid',
+        rotate(raid.answer === 'sail' ? VOICES.shipsOut : VOICES.bandOut, textHash(w.id, 'bandOut')).slice(
+          0,
+          2,
+        ),
+        due,
+      );
   }
   const hungry = blds.filter(stillHungry);
   if (home && stillHungry(home)) {

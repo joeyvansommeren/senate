@@ -35,6 +35,9 @@ export const ANNAL_LINES = [
   'quarrelLost',
   'quarrelTired',
   // A raid, and how it ended.
+  'seaLost',
+  'seaWon',
+  'seaTalk',
   'raidLost',
   'raidWon',
   'raidTalk',

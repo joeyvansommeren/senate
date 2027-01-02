@@ -17,6 +17,7 @@ import { ROAD_NEWS } from '../data/levels';
 import { FREE_PLAY_START } from '../data/modes';
 import { STORY_EVERY } from '../data/story';
 import { FAVOUR_LINES } from '../data/text/favours';
+import { MOST_MONTHS_BACK } from '../data/war/rules';
 import { MONTH } from '../data/year';
 import { today } from './calendar';
 import { isQuietDay } from './council';
@@ -87,8 +88,10 @@ const RULES: Record<FavourId, FavourRules> = {
       if (t.state.tick % MONTH !== FAVOURS.asksAt) return undefined;
       if (isOpenShop(shop) && foodsOnCounter(shop) >= TABLE.foods) {
         favour.got = (favour.got ?? 0) + 1;
+        // The table was full without that fish.
+        delete favour.lost;
         t.revision++;
-      }
+      } else giveCatchBack(t, favour);
       return (favour.got ?? 0) >= favour.wants ? 'done' : undefined;
     },
   },
@@ -133,6 +136,21 @@ const RULES: Record<FavourId, FavourRules> = {
   },
 };
 
+/** Our fishers were ready, and boats before the coast kept them on the bank. Fish is a food of its own on the table. */
+export function noteLostCatch(t: Town) {
+  const now = favourTaken(t);
+  if (now?.id === 'table') now.lost = t.state.tick;
+}
+/** A month that did not count because of them comes again at the end. True if there is one. */
+function giveCatchBack(t: Town, favour: Favour): boolean {
+  const isLost = favour.lost !== undefined && t.state.tick - favour.lost <= MONTH;
+  delete favour.lost;
+  if (!isLost || (favour.more ?? 0) >= MOST_MONTHS_BACK) return false;
+  favour.due++;
+  favour.more = (favour.more ?? 0) + 1;
+  t.revision++;
+  return true;
+}
 /** How far the town is with what it promised, in the measure of "wants". */
 export const favourProgress = (t: Town, favour: Favour) => RULES[favour.id].now(t, favour);
 /** Is it true on this day? */
@@ -225,6 +243,8 @@ export function stepFavours(t: Town) {
     const isLast = t.month() >= now.due;
     const outcome = !isLast || now.id === 'kilns' ? RULES[now.id].look?.(t, now) : undefined;
     if (outcome) finish(t, book, now, outcome);
+    // The last weeks count too.
+    else if (isLast && !isKept(t, now) && giveCatchBack(t, now)) return;
     else if (isLast) finish(t, book, now, isKept(t, now) ? 'done' : 'missed');
     else if (now.id === 'kilns' && t.state.tick === (now.due - 1) * MONTH + STORY_EVERY)
       say(t, 'now', FAVOUR_LINES.kilns.begins!, now);

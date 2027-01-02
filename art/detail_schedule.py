@@ -30,7 +30,7 @@ def group(name, module, figure):
         return 'Animals'
     if figure:
         return 'People'
-    if module == 'fire' or name in ('ruin5', 'ash5'):
+    if module == 'fire' or name in ('ruin5', 'ash5', 'ruin4', 'ruin4_weeds', 'ash4'):
         return 'Fire and ruins'
     if name in ('plot', 'homesite', 'domussite', 'hallsite') or module in ('works', 'theatre', 'sites'):
         return 'Monuments and sites'

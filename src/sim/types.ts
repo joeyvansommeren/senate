@@ -67,6 +67,7 @@ export type Kind =
   | 'horseyard'
   | 'signaltower'
   | 'engineyard'
+  | 'shipshed'
   | 'slip' // the shipyard
   | PostKind // the port and the inn at the gate: data/posts.ts
   | ShoreKind // life from the water: data/shore.ts
@@ -1161,6 +1162,8 @@ export interface TownOrder {
   sent: number;
   /** The month since the start in which it ends. */
   due: number;
+  /** Months that boats before the coast took from it. It ends so much later. */
+  more?: number;
   state: 'asked' | 'taken' | 'refused' | 'done' | 'late';
   /** Coins that came off so far, for loads that the town had bought: see resale.ts. */
   less?: number;
@@ -1264,6 +1267,10 @@ export interface Favour {
   wants: number;
   /** Months that counted already, where they are counted. */
   got?: number;
+  /** Months that boats before the coast took from it. They are in "due" already. */
+  more?: number;
+  /** The tick at which they last kept our fishers on the bank, as long as no month was counted for it. */
+  lost?: number;
   /** The shop that it is about. */
   bld?: number;
 }
@@ -1274,7 +1281,7 @@ export interface FavourBook {
 
 export type WarSetting = 'peace' | 'raids' | 'wars';
 /** What the town says to those who are on their way. */
-export type RaidAnswer = 'talk' | 'pay' | 'go' | 'shut' | 'give';
+export type RaidAnswer = 'talk' | 'pay' | 'go' | 'shut' | 'sail' | 'give';
 /** A part of the wall: a stretch of at most eight tiles, a gate over three of them, or a tower on four. */
 export interface Wall {
   id: number;
@@ -1313,6 +1320,8 @@ export interface Band {
   skill: number;
   /** The men are out of their workshops. */
   called?: true;
+  /** They serve on the ships, and do not stand in a field. */
+  aboard?: true;
 }
 export interface Raid {
   who: Enemy;
@@ -1330,6 +1339,8 @@ export interface Raid {
   seen?: true;
   /** The middle of the ground on which the player wants to meet them. Only with a signal tower. */
   field?: number;
+  /** They come by water to a town that had a quay or a port. */
+  quay?: true;
   /** The gates are shut, and they sit before them until this tick. */
   waits?: number;
 }
@@ -1349,6 +1360,8 @@ export interface PastRaid {
   coins?: number;
   /** Spears of ours held the field. */
   spears?: true;
+  /** It was on the water. */
+  sea?: true;
   /** The player has not read it yet. */
   isNew?: true;
 }
@@ -1401,6 +1414,8 @@ export interface WarBook {
   fight?: Fight;
   /** Ticks that all fights took. The calendar stood still in them, and the black box counts them. */
   steps: number;
+  /** Somebody may come over the water too. A book from before the ships of war does not have it. */
+  sea?: true;
 }
 /** A hull that floats. The first two boats of a landing are not among them: they came with it. */
 export interface Ship {
@@ -1414,6 +1429,12 @@ export interface Ship {
   october?: true;
   /** The wind took her sail. */
   torn?: true;
+  /** A ship of war that was beaten: the yard mends her in any month. */
+  hit?: true;
+  /** A ship of war on guard: she is rowed from April to October. Without it she lies dry until a day comes, and costs no pay. */
+  guard?: true;
+  /** Her people are on board: settled when the hands of the town are shared, see whoSails(). */
+  crewed?: true;
 }
 
 export interface GodBook {

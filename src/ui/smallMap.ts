@@ -256,11 +256,13 @@ function drawPlaces(pen: CanvasRenderingContext2D, t: Town) {
 
 function drawSigns(pen: CanvasRenderingContext2D, t: Town) {
   const drawn: [number, number][] = [];
-  for (const { ids, beat, crossing, ruin } of troublesNow()) {
+  for (const { ids, beat, crossing, ruin, tile: place } of troublesNow()) {
     const cut = beat !== undefined && t.state.beats.find(({ id }) => id === beat)?.tiles;
     const burnt = ruinsOf(t).find(({ id }) => id === ruin);
     // What is no building has one tile of its own.
-    const own = burnt ? tileAt(t, burnt.x, burnt.y) : crossingsOf(t).find(({ id }) => id === crossing)?.from;
+    const own = burnt
+      ? tileAt(t, burnt.x, burnt.y)
+      : (crossingsOf(t).find(({ id }) => id === crossing)?.from ?? place);
     const tiles =
       own !== undefined
         ? [own]

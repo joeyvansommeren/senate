@@ -2,11 +2,12 @@
 // net or with nothing. In winter they lie on the bank.
 
 import { FISHING, YIELDS } from '../data/land';
-import { BEST_NET } from '../data/shore';
+import { BEST_NET, WIDE_WATER } from '../data/shore';
 import { TERRAIN } from '../data/terrain';
 import { MONTH } from '../data/year';
 import { today } from './calendar';
 import { shareWorked } from './effort';
+import { noteLostCatch } from './favours';
 import { add, countMade } from './goods';
 import { neighbours } from './ground';
 import { lostBelow } from './ironworks';
@@ -29,6 +30,8 @@ import { roomFor } from './stores';
 import { windNow } from './storm';
 import type { Town } from './town';
 import type { Bld, Walker } from './types';
+import { isSeaShut } from './war/sea';
+import { waterAt } from './waters';
 import { canSail, type Place, waterKey, watersAt, wayAlong, waysOverWater } from './ways';
 
 const [FIRST, LAST] = FISHING.months;
@@ -197,6 +200,11 @@ export function stepLanding(t: Town, b: Bld) {
   const fishery = fisheryAt(t, b);
   if (!fishery || (countsFish(t) && !b.takes && isThin(t, fishery.ground.tiles[0]))) return;
   const { ground, berth } = fishery;
+  // Strange boats lie out there, and nobody rows past them for a net.
+  if (isSeaShut(t) && WIDE_WATER.includes(waterAt(t.map, ground.tiles[0])!)) {
+    noteLostCatch(t);
+    return;
+  }
   // The ways lead away from the fish, so this one is turned round.
   const path = wayAlong(ground.ways, berth).reverse();
   // Not always to the same place: a tile further in, if there is one.

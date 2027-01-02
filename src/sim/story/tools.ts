@@ -29,6 +29,7 @@ import { canHaveClerks } from '../taxes';
 import { theatreOf } from '../theatre';
 import type { Town } from '../town';
 import type { Story, ToolName } from '../types';
+import { hasWideWater } from '../waters';
 import type { Facts } from './facts';
 import { openStep, toolOf } from './steps';
 
@@ -47,7 +48,14 @@ export function freePlayTools(t: Town): ToolName[] {
 function allFreeTools(t: Town): ToolName[] {
   const extra: ToolName[] = LARGE_KINDS.filter((kind) => canOffer(t, kind));
   if (t.rules.gods) extra.push(...GOD_IDS);
-  if (isArmed(t)) extra.push(...WAR_KINDS, 'townFence', 'townWall', 'townGate', 'townTower');
+  if (isArmed(t))
+    extra.push(
+      ...WAR_KINDS.filter((kind) => kind !== 'shipshed' || hasWideWater(t.map)),
+      'townFence',
+      'townWall',
+      'townGate',
+      'townTower',
+    );
   extra.push(...greatTools(t));
   if (t.rules.ships) extra.push('slip');
   if (t.rules.posts) extra.push(...POST_KINDS);

@@ -2,6 +2,8 @@
 // captain leads. Nothing here can change how it ends, except to go home.
 
 import { box as boxLog } from '../../blackbox/box';
+import type { WarHull } from '../../data/hulls';
+import { SHIP_NAMES } from '../../data/text/ships';
 import {
   firstName,
   manName,
@@ -12,12 +14,14 @@ import {
   WAR_WORDS,
 } from '../../data/text/war';
 import { FINE } from '../../data/war/rules';
-import { type TheirUnit, UNITS } from '../../data/war/units';
+import { type OurUnit, type TheirUnit, UNITS } from '../../data/war/units';
 import type { PastRaid } from '../../sim/types';
-import { fightOf, finishFight, hasBegun, newRaidReport, readRaid } from '../../sim/war/battle';
+import { captainOf, fightOf, finishFight, hasBegun, newRaidReport, readRaid } from '../../sim/war/battle';
 import { warOf } from '../../sim/war/book';
 import { AHEAD, type FightBand, isThere, MANNERS, menOf, moodOf } from '../../sim/war/fight';
+import { signOf } from '../../sim/war/fleet';
 import { oddsNow } from '../../sim/war/odds';
+import { comesBySea } from '../../sim/war/sea';
 import { headingTo } from '../../view/camera';
 import { $, asText, html, onAction, paint, setHidden } from '../dom';
 import { commands, game } from '../game';
@@ -136,13 +140,6 @@ function start(leads: boolean) {
   commands.refresh();
   watchFight();
 }
-/** The first man of the first band. */
-function captain() {
-  const { town } = game;
-  const f = fightOf(town);
-  const band = warOf(town)?.bands.find((b) => f?.bands.some((o) => o.band === b.id));
-  return band?.men[0];
-}
 function beginHtml() {
   const { town } = game;
   const f = fightOf(town);
@@ -150,12 +147,12 @@ function beginHtml() {
   if (!f || !book?.coming) return '';
   const odds = oddsNow(town);
   const isAtWall = !!f.walls;
-  const leader = captain();
+  const leader = captainOf(game.town);
   const name = leader ? asText(firstName(leader)) : '';
   return html(
     `<header><h1>${words.title}</h1></header>`,
-    `<p>${(isAtWall ? words.wall : words.ground)(menOf(f, 0), menOf(f, 1))}</p>`,
-    `<p class="small">${words.waits} ${odds ? `${isAtWall ? words.onWall : words.chance}: <b>${WAR_WORDS.odds[odds.odds].toLowerCase()}.</b>` : ''}</p>`,
+    `<p>${f.sea ? words.water(menOf(f, 0), menOf(f, 1)) : isAtWall ? words.wall(menOf(f, 0), menOf(f, 1)) : words.ground(menOf(f, 0), menOf(f, 1), comesBySea(book.coming.who))}</p>`,
+    `<p class="small">${words.waits} ${odds ? `${f.sea ? words.onWater : isAtWall ? words.onWall : words.chance}: <b>${WAR_WORDS.odds[odds.odds].toLowerCase()}.</b>` : ''}</p>`,
     `<footer><button class="main" data-do="begin-fight">${words.heLeads(name)}</button><button data-do="lead-fight">${words.iLead}</button><button data-do="end-fight">${words.end}</button></footer>`,
   );
 }
@@ -163,6 +160,7 @@ function beginHtml() {
 // ---------- while it lasts ----------
 const nameOf = (b: FightBand) => {
   const own = b.side === 0 ? warOf(game.town)!.bands.find(({ id }) => id === b.band) : undefined;
+  if (b.ship !== undefined) return SHIP_NAMES[b.unit as WarHull];
   return own ? SIGN_NAMES[own.sign] : THEIR_NAMES[b.unit as TheirUnit].name;
 };
 const stateOf = (b: FightBand) => (isThere(b) ? words.heart[moodOf(b)] : b.ran ? words.ran : words.went);
@@ -170,13 +168,13 @@ const strengthHtml = (b: FightBand) =>
   `<i class="strength" aria-hidden="true"><i style="width:${Math.round((100 * b.men) / b.began)}%"></i></i>`;
 /** A band of ours: its sign, how many stand, and how they feel. All the rest is said when somebody asks for it. */
 function tokenHtml(b: FightBand, at: number) {
-  const own = warOf(game.town)!.bands.find(({ id }) => id === b.band)!;
+  const sign = signOf(game.town, b);
   const isGone = !isThere(b);
   // Seconds in the rules, and throws in the hand: a word is enough.
   const { throws } = UNITS[b.unit];
   const says = [
     nameOf(b),
-    UNIT_NAMES[own.unit],
+    b.ship === undefined && UNIT_NAMES[b.unit as OurUnit],
     words.men(b.men, b.began),
     stateOf(b),
     !isGone && b.order && words.manners[b.order.manner],
@@ -185,7 +183,7 @@ function tokenHtml(b: FightBand, at: number) {
     .filter(Boolean)
     .join(', ');
   const inside = html(
-    `${signHtml(own.sign)}<b>${b.men}</b><small class="mood" data-mood="${isGone ? 'gone' : moodOf(b)}">${stateOf(b)}</small>`,
+    `${signHtml(sign)}<b>${b.men}</b><small class="mood" data-mood="${isGone ? 'gone' : moodOf(b)}">${stateOf(b)}</small>`,
     strengthHtml(b),
   );
   return isGone
@@ -220,7 +218,7 @@ function fightHtml() {
   const one = at === undefined ? undefined : f.bands[at];
   const manner = one?.order?.manner;
   const isLed = f.bands.some((b) => b.side === 0 && b.order);
-  const leader = captain();
+  const leader = captainOf(game.town);
   const button = (does: string, text: string, key: string, more = '') =>
     `<button data-do="${does}" title="${text}${key ? ` (${key})` : ''}" ${more}${isOver ? ' disabled' : ''}><span>${text}</span></button>`;
   $('fight').classList.toggle('many', f.bands.filter((b) => !b.side).length > 4);
@@ -271,7 +269,7 @@ function reportHtml() {
   const row = (name: string, ours: number | string, theirs: number | string) =>
     `<tr><th scope="row">${name}</th><td>${ours}</td><td>${theirs}</td></tr>`;
   return html(
-    `<header><h1>${report[past.how as 'won' | 'lost' | 'home']}</h1></header>`,
+    `<header><h1>${past.how === 'won' && comesBySea(past.who) ? report.wonSea : report[past.how as 'won' | 'lost' | 'home']}</h1></header>`,
     `<table><thead><tr><th></th><th>${report.ours}</th><th>${report.theirs}</th></tr></thead><tbody>`,
     row(report.called, past.ours.called, past.theirs.came ?? past.men),
     row(report.hurt, past.ours.hurt, ''),
@@ -279,7 +277,7 @@ function reportHtml() {
     '</tbody></table>',
     dead.length > 0 &&
       `<ul class="dead">${dead.map((man) => `<li><b>${asText(manName(man))}</b>, ${tradeOf(man.trade)}</li>`).join('')}</ul>`,
-    past.how !== 'won' &&
+    (past.how !== 'won' || !!past.loads) &&
       `<p>${report.lostLoads(past.loads ?? 0, past.coins ?? 0)} ${past.worth ? report.worth(past.worth) : ''}</p>`,
     pensionHtml(),
     past.ours.hurt > 0 &&

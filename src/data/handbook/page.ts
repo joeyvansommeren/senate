@@ -36,6 +36,8 @@ export type Rules = ModeRules & {
   calm?: boolean;
   /** Raids may come to this town. */
   raids?: boolean;
+  /** And over the water too. */
+  seaRaids?: boolean;
   upkeep?: number;
 } & Partial<Record<Switch, boolean>>;
 const required: Record<string, keyof Rules> = {
@@ -49,6 +51,7 @@ const required: Record<string, keyof Rules> = {
   horseyard: 'raids',
   signaltower: 'raids',
   engineyard: 'raids',
+  shipshed: 'seaRaids',
   slip: 'ships',
   port: 'posts',
   gateInn: 'posts',

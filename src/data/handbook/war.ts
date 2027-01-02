@@ -1,12 +1,17 @@
 // The page about raids, and what the pages of the four buildings say. Only the book of a town that knows raids has them. The numbers come
 // from data/war.
+
+import type { Good } from '../../sim/types';
+import { HULLS, WAR_HULLS } from '../hulls';
 import { exactLoads, MONTH_NAMES } from '../text';
+import { SHIP_NAMES } from '../text/ships';
 import { ANSWER_WORDS, PIECE_NAMES, UNIT_LINES, UNIT_NAMES } from '../text/war';
 import { LOTS, LOTS_KEPT, PIECES_OF_ARMS } from '../war/pieces';
-import { ANSWER, BANDS, FALLEN, FIGHT, MOURNING, PENSION, QUARREL, RAIDS } from '../war/rules';
+import { ANSWER, BANDS, FALLEN, FIGHT, MOURNING, PENSION, QUARREL, RAIDS, SEA } from '../war/rules';
+import { FLEET, WAR_SHIPS } from '../war/ships';
 import { BAND, OUR_UNITS, RIDERS, UNITS } from '../war/units';
 import { AT_WALL, AT_WORK, LOW_GATE, OPEN_GROUND, SHUT, STRETCH, WALLS, type WallPart } from '../war/walls';
-import { building, type Page, type Rules, span } from './page';
+import { building, type Page, person, type Rules, span } from './page';
 
 /** [use, tip, related page] as the other buildings have them. */
 export const warNotes = {
@@ -49,6 +54,11 @@ export const warNotes = {
     `Builds one bolt thrower at a time, out of ${exactLoads(LOTS.ballistas.goods.wood!)} of wood and ${exactLoads(LOTS.ballistas.goods.iron!)} of iron, while a crew waits for it.`,
     'An engine whose crew runs is lost. After a fight that you win it stands in the armoury again.',
     'siege',
+  ],
+  shipshed: [
+    `${FLEET.bays} ships of war lie here, and stay sound for ${HULLS.liburna.soundYears} years. A ship on guard is rowed from ${span([...FLEET.months] as [number, number])}, and her rowers are paid as everybody. Without a shed the yard builds no ship of war.`,
+    'Leave a ship dry in a quiet year. Her rowers come a month before the day on which you sail out, and until then nobody is paid for it.',
+    'warships',
   ],
 } satisfies Record<string, [string, string, string]>;
 
@@ -148,12 +158,55 @@ function quarrels(): Page {
   };
 }
 
+const shipFacts = WAR_HULLS.map((kind) => {
+  const { coins, steps, crew } = HULLS[kind];
+  const goods = new Map<Good, number>();
+  for (const step of steps)
+    for (const [good, units] of Object.entries(step.goods) as [Good, number][])
+      goods.set(good, (goods.get(good) ?? 0) + units);
+  const { marines, counts } = WAR_SHIPS[kind];
+  return [
+    SHIP_NAMES[kind],
+    [
+      `${coins} coins`,
+      ...[...goods].map(([good, units]) => `${exactLoads(units)} of ${good}`),
+      `${crew} row${marines ? `, ${marines} spears` : ''}`,
+      `counts for ${counts} men`,
+    ].join(' · '),
+  ];
+});
+function warShips(): Page {
+  return {
+    id: 'warships',
+    chapter: 'Buildings',
+    title: 'Boats that come, and ships of war',
+    picture: person('liburna', 3),
+    intro:
+      'A town that lives from the sea or from a large lake also hears of men in boats. No wall on the side of the road stops them.',
+    paragraphs: [
+      `They come from ${span([...FLEET.months] as [number, number])}, never in winter, and you hear of them a year before. Half a year before the day you can count them from the bank, and answer them at once. In the last ${SEA.shuts} months they close the water: no ship comes in, a partner who would come by water waits at home, and your fishers stay on the bank. It ends on the day on which you pay them or give them a place. The order of the year, and a promise about the table, get these months back.`,
+      `There are five answers here too. Give them work: they want plots, ${SEA.landings} landings at the most, and some coins. Pay. Meet them on the beach with your bands: these wait there ${SEA.waits} months, and need a month at the least to gather. Of several boats one lands where nobody stands, and takes its loads. Leave the door open. Or sail out.`,
+      `An open door costs what lies most in the store or granary that they want: one load for each ${ANSWER.give.men} men. If that is grain or wood, let it go. If it is pots, cloth, or jars of wine and oil, to pay is often cheaper, as long as you have not paid many times.`,
+      `To sail out you need a [b-shipshed|ship shed] and a [b-slip|shipyard]. The yard only builds and mends: a ship of war waits her turn there behind a barge or a boat. Then she lies in the shed, and goes out also when the yard is gone. After ${HULLS.liburna.soundYears} years she wants to be mended.`,
+      `Who rows is a free man of the town, and is paid as at any other work. He comes a month before the day. If your shed burns before that day, some men who are free run to the beach. If you stop the shed yourself, nobody does. A ship on guard is rowed from ${span([...FLEET.months] as [number, number])} each year, and that is dear. It keeps the water open when your ships count for half of their men, and when they count for all of them the boats row on.`,
+      'Eleven serve on a guard boat: eight row, one steers and two have spears, and all are paid. So she needs no band. On a liburna and on a trireme stand spears: a band of spears that you send on board serves on all your ships, and not on land.',
+      'A fight on the water has the rules of a fight on land. Hold, advance, shields up and draw back mean the same. From the side it is half as much again, so send the small boat round. The ram is the first blow. A beaten ship comes home, and the yard mends her before all others.',
+      'These visits are invented. Appian tells that Sextus Pompeius lost the sea to Octavian in 36 BCE, and that the Liburnians went out as pirates in light ships, after which the Romans named theirs. That a small town had ships of war in these years is our guess.',
+    ],
+    facts: shipFacts,
+    tip: 'A small town does well on the beach, or pays. A town that sells by sea does well with as many guard boats as they have boats.',
+    more: ['raids', 'b-shipshed', 'b-slip', 'ships'],
+    find: 'warship warships navy fleet liburna trireme guard boat boats pirate pirates sea lake ram oars rowers marines sail',
+  };
+}
+
 export function war(r: Rules): Page[] {
   if (!r.raids) return [];
   return [
     walls(),
     siege(),
     quarrels(),
+    ...(r.seaRaids ? [warShips()] : []),
     {
       id: 'raids',
       chapter: 'Buildings',

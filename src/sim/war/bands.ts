@@ -3,13 +3,14 @@
 import { STAFF_GROUPS } from '../../data/buildings';
 import { FAMILY_NAMES_ALL } from '../../data/families';
 import { textHash } from '../../data/hash';
+import { WORKERS_PER_FLOOR } from '../../data/homes';
 import type { Piece } from '../../data/war/pieces';
 import { BANDS, FIGHT } from '../../data/war/rules';
 import { type OurUnit, sizeOf, UNITS } from '../../data/war/units';
 import { countPeople } from '../homes';
 import { jobsOf, planStaff, shareWorkers } from '../staff';
 import type { Town } from '../town';
-import type { Band, Bld, Kind, WarBook } from '../types';
+import type { Band, Bld, Kind, Man, WarBook } from '../types';
 import { drillLeft, isArmed, lacksOf, wantsOf, warOf } from './book';
 
 export const FIRST_NAMES_COUNT = 20;
@@ -54,6 +55,38 @@ function fill(t: Town, band: Band) {
       trade: kinds[(n >>> 9) % kinds.length],
     });
   }
+}
+/** People who could row: three of each floor, without those who stand in a band. someMen() finds them all. */
+export function countRowers(t: Town): number {
+  const used = usedHomes(warOf(t)!.bands);
+  return t.state.blds.reduce(
+    (sum, b) =>
+      b.kind === 'plot' && b.live && !b.site
+        ? sum + Math.max(0, b.floors - (used.get(b.id) ?? 0)) + (WORKERS_PER_FLOOR - 1) * b.floors
+        : sum,
+    0,
+  );
+}
+/** So many people of the town who row today: a few from each street near the shed, and nobody who stands in a band. */
+export function someMen(t: Town, count: number, seed: number): Man[] {
+  const [shed] = t.listOf('ship sheds', ['shipshed']);
+  const men: Man[] = [];
+  const used = usedHomes(warOf(t)!.bands);
+  // One for each floor, as for a band. In a small town a second and a third one of a floor work too, and come as well.
+  for (let round = 0; round < WORKERS_PER_FLOOR && men.length < count; round++) {
+    const taken = round ? new Map<number, number>() : used;
+    for (const home of menNear(t, shed, taken)) {
+      if (men.length >= count) break;
+      const n = textHash(home.id, 'rows', men.length, seed);
+      men.push({
+        home: home.id,
+        first: n % FIRST_NAMES_COUNT,
+        family: home.family ?? (n >>> 5) % FAMILY_NAMES_ALL.length,
+        trade: 'shipshed',
+      });
+    }
+  }
+  return men;
 }
 /** Where the next band begins: the home that is farthest from the other bands, so that each part of the town has its own. */
 function startOf(t: Town, bands: Band[]): Bld | undefined {
@@ -134,16 +167,20 @@ export function handIn(book: WarBook, band: Band) {
   }
 }
 
-/** Who moved away, or whose home burned down, leaves the band and his arms. */
-function leaveLost(t: Town, book: WarBook, band: Band) {
+/** Those of a band whose home still stands. */
+export function whoLives(t: Town, { men }: Band): Man[] {
   const room = new Map<number, number>();
-  const before = band.men.length;
-  band.men = band.men.filter(({ home }) => {
+  return men.filter(({ home }) => {
     const b = t.bld(home);
     const n = (room.get(home) ?? 0) + 1;
     room.set(home, n);
     return !!b?.live && n <= b.floors;
   });
+}
+/** Who moved away, or whose home burned down, leaves the band and his arms. */
+function leaveLost(t: Town, book: WarBook, band: Band) {
+  const before = band.men.length;
+  band.men = whoLives(t, band);
   if (band.men.length < before) handIn(book, band);
 }
 /** Another family moves in on this plot. Who lived there before took his grief, his wounds and his place in a band along. */

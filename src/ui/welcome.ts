@@ -1,5 +1,6 @@
 // "Continue": the sign writer says in one line where the player was: what goes on in the town, and what comes next.
 // To add something, put it in one of the two lists. The first one that has something to say is heard.
+
 import { LOAD } from '../data/goods';
 import { isGreat } from '../data/greatWorks';
 import { FISHING, RHYTHMS } from '../data/land';
@@ -21,6 +22,7 @@ import { today } from '../sim/calendar';
 import { monthsLeft } from '../sim/greatWorks';
 import { countPeople } from '../sim/homes';
 import type { Town } from '../sim/town';
+import { endOf } from '../sim/townOrder';
 import type { Kind } from '../sim/types';
 import { lackingGoods, runningStage } from '../sim/works';
 import { ask } from './ask';
@@ -68,7 +70,7 @@ const burns: Say = (t) => t.state.blds.some((b) => b.fire && b.staffed) && BACK_
 
 const orderComes: Say = (t) => {
   const order = t.state.freePlay?.order;
-  const months = order ? order.due - t.month() : 0;
+  const months = order ? endOf(order) - t.month() : 0;
   if (order?.state !== 'taken' || months <= 0 || order.sent >= order.units) return undefined;
   const month = MONTH_NAMES[(today(t).month - 1 + months) % 12];
   const loads = Math.ceil((order.units - order.sent) / LOAD);

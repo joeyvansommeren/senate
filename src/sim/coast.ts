@@ -72,12 +72,12 @@ function lookAtWater(t: Town, b: Spot): CoastProblem | undefined {
   const wants = COAST[b.kind];
   if (!wants) return undefined;
   if (b.kind === 'port') return hasWideWater(t.map) ? portProblem(t, b, wants) : wharfProblem(t, b);
-  if (b.kind === 'slip') {
+  if (b.kind === 'slip' || b.kind === 'shipshed') {
     const before = watersBefore(t, b);
     if (before.some((tile) => closedWater(t).has(tile) || crossingAt(t, tile))) return 'shore';
     if (!before.length) return TOO_SMALL[bestWater(t.map, nearWater(t, b)) ?? 'sea'] ?? 'shore';
     const water = bestWater(t.map, before);
-    if (!water || !wants.includes(water)) return TOO_SMALL[water ?? 'closed'];
+    if (!water || !wants.includes(water)) return TOO_SMALL[water ?? 'closed'] ?? 'shore';
     return isLevel(t, b, before[0]) ? undefined : 'highBank';
   }
   // Ground.ts asks isLightPlace(), also in a town whose harbours are from before this table.

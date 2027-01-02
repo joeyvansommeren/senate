@@ -13,7 +13,7 @@ THEMES = {
     # Walls, gate, tower, fence and what is raised against them, see war_things.py. Only a town that arms itself needs any of these four.
     'walls': r'wall(_|corner_|step_|end_|mark_|site_|hole_)|town(gate|tower)_|gate(wing|site)_|tower(guard|site)_|palisade(_|site_|sod_|sitesod_)|fence(gate(_|site_|sod_|sitesod_)|wing_)|siegeladder_|ladderfall_|P(ballista|onager|ram)(_[a-z]+)?_',
     # Warships, their slip and their shed, see warships.py. Before 'port', which takes every other hull on the slip.
-    'warships': r'ship(shed|site)_|shed(ship|site)_|slip_(trireme|liburna)_|P((wake|mast)_)?(trireme|liburna)_',
+    'warships': r'ship(shed|site)_|shed(ship|site)_|slip_(trireme|liburna|guardboat)_|P((wake|mast)_)?(trireme|liburna|guardboat|raidboat)_',
     # Horses, riders and their yard, see horses.py.
     'horses': r'horse(yard|site)|P(horse[BC]?|riderhorse|farmhorseB?|roadriderB?|(shield_)?rider|breeder|mare)_',
     # Men in arms, their shops and yards, see soldiers.py and war_things.py.

@@ -16,7 +16,9 @@ import { nameDistrict, suggestDistrict } from '../src/sim/districts';
 import { loadTown, saveTown } from '../src/sim/save';
 import { buildScenario } from '../src/sim/scenarioTown';
 import type { Kind } from '../src/sim/types';
+import { sendRaid } from '../src/sim/war/raids';
 import { openBank, settledTown } from '../test/players/stone';
+import { giveMarines, giveShip, seaTown, untilMonth } from '../test/war/sea-town';
 import { GAME_PAGE, openBrowser } from './browser';
 import {
   banks,
@@ -63,6 +65,18 @@ const keys = [
   ...[...'tfdgmpa'].map((key) => `g ${key}`),
 ];
 
+/** One seed in four goes to a town with ships of war, and men in boats who wait for an answer. */
+const isSea = (seed >>> 0) % 4 === 3;
+function shipsStart() {
+  const sea = seaTown();
+  const { t } = sea;
+  for (const kind of ['guardboat', 'liburna'] as const) giveShip(sea, kind);
+  untilMonth(t, 5);
+  giveMarines(t);
+  sendRaid(t, 6, 32, 'crews')!.seen = true;
+  return loadTown(saveTown(t, { town: 'river', revision: 1, waiting: [] }));
+}
+
 // Begin with a real town old enough for the council, orders, districts and the annals, and an episode to continue.
 function openings() {
   const town =
@@ -74,7 +88,7 @@ function openings() {
   ok(town);
   if (start === 'quiet') openBank(town, 'quiet');
   // As in the great works page checks, these mayors have already heard about the three large tools.
-  const river = loadTown(stoneStart(RIVER_MOUTH));
+  const river = isSea ? shipsStart() : loadTown(stoneStart(RIVER_MOUTH));
   ok(river.town);
   for (const t of [town, river.town]) {
     const seen = t.state.freePlay!.seen;
@@ -133,6 +147,8 @@ async function resume(page: Page, slot: string) {
 }
 
 type Screen = ReturnType<typeof readPage>;
+/** The list at the side is always there, and nobody has to find a way out of it. */
+const panelOf = ({ panel }: Screen) => (panel === 'subject-list' ? '' : panel);
 async function play(browser: Browser, size: string, initial: ReturnType<typeof openings>) {
   const [width, height] = size.split('x').map(Number);
   const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
@@ -144,7 +160,11 @@ async function play(browser: Browser, size: string, initial: ReturnType<typeof o
   });
   page.on('crash', () => errors.push('Page crashed'));
   const slots = ['free-arretium-open', 'free-river-mouth', 'game', 'scenario-creditor', 'free-comum'];
-  const firstSlot = start === 'hall' ? slots[0] : slots[((seed >>> 0) + sizes.indexOf(size)) % slots.length];
+  const firstSlot = isSea
+    ? slots[1]
+    : start === 'hall'
+      ? slots[0]
+      : slots[((seed >>> 0) + sizes.indexOf(size)) % slots.length];
   await page.addInitScript(
     (initial) => {
       if (sessionStorage.getItem('visited')) return;
@@ -206,7 +226,7 @@ async function play(browser: Browser, size: string, initial: ReturnType<typeof o
       if (!layout.has(issue) && layout.size < 30) console.error(`${context()}\n${issue}`);
       layout.add(issue);
     }
-    const open = modal || screen.panel || '';
+    const open = modal || panelOf(screen) || '';
     if (open && open === last) visits++;
     else {
       visits = 0;
@@ -218,6 +238,12 @@ async function play(browser: Browser, size: string, initial: ReturnType<typeof o
   async function move(screen: Screen) {
     const { modal, slot, controls, calm } = screen;
     if (calm) return 'wait';
+    // The page Defence has the ships and the band that may go on board.
+    if (isSea && step % 60 === 1 && !modal && slot === 'free-river-mouth') {
+      await page.keyboard.press('g');
+      await page.keyboard.press('x');
+      return 'g x';
+    }
     if (step === 1 && !modal && slot === 'free-arretium-open') {
       const key = { council: 't', quiet: 'd', hall: 'a' }[start];
       await page.keyboard.press('g');
@@ -394,6 +420,9 @@ async function play(browser: Browser, size: string, initial: ReturnType<typeof o
         'theatre-year',
         'theatre-answer',
         'start-theatre',
+        'ship-guard',
+        'open-band',
+        'board-band',
       ].includes(b.action),
     );
     const more = buttons.filter((b) => !choices.has(b.key));
@@ -469,7 +498,7 @@ async function play(browser: Browser, size: string, initial: ReturnType<typeof o
           reloads,
           errors: layout.size,
         });
-    } while (performance.now() < until || screen.modal || screen.calm || screen.panel);
+    } while (performance.now() < until || screen.modal || screen.calm || panelOf(screen));
     if (screen.slot) {
       await resume(page, screen.slot);
       reloads++;

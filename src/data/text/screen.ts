@@ -88,6 +88,8 @@ export const FACT = {
   show: 'Show me',
   roof: 'Warmest roof',
   raid: 'Next raid',
+  /** They were told to go out, and cannot. */
+  ships: 'Ships cannot sail',
   safe: 'Watched roofs',
   cool: 'Cool',
   hungry: 'Hungry homes',
@@ -99,6 +101,8 @@ export const FACT = {
   trips: 'On the way',
   space: 'Room in stores',
   owed: 'Still to send',
+  sea: 'By water',
+  seaShut: 'Boats in the way',
   pottery: 'Pottery',
   change: 'Each month',
   cost: 'Largest cost',

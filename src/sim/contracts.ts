@@ -7,7 +7,7 @@ import { grainSellerOf, partnersOf } from '../data/trade';
 import { today } from './calendar';
 import { canRestoreNewsAnswer } from './events';
 import type { Town } from './town';
-import { canAnswer, orderOfYear, promisedForOrder } from './townOrder';
+import { canAnswer, endOf, orderOfYear, promisedForOrder } from './townOrder';
 import type { Partner, TownOrder, TradeStop, WinterDeal } from './types';
 
 const YEAR = 12;
@@ -97,7 +97,7 @@ export function renewOrder(t: Town): boolean {
 export function settleContract(t: Town) {
   const deal = currentDeal(t);
   const order = orderOfYear(t);
-  if (!deal || !order || t.month() < order.due) return;
+  if (!deal || !order || t.month() < endOf(order)) return;
   const book = t.state.freePlay!.contracts!;
   if (order.state === 'late') book.broken = order.due;
   else if (order.state === 'done' && order.due === deal.firstDue + YEAR) book.kept = order.due;

@@ -1,7 +1,16 @@
 // The ships of the town: which ones there are, where each one lies, and if she is sound. The yard is in slip.ts, the way over the sea in
 // voyages.ts.
 
-import { HULLS, type HullKind, hasMast, MEND, MOST_EXTRA_BOATS, MOST_OWN } from '../data/hulls';
+import {
+  HULLS,
+  type HullKind,
+  hasMast,
+  isWarHull,
+  MEND,
+  MOST_EXTRA_BOATS,
+  MOST_OWN,
+  type WarHull,
+} from '../data/hulls';
 import { FISHING } from '../data/land';
 import { today } from './calendar';
 import { fisheryAt } from './landing';
@@ -11,28 +20,31 @@ import type { Town } from './town';
 import { isWorkingQuay } from './trade';
 import type { Bld, Kind, Ship } from './types';
 import { isAway } from './voyages';
+import { findSheds, shedFor } from './war/fleet';
 import { reachOf, wayToEdge } from './water';
 import { watersAt, waysOverWater } from './ways';
 
 const NONE: Ship[] = [];
 export const shipsOf = (t: Town): Ship[] => t.state.freePlay?.ships ?? NONE;
 /** The ships that carry goods for us. */
-export const ownShips = (t: Town) => shipsOf(t).filter(({ kind }) => HULLS[kind].loads > 0);
+export type OwnShip = Ship & { kind: Exclude<HullKind, WarHull> };
+const carries = (ship: Ship): ship is OwnShip => HULLS[ship.kind].loads > 0;
+export const ownShips = (t: Town): OwnShip[] => shipsOf(t).filter(carries);
 
 // ---------- sound or not ----------
 const monthsLeft = (t: Town, { kind, since }: Ship) => 12 * HULLS[kind].soundYears - (t.month() - since);
-/** She leaks, or she has no sail: she stays on the bank, and nobody drowns in her. */
-export const isSound = (t: Town, ship: Ship) => !ship.torn && monthsLeft(t, ship) > 0;
+/** She leaks, she was beaten, or she has no sail: she stays on the bank, and nobody drowns in her. */
+export const isSound = (t: Town, ship: Ship) => !ship.torn && !ship.hit && monthsLeft(t, ship) > 0;
 /** Everybody can hear it by now: it is her last year. */
 export const leaks = (t: Town, ship: Ship) => monthsLeft(t, ship) <= 12;
 /** The month since the start until which she is sound. */
 export const soundUntil = ({ kind, since }: Ship) => since + 12 * HULLS[kind].soundYears;
 /** She lies in the yard now. */
-export const isOnStocks = (t: Town, ship: Ship) =>
+export const isOnStocks = (t: Town, ship: Pick<Ship, 'id'>) =>
   t.listOf('slip', ['slip']).some(({ hull }) => hull?.mends === ship.id);
 /** Is it the time of the year for that work, and does she need it? Without a sail she waits for no winter. */
 export const wantsMending = (t: Town, ship: Ship) =>
-  !!ship.torn || (leaks(t, ship) && MEND.months.includes(today(t).month));
+  !!ship.torn || !!ship.hit || (leaks(t, ship) && MEND.months.includes(today(t).month));
 
 // ---------- fishing boats ----------
 const extraBoats = (t: Town, id: number) =>
@@ -59,6 +71,7 @@ export function homeFor(
   isOrder = false,
 ): Bld | undefined {
   if (launch === undefined) return undefined;
+  if (isWarHull(kind)) return shedFor(t, launch);
   const water = waysOverWater(t, [launch]);
   const reaches = (b: Bld) => watersAt(t, b).some((tile) => water.has(tile));
   if (kind === 'boat')
@@ -103,7 +116,9 @@ export const crewsAt = (t: Town, b: Bld) =>
 /** Each month: a ship whose place is gone looks for another one. Until then she lies on the bank. */
 export function findHomes(t: Town) {
   const main = waterPost(t);
+  findSheds(t);
   for (const ship of shipsOf(t)) {
+    if (isWarHull(ship.kind)) continue;
     // A new port is the place of all ships that carry something.
     const home = homeOf(t, ship);
     // A new one that could not leave her yard waits there until a way is open.

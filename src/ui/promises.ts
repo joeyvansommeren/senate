@@ -15,7 +15,7 @@ import { COUNCIL_WORKS } from '../sim/councilWorks';
 import { mayAnswer, newsEntries } from '../sim/events';
 import { favourIsWaiting, favourNow, favourProgress } from '../sim/favours';
 import type { Town } from '../sim/town';
-import { canAnswer, isSentInTime, onCarts, orderOfYear } from '../sim/townOrder';
+import { canAnswer, endOf, isSentInTime, onCarts, orderOfYear } from '../sim/townOrder';
 import type { TownOrder } from '../sim/types';
 import { warOf } from '../sim/war/book';
 import { isAsked, isAtGate } from '../sim/war/raids';
@@ -38,7 +38,7 @@ export interface PromiseLine {
 }
 export const orderDeadline = (order: TownOrder) =>
   order.state === 'taken'
-    ? { due: order.due, delivery: true }
+    ? { due: endOf(order), delivery: true }
     : { due: order.due - ORDERS.dueIn + ORDERS.answerUntil, before: true };
 export function promises(t: Town) {
   const list: PromiseLine[] = [];

@@ -20,6 +20,8 @@ export const TRADE_WAITS = {
   /** In a war, until they go. */
   gates: 'The gates are shut',
   quay: 'He comes only by boat. Place a quay',
+  /** "month": the one of the raid. */
+  boats: (month: string) => `Boats close the water until the end of ${month}. Answer them under Defence`,
   winter: 'No boat comes before March',
   year: 'The yearly limit leaves no room for another trip',
   exports: (loads: number) => `The town can sell up to ${loads} loads this year. Wait until January`,

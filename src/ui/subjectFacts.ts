@@ -14,6 +14,7 @@ import {
 import { FACT as ANSWER_FACT } from '../data/text/answers';
 import { feastDay, GOD_NAMES } from '../data/text/gods';
 import { FACT as f, SCREEN } from '../data/text/screen';
+import { SAIL_STOPS } from '../data/text/ships';
 import { MONTH } from '../data/year';
 import { freeSprings } from '../sim/aqueduct';
 import { care, gardenJobs, workingGardeners } from '../sim/beautyCare';
@@ -23,16 +24,20 @@ import { stillHungry } from '../sim/doorShop';
 import { fireStage, hasRoof, heatStep, heatWord, openRoofs } from '../sim/fire';
 import { godTemples, isOpenTemple } from '../sim/gods';
 import { stockOf } from '../sim/goods';
+import { tileAt } from '../sim/ground';
 import { countPeople } from '../sim/homes';
 import { monthlyBalance } from '../sim/money';
 import { nextOffering } from '../sim/offerings';
+import { ruinsOf } from '../sim/ruins';
 import { wantsOffering } from '../sim/sagaAdvice';
 import { jobsOf } from '../sim/staff';
 import { hearsTheatre, theatreOf } from '../sim/theatre';
 import type { Town } from '../sim/town';
 import type { Bld, Need } from '../sim/types';
 import { warOf } from '../sim/war/book';
-import { isAsked, isAtGate } from '../sim/war/raids';
+import type { NoSail } from '../sim/war/raids';
+import { isAsked, isAtGate, whyNoSail } from '../sim/war/raids';
+import { isSeaShut, roadstead } from '../sim/war/sea';
 import { stagesOf } from '../sim/works';
 import { bestQuality, wantedBy } from '../view/plans';
 import { spring } from './alarms';
@@ -60,6 +65,11 @@ const count = (label: string, list: Bld[], warning = true): Fact => [
   list[0]?.id,
   warning && !!list.length,
 ];
+/** A ruin has one tile of its own. */
+function placeOfStop(t: Town, { ruin, tile }: NoSail) {
+  const left = ruinsOf(t).find(({ id }) => id === ruin);
+  return left ? tileAt(t, left.x, left.y) : tile;
+}
 export function facts(t: Town, name: GroupName): Fact[] {
   const { blds, walkers } = t.state;
   const homes = occupied(t);
@@ -127,6 +137,8 @@ export function facts(t: Town, name: GroupName): Fact[] {
           undefined,
           isAtGate(t, raid) || (raid.due - t.month() <= 2 && !raid.answer),
         ]);
+      const stop = whyNoSail(t);
+      if (stop) rows.unshift([f.ships, SAIL_STOPS[stop.why].short, stop.id, true, placeOfStop(t, stop)]);
       return rows;
     }
     case 'food': {
@@ -155,6 +167,7 @@ export function facts(t: Town, name: GroupName): Fact[] {
         [f.trips, onRoad(t)],
         [f.pottery, loads(stockOf(t, 'pottery'))],
       ];
+      if (isSeaShut(t)) rows.unshift([f.sea, f.seaShut, undefined, true, roadstead(t)]);
       if (owed) rows.push([f.owed, loads(owed)]);
       rows.push([f.space, stores.length ? loads(space) : '–', stores[0]?.id]);
       const largest = t.rules.goods

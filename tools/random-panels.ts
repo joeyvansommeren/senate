@@ -210,6 +210,8 @@ export const PANEL_ACTIONS: string[] = [
   'form-band',
   'open-band',
   'drop-band',
+  'board-band',
+  'ship-guard',
   'pension',
   'choose-field',
   'see-theirs',

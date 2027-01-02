@@ -13,7 +13,7 @@ WORKS = """
 site1 site2 site3 conduit temple templew templebay
 hallcentre
 thseats thshade thmoss thsite tharches thstage thscreen thwall thstatue thplank thchair propdoor
-ruin1 ruin2 ruin3 ruin5 ruin1_weeds ruin2_weeds ruin3_weeds ruin5_weeds ash1 ash2 ash3 ash5
+ruin1 ruin2 ruin3 ruin4 ruin5 ruin1_weeds ruin2_weeds ruin3_weeds ruin4_weeds ruin5_weeds ash1 ash2 ash3 ash4 ash5
 """.split()
 WATER = """
 aqtop aqlow aqpier aqfoot aqbend aqground aqgroundbend aqtwin aqtwinbend aqwater aqwaterbend
@@ -36,10 +36,10 @@ wall wallcorner wallstep wallend wallmark wallhole towngate gatewing towntower t
 surgeon surgeon_work warsmithy warsmithy_work shieldshop shieldshop_work armoury armoury_stock armoury_work
 drillfield drillfield_work horseyard horseyard_work signaltower signaltower_work engineyard yardwork
 wallsite gatesite towersite surgeonsite smithysite shieldsite armourysite drillsite horsesite signalsite enginesite
-shipshed shedship shedsite slip_trireme slip_liburna
+shipshed shedship shedsite slip_trireme slip_liburna slip_guardboat
 shieldshop_burns warsmithy_burns armoury_burns surgeon_burns drillfield_burns horseyard_burns engineyard_burns towntower_burns towngate_burns shipshed_burns
 """.split()
-WAR_LAYERS = 'wallmark palisadesod palisadesitesod fencegatesod fencegatesitesod fencewing gatewing towerguard armoury_stock yardwork shedship slip_trireme slip_liburna'.split() + [name for name in WAR if name.endswith('_work')]
+WAR_LAYERS = 'wallmark palisadesod palisadesitesod fencegatesod fencegatesitesod fencewing gatewing towerguard armoury_stock yardwork shedship slip_trireme slip_liburna slip_guardboat'.split() + [name for name in WAR if name.endswith('_work')]
 BUILDERS = 'brickyard brickyard_fire brickyard_work brickyard_cover brickyard_burns camp camp_fire camp_work camp_sleep'.split() # see bricks.py. They have the sun of the workshops too
 SHORE += BUILDERS
 GOD = 'jupiter minerva venus mercury vulcan diana hercules portunus'.split()

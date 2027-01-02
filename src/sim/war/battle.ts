@@ -1,14 +1,16 @@
 // A fight in the life of a town: how it begins, one tick of it, and what is left of it. While it lasts the calendar stands still. Whether
 // somebody watches or not, these are the same steps, so the end is the same. The whole fight lies in the save, and goes on from there.
 import { textHash } from '../../data/hash';
+import { HULLS } from '../../data/hulls';
 import { RAID_NEWS } from '../../data/text/war';
 import { ANSWER, BEAT, FALLEN, FIGHT, FINE } from '../../data/war/rules';
+import { WAR_SHIPS } from '../../data/war/ships';
 import { note } from '../coins';
 import { tileAt } from '../ground';
 import type { Town } from '../town';
-import type { Band, PastRaid, Raid, WarBook } from '../types';
-import { callBands, handIn, learn } from './bands';
-import { hasCare } from './book';
+import type { Band, Man, PastRaid, Raid, WarBook } from '../types';
+import { callBands, handIn, learn, someMen } from './bands';
+import { hasCare, warOf } from './book';
 import { ourCaptain, THEIR_CAPTAINS } from './captain';
 import { fieldFor, findWall, forgetFields, landOf } from './field';
 import {
@@ -23,20 +25,36 @@ import {
   type Manner,
   stepBeat,
 } from './fight';
+import { warShips, whoSails } from './fleet';
 import { isOpenAt, wayTo } from './land';
 import { lineUp, lineUpAtWall } from './line';
-import { isHungryTown, ourBands, theirBands } from './odds';
+import { isHungryTown, ourBands, slipsBy, theirBands } from './odds';
 import { countVisit } from './quarrel';
-import { heldGoal, loadsFor, openGates, say, takeLoads } from './raids';
+import { councilOfBoats, heldGoal, loadsFor, openGates, say, takeLoads } from './raids';
+import { ourShips, sailsOut } from './sea';
 import { breakWall } from './walls';
 
 export const fightOf = (t: Town): Fight | undefined => t.state.freePlay?.war?.fight;
 
-export function beginFight(t: Town, book: WarBook, raid: Raid, goes: Band[]) {
+/** "some": only so many men of each band are there, the first ones. */
+export function beginFight(
+  t: Town,
+  book: WarBook,
+  raid: Raid,
+  goes: Band[],
+  some?: ReadonlyMap<number, number>,
+) {
   // What stands now is used, and nobody gets its coins back.
   t.clearUndo();
   forgetFields(t);
-  const ours = ourBands(goes.slice(0, FIGHT.mostBands));
+  const crews = sailsOut(raid) ? crewsNow(t, raid.seed) : undefined;
+  const ours = crews
+    ? ourShips(t, crews)
+    : ourBands(
+        goes
+          .slice(0, FIGHT.mostBands)
+          .map((b) => ({ ...b, men: b.men.slice(0, some?.get(b.id) ?? b.men.length) })),
+      );
   let theirs = theirBands(raid, true);
   const wall = book.shut && findWall(t, heldGoal(t), ours.length, theirs.length);
   // They found a way in, or there is no room before the wall: then we meet them outside, and the gates are open.
@@ -53,6 +71,7 @@ export function beginFight(t: Town, book: WarBook, raid: Raid, goes: Band[]) {
         theirs,
         isHungryTown(t),
       );
+  if (crews) book.fight.crews = crews;
   t.revision++;
 }
 
@@ -143,10 +162,10 @@ export function giveBack(t: Town, at?: number) {
   t.revision++;
 }
 
-/** Who of a band fell: always the same ones for the same fight. */
-function whoFell(f: Fight, band: Band, n: number) {
-  return band.men
-    .map((man, i) => ({ man, draw: textHash(f.seed, band.id, i) }))
+/** Who of these men fell: always the same ones for the same fight. "id" is the number of their band or their ship. */
+function whoFell(f: Fight, men: Man[], id: number, n: number) {
+  return men
+    .map((man, i) => ({ man, draw: textHash(f.seed, id, i) }))
     .sort((a, b) => a.draw - b.draw)
     .slice(0, n);
 }
@@ -155,19 +174,64 @@ const lostOf = (piece: string, fell: number, f: Fight, band: number) =>
   piece !== 'ballistas'
     ? Math.floor(fell / 2)
     : Number(f.winner === 1 && f.bands.some((b) => b.band === band && !!b.ran));
+/** Everybody on board of each ship that goes out: who rows her, and her spears. */
+function crewsNow(t: Town, seed: number): NonNullable<Fight['crews']> {
+  const out = whoSails(t, 'now');
+  const all = out.reduce((sum, { ship }) => sum + HULLS[ship.kind].crew, 0);
+  const rowers = someMen(t, all, seed);
+  return out.map(({ ship, marines }) => ({
+    ship: ship.id,
+    rowers: rowers.splice(0, HULLS[ship.kind].crew),
+    spears: marines.map(({ band, man }) => ({ ...man, band: band.id })),
+  }));
+}
+/** Who is on board. A fight of an older version did not keep their names: then they are found again, always the same ones. */
+export function crewsOf(t: Town, f: Fight): NonNullable<Fight['crews']> {
+  if (!f.sea) return [];
+  if (f.crews) return f.crews;
+  const spears = warOf(t)!
+    .bands.filter(({ aboard }) => aboard)
+    .flatMap((band) => band.men.map((man) => ({ ...man, band: band.id })));
+  const ships = f.bands.flatMap(({ ship, began }) => {
+    const one = warShips(t).find(({ id }) => id === ship);
+    return one ? [{ ship: one.id, began, spears: spears.splice(0, WAR_SHIPS[one.kind].marines) }] : [];
+  });
+  const rows = (one: (typeof ships)[number]) => Math.max(0, one.began - one.spears.length);
+  const rowers = someMen(
+    t,
+    ships.reduce((sum, one) => sum + rows(one), 0),
+    f.seed,
+  );
+  return ships.map((one) => ({ ship: one.ship, rowers: rowers.splice(0, rows(one)), spears: one.spears }));
+}
+/** The first man of the first band, or on the water the first one on board of the first ship: of her spears, if she has some. */
+export function captainOf(t: Town): Man | undefined {
+  const f = fightOf(t);
+  if (!f) return undefined;
+  if (f.sea) {
+    const [first] = crewsOf(t, f);
+    return first?.spears[0] ?? first?.rowers[0];
+  }
+  return warOf(t)?.bands.find((b) => f.bands.some((o) => o.band === b.id))?.men[0];
+}
+const isSame = (a: Man, b: Man) =>
+  a.home === b.home && a.first === b.first && a.family === b.family && a.trade === b.trade;
 function endFight(t: Town, book: WarBook, f: Fight) {
   const raid = book.coming!;
   const month = t.month();
   const goes = book.bands.filter((b) => f.bands.some((o) => o.band === b.id));
-  const called = goes.reduce((sum, b) => sum + b.men.length, 0);
+  const crews = crewsOf(t, f);
+  const called =
+    f.bands.reduce((sum, b) => sum + (b.band === undefined ? 0 : b.began), 0) +
+    crews.reduce((sum, { rowers, spears }) => sum + rowers.length + spears.length, 0);
   const ours = { called, hurt: 0, died: 0 };
   /** With a surgeon beside the field half as many die, and they are home sooner. */
   const { hurt: heals, months } = hasCare(t) ? FALLEN.care : FALLEN;
   const mostDead = Math.floor(called / FALLEN.mostDead);
-  for (const band of goes) {
-    const { began, men } = f.bands.find((o) => o.band === band.id)!;
-    const fell = began - men;
-    for (const { man, draw } of whoFell(f, band, fell)) {
+  /** Gives those who died. */
+  const count = (men: Man[], id: number, fell: number) => {
+    const dead: Man[] = [];
+    for (const { man, draw } of whoFell(f, men, id, fell)) {
       const fate = textHash(draw, 'fate') % 100;
       if (fate < FALLEN.stand) continue;
       if (fate < FALLEN.stand + heals || ours.died >= mostDead) {
@@ -177,13 +241,37 @@ function endFight(t: Town, book: WarBook, f: Fight) {
       }
       ours.died++;
       book.stone.push({ ...man, month });
-      band.men = band.men.filter((one) => one !== man);
+      dead.push(man);
     }
+    return dead;
+  };
+  for (const band of goes) {
+    const { began, men } = f.bands.find((o) => o.band === band.id)!;
+    const fell = began - men;
+    const dead = count(band.men.slice(0, began), band.id, fell);
+    band.men = band.men.filter((one) => !dead.includes(one));
     for (const piece of Object.keys(band.arms) as (keyof Band['arms'])[])
       band.arms[piece] = Math.max(0, band.arms[piece]! - lostOf(piece, fell, f, band.id));
     handIn(book, band);
     learn(band);
   }
+  const served = new Set<Band>();
+  for (const { ship: id, rowers, spears } of crews) {
+    const at = f.bands.find(({ ship }) => ship === id)!;
+    const dead = count([...spears.map(({ band: _, ...man }) => man), ...rowers], id, at.began - at.men);
+    // A beaten ship comes home with holes, and the yard mends her first.
+    const ship = warShips(t).find((one) => one.id === id);
+    if (ship && at.ran) ship.hit = true;
+    for (const band of book.bands.filter((one) => spears.some((man) => man.band === one.id))) {
+      served.add(band);
+      for (const man of dead) {
+        const i = band.men.findIndex((one) => isSame(one, man));
+        if (i >= 0) band.men.splice(i, 1);
+      }
+      handIn(book, band);
+    }
+  }
+  for (const band of served) learn(band);
   const fell = fallenOf(f, 1);
   const past: PastRaid = {
     who: raid.who,
@@ -199,6 +287,7 @@ function endFight(t: Town, book: WarBook, f: Fight) {
     },
     ...(f.winner === 0 &&
       f.bands.some((b) => b.side === 0 && b.unit === 'spearman' && !b.ran) && { spears: true as const }),
+    ...(f.sea && { sea: true as const }),
     isNew: true,
   };
   if (f.winner === 1) {
@@ -207,6 +296,10 @@ function endFight(t: Town, book: WarBook, f: Fight) {
     t.state.money -= past.coins;
     note(t, 'raids', -past.coins);
   }
+  // One boat was somewhere else all the time.
+  const slipped = f.sea ? 0 : slipsBy(raid);
+  if (f.winner === 0 && slipped)
+    Object.assign(past, takeLoads(t, raid.aim, loadsFor({ ...raid, men: slipped })));
   const aim = t.bld(raid.aim);
   // What they broke out stays open until somebody mends it.
   for (const { tile, left } of f.walls ?? [])
@@ -225,6 +318,7 @@ function endFight(t: Town, book: WarBook, f: Fight) {
   t.revision++;
   openGates(t);
   countVisit(t, book, past);
+  if (past.how !== 'won') councilOfBoats(t, past);
   const news = RAID_NEWS[raid.who];
   say(t, `over-${month}`, news.over(past), aim && tileAt(t, aim.x, aim.y));
 }

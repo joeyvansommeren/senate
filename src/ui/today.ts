@@ -58,6 +58,9 @@ function troubleLines() {
         'pin',
       ),
     hot.length > 0 && line(SCREEN.hot(hot.length, nameOfPlace(town, hot[0])), way(hot[0]), 'pin'),
+    ...troubles
+      .filter(({ about }) => about === 'fleet')
+      .map(({ text, key }) => line(text, `data-do="trouble" data-trouble="${asText(key)}"`, 'pin')),
   ].filter(Boolean);
   const rows = [
     ...dangers,
@@ -67,7 +70,7 @@ function troubleLines() {
       line(food ? TODAY_WORDS.food(food) : TODAY_WORDS.noFood, page('food')),
     town.state.money < 0 && line(TODAY_WORDS.debt(-Math.floor(town.state.money)), page('money')),
     ...troubles
-      .filter((one) => one !== hunger && !one.key.startsWith('fire '))
+      .filter((one) => one !== hunger && one.about !== 'fleet' && !one.key.startsWith('fire '))
       .map(({ text, key, about, ids }) => {
         // Only blame a supplier if every affected home points to it.
         const home = about === 'home' && town.bld(ids[0]);

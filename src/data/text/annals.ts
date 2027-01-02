@@ -211,6 +211,8 @@ export const STAGE_PLACES: Record<string, string> = {
   pitch: 'the pitch of a ship',
   launch: 'the launch of a ship',
   mast: 'the mast of a ship',
+  ram: 'the ram of a ship',
+  oars: 'the oars of a ship',
   channel: 'the Old conduit',
   tower: 'the Old conduit',
   second: 'the second channel',

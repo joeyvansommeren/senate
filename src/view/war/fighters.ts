@@ -36,6 +36,7 @@ import { holdsWall, placeOnWall } from './onWall';
 import { forgetShields, showShield } from './shields';
 import { shownOf } from './shown';
 import { heapAt, onWalk, WALK } from './walls';
+import { drawShip, type ShipPicture } from './warShips';
 
 interface Man {
   x: number;
@@ -65,6 +66,7 @@ export interface WarPicture {
   engines: Map<number, EnginePicture>;
   /** By the tile of the ground. "fell": the moment at which they were pushed off. */
   ladders: Map<number, { fell?: number }>;
+  ships: Map<number, ShipPicture>;
 }
 export const newWarPicture = (): WarPicture => ({
   seed: -1,
@@ -72,6 +74,7 @@ export const newWarPicture = (): WarPicture => ({
   throws: new Map(),
   engines: new Map(),
   ladders: new Map(),
+  ships: new Map(),
 });
 
 /** Files of the line, and tiles from one man to the next one and from row to row. */
@@ -136,7 +139,7 @@ export function throwOf(v: View, band: FightBand, key: number): number | undefin
   return at < 0 ? undefined : at % all;
 }
 /** Which men stand for a unit. */
-const BODIES: Record<Unit, string[]> = {
+const BODIES: Partial<Record<Unit, string[]>> = {
   levy: ['levy', 'levyB', 'levyC'],
   spearman: ['spearman'],
   slinger: ['slinger'],
@@ -337,7 +340,7 @@ export function drawFight(v: View, t: Town, part: number): boolean {
   const f = fightOf(t);
   if (!f) {
     // One picture later nobody holds a shield any more, and their sheets leave the card.
-    if (v.war.men.size) v.war = newWarPicture();
+    if (v.war.men.size || v.war.ships.size) v.war = newWarPicture();
     else if (!v.isPhoto) forgetShields();
     return false;
   }
@@ -357,6 +360,12 @@ export function drawFight(v: View, t: Town, part: number): boolean {
   f.bands.forEach((band, i) => {
     if (band.aim === undefined) v.war.throws.delete(i);
     else if (!v.war.throws.has(i)) v.war.throws.set(i, v.life.clock);
+    if (UNITS[band.unit].sails) {
+      const share = Math.min(1, (f.tick + part) / BEAT);
+      const at = (was: number, now: number) => (was + (now - was) * share) / FINE;
+      drawShip(v, t, f, band, i, [at(band.wasX, band.x), at(band.wasY, band.y)], time);
+      return;
+    }
     const began = shown[i];
     // A thinner band loses its men as fast as the whole one.
     const seen =
@@ -418,7 +427,7 @@ function drawMan(
     men.set(key, man);
   }
   // A figure that is not in the sheet yet leaves its place to the others.
-  const bodies = BODIES[band.unit].filter((name, k) => !k || hasArt(`P${name}_0_0`));
+  const bodies = BODIES[band.unit]!.filter((name, k) => !k || hasArt(`P${name}_0_0`));
   const who = isSign ? 'signman' : bodies[number % bodies.length];
   const sign = band.side === 0 ? signOf(t, band) : undefined;
   const [hx, hy] = homeward(f, band.side);

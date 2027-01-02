@@ -1,3 +1,5 @@
+import { SEA_GUIDE } from '../data/text/war';
+import { asksAtSea, roadstead } from './war/sea';
 // Free play: how it begins, and the sign writer. He gives one task at a time until the first Decent home, and then he
 // speaks only when something is wrong or worth a smile. The machinery is that of the story: see the folder "story".
 
@@ -667,6 +669,9 @@ function nextStep(t: Town): GuideStep | null {
   const f = freeOf(t, freePlay);
   const road = breadRoad(f);
   if (road) return road;
+  // They wait out there for one word, and the sign writer cannot say it.
+  if (!freePlay.saga && !isPressing(f) && asksAtSea(t))
+    return { id: 'boats', say: SEA_GUIDE.say, task: SEA_GUIDE.task, place: roadstead(t), done: false };
   // In a saga hunger and an empty chest go first, then the story, and then what a free town is told.
   const story = freePlay.saga ? sagaGuide(t) : null;
   if (story && (!isPressing(f) || goesFirst(f, story))) return story;

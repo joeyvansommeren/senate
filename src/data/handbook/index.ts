@@ -98,6 +98,7 @@ const scopes: [string, string[]][] = [
       'walls',
       'siege',
       'quarrels',
+      'warships',
       ...WAR_KINDS.map((kind) => `b-${kind}`),
       'ships',
       'posts',

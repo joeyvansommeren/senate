@@ -76,6 +76,7 @@ const TRADES: Partial<Record<Kind, string>> = {
   horseyard: 'horse breaker',
   signaltower: 'watcher',
   engineyard: 'engine builder',
+  shipshed: 'oarsman',
 };
 export const tradeOf = (kind: Kind) => TRADES[kind] ?? 'builder';
 
@@ -101,6 +102,7 @@ export const THEIR_NAMES: Record<TheirUnit, { name: string; so: (men: number) =>
   ram: { name: 'Ram', so: () => 'a ram under a roof' },
   onager: { name: 'Stone thrower', so: () => 'a stone thrower' },
   roadrider: { name: 'Farm horses', so: (men) => `${men} on farm horses` },
+  raidboat: { name: 'Boat', so: (men) => `${men} in boats` },
 };
 export const UNIT_LINES: Record<OurUnit, string> = {
   levy: 'They bring their own spears. Each needs a shield. No drill.',
@@ -205,17 +207,26 @@ export const WAR_WORDS = {
     than: { near: 'near the homes', far: 'further out' },
     choose: 'What do we say?',
     says: 'Say nothing, and the ready bands go out. With no band ready, they take what they want.',
+    /** The answer to meet them on land, when they come by boat. The second part is for more than one boat. */
+    beach: 'The ready bands leave their work for two months, and wait on the beach.',
+    late: 'The boats are too near. Our people need a month to gather.',
+    slips: 'One of the boats lands where nobody stands, and takes its loads.',
+    saysSea:
+      'Say nothing, and our ships go out if they may win. Else the ready bands go, and without them they take what they want.',
     show: 'Show the place',
     sent: (answer: RaidAnswer) => (answer === 'go' ? 'We go out.' : 'We leave the door open.'),
   },
   fight: {
     title: 'They are here',
-    ground: (men: number, theirs: number) =>
-      `${men} of ours stand on open ground. ${theirs} men come up the road.`,
+    ground: (men: number, theirs: number, byBoat = false) =>
+      `${men} of ours stand on open ground. ${theirs} men come up ${byBoat ? 'from the water' : 'the road'}.`,
+    water: (men: number, theirs: number) =>
+      `${men} of ours are on the water. ${theirs} men in boats row towards them.`,
     wall: (men: number, theirs: number) => `${men} of ours hold the wall. ${theirs} men stand before it.`,
     waits: 'The calendar waits.',
     chance: 'To hold the field',
     onWall: 'To hold the wall',
+    onWater: 'To turn them back',
     heLeads: (name: string) => (name ? `${name} leads` : 'The captain leads'),
     iLead: 'I lead',
     begin: 'Begin',
@@ -242,6 +253,7 @@ export const WAR_WORDS = {
   },
   report: {
     won: 'They went back up the road',
+    wonSea: 'They rowed away',
     lost: 'They took what they came for',
     home: 'We drew back',
     ours: 'Ours',
@@ -257,8 +269,7 @@ export const WAR_WORDS = {
   },
   odds: { sure: 'Sure', likely: 'Likely', even: 'Even', unlikely: 'Unlikely', hopeless: 'Hopeless' },
   falls: (n: number) => `About ${n} of 100 fall. Half of those stand up the next day.`,
-  theirDead: (n: number) =>
-    `${n} of theirs lie by the road. We do not know the ${plural(n, 'name', 'names')}.`,
+  theirDead: (n: number) => `${n} of theirs died here too. We do not know the ${plural(n, 'name', 'names')}.`,
   pension: {
     asks: (homes: number) =>
       `The council asks: ${PENSION.coins} coins each January for ${homes > 1 ? 'their homes' : 'his home'}, for ${PENSION.years} years?`,
@@ -283,6 +294,10 @@ export const ANSWER_WORDS: Record<RaidAnswer, { name: string; so: string }> = {
   shut: {
     name: 'Shut the gates',
     so: 'The bands go up on the wall. No cart comes in or out until they leave.',
+  },
+  sail: {
+    name: 'Sail out',
+    so: 'Our ships meet them on the water. The spears on board leave their work a month before.',
   },
   give: { name: 'Leave the door open', so: 'They take what they can carry. Nobody is hurt.' },
 };
@@ -383,7 +398,66 @@ interface RaidNews {
 }
 const places: Partial<Record<Kind, string>> = { granary: 'granary', store: 'store' };
 export const aimName = (kind: Kind) => places[kind] ?? 'store';
+/** What is the same for everybody who comes by boat. They never stand before a gate, so for that the words of the road are enough. */
+const BY_BOAT: Omit<RaidNews, 'cause' | 'smoke' | 'talk' | 'turn'> = {
+  again: 'The boats are back behind the point.',
+  ask: (men, aim, isFeared, months) =>
+    `${isFeared ? 'Fewer now. ' : ''}${men} men in boats, in ${months === RAIDS.told.number ? 'three' : 'six'} months, for the ${aimName(aim)}. In the last three they close the water. Open Defence and answer them.`,
+  pay: (coins) => `We paid ${number(coins)} coins. They counted them in the boat, and rowed off.`,
+  give: (loads) =>
+    loads > 0
+      ? `The door stood open. They carried ${loadWords(loads)} down to the water and pushed off before dark.`
+      : 'They walked up from the water and found an empty store. They walked down again.',
+  sit: () => '',
+  shut: () => '',
+  shutLoads: () => '',
+  passed: (men) =>
+    `${men} men in boats came round the point and saw our ships. They turned, and nobody had to shout.`,
+  over: ({ how, sea, ours, theirs, loads = 0 }) => {
+    const dead = ours!.died
+      ? `${ours!.died} of ours died, and ${theirs!.died} of theirs.`
+      : theirs!.died
+        ? `All of ours came home. ${theirs!.died} of theirs did not.`
+        : 'Everybody lives.';
+    if (how === 'won')
+      return sea
+        ? `They turned and rowed away, slowly, with their wounded between the benches. ${dead} We pull our ships up to dry.`
+        : `They pushed off and rowed away. ${dead} ${loads ? `One boat landed where nobody stood, and took ${loadWords(loads)}.` : 'We sweep the street down to the water.'}`;
+    return `${sea ? 'Our ships came home first. ' : ''}They took ${loadWords(loads)} from us. ${dead} We sweep the street.`;
+  },
+};
+/** What one sees and what the town loses in the months before the day. */
+export const SEA_NEWS = {
+  blocks:
+    'Strange boats close the water. No ship comes in, and our fishers stay on the bank. Open Defence and answer them.',
+  /** The council, once, after the first visit from which they went home with something. */
+  council:
+    'After the boats, Avillius wants guard boats for the fishers. Petronius has counted the oars, and would rather pay. Herennia asks for a name.',
+};
+/** The sign writer, while nobody has answered them. */
+export const SEA_GUIDE = {
+  say: 'I can paint a boat. I cannot talk to one. Somebody has to.',
+  task: 'Open Defence and answer the men in the boats.',
+};
 export const RAID_NEWS: Record<Enemy, RaidNews> = {
+  // Invented. That the men of Sextus Pompeius were beaten in 36 BCE is not.
+  crews: {
+    ...BY_BOAT,
+    cause:
+      'Two boats lay on the sand. Their men rowed for Sextus Pompeius. They want to fish here. In a year they take what they find.',
+    smoke: 'A fire on the far beach last night, and none of our fishers was there.',
+    talk: 'They pulled their boats up beside ours and asked which house is free. One of them mends nets better than we do.',
+    turn: 'The fire on the far beach is out. Somebody up the coast needed rowers.',
+  },
+  // Invented too, and no writer speaks of boats like these on the lake in our years.
+  lakemen: {
+    ...BY_BOAT,
+    cause:
+      'A boat from the far end of the lake lay off our bank. They want to fish. In a year they take what they find.',
+    smoke: 'A fire across the lake last night, where nobody lives.',
+    talk: 'They came down the lake with their pots and their grandmothers, and asked which house is free.',
+    turn: 'The boats went back up the lake. The snow was less this year.',
+  },
   valley: {
     cause:
       'People of the high valleys stood at the ford with their goats. The winter took their hay, and a fence of ours stands on their old path. They looked at our granary for a long time. A year from now they come down.',

@@ -46,6 +46,7 @@ const everything = new Map(
       storm: true,
       beer: true,
       raids: true,
+      seaRaids: true,
     }),
   ).map((p) => [p.id, p]),
 );

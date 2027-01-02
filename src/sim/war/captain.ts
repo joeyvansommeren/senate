@@ -158,6 +158,9 @@ export const THEIR_CAPTAINS: Record<Enemy, Captain> = {
     const orders = isWhole ? f.bands.map((b) => (waits(f, b) ? HOLD : GO)) : inTheField(f, side, land, true);
     return withArms(f, side, land, orders);
   },
+  // Boats come on, as men from the road do.
+  crews: (f, side, land) => THEIR_CAPTAINS.road(f, side, land),
+  lakemen: (f, side, land) => THEIR_CAPTAINS.road(f, side, land),
   // They came for grain, and it is not far. They run at us, and they run home early: see "leaves" in units.ts.
   road: (f, side, land) =>
     withArms(

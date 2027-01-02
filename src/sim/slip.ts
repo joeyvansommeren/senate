@@ -1,7 +1,16 @@
 // The shipyard: one hull at a time, from the keel to the day on which she floats. Each step takes goods from the stores and hands of the
 // town, as a stage of a great work does, and the next one begins by itself. In winter the same people look after the ships that leak.
 
-import { HULLS, type HullKind, isLaunch, LAUNCH, MEND, NEW_SAIL, SHIPWRIGHTS } from '../data/hulls';
+import {
+  HULLS,
+  type HullKind,
+  isLaunch,
+  isWarHull,
+  LAUNCH,
+  MEND,
+  NEW_SAIL,
+  SHIPWRIGHTS,
+} from '../data/hulls';
 import { SHIP_WATER } from '../data/shore';
 import { MONTH_NAMES } from '../data/text';
 import { SHIP_NAMES, SHIP_WORDS } from '../data/text/ships';
@@ -22,6 +31,8 @@ import { addNotice } from './story/wall';
 import type { Town } from './town';
 import type { Bld, Good, Ship } from './types';
 import { isAway } from './voyages';
+import { isArmed } from './war/book';
+import { warHullProblem } from './war/fleet';
 import { wayToEdge } from './water';
 import { bestWater, waterAt, watersOn } from './waters';
 import { buildersOf } from './works';
@@ -77,9 +88,14 @@ export function hullProblem(t: Town, b: Bld, kind: HullKind): string {
     if (bestWater(t.map, watersBefore(t, b)) === 'closed') return SHIP_WORDS.pool;
     if (kind === 'coaster' && !isAtSea(t, b)) return SHIP_WORDS.yardAtSea;
   }
+  if (isWarHull(kind)) {
+    const problem = warHullProblem(t, b, kind);
+    if (problem) return problem;
+  }
   if (!hasRoomForShip(t, kind)) return SHIP_WORDS.enough;
   const home = homeFor(t, kind, launchTile(t, b), true);
-  if (!home) return kind === 'boat' ? SHIP_WORDS.noLanding : SHIP_WORDS.noQuay;
+  if (!home)
+    return isWarHull(kind) ? SHIP_WORDS.noShed : kind === 'boat' ? SHIP_WORDS.noLanding : SHIP_WORDS.noQuay;
   if (kind === 'coaster' && !sailsToSea(t, home)) return SHIP_WORDS.noSea;
   if (t.state.money - HULLS[kind].coins < t.creditLimit) return SHIP_WORDS.coins;
   return '';
@@ -101,7 +117,7 @@ export function orderHull(t: Town, id: number, kind: HullKind): string {
     ...t.backFor(tick, coins, () => 0),
     goods: Object.values(t.bld(id)?.work?.got ?? {}).some((units) => units > 0),
   });
-  const hull: Bld['hull'] = { kind, ...(kind === 'boat' && { home: home.id }) };
+  const hull: Bld['hull'] = { kind, ...((kind === 'boat' || isWarHull(kind)) && { home: home.id }) };
   b.hull = hull;
   b.work = { done: 0, running: false, ticksLeft: 0, got: {} };
   pay(coins);
@@ -148,6 +164,7 @@ export function hullStepDone(t: Town, b: Bld, ready: StageDef) {
     if (ship) {
       if (!hull.sail) ship.since = t.month();
       delete ship.torn;
+      delete ship.hit;
     }
     clear(b);
     return;
@@ -169,18 +186,29 @@ export function hullStepDone(t: Town, b: Bld, ready: StageDef) {
   onLaunch(t, { id: t.state.next++, kind: hull.kind, since: t.month(), home: home ?? b.id });
   clear(b);
 }
-/** She belongs to the town now. Plan 35 takes its war ships from here. */
+/** She belongs to the town now. */
+/** Peace begins: no ship of war is built or mended any more, and the stocks are free. What the carts brought for this step goes back. */
+export function giveUpWarHulls(t: Town) {
+  for (const b of t.listOf('slip', ['slip'])) {
+    if (!b.hull || !isWarHull(b.hull.kind)) continue;
+    const { got } = b.work!;
+    clear(b);
+    recallBuilders(t, b, got, t.state.tick);
+  }
+}
 function onLaunch(t: Town, ship: Ship) {
   const book = t.state.freePlay!;
   book.ships = [...(book.ships ?? []), ship];
 }
 
-/** The ship that needs these stocks most: without a sail first, and then the oldest one. Only if the stores have what she takes, so
+/** A town at peace spends nothing on a ship of war. */
+const isMended = (t: Town, { kind }: Ship) => !isWarHull(kind) || isArmed(t);
+/** The ship that needs these stocks most: without a sail or beaten first, and then the oldest one. Only if the stores have what she takes, so
  * that no yard is shut by a ship that waits. */
 function nextToMend(t: Town, b: Bld): { ship: Ship; sail: boolean } | undefined {
   const wants = shipsOf(t)
-    .filter((ship) => wantsMending(t, ship) && !isOnStocks(t, ship) && !isAway(t, ship))
-    .sort((one, other) => Number(!!other.torn) - Number(!!one.torn) || one.since - other.since);
+    .filter((ship) => isMended(t, ship) && wantsMending(t, ship) && !isOnStocks(t, ship) && !isAway(t, ship))
+    .sort((one, other) => urgent(other) - urgent(one) || one.since - other.since);
   for (const ship of wants) {
     const sail = !!ship.torn && !leaks(t, ship);
     const { goods } = (sail ? SAIL : MENDS[ship.kind])[0];
@@ -191,6 +219,8 @@ function nextToMend(t: Town, b: Bld): { ship: Ship; sail: boolean } | undefined 
   }
   return undefined;
 }
+
+const urgent = ({ torn, hit }: Ship) => Number(!!torn || !!hit);
 
 /** On the first of the month. */
 export function stepShips(t: Town, tickOfMonth: number) {
@@ -215,7 +245,7 @@ export function stepShips(t: Town, tickOfMonth: number) {
 /** In the first month of her last year. */
 function warn(t: Town) {
   for (const ship of shipsOf(t))
-    if (ship.since + 12 * (HULLS[ship.kind].soundYears - 1) === t.month())
+    if (isMended(t, ship) && ship.since + 12 * (HULLS[ship.kind].soundYears - 1) === t.month())
       addNotice(
         t,
         t.state.freePlay!,

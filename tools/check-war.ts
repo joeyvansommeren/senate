@@ -6,12 +6,16 @@ import { FREE_MAPS, VALLEY } from '../src/data/maps';
 import { type Town, Town as TownOf } from '../src/sim/town';
 import type { Kind, PastRaid } from '../src/sim/types';
 import { finishFight } from '../src/sim/war/battle';
+import { setAboard } from '../src/sim/war/fleet';
+import { sendRaid } from '../src/sim/war/raids';
 import type { View } from '../src/view/view';
+import { giveMarines, giveShip, seaTown, untilMonth } from '../test/war/sea-town';
 
 // The page helpers are installed by check-page.
 declare const game: {
   town: Town;
   view: View;
+  open(map: string, isFresh: boolean): void;
   refresh(): void;
   setSpeed(n: number): void;
   setTool(tool: string): void;
@@ -357,5 +361,86 @@ export const warChecks = (newTown: () => Promise<Page>): Record<string, () => Pr
     // The page may have read the report already.
     const plain = (past: PastRaid) => ({ ...past, isNew: undefined });
     deepEqual(plain(JSON.parse(seen)), plain(town.state.freePlay!.war!.past.at(-1)!));
+  },
+  'raids: who comes by boat, the ships on guard, a band on board, and a day on the water': async () => {
+    const page = await newTown();
+    await page.setViewportSize({ width: 900, height: 640 });
+    const sea = seaTown('raids');
+    giveShip(sea, 'guardboat');
+    giveShip(sea, 'liburna');
+    untilMonth(sea.t, 5);
+    const band = giveMarines(sea.t);
+    setAboard(sea.t, band.id, false);
+    sendRaid(sea.t, 2, 32, 'crews');
+    await page.evaluate(
+      ([map, state]) => {
+        game.open(map as string, true);
+        Object.assign(game.town.state, state);
+        game.town.rebuild(true);
+        game.setSpeed(0);
+        game.refresh();
+        turnPage('defence');
+      },
+      [sea.t.map.key, sea.t.state] as const,
+    );
+    const sail = page.locator('#ledger [data-answer=sail]');
+    equal(await sail.count(), 1);
+    equal(await page.locator('#ledger [data-answer=shut]').count(), 0, 'no gate stops a boat');
+    await page.focus(`#ledger tr[data-key="band-${band.id}"] button`);
+    await page.keyboard.press('Enter');
+    await page.focus('#ledger [data-do=board-band]');
+    await page.keyboard.press('Enter');
+    equal(await page.evaluate(() => game.town.state.freePlay!.war!.bands[0].aboard), true);
+    const guard = page.locator('#ledger [data-change=ship-guard]');
+    equal(await guard.count(), 2);
+    await guard.first().focus();
+    await page.keyboard.press('Space');
+    equal(await page.evaluate(() => game.town.state.freePlay!.ships![0].guard), true);
+    const isWide = await page.evaluate(() => {
+      const article = document.querySelector('#ledger article')!;
+      return article.scrollWidth > article.clientWidth;
+    });
+    equal(isWide, false, 'the page Defence fits');
+    await sail.click();
+    equal(await sail.getAttribute('aria-pressed'), 'true');
+    // He stops their shed after that: three places say at once that no ship can go, and one press leads to the shed.
+    const answer = page.locator('#ledger [data-key=sail]');
+    const pause = (id: number, on: boolean) =>
+      page.evaluate(
+        ([id, on]) => {
+          game.town.pause(id as number, on as boolean);
+          game.refresh();
+        },
+        [id, on] as const,
+      );
+    await pause(sea.shed.id, true);
+    ok((await answer.innerText()).includes('This does not hold now. You told their shed to stop.'));
+    await page.keyboard.press('Escape');
+    for (const name of ['safety', 'today']) {
+      await page.click(`[data-do=group][data-group=${name}]`);
+      const panel = page.locator('#panel');
+      ok(
+        (await panel.innerText()).includes(
+          name === 'today' ? 'No ship of ours can meet the boats' : 'Ships cannot sail',
+        ),
+      );
+    }
+    await page.click('[data-do=trouble][data-trouble^="sail "]');
+    equal(await page.evaluate(() => game.view.chosen.bld), sea.shed.id);
+    await pause(sea.shed.id, false);
+    await page.evaluate(() => turnPage('defence'));
+    ok(!(await answer.innerText()).includes('does not hold'));
+    await page.evaluate(() => {
+      for (let i = 0; i < 3000 && !game.town.state.freePlay!.war!.fight; i++) game.town.step();
+      for (let i = 0; i < 8; i++) step(300);
+    });
+    await page.waitForSelector('#screen-raid-begins');
+    ok((await page.locator('#screen-raid-begins').innerText()).includes('on the water'));
+    await page.click('[data-do=lead-fight]');
+    await page.waitForSelector('#fight:not([hidden])');
+    equal(await page.locator('#fight .ours .band').count(), 2);
+    await page.click('#fight [data-do=end-fight]');
+    await page.waitForSelector('#screen-raid-report');
+    ok(!(await page.locator('#screen-raid-report').innerText()).includes('road'));
   },
 });

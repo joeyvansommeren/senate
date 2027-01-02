@@ -85,5 +85,6 @@ export const WAR_KINDS: Kind[] = [
   'horseyard',
   'signaltower',
   'engineyard',
+  'shipshed',
 ];
 export const isWarKind = (kind: Kind | undefined) => !!kind && WAR_KINDS.includes(kind);

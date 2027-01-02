@@ -41,6 +41,7 @@ import type { Town } from './town';
 import { isWorkingQuay, tradeOrder } from './trade';
 import type { Bld, Good, GuestPartner, Kind, MapDef, Partner, Ship } from './types';
 import { shipFor } from './voyages';
+import { isSeaShut } from './war/sea';
 import { openWaresOfPartner } from './wares';
 import { wayToEdge } from './water';
 
@@ -94,6 +95,8 @@ function sailsIn(t: Town, partner: Partner, after: number) {
     (vessel === 'coaster' && WALL_MONTHS.includes(month) && hasBreakwater(t))
   );
 }
+const sailsNow = (t: Town, partner: Partner, after: number) =>
+  sailsIn(t, partner, after) && !isSeaShut(t, t.month() + after);
 export interface Visit {
   by: 'water' | 'land';
   /** Where he stops. Without it he drives to the stores himself. */
@@ -108,7 +111,22 @@ const takesStone = (t: Town, partner: Partner) =>
   BLOCKS.some((good) => t.rules.goods.includes(good) && tradeOrder(t, partner, good).kind === 'sell');
 
 /** How this partner would come so many months from now. Undefined if he stays away. */
-export function visitOf(t: Town, partner: Partner, after = 0): Visit | undefined {
+export const visitOf = (t: Town, partner: Partner, after = 0): Visit | undefined =>
+  waitsForSea(t, partner, after) ? undefined : openVisit(t, partner, after);
+/** He would come by water in this month. His boat is loaded, and he waits at home until the sea is open, whatever the quay does now. When
+ * his boat rests in winter he comes by cart as always. */
+export function waitsForSea(t: Town, partner: Partner, after = 0): boolean {
+  const raid = t.state.freePlay?.war?.coming;
+  if (!raid || !(PARTNER_DEFS[partner].hasBarge || PARTNER_DEFS[partner].guest === 'port')) return false;
+  return (!!raid.quay || knowsQuay(t)) && isSeaShut(t, t.month() + after) && sailsIn(t, partner, after);
+}
+/** Partners know a place where they may moor, also when it rests. */
+export const knowsQuay = (t: Town) => waterPosts(t).some((b) => !b.site);
+/** Today he would have come, and the boats before the coast are the one reason why he does not. */
+export const isVisitLost = (t: Town, partner: Partner) =>
+  waitsForSea(t, partner) && !!openVisit(t, partner, 0);
+/** The same as if nobody lay before the coast. */
+function openVisit(t: Town, partner: Partner, after: number): Visit | undefined {
   const { guest, hasBarge, vessel } = PARTNER_DEFS[partner];
   if (guest === 'port' || hasBarge) {
     const post = guest === 'port' ? portOf(t, stageFor(t, partner)) : waterPost(t);
@@ -131,14 +149,14 @@ export function visitOf(t: Town, partner: Partner, after = 0): Visit | undefined
 export function moorsAtPort(t: Town, partner: Partner, after: number): boolean {
   const { guest, hasBarge } = PARTNER_DEFS[partner];
   if (!(guest === 'port' || (hasBarge && !guest))) return false;
-  return !!portOf(t, guest ? stageFor(t, partner) : PORT.pier) && sailsIn(t, partner, after);
+  return !!portOf(t, guest ? stageFor(t, partner) : PORT.pier) && sailsNow(t, partner, after);
 }
 /** The same for any quay. */
 export function comesByWater(t: Town, partner: Partner, after: number): boolean {
   const { guest, hasBarge } = PARTNER_DEFS[partner];
   return (
     (guest === 'port' ? !!portOf(t, stageFor(t, partner)) : !!hasBarge && !guest && !!waterPost(t)) &&
-    sailsIn(t, partner, after)
+    sailsNow(t, partner, after)
   );
 }
 /** Units on a ship of our own. The crane loads her as well as any other. */

@@ -9,6 +9,7 @@ import type { Town } from '../../sim/town';
 import { fightOf } from '../../sim/war/battle';
 import { landOf } from '../../sim/war/field';
 import { AHEAD, type Fight, type FightBand, isOnTower, isThere, type Look } from '../../sim/war/fight';
+import { signOf } from '../../sim/war/fleet';
 import { filesFor, widthAt } from '../../sim/war/land';
 import { wallAt } from '../../sim/war/wallLine';
 import { type Point, project } from '../camera';
@@ -68,13 +69,15 @@ export function drawOrders(v: View, t: Town) {
     return [at(from, -0.35), at(to, -0.35), at(to, 0.35), at(from, 0.35)].flat();
   };
   const outline = (x: number, y: number, look: Look, unit: Unit) => {
-    const { rides } = UNITS[unit];
-    const half = filesFor(widthAt(land, x, y, look % 2 === 1)) * ASIDE;
+    const { rides, sails } = UNITS[unit];
+    // A ship is long and narrow.
+    const half = sails ? 0.55 : filesFor(widthAt(land, x, y, look % 2 === 1)) * ASIDE;
     // Four horses are as wide as eight men, and twice as deep.
-    const behind = rides ? 2.1 : BEHIND;
+    const behind = rides ? 2.1 : sails ? 1.3 : BEHIND;
+    const before = sails ? 1.3 : BEFORE;
     return [
-      on(x, y, look, -half, BEFORE),
-      on(x, y, look, half, BEFORE),
+      on(x, y, look, -half, before),
+      on(x, y, look, half, before),
       on(x, y, look, half, -behind),
       on(x, y, look, -half, -behind),
     ].flat();
@@ -97,10 +100,10 @@ export function drawOrders(v: View, t: Town) {
     );
   // As long as they can hear an order, a quiet patch of their colour lies under each band of ours.
   if (f.winner === undefined) {
-    const own = t.state.freePlay!.war!.bands;
-    for (const b of f.bands) {
+    for (const [i, b] of f.bands.entries()) {
       if (b.side || !isThere(b)) continue;
-      const { colour, edge } = SIGNS[(own.find(({ id }) => id === b.band)?.sign ?? 0) % SIGNS.length];
+      const ship = v.war.ships.get(i);
+      const { colour, edge } = SIGNS[signOf(t, b) % SIGNS.length];
       const up = liftOf(t, f, b);
       // In a gate half of it would lie outside, under the others.
       if (!up && wallAt(t, tileAt(t, Math.floor(b.x / FINE), Math.floor(b.y / FINE)))) continue;
@@ -111,7 +114,7 @@ export function drawOrders(v: View, t: Town) {
         continue;
       }
       pen
-        .poly(outline(b.x, b.y, b.look, b.unit))
+        .poly(outline(ship ? ship.x * FINE : b.x, ship ? ship.y * FINE : b.y, b.look, b.unit))
         .fill({ color: colour, alpha: 0.34 })
         .stroke({ width: 1.5 * thick, color: edge, alpha: 0.6, join: 'round' });
     }

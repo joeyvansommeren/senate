@@ -27,11 +27,12 @@ import { svg } from './icons';
 import { showInfo } from './info';
 import { showBuilding, showPlace } from './look';
 import { standsStill } from './standsStill';
+import { sailTrouble } from './war/sailTrouble';
 
 export interface Trouble {
   key: string;
   /** What it is about. A round has no building: then "beat" says which one. */
-  about: 'building' | 'home' | 'wish' | 'round' | 'crossing' | 'fire';
+  about: 'building' | 'home' | 'wish' | 'round' | 'crossing' | 'fire' | 'fleet';
   text: string;
   /** The buildings. */
   ids: number[];
@@ -39,6 +40,8 @@ export interface Trouble {
   /** A ferry or a bridge has no building either. */
   crossing?: number;
   ruin?: number;
+  /** A place without anything on it. */
+  tile?: number;
   /** The words of the rules, without the name of the building. */
   why: string;
 }
@@ -132,7 +135,8 @@ function findTroubles(): Trouble[] {
   const rest = [...cut, ...decks, ...still, ...lines].sort(
     (a, b) => isHome(b) - isHome(a) || b.ids.length - a.ids.length,
   );
-  return [...fires, ...tents, ...rest];
+  const ships = sailTrouble(town);
+  return [...fires, ...(ships ? [ships] : []), ...tents, ...rest];
 }
 
 const HUNGRY = 'hungry';
@@ -210,6 +214,11 @@ export function goToTrouble(trouble: Trouble, at = 0) {
     showPlace(tileAt(town, ruin.x, ruin.y));
     return;
   }
+  if (trouble.tile !== undefined) {
+    beginTour({ key: trouble.key, ids: [], at: 0, text: trouble.text });
+    showPlace(trouble.tile);
+    return;
+  }
   goToPlace({ key: trouble.key, ids: trouble.ids, at, text: trouble.text });
 }
 function goToPlace(next: NonNullable<typeof tour>) {
@@ -236,6 +245,7 @@ export function nextTrouble(): boolean {
     if (trouble.beat !== undefined) return trouble.beat === beat;
     if (trouble.crossing !== undefined) return trouble.crossing === crossing;
     if (trouble.ruin !== undefined) return trouble.ruin === ruin;
+    if (trouble.tile !== undefined) return tour?.key === trouble.key;
     return trouble.ids[at] === bld && (!tour || tour.key === trouble.key);
   });
   const { trouble, at } = all[(now + 1) % all.length];

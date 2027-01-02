@@ -1,8 +1,9 @@
 // Who comes, and why. The first ones are people of Italy in the years of our towns. Later peoples (plan 35 §7) are more rows of this
 // table, with units of their own in units.ts and one habit in their captain: see captain.ts. Nothing else names an enemy.
+import type { Water } from '../shore';
 import type { Unit } from './units';
 
-export const ENEMY_IDS = ['road', 'unpaid', 'valley'] as const;
+export const ENEMY_IDS = ['road', 'unpaid', 'valley', 'crews', 'lakemen'] as const;
 export type Enemy = (typeof ENEMY_IDS)[number];
 /** What comes against a wall: four ladders for a group, a ram, a stone thrower. */
 export const ENGINES = ['ladders', 'ram', 'onager'] as const;
@@ -18,7 +19,9 @@ export interface EnemyDef {
   map?: string;
   /** They come back until it is settled, and this is what settles it. */
   quarrel?: true;
-  wants?: 'work' | 'land' | 'grass';
+  wants?: 'work' | 'land' | 'grass' | 'shore';
+  /** They come in boats, over such water, and no wall on the side of the road stops them. "units" are then those who go ashore. */
+  water?: readonly Water[];
   /** They choose the ground, if we do not. */
   likes?: readonly string[];
   /** Groups fewer than the road band would have: each of them is worth more. */
@@ -54,4 +57,20 @@ export const ENEMIES: Record<Enemy, EnemyDef> = {
     pay: 12,
     sold: 400,
   },
+  // Men who rowed for Sextus Pompeius until 36 BCE. Nobody gave them a home after that.
+  crews: {
+    units: ['roadman', 'roadslinger'],
+    water: ['sea', 'wideRiver'],
+    wants: 'shore',
+    sold: 400,
+  },
+  // From the far end of the lake.
+  lakemen: {
+    units: ['roadman', 'roadslinger'],
+    water: ['lake'],
+    wants: 'shore',
+    sold: 400,
+  },
 };
+/** What one sees of them on the water: one boat for a group. */
+export const THEIR_BOAT: Unit = 'raidboat';

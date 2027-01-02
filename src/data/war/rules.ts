@@ -152,9 +152,24 @@ export const ANSWER = {
   lost: { coins: 100 },
   /** Months without the next word of a raid, on top of the usual ones. Who found work here tells it, and so does who ran. */
   rest: { talk: 24, won: 12 } as Partial<Record<string, number>>,
-  /** They tell each other about a town whose spears held: so many months more, and so many bands fewer, as long as it keeps spears. */
+  /** They tell each other about a town whose spears held, or whose ships turned them back: so many months more, and so many bands fewer, as long as it keeps them. */
   spears: { rest: 12, fewer: 1 },
 };
+/** Who comes over the water. */
+export const SEA = {
+  /** In the last months before the day no ship and no fisher goes past them. One sees and counts them long before: see RAIDS.told.smoke. */
+  shuts: 3,
+  /** Ships of ours keep the way open for trade and for the fishers when they count for so much of those who lie there. */
+  keepsOpen: 0.5,
+  /** Who meets them on the beach waits there from so many months before the day on. */
+  waits: 2,
+  /** Landings that they want to use, one for each group, and never more. */
+  landings: 2,
+  /** Men who get one plot: a boat is half of a home. */
+  plot: 8,
+};
+/** Two visits of boats, and no more, fall into the time of one promise. */
+export const MOST_MONTHS_BACK = 4 * SEA.shuts;
 /** A quarrel, in the setting Wars. */
 export const QUARREL = {
   /** Months after one visit before the word of the next one, so that a year and a half lies between two days. */

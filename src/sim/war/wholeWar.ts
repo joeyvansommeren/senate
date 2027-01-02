@@ -3,12 +3,13 @@ import { FAMILY_NAMES_ALL } from '../../data/families';
 import { ENEMIES, ENEMY_IDS, ENGINES } from '../../data/war/enemies';
 import { ARMS_SHOPS, LOT, LOTS, PIECES_OF_ARMS, piecesBy } from '../../data/war/pieces';
 import { BANDS, FIGHT, FINE, QUARREL, RAIDS } from '../../data/war/rules';
-import { BAND, OUR_UNITS, THEIR_UNITS, UNITS } from '../../data/war/units';
+import { BAND, OUR_UNITS, sizeOf, THEIR_UNITS, UNITS } from '../../data/war/units';
 import { AT_WALL, defOf, isLine, MENDS, STRETCH, WALL_PARTS } from '../../data/war/walls';
 import { MONTH } from '../../data/year';
-import type { Band, Bld, Man, MapDef, PastRaid, Quarrel, Raid, State, Wall, WarBook } from '../types';
+import type { Band, Bld, Man, MapDef, PastRaid, Quarrel, Raid, Ship, State, Wall, WarBook } from '../types';
 import { FIRST_NAMES_COUNT } from './bands';
 import { type Fight, type FightBand, MANNERS, type Order } from './fight';
+import { mayServe } from './fleet';
 
 const isObject = (now: unknown): now is Record<string, unknown> =>
   typeof now === 'object' && now !== null && !Array.isArray(now);
@@ -17,7 +18,7 @@ const isWhole = (now: unknown, from: number, to = Number.MAX_SAFE_INTEGER): now 
 const listOf = <T>(now: unknown, isGood: (one: T) => boolean): T[] =>
   Array.isArray(now) ? (now as T[]).filter((one) => isObject(one) && isGood(one)) : [];
 const SETTINGS = ['peace', 'raids', 'wars'];
-const ANSWERS = ['talk', 'pay', 'go', 'shut', 'give'];
+const ANSWERS = ['talk', 'pay', 'go', 'shut', 'sail', 'give'];
 
 /** Only the shops have a lot, and it is one that they make. */
 export function wholeShop({ kind, lot, work }: Bld): boolean {
@@ -44,7 +45,8 @@ const isMan = (man: Man) =>
   typeof man.trade === 'string';
 function isRaid(raid: unknown, now: number, next: number, size: number, fights: boolean): raid is Raid {
   if (!isObject(raid)) return false;
-  const { who, seed, told, due, men, aim, answer, waits, seen, field, brings } = raid as unknown as Raid;
+  const { who, seed, told, due, men, aim, answer, waits, seen, quay, field, brings } =
+    raid as unknown as Raid;
   return (
     ENEMY_IDS.includes(who) &&
     isWhole(seed, 0, 2 ** 32 - 1) &&
@@ -54,6 +56,7 @@ function isRaid(raid: unknown, now: number, next: number, size: number, fights: 
     (waits === undefined || (answer === 'shut' && isWhole(waits, 0, (now + 2) * MONTH))) &&
     isWhole(men, 1, FIGHT.mostBands * BAND) &&
     (seen === undefined || seen === true) &&
+    (quay === undefined || quay === true) &&
     (brings === undefined ||
       (Array.isArray(brings) && brings.every((one) => (ENGINES as readonly string[]).includes(one)))) &&
     (field === undefined || isWhole(field, 0, size * size - 1)) &&
@@ -74,7 +77,20 @@ function isOrder(order: unknown, bands: number): order is Order {
     (foe === undefined || isWhole(foe, 0, bands - 1))
   );
 }
-function isFight(f: unknown, map: MapDef, bands: Band[], hasWalls: boolean): f is Fight {
+/** Each ship of ours in the fight has her people, and they are as many as she began with. An older fight does not say who they are. */
+const isCrews = ({ crews, bands }: Fight) =>
+  Array.isArray(crews) &&
+  crews.length === bands.filter(({ side }) => side === 0).length &&
+  crews.every(
+    (one) =>
+      isObject(one) &&
+      Array.isArray(one.rowers) &&
+      Array.isArray(one.spears) &&
+      [...one.rowers, ...one.spears].every((man) => isObject(man) && isMan(man as unknown as Man)) &&
+      one.spears.every(({ band }) => isWhole(band, 1)) &&
+      bands.some((b) => b.ship === one.ship && b.began === one.rowers.length + one.spears.length),
+  );
+function isFight(f: unknown, map: MapDef, bands: Band[], ships: Ship[], hasWalls: boolean): f is Fight {
   if (!isObject(f)) return false;
   const { seed, beat, tick, x, y, wide, deep, ours, winner, after, walls, towers } = f as unknown as Fight;
   const inField = (b: FightBand) =>
@@ -90,6 +106,9 @@ function isFight(f: unknown, map: MapDef, bands: Band[], hasWalls: boolean): f i
     isWhole(x, 0, map.size - wide) &&
     isWhole(y, 0, map.size - deep) &&
     isWhole(ours, 0, 3) &&
+    (f.sea === undefined
+      ? f.crews === undefined
+      : f.sea === true && walls === undefined && (f.crews === undefined || isCrews(f as unknown as Fight))) &&
     (winner === undefined || winner === 0 || winner === 1) &&
     (after === undefined || isWhole(after, 0, FIGHT.after)) &&
     (walls === undefined ||
@@ -119,11 +138,15 @@ function isFight(f: unknown, map: MapDef, bands: Band[], hasWalls: boolean): f i
       (b) =>
         isObject(b) &&
         (b.side === 0
-          ? (OUR_UNITS as readonly string[]).includes(b.unit) && bands.some(({ id }) => id === b.band)
+          ? f.sea
+            ? b.band === undefined && ships.some(({ id, kind }) => id === b.ship && kind === b.unit)
+            : b.ship === undefined &&
+              (OUR_UNITS as readonly string[]).includes(b.unit) &&
+              bands.some(({ id }) => id === b.band)
           : b.side === 1 && (THEIR_UNITS as readonly string[]).includes(b.unit)) &&
         inField(b) &&
         isWhole(b.look, 0, 3) &&
-        isWhole(b.began, 1, BAND) &&
+        isWhole(b.began, 1, Math.max(BAND, sizeOf(b.unit))) &&
         isWhole(b.men, 0, b.began) &&
         [b.hurt, b.heart, b.tired, b.skill, b.hands].every(Number.isSafeInteger) &&
         ['stands', 'walks', 'shoots', 'fights', 'breaks', 'home'].includes(b.doing) &&
@@ -151,6 +174,7 @@ const isPast = (now: number) => (past: PastRaid) =>
   isWhole(past.men, 1) &&
   [...ANSWERS, 'won', 'lost', 'left', 'home', 'passed'].includes(past.how) &&
   (past.spears === undefined || past.spears === true) &&
+  (past.sea === undefined || past.sea === true) &&
   [past.loads, past.worth, past.coins].every((n) => n === undefined || Number.isFinite(n)) &&
   (!['won', 'lost', 'home'].includes(past.how) || (isObject(past.ours) && isObject(past.theirs)));
 
@@ -222,7 +246,8 @@ export function settleWar(state: State, map: MapDef) {
       isPieces(b.arms, BAND) &&
       isWhole(b.drill, 0, 100) &&
       isWhole(b.skill, 0, FIGHT.skill.most) &&
-      (b.called === undefined || b.called === true)
+      (b.called === undefined || b.called === true) &&
+      (b.aboard === undefined || (b.aboard === true && mayServe(b)))
     );
   }).slice(0, BANDS.most);
   const pieces = Object.fromEntries(
@@ -238,7 +263,8 @@ export function settleWar(state: State, map: MapDef) {
   const coming = isRaid(book.coming, now, state.next, map.size, isObject(book.fight))
     ? book.coming
     : undefined;
-  const fight = coming && isFight(book.fight, map, bands, book.shut === true) ? book.fight : undefined;
+  const fight =
+    coming && isFight(book.fight, map, bands, free.ships ?? [], book.shut === true) ? book.fight : undefined;
   const taken = new Set<number>();
   const walls = listOf<Wall>(
     book.walls,
@@ -279,5 +305,6 @@ export function settleWar(state: State, map: MapDef) {
     ...(coming?.answer === 'shut' && book.shut === true && { shut: true as const }),
     ...(fight && { fight }),
     steps: isWhole(book.steps, 0) ? book.steps : 0,
+    ...(book.sea === true && { sea: true as const }),
   };
 }

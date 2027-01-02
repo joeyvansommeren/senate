@@ -2,7 +2,7 @@
 // stays: no town is shut because of a boat.
 
 import { ALL_GOODS } from '../data/goods';
-import { HULLS, type HullKind } from '../data/hulls';
+import { HULLS, type HullKind, isWarHull } from '../data/hulls';
 import type { ModeRules } from '../data/modes';
 import { DUES, GUESTS } from '../data/posts';
 import { BRINE, isShoreKind, OYSTERS } from '../data/shore';
@@ -46,7 +46,11 @@ const isShip = (one: unknown, state: State): one is Ship =>
   isWhole(one.since, 0, Math.floor(state.tick / MONTH)) &&
   Number.isInteger(one.home) &&
   isFlag(one.october) &&
-  isFlag(one.torn);
+  isFlag(one.torn) &&
+  isFlag(one.hit) &&
+  isFlag(one.guard) &&
+  isFlag(one.crewed) &&
+  (isWarHull(one.kind) ? !one.october && !one.torn : !one.hit && !one.guard && !one.crewed);
 
 /** What makes no sense goes. Nothing in it is trusted yet. */
 export function dropStrangeShips(state: State): State {

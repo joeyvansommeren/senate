@@ -35,8 +35,8 @@ OPEN.update(dict.fromkeys(AQUEDUCT)); WARM |= {'aqW', 'aqF', 'wetS', 'slimeA', '
 # The land of the north, see north.py.
 NORTH = ('nlong', 'nstrip', 'nstone', 'ntanner', 'ncheese', 'nbyre', 'nbrewhouse', 'nedge', 'nlogroad', 'nplot', 'nhomesite', 'nhome0', 'nhome1', 'nhome1s', 'nhome2', 'nhome2s', 'nhome3', 'nhome4', 'nhome4foot', 'nhome4mid', 'nhome4top', 'nhome1_roof', 'nhome2_roof', 'nhome3_roof')
 OPEN.update(dict.fromkeys(NORTH))
-# Walls, towers and the theatre while they are built. What looks up there is narrow, and it takes snow as a roof does.
-SITES = ('signalsite', 'wallsite', 'towersite', 'gatesite', 'thsite'); OPEN.update(dict.fromkeys(SITES))
+# Walls, towers, the ship shed and the theatre while they are built. What looks up there is narrow, and it takes snow as a roof does.
+SITES = ('signalsite', 'wallsite', 'towersite', 'gatesite', 'thsite', 'shedsite'); OPEN.update(dict.fromkeys(SITES))
 # Only there: a site in Italy has cloth and trim too, and snow lies on those.
 NORTH_WARM = {'nWarm', 'nPool', 'nCurd', 'nTanA', 'nTanB', 'nTanC', 'nHideP', 'nHideR', 'nHideD', 'nHideW', 'nCheese', 'nCheeseL', 'nCheeseD', 'nMuck', 'nGlass', 'nGlassL', 'nWoad', 'nWeld', 'nCowR', 'nCowD', 'nCowK', 'face', 'trim', 'nPath', 'beechT', 'beechTD', 'alderT', 'catkin', 'cone', 'brushB', 'nStripe', 'clothW', 'wCream', 'goose', 'gooseG', 'bill', 'wort', 'kettle', 'lip'}
 WORN = ('plot', 'homesite', 'site1', 'site2', 'site3', 'nplot', 'nhomesite')

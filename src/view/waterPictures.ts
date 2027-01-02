@@ -14,9 +14,19 @@ const HULLS: Record<HullKind, Record<string, number[]>> = {
   boat: { keel: [1], planks: [2], pitch: [3], launch: [4] },
   barge: { keel: [1], planks: [1, 2], ribs: [3], pitch: [4], launch: [5] },
   coaster: { keel: [1], planks: [2, 3], ribs: [4], pitch: [5], launch: [6] },
+  guardboat: { keel: [1], planks: [1, 2], ribs: [3], pitch: [3, 4], oars: [4], launch: [4] },
+  liburna: { keel: [1], planks: [1, 2], ribs: [3], pitch: [3, 4], oars: [4], launch: [4] },
+  trireme: { keel: [1], planks: [2, 3], ribs: [4], ram: [4], pitch: [4, 5], oars: [5], launch: [5] },
 };
 /** Any ship that is mended lies there as she was before the pitch. */
-const MENDED: Record<HullKind, number> = { boat: 3, barge: 4, coaster: 5 };
+const MENDED: Record<HullKind, number> = {
+  boat: 3,
+  barge: 4,
+  coaster: 5,
+  guardboat: 3,
+  liburna: 3,
+  trireme: 4,
+};
 
 /** Which picture of the hull. Undefined with empty stocks, and once she is on the water. */
 function hullStage({ hull, work }: Bld): number | undefined {

@@ -44,6 +44,15 @@ import { handsAtSlip } from './slip';
 import type { Town } from './town';
 import type { Bld, Kind, StaffGroup, StaffRow } from './types';
 import { bandHands, drillPlaces, handsAway, isResting, wantsDrillMaster, wantsSurgeon } from './war/book';
+import {
+  type Crew,
+  handsAtShed,
+  handsOnShips,
+  keepersAt,
+  type Sailing,
+  seatCrews,
+  warShips,
+} from './war/fleet';
 import { wallsOf } from './war/wallLine';
 import { wallHands, wallJobs } from './war/walls';
 import { buildersOf, GROWS_AT_WORK, growsAtWork } from './works';
@@ -72,6 +81,7 @@ export function jobsOf(t: Town, b: Bld): number {
   if (b.kind === 'drillfield') return wantsDrillMaster(t, b) ? BUILDINGS.drillfield.jobs : 0;
   if (b.kind === 'surgeon') return wantsSurgeon(t) ? BUILDINGS.surgeon.jobs : 0;
   if (b.kind === 'slip') return handsAtSlip(b);
+  if (b.kind === 'shipshed') return handsAtShed(t, b);
   // The hands come to a great work when its goods are there.
   if (isPostKind(b.kind)) return handsAtPost(t, b);
   if (b.work) return b.kind === 'marketHall' ? hallOf(b).hands : buildersOf(b);
@@ -150,6 +160,8 @@ export interface StaffPlan {
   staffed: Set<number>;
   /** Halls whose builders are there. */
   crews: Set<number>;
+  /** Ships of war whose people are on board. */
+  ships: Crew[];
   /** Workshops whose workers are in the fields. */
   lent: Bld[];
   /** Extra hands for each field, and in winter for each quarry, by its id. */
@@ -165,20 +177,20 @@ export interface StaffPlan {
  * - a field, a plant and the rock of a yard never lie behind a ferry: see withoutFerries();
  * - a house whose beds need a pump comes after all pumps: see turnsOf().
  * So the same town always has the same plan. */
-export function planStaff(t: Town): StaffPlan {
+export function planStaff(t: Town, when: Sailing = 'now'): StaffPlan {
   // The yards that gave up. Each turn adds one, so there are never more turns than yards.
   const waiting = new Set<number>();
-  let plan = assignWorkers(t, waiting);
+  let plan = assignWorkers(t, waiting, when);
   // The last one first. That may be enough to run the ferry for the others.
   for (let last = strandedIn(t, plan).at(-1); last; last = strandedIn(t, plan).at(-1)) {
     waiting.add(last.id);
-    plan = assignWorkers(t, waiting);
+    plan = assignWorkers(t, waiting, when);
   }
   // A small one may have given up for a large one that then gave up too. Now each asks once more, the oldest first.
   if (waiting.size > 1)
     for (const id of [...waiting].sort((a, b) => a - b)) {
       const others = new Set([...waiting].filter((one) => one !== id));
-      const again = assignWorkers(t, others);
+      const again = assignWorkers(t, others, when);
       if (!again.staffed.has(id) || strandedIn(t, again).length) continue;
       waiting.delete(id);
       plan = again;
@@ -208,9 +220,16 @@ function* turnsOf(t: Town): Generator<{ kind: Kind; crew: Bld[] }> {
   }
 }
 
-function assignWorkers(t: Town, waiting: ReadonlySet<number>): StaffPlan {
-  const plan: StaffPlan = { staffed: new Set(), crews: new Set(), lent: [], hands: new Map(), freeHands: 0 };
-  let free = countFloors(t) * WORKERS_PER_FLOOR - handsAway(t, []);
+function assignWorkers(t: Town, waiting: ReadonlySet<number>, when: Sailing): StaffPlan {
+  const plan: StaffPlan = {
+    staffed: new Set(),
+    crews: new Set(),
+    ships: [],
+    lent: [],
+    hands: new Map(),
+    freeHands: 0,
+  };
+  let free = countFloors(t) * WORKERS_PER_FLOOR - handsAway(t, [], when);
   // First who leads a drill, and then the men who leave their work for it. Without him they stay at work.
   for (const { field, hands } of drillPlaces(t)) {
     const all = jobsOf(t, field) + hands;
@@ -221,12 +240,18 @@ function assignWorkers(t: Town, waiting: ReadonlySet<number>): StaffPlan {
   for (const { kind, crew } of turnsOf(t)) {
     for (const b of crew) {
       if (b.site || b.paused || waiting.has(b.id) || b.kind === 'drillfield') continue;
-      const jobs = jobsWithFerries(t, b);
+      // The ships of a shed come after all sheds have somebody who looks after them.
+      const isShed = b.kind === 'shipshed';
+      const jobs = isShed && !isResting(t, b) ? keepersAt(t, b) : jobsWithFerries(t, b);
       const isIdle =
         b.crop || b.work || ['quarry', 'farmhouse', 'mint', 'camp'].includes(b.kind) || isPress(b);
       if (free < jobs || (!jobs && isIdle)) continue;
       plan.staffed.add(b.id);
       free -= jobs;
+    }
+    if (kind === 'shipshed') {
+      plan.ships = seatCrews(t, free, when, ({ id }) => plan.staffed.has(id));
+      free -= handsOnShips(plan.ships);
     }
     // Crossings follow the great works in the player's order of work.
     if (kind === STAFF_GROUPS.works.at(-1)) {
@@ -384,6 +409,9 @@ export function shareWorkers(t: Town) {
   }
   const { freePlay } = t.state;
   if (!freePlay) return;
+  for (const ship of warShips(t))
+    if (plan.ships.some((one) => one.ship === ship)) ship.crewed = true;
+    else delete ship.crewed;
   let ferryChanged = false;
   for (const c of crossingsOf(t)) {
     const staffed = plan.staffed.has(c.id);

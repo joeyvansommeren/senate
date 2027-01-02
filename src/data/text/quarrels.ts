@@ -17,6 +17,9 @@ const ROAD: Words = {
 };
 export const QUARREL_NEWS: Record<Enemy, Words> & { herds: (coins: number) => string; calm: string } = {
   road: ROAD,
+  // They want a place at the water, and they never begin a quarrel for it.
+  crews: ROAD,
+  lakemen: ROAD,
   unpaid: {
     peace:
       'The soldiers have land. Yesterday they measured it, in steps, and nobody argued. If we ever need them, they know how one stands in a row.',
@@ -43,11 +46,15 @@ export const QUARREL_PANEL = {
     road: 'The quarrel with the men of the road',
     unpaid: 'The quarrel with the unpaid soldiers',
     valley: 'The quarrel with the people of the valleys',
+    crews: 'The quarrel with the men in boats',
+    lakemen: 'The quarrel with the men in boats',
   } satisfies Record<Enemy, string>,
   wants: {
     road: 'They want work.',
     unpaid: 'They want the land that they were promised.',
     valley: 'They want grain for the winter, and a way for their herds over our grass.',
+    crews: 'They want a place to fish.',
+    lakemen: 'They want a place to fish.',
   } satisfies Record<Enemy, string>,
   held: 'Fields that we held',
   lost: 'Visits that we lost',

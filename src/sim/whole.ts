@@ -28,6 +28,7 @@ import { PAVABLE, TERRAIN } from '../data/terrain';
 import { ORDERS, REASONS } from '../data/townOrder';
 import { PARTNER_DEFS, partnersOf, STONE_TRADE } from '../data/trade';
 import { isWarKind } from '../data/war/pieces';
+import { MOST_MONTHS_BACK } from '../data/war/rules';
 import { SHARES_WORK, type StageDef } from '../data/works';
 import { MONTH } from '../data/year';
 import { areAnnals, familyInBoth } from './annals';
@@ -650,6 +651,7 @@ const isTownOrder = (order: TownOrder, map: MapDef, rules: ModeRules) =>
     ? order.sent === order.units
     : order.sent < order.units || order.state === 'late') &&
   isWholeNumber(order.due, 0, Number.MAX_SAFE_INTEGER) &&
+  isMaybe(order.more, (months) => isWholeNumber(months, 1, MOST_MONTHS_BACK) && order.state !== 'asked') &&
   isMaybe(order.less, (coins) => Number.isFinite(coins) && coins >= 0 && order.sent > 0) &&
   isMaybe(order.letDown, (isIt) => isIt === true && order.state === 'late') &&
   isMaybe(order.smaller, (small) => small === true && order.state !== 'asked' && order.state !== 'refused') &&

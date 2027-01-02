@@ -4,8 +4,8 @@
 
 - `check_pack.py` compares two packs: every picture must have the same pixels and the same anchor. `python3 art/check_pack.py art/out NEW` also shows what each theme weighs before and after. `check_pack_rules.py` packs a few made-up pictures and looks where they went.
 - `unpack.py` fills the work folder from the present sheets, in seconds. Then a named draw is enough and all other pictures stay the same: `python3 art/unpack.py && art/make.sh kiln`. Use it after a merge.
-- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, water, gods, elite, elite_life, iron, war_things, warships` hold the models. `models.py` is their table.
-- `people, work, animals, boats, water, soldiers, horses, camp, war_things, warships` hold the figures. `figures.py` is their table. `sizes.py` says how large they are. `building.py` holds what makes a building site live: trenches, ways, piles, a roof of canvas, a fire. `workplaces.py` holds the places of work that got an outline of their own (fold, pigsty, forester, yard, landing, clay pit, sauce yard, salt pans), and it says where a fire looks out there. `packed.py` and `wares.py` hold the loads that have a shape of their own. After a new shape of a heap or a piece, measure its brightness again in `works_stock.json`: that file holds the brightness of the old shape.
+- `kit.py` the building kit. `homes, handsome, town, farms, land, plants, works, sites, signs, beauty, bridges, fire, halls, stone, water, gods, elite, elite_life, iron, war_things, warships, warboats` hold the models. `models.py` is their table.
+- `people, work, animals, boats, water, soldiers, horses, camp, war_things, warships, warboats` hold the figures. `figures.py` is their table. `sizes.py` says how large they are. `building.py` holds what makes a building site live: trenches, ways, piles, a roof of canvas, a fire. `workplaces.py` holds the places of work that got an outline of their own (fold, pigsty, forester, yard, landing, clay pit, sauce yard, salt pans), and it says where a fire looks out there. `packed.py` and `wares.py` hold the loads that have a shape of their own. After a new shape of a heap or a piece, measure its brightness again in `works_stock.json`: that file holds the brightness of the old shape.
 - `ground.py` draws kerbs, smoke and fish. The ground itself, cliffs, walls and mountains have no pictures: the page works them out (`src/view/groundPatches.ts`, `groundNoise.ts`, `height.ts`, `rocks.ts`, `relief.ts`). `reduce.py` makes pixels, `pack.py` the sheets, `sheet.py` a page to judge.
 
 ## A new picture, step by step
@@ -360,8 +360,9 @@ A ditch has no picture. The program of the ground draws it (`ditch()` in `src/vi
 | `home0..3_burns` | 2 | On the home, same stage. Variant = 3 x the shape of the home + one of 3 pictures of the flames. The game lets each go over into the next (1100 ms). `burns()` finds the windows and the edges of the roof by itself, so a new building needs one row |
 | `food_burns` `store_burns` ... | as the building | The same for workplaces, stage 1. Variant = the picture |
 | `ruinhome` `ruin1` `ruin2` `ruin3` | 2, 1, 2, 3 | What is left of any home, and of a workplace of that size |
+| `ruin4` | 4 | The ship shed, see [warboats.py](warboats.py). No other building of that size can burn |
 | `ruin..._weeds` | as the ruin | On the ruin: grass and poppies after a year |
-| `ash1..3` | 1 to 3 | Flat, under the ruin, one side. The game lets it fade |
+| `ash1..4` | 1 to 4 | Flat, under the ruin, one side. The game lets it fade |
 | `tent` | 1 | Two families: a chest with the small god of the house, or a stool and a mat |
 | `smoke_0..4` `haze_0..2` | | From `ground.py`: one puff of a roof that burns, and thin smoke over roofs |
 
@@ -750,6 +751,7 @@ The great works are laid on a canvas in the page, so their snow is another thing
 | `riderhorse` `farmhorse` `farmhorseB` | 8 | the horses of `rider`, `roadrider` and `roadriderB` without a man: walk, `_canter`, `_stand` |
 | `trireme` `liburna` | 8 | one tile in 8 pictures. Backwards: the same pictures in the other order, without the wake . The hull lies still in all eight: the game lets her surge, `surge` in `warPoints.json` |
 | `_rest`, `wake_`, `mast_` | 2, 4, 1 | `wake_` lies under the ship, `mast_` on it. Only the trireme has `_half` |
+| `guardboat` `raidboat` | 8 | The boat of the town and the boat of who comes, see [warboats.py](warboats.py). Also `_rest` (2), `wake_` (4) and `_hurt` (2, 900 ms: after a fight she lies still, and one man empties her with a pail). `mast_guardboat` is 1 picture. The mast of the other one lies in the boat |
 
 `roadman`, `roadmanB` and `roadmanC` are three men: a club, a goad for oxen, a hedge knife on a pole. They do the same things, so mix them. From `_run` to `_strike` or `_chop` goes without a picture between, and also from `_guard` to `_cover_2`.
 
@@ -774,8 +776,8 @@ In a line under cover the shields of two men close the gap between them. Nobody 
 | `signaltower_2` | 1 | Burned down. `signaltower_burns_1` is its fire |
 | `signaltower_1` with `signaltower_work_1..3` | 1 | Nobody on it; smoke by day, fire by night, one man watches |
 | `engineyard_1` with `yardwork_1..3` | 3 | Three steps. Variant 0 ballista, 1 stone thrower, 2 ram |
-| `shipshed_1` with `shedship_1..3` | 4 | A ship in bay 1, 2, 3. Variant 0 a trireme, 1 a liburna. The bay furthest away comes first |
-| `slip_trireme_1..5` `slip_liburna_1..4` | 4 | On `slip`, as the other hulls |
+| `shipshed_1` with `shedship_1..3` | 4 | A ship in bay 1, 2, 3. Variant 0 a trireme, 1 a liburna, 2 a guard boat. The bay furthest away comes first |
+| `slip_trireme_1..5` `slip_liburna_1..4` `slip_guardboat_1..4` | 4 | On `slip`, as the other hulls |
 | `wallsite` `gatesite` `towersite` `surgeonsite` `smithysite` `shieldsite` `armourysite` `drillsite` `horsesite` `signalsite` `enginesite` `shedsite` `_1..2` | as the building | Only sides 0 and 1: side 2 shows 0, side 3 shows 1 |
 
 **Flames.** `NAME_burns_1` with three variants, as in [fire.py](fire.py), for `shieldshop`, `warsmithy`, `armoury`, `surgeon`, `drillfield`, `horseyard`, `engineyard`, `shipshed`, `towntower` and `towngate`. Hide the `_work` layer first. After the fire the tower is `towntower_2`.

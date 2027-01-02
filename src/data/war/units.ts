@@ -1,5 +1,6 @@
 // Who stands in a band, ours and theirs. The names are those of the pictures in art/soldiers.py. The soldiers of plan 35
 // get a row here when they come.
+import type { WarHull } from '../hulls';
 import type { Piece } from './pieces';
 
 export const OUR_UNITS = [
@@ -22,9 +23,11 @@ export const THEIR_UNITS = [
   'valleyman',
   'ram',
   'onager',
+  'raidboat',
 ] as const;
 export type TheirUnit = (typeof THEIR_UNITS)[number];
-export type Unit = OurUnit | TheirUnit;
+/** A ship of ours is a band too, and everybody on board counts. */
+export type Unit = OurUnit | WarHull | TheirUnit;
 
 /** A band is so many men. Each figure is one man, in the field as in the street. */
 export const BAND = 16;
@@ -55,6 +58,8 @@ export interface UnitDef {
   isLight?: true;
   /** On a horse. Eight are a band. */
   rides?: true;
+  /** It floats, and the first blow is that of its bow. */
+  sails?: true;
   /** Men of a whole one, if it is not a band of sixteen. */
   crew?: number;
   /** An engine. Nobody of its crew goes at anybody. Against a wall it gives so much in a second to each kind of piece, from so many tiles
@@ -278,6 +283,66 @@ export const UNITS: Record<Unit, UnitDef> = {
     engine: { breaks: 15, reach: 18, least: 4 },
     throws: { reach: 18, each: 12, casts: 120, least: 4 },
     pierces: true,
+    pieces: [],
+    drill: 0,
+  },
+  // ---------- on the water ----------
+  // A light boat with one row of oars. They jump over, and they row away as soon as it costs something.
+  raidboat: {
+    weight: 10,
+    lets: 90,
+    hand: 13,
+    charge: 20,
+    pace: 20,
+    heart: 480,
+    leaves: 120,
+    missiles: 80,
+    sails: true,
+    pieces: [],
+    drill: 0,
+  },
+  // Eight at the oars, one who steers and two with spears, as in the picture. All eleven are free, and paid.
+  guardboat: {
+    weight: 7,
+    lets: 75,
+    hand: 16,
+    charge: 20,
+    pace: 20,
+    heart: 560,
+    leaves: 0,
+    missiles: 70,
+    sails: true,
+    crew: 11,
+    pieces: [],
+    drill: 0,
+  },
+  // Twelve row, and four spears stand on the deck. She is the fastest, and her ram comes first.
+  liburna: {
+    weight: 17,
+    lets: 60,
+    hand: 19,
+    charge: 50,
+    pace: 26,
+    heart: 660,
+    leaves: 0,
+    missiles: 55,
+    sails: true,
+    crew: 16,
+    pieces: [],
+    drill: 0,
+  },
+  // Three rows of oars, eight spears, and a high side that nobody climbs with ease.
+  trireme: {
+    weight: 34,
+    lets: 42,
+    hand: 28,
+    charge: 90,
+    pace: 23,
+    heart: 920,
+    leaves: 0,
+    missiles: 45,
+    sails: true,
+    crew: 26,
     pieces: [],
     drill: 0,
   },

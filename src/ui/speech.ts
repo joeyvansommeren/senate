@@ -37,6 +37,7 @@ import type { Bld, Ruin, Walker } from '../sim/types';
 import { stopsFor } from '../sim/visits';
 import { isArmed, mournedAt, warOf } from '../sim/war/book';
 import { raidOf } from '../sim/war/raids';
+import { comesBySea } from '../sim/war/sea';
 import { snowNow } from '../sim/weather';
 import { templeStage, templeStageCalled } from '../sim/works';
 import { isAtWater, templeOfGuest, errandOf as turnedAt } from '../view/guests';
@@ -136,8 +137,9 @@ const openTemples = (t: Town) =>
 /** So many months after a fight people still speak of it. */
 const AFTER_FIGHT = 4;
 export const isBandOut = (t: Town) => !!warOf(t)?.bands.some(({ called }) => called);
-const hadFight = (t: Town) =>
-  isArmed(t) && !!warOf(t)?.past.some(({ ours, month }) => ours && t.month() - month < AFTER_FIGHT);
+const hadFight = (t: Town, atSea = false) =>
+  isArmed(t) &&
+  !!warOf(t)?.past.some((one) => one.ours && !!one.sea === atSea && t.month() - one.month < AFTER_FIGHT);
 /** What is over in some weeks: people speak of it before they speak of their work. */
 export function streetNews(t: Town) {
   const [track, bowl] = [circusOf(t), bowlOf(t)];
@@ -145,6 +147,7 @@ export function streetNews(t: Town) {
     ['races', !!track && racesNow(t, track)],
     ['guestsHere', !!bowl && gamesNow(t, bowl)],
     ['afterRaid', hadFight(t)],
+    ['afterSea', hadFight(t, true)],
     ['riverRises', riverNow(t) === 'rises'],
     ['stormNear', isStormNear(t)],
     ['storm', windNow(t) > 0],
@@ -159,11 +162,14 @@ function inTown(t: Town, home: Bld): Voice[] {
   const people = countPeople(t);
   const { walkers, blds, story } = t.state;
   const river = riverNow(t);
+  const raid = raidOf(t);
+  const isByBoat = !!raid && comesBySea(raid.who);
   const topics: [topic: Voice, isTrue: boolean][] = [
     ['harvest', isHarvest(month) && blds.some((b) => (b.crop?.grown ?? 0) > 0 && b.crop!.cut < 1)],
-    ['raidTold', !!raidOf(t) && !isBandOut(t)],
-    ['bandOut', isBandOut(t)],
+    [isByBoat ? 'seaTold' : 'raidTold', !!raid && !isBandOut(t)],
+    [raid?.answer === 'sail' ? 'shipsOut' : 'bandOut', isBandOut(t)],
     ['afterRaid', hadFight(t)],
+    ['afterSea', hadFight(t, true)],
     ['coinShort', isCoinShort(t)],
     ['thinSilver', askMore(t) > 0],
     ['heavyTax', savesOnRooms(t, home) && isHeavyNow(t)],

@@ -60,6 +60,8 @@ const NEEDS: Partial<Record<Kind, Point[][]>> = {
       [1.5, -3.5],
     ],
   ],
+  // Three ships go out of their shed beside each other.
+  shipshed: [[...row(-2.5), ...row(-3.5)]],
   // The pier, and beside it the water for a ship.
   port: [
     [...PIER, ...berth(1.5)],
@@ -251,9 +253,9 @@ export function closedWater(t: Town): ReadonlySet<number> {
   }
   return known.tiles;
 }
-/** Where the hulls of all yards go down. Boats pass there, and nothing is built in it. */
+/** Where the hulls of all yards go down, and the ships out of their sheds. Boats pass there, and nothing is built in it. */
 export const launchWater = (t: Town): ReadonlySet<number> =>
-  new Set(t.listOf('slip', ['slip']).flatMap((b) => watersBefore(t, b)));
+  new Set(t.listOf('yards and sheds', ['slip', 'shipshed']).flatMap((b) => watersBefore(t, b)));
 /** The tile before the building where a hull floats at first. */
 export function launchTile(t: Town, b: Spot): number | undefined {
   const side = shoreSide(t, b);

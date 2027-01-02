@@ -21,7 +21,7 @@ import { favourRuns, markUsed, withoutFavour } from './offerings';
 import { wayFromAnchor } from './offshore';
 import { send, setOff } from './people';
 import { giveBack, nearest, placesFor, storeWithRoom } from './places';
-import { duesAt, visitOf, WATER_POSTS, waterPost } from './posts';
+import { duesAt, isVisitLost, visitOf, WATER_POSTS, waterPost } from './posts';
 import { marketOf, plainPrice, priceNow, stepMarket, waitsForPrice } from './prices';
 import { forgetPromises } from './promises';
 import { roomBehind } from './quay';
@@ -32,7 +32,7 @@ import { isFromBefore } from './shoreSide';
 import { availableAt, has, isOpenStore, roomFor, spaceIn } from './stores';
 import { merchantComes } from './story/merchant';
 import type { Town } from './town';
-import { checkDeliveryDay, countSent, heldForOrder, takenOrder } from './townOrder';
+import { checkDeliveryDay, countSent, giveVisitBack, heldForOrder, takenOrder } from './townOrder';
 import {
   canPay,
   countTrade,
@@ -68,6 +68,7 @@ export const quayOfBarge = (t: Town) => waterPost(t);
 
 function partnerComes(t: Town, partner: Partner) {
   spareTown(t);
+  if (isVisitLost(t, partner)) giveVisitBack(t, partner);
   const visit = visitOf(t, partner);
   // The road is closed, or his place here is shut: no new cart. Who is in the town already goes home.
   // While the gates are shut nobody sets out by road.

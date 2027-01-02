@@ -11,7 +11,7 @@ import { EVENTS, type EventId } from '../src/data/events';
 import { FIELD_CROPS } from '../src/data/fields';
 import { isGod } from '../src/data/gods';
 import { isGreat } from '../src/data/greatWorks';
-import { HULL_KINDS } from '../src/data/hulls';
+import { HULL_KINDS, type HullKind, isWarHull, WAR_HULLS } from '../src/data/hulls';
 import { IRON } from '../src/data/iron';
 import { LENDS, LOANS } from '../src/data/lenders';
 import { COMUM, FREE_MAPS } from '../src/data/maps';
@@ -134,6 +134,7 @@ import { setOctober } from '../src/sim/voyages';
 import { dealPieces, dropBand, formBand } from '../src/sim/war/bands';
 import { finishFight, tellBands } from '../src/sim/war/battle';
 import { isArmed, newWarBook } from '../src/sim/war/book';
+import { setAboard, setGuard } from '../src/sim/war/fleet';
 import { answerPensions, pensionAsks } from '../src/sim/war/pension';
 import { buyRoad, offerPeace } from '../src/sim/war/quarrel';
 import { answerRaid, chooseField, fieldsFor, sendRaid } from '../src/sim/war/raids';
@@ -1012,12 +1013,18 @@ export function randomPlayer(
       const yards = t.listOf('slip', ['slip']).filter((b) => !b.site);
       if (yards.length && !roll(10)) {
         const ship = pick(shipsOf(t));
+        if (ship && isWarHull(ship.kind) && !roll(3)) {
+          setGuard(t, ship.id, !ship.guard);
+          const band = pick(t.state.freePlay?.war?.bands ?? []);
+          if (band) setAboard(t, band.id, !band.aboard);
+          return `guard ${ship.id}`;
+        }
         if (ship && !roll(3)) {
           setOctober(t, ship.id, !ship.october);
           return `october ${ship.id}`;
         }
         const yard = pick(yards);
-        const kind = pick([...HULL_KINDS]);
+        const kind = pick<HullKind>([...HULL_KINDS, ...(isArmed(t) ? WAR_HULLS : [])]);
         if (!orderHull(t, yard.id, kind)) {
           // A hull takes months, and this player has only weeks: its goods lie there already.
           if (!roll(2)) return `hull ${kind}`;

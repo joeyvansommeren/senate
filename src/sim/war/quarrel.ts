@@ -3,7 +3,7 @@
 import { LOAD } from '../../data/goods';
 import { QUARREL_NEWS } from '../../data/text/quarrels';
 import { ENEMIES, type Enemy } from '../../data/war/enemies';
-import { ANSWER, QUARREL } from '../../data/war/rules';
+import { ANSWER, QUARREL, SEA } from '../../data/war/rules';
 import { BAND } from '../../data/war/units';
 import { MONTH, SCHEDULE } from '../../data/year';
 import { today } from '../calendar';
@@ -46,6 +46,8 @@ export interface Need {
 export interface PeaceNeeds {
   plots?: Need;
   farms?: Need;
+  /** Places at the water where they may fish. */
+  landings?: Need;
   food: Need;
   /** Loads of grain that go with them. */
   grain?: Need;
@@ -65,6 +67,15 @@ export function peaceNeeds(t: Town, who: Enemy, men: number): PeaceNeeds {
     const grain = { now: Math.floor(grainOf(t) / LOAD), wants: Math.ceil(count / QUARREL.grain) };
     return { food, grain, coins: 0 };
   }
+  if (wants === 'shore') {
+    const landings = t.listOf('landing', ['landing']).filter((b) => !b.site).length;
+    return {
+      plots: { now: plots.now, wants: Math.ceil(count / SEA.plot) },
+      landings: { now: landings, wants: Math.min(SEA.landings, Math.ceil(count / BAND)) },
+      food,
+      coins: count * ANSWER.talk.coins,
+    };
+  }
   if (wants === 'land') {
     const farms = t.state.blds.filter((b) => FARMS.includes(b.kind) && !b.site).length;
     return {
@@ -78,7 +89,7 @@ export function peaceNeeds(t: Town, who: Enemy, men: number): PeaceNeeds {
 }
 const isMet = (need?: Need) => !need || need.now >= need.wants;
 export const canMakePeace = (t: Town, needs: PeaceNeeds): 'talk' | 'coins' | undefined =>
-  ![needs.plots, needs.farms, needs.food, needs.grain].every(isMet)
+  ![needs.plots, needs.farms, needs.landings, needs.food, needs.grain].every(isMet)
     ? 'talk'
     : t.state.money - needs.coins < t.creditLimit
       ? 'coins'

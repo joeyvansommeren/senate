@@ -11,9 +11,11 @@ import { floorOf, hasPits, rockFieldsOf } from '../pitLand';
 import type { Town } from '../town';
 import { isGrown } from '../trees';
 import type { Bld, Raid } from '../types';
+import { canSail } from '../ways';
 import { AHEAD, between, type Fight, type Look, lookTo, opposite } from './fight';
 import { isJoined, type Land, OPEN, SHUT, seenFrom, TOWER, WALL, WOOD, wayTo } from './land';
 import { APART, BEHIND, type Ground } from './line';
+import { comesBySea, roadstead, sailsOut, wayFromBeach } from './sea';
 import { holdsAt, isInside, meetsWall, wallAt, wallsOf } from './walls';
 
 /** Tiles across and along, the best one first. The last one stands nearly everywhere. */
@@ -77,17 +79,21 @@ function kindsOf(t: Town): Uint8Array {
   for (const tile of t.map.channel ?? []) if (!t.state.roads[tile]) kinds[tile] = SHUT;
   return kinds;
 }
+/** The same on the water: a ship goes wherever a barge may go, and the land, piers and bridges are in its way. */
+function seaOf(t: Town): Uint8Array {
+  return Uint8Array.from(t.map.terrain, (_, tile) => (canSail(t, tile) ? OPEN : SHUT));
+}
 const known = new WeakMap<Town, { key: string; land: Land }>();
 /** The same ground for the rule. It is worked out again when something was built or when the town was opened, and is the same then. */
 export function landOf(
   t: Town,
-  { x, y, wide, deep, walls }: Pick<Ground, 'x' | 'y' | 'wide' | 'deep'> & { walls?: unknown },
+  { x, y, wide, deep, walls, sea }: Omit<Ground, 'ours'> & { walls?: unknown },
 ): Land {
   const isAtWall = !!walls;
-  const key = [t.revision, x, y, wide, deep, isAtWall].join();
+  const key = [t.revision, x, y, wide, deep, isAtWall, sea].join();
   const old = known.get(t);
   if (old?.key === key) return old.land;
-  const kinds = kindsOf(t);
+  const kinds = sea ? seaOf(t) : kindsOf(t);
   const part = (all: ArrayLike<number>) =>
     Uint8Array.from(
       { length: wide * deep },
@@ -160,6 +166,11 @@ export const findField = (t: Town, aim: Bld | undefined, bands = 3): Ground =>
 /** The ground that the player chose, or the one where they would meet by themselves. */
 export function fieldFor(t: Town, raid: Raid, bands: number): Ground {
   const aim = t.bld(raid.aim);
+  if (sailsOut(raid)) {
+    const sea = findSea(t, bands);
+    if (sea) return sea;
+  }
+  if (comesBySea(raid.who) && raid.field === undefined) return findFields(t, aim, bands, 1, true)[0].ground;
   if (raid.field === undefined) {
     const { likes } = ENEMIES[raid.who];
     if (!likes) return findField(t, aim, bands);
@@ -172,14 +183,21 @@ export function fieldFor(t: Town, raid: Raid, bands: number): Ground {
     return Math.abs(a - x) + Math.abs(b - y);
   };
   // The town may have grown over it since then. Then it is the nearest one.
-  return findFields(t, aim, bands).reduce((best, one) => (far(one) < far(best) ? one : best)).ground;
+  return findFields(t, aim, bands, 3, comesBySea(raid.who)).reduce((best, one) =>
+    far(one) < far(best) ? one : best,
+  ).ground;
 }
 /** The page asks four times in a second, and a look over the whole map takes longer than a picture. */
 const looked = new WeakMap<Town, { at: string; fields: Map<string, Field[]> }>();
 /** Before a fight begins: a saved town remembers nothing of this, and both must come to the same ground. */
 export const forgetFields = (t: Town) => looked.delete(t);
 /** Up to "most" grounds on their way, the best one first, and each of the others as different from those before it as the land allows. */
-export function findFields(t: Town, aim: Bld | undefined, bands = 3, most = 3): Field[] {
+export function findFields(t: Town, aim: Bld | undefined, bands = 3, most = 3, fromBeach = false): Field[] {
+  return lookedAt(t, `${aim?.id} ${bands} ${most} ${fromBeach}`, () =>
+    lookForFields(t, aim, bands, most, fromBeach),
+  );
+}
+function lookedAt(t: Town, key: string, look: () => Field[]): Field[] {
   // Trees grow and crops change with the months.
   const at = `${t.revision} ${t.month()}`;
   let old = looked.get(t);
@@ -187,15 +205,85 @@ export function findFields(t: Town, aim: Bld | undefined, bands = 3, most = 3): 
     old = { at, fields: new Map() };
     looked.set(t, old);
   }
-  const key = `${aim?.id} ${bands} ${most}`;
   let fields = old.fields.get(key);
   if (!fields) {
-    fields = lookForFields(t, aim, bands, most);
+    fields = look();
     old.fields.set(key, fields);
   }
   return fields;
 }
-function lookForFields(t: Town, aim: Bld | undefined, bands: number, most: number): Field[] {
+/** Open water before the quay or the landing, as near as both lines have room. Undefined where no ship could turn. */
+export function findSea(t: Town, bands: number): Ground | undefined {
+  return lookedAt(t, `sea ${bands}`, () => lookForSea(t, bands))[0]?.ground;
+}
+/** First a tile away from every bank, because a ship is longer than her tile and would lie on the sand. In narrow water that may leave no room. */
+const lookForSea = (t: Town, bands: number): Field[] => {
+  const kinds = seaOf(t);
+  const off = offTheBank(kinds, t.map.size);
+  const field = lookForSeaIn(t, bands, off);
+  return field.length ? field : lookForSeaIn(t, bands, kinds);
+};
+const offTheBank = (kinds: Uint8Array, size: number) =>
+  Uint8Array.from(kinds, (kind, tile) => {
+    const [x, y] = [tile % size, Math.floor(tile / size)];
+    const isBank = [-1, 0, 1].some((dy) =>
+      [-1, 0, 1].some((dx) => {
+        const [a, b] = [x + dx, y + dy];
+        return a >= 0 && b >= 0 && a < size && b < size && kinds[b * size + a] === SHUT;
+      }),
+    );
+    return isBank ? SHUT : kind;
+  });
+function lookForSeaIn(t: Town, bands: number, kinds: Uint8Array): Field[] {
+  const tile = roadstead(t);
+  if (tile === undefined) return [];
+  const { size } = t.map;
+  const shut = sums(
+    Uint8Array.from(kinds, (kind) => Number(kind === SHUT)),
+    size,
+  );
+  const [nearX, nearY] = xyOf(t, tile);
+  const [townX, townY] = middleOfHomes(t) ?? [size / 2, size / 2];
+  for (const [across, along] of SIZES) {
+    let best: { ground: Ground; cost: number } | undefined;
+    for (const isAlongX of [false, true]) {
+      const [wide, deep] = isAlongX ? [along, across] : [across, along];
+      for (let y = 0; y + deep <= size; y++)
+        for (let x = 0; x + wide <= size; x++) {
+          const [midX, midY] = [x + wide / 2, y + deep / 2];
+          const cost = Math.abs(midX - nearX) + Math.abs(midY - nearY) + shut(x, y, wide, deep);
+          if (best && cost >= best.cost) continue;
+          if (shut(x, y, wide, deep) > MOST_SHUT * wide * deep) continue;
+          const ours = awayFrom(isAlongX, midX - townX, midY - townY);
+          const ground: Ground = { x, y, wide, deep, ours, sea: true };
+          const rows = startRows(ground, bands);
+          if (rows.some((part) => shut(x + part.x, y + part.y, part.wide, part.deep))) continue;
+          const [here, there] = rows.map(
+            (part) => (part.y + (part.deep >> 1)) * wide + part.x + (part.wide >> 1),
+          );
+          const cut = { x, y, wide, deep, height: new Uint8Array(wide * deep) };
+          const kind = Uint8Array.from(
+            cut.height,
+            (_, i) => kinds[(y + Math.floor(i / wide)) * size + x + (i % wide)],
+          );
+          if (isJoined({ ...cut, kind }, here, there)) best = { ground, cost };
+        }
+    }
+    if (best) {
+      const { x, y, wide, deep } = best.ground;
+      return [{ ground: best.ground, kind: 'open', middle: tileAt(t, x + (wide >> 1), y + (deep >> 1)) }];
+    }
+  }
+  return [];
+}
+function lookForFields(
+  t: Town,
+  aim: Bld | undefined,
+  bands: number,
+  most: number,
+  /** They come from their boats, and not down the road. */
+  fromBeach: boolean,
+): Field[] {
   const { size, height, terrain } = t.map;
   const kinds = kindsOf(t);
   const count = (is: (tile: number) => boolean | number) =>
@@ -219,7 +307,8 @@ function lookForFields(t: Town, aim: Bld | undefined, bands: number, most: numbe
     const down = tile + size < height.length ? tile + size : tile;
     return Math.min(2, Math.abs(height[tile] - height[right]) + Math.abs(height[tile] - height[down]));
   });
-  const way = (aim && pathBetween(t, [t.map.gate], doorsOf(t, aim))) || [t.map.gate];
+  const way = (fromBeach && wayFromBeach(t, aim)) ||
+    (aim && pathBetween(t, [t.map.gate], doorsOf(t, aim))) || [t.map.gate];
   const spots = way.filter((_, i) => i % 3 === 0).map((tile) => xyOf(t, tile));
   const [gateX, gateY] = xyOf(t, t.map.gate);
   const [townX, townY] = middleOfHomes(t) ?? [size / 2, size / 2];

@@ -2,7 +2,7 @@
 // which quay is theirs, and not which stone they are tied to.
 
 import { BUILDINGS } from '../data/buildings';
-import { type HullKind, MOST_OWN } from '../data/hulls';
+import { type HullKind, MOST_OWN, type WarHull } from '../data/hulls';
 import { DEEP } from '../data/terrain';
 import { inside, tileAt } from '../sim/ground';
 import { isOnStocks, ownShips } from '../sim/ships';
@@ -11,16 +11,19 @@ import { stepsOf } from '../sim/slip';
 import type { Town } from '../sim/town';
 import type { Bld, Ship } from '../sim/types';
 import { isAway } from '../sim/voyages';
+import { warShips } from '../sim/war/fleet';
 import { hasRoomOn, wayUnderSail } from '../sim/water';
 import { groundAt, headingTo, type Point, SIDES } from './camera';
 import { isNear, place } from './life';
 import { secondBerths } from './port';
 import type { View } from './view';
+import { liesBefore } from './war/pictures';
+import points from './warPoints.json';
 
 /** Milliseconds of one picture of a ship that lies still. */
 const LIES = 900;
 /** Her picture at rest, and how many of them there are. */
-const AT_REST: Record<HullKind, [name: string, pictures: number]> = {
+const AT_REST: Record<Exclude<HullKind, WarHull>, [name: string, pictures: number]> = {
   boat: ['boat_row', 1],
   barge: ['barge', 1],
   coaster: ['coaster_pier', 2],
@@ -33,10 +36,13 @@ const BERTHS: Point[] = [
   [-2.6, 1.5],
   [2.6, 1.5],
 ];
+/** So far before the middle of her shed: the first of these with water under all of her. The beach reaches a little way out. */
+const GUARD_LIES = [-3.7, -4.3, -4.9];
 /** Half of the longest of them. */
 const HALF = 1.2;
 
-const isWater = (t: Town, x: number, y: number) =>
+/** Is this open water? Beyond the edge of the map it is not. */
+export const isWater = (t: Town, x: number, y: number) =>
   inside(t, Math.floor(x), Math.floor(y)) &&
   DEEP.includes(t.map.terrain[tileAt(t, Math.floor(x), Math.floor(y))]);
 
@@ -66,7 +72,7 @@ function freeBerths(v: View, t: Town, home: Bld) {
 /** Has this ship a place where one can see her at home? The panel says so if not. */
 export function isSeenAtHome(v: View, t: Town, ship: Ship): boolean {
   const home = t.bld(ship.home);
-  const i = atHome(t).indexOf(ship);
+  const i = atHome(t).findIndex(({ id }) => id === ship.id);
   return i < 0 || (!!home && !!freeBerths(v, t, home)[i]);
 }
 const atHome = (t: Town) => ownShips(t).filter((ship) => !isAway(t, ship) && !isOnStocks(t, ship));
@@ -87,6 +93,28 @@ export function drawMoorings(v: View, t: Town) {
       y,
       up: groundAt(t, x, y),
     });
+  }
+  // A guard boat on duty lies on the water before her bay, and so does a beaten one.
+  for (const shed of t.listOf('ship sheds', ['shipshed'])) {
+    const side = shoreSide(t, shed);
+    if (side === undefined || shed.site) continue;
+    for (const [i, ship] of warShips(t)
+      .filter(({ home }) => home === shed.id)
+      .entries()) {
+      if (!liesBefore(t, ship)) continue;
+      const across = points.shipshed.bays[i]?.x ?? 0;
+      const isFree = (off: number) =>
+        [-HALF, 0, HALF].every((end) => isWater(t, ...onMapOf(shed, side, [across, off + end])));
+      const [x, y] = onMapOf(shed, side, [across, GUARD_LIES.find(isFree) ?? GUARD_LIES[0]]);
+      if (isNear(v, t, x, y, 2))
+        place(
+          v,
+          t,
+          `guard ${ship.id}`,
+          `Pguardboat_${ship.hit ? 'hurt' : 'rest'}_${(beat + ship.id) % 2}_${headingTo(v, ...SIDES[side])}`,
+          { x, y, up: groundAt(t, x, y) },
+        );
+    }
   }
   for (const b of t.listOf('slip', ['slip'])) {
     if (!b.hull || stepsOf(b)[b.work!.done]?.id !== 'mast') continue;

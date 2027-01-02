@@ -1,27 +1,46 @@
 // Plays many fights with the real rule, or many years of towns with raids, and prints what came of it.
 // Use: bun tools/war.ts fights [seeds]
 //      bun tools/war.ts towns <map 0-3> <start> [months] [raids|wars] [way ...]
+import type { HullKind } from '../src/data/hulls';
 import { FREE_MAPS } from '../src/data/maps';
 import { partnersOf } from '../src/data/trade';
+import { ANSWER, RAIDS, SEA } from '../src/data/war/rules';
 import { OUR_UNITS, UNITS, type Unit } from '../src/data/war/units';
 import { AT_WALL } from '../src/data/war/walls';
 import { MONTH, SCHEDULE } from '../src/data/year';
+import { today } from '../src/sim/calendar';
+import { foodMonths } from '../src/sim/goods';
 import { placeProblem, xyOf } from '../src/sim/ground';
 import { countPeople } from '../src/sim/homes';
+import { shipsOf } from '../src/sim/ships';
+import { orderHull } from '../src/sim/slip';
+import { countJobs, countWorkers, jobsOf } from '../src/sim/staff';
 import { Town } from '../src/sim/town';
-import { mostLoads } from '../src/sim/trade';
+import { mostLoads, tradeOrder } from '../src/sim/trade';
 import type { Kind } from '../src/sim/types';
 import { formBand } from '../src/sim/war/bands';
-import { drillLeft, isReady, lacksOf, warOf } from '../src/sim/war/book';
+import { drillLeft, isReady, lacksOf, newWarBook, warOf } from '../src/sim/war/book';
 import { ourCaptain, THEIR_CAPTAINS } from '../src/sim/war/captain';
 import { findField, landOf, type WallGround } from '../src/sim/war/field';
 import { type Captain, fallenOf, type Look, menOf, stepBeat } from '../src/sim/war/fight';
+import { fleetCounts, setAboard, setGuard, warShips } from '../src/sim/war/fleet';
 import { flatLand, type Land, SHUT, TOWER, WALL, WOOD } from '../src/sim/war/land';
 import { type Comes, type Ground, lineUp, lineUpAtWall, playOut } from '../src/sim/war/line';
-import { theirBands } from '../src/sim/war/odds';
-import { answerRaid, isAsked, monthsToRaid, raidOf, readyBands, talkNeeds } from '../src/sim/war/raids';
+import { oddsAtSea, theirBands } from '../src/sim/war/odds';
+import {
+  answerRaid,
+  isAsked,
+  menFor,
+  monthsToRaid,
+  raidOf,
+  readyBands,
+  sendRaid,
+  talkNeeds,
+} from '../src/sim/war/raids';
+import { comesBySea, isSeaShut } from '../src/sim/war/sea';
 import { chooseWar } from '../src/sim/war/setting';
 import { buildWalls, isClosed, mendWall, planTower, wallAt, wallsOf } from '../src/sim/war/walls';
+import { finish, placeByWater, sellToAll } from '../test/players/aims';
 import { varied } from '../test/players/starts';
 import { Steward, TRADES } from '../test/players/steward';
 import { lead, PLANS, type Plan } from '../test/war/general';
@@ -620,5 +639,242 @@ if (what === 'siege') {
       );
     });
     console.log(name.padEnd(24), cells.join(''));
+  }
+}
+
+// ---------- towns at the water ----------
+// Use: bun tools/war.ts coast <map 1|2> <start> [raids|wars] [way ...]. The steward lives from the water, and who comes down the road
+// always finds the door open: so only what he does about the boats is different. One line of JSON for each way.
+type SeaWay = 'peace' | 'give' | 'pay' | 'talk' | 'beach' | 'guard' | 'watch' | 'fleet';
+const SEA_WAYS: SeaWay[] = ['peace', 'give', 'pay', 'talk', 'beach', 'guard', 'watch', 'fleet'];
+/** By the start: a town with a port, one with a quay and boats, and one that lives from its fields and has one quay. */
+const SEA_TRADES = [TRADES.mixed, TRADES.fish, TRADES.wheat];
+function atTheWater(player: Steward, start: number) {
+  const { t } = player;
+  // Once in a month, so that he has time for the rest of his town.
+  if (countPeople(t) < 180 || t.state.tick % MONTH >= player.ways.pause) return false;
+  if (start % 3 === 0) return finish(player, 'port', 3) || sellToAll(t);
+  if (!t.listOf('quay', ['quay']).length && t.state.money > 320) return placeByWater(player, 'quay');
+  return sellToAll(t);
+}
+function guardTheSea(player: Steward, way: SeaWay) {
+  const { t } = player;
+  const book = warOf(t);
+  if (!book) return;
+  const raid = book.coming;
+  if (raid && !raid.answer && !comesBySea(raid.who)) answerRaid(t, 'give');
+  else if (raid && !raid.answer) {
+    if (way === 'give' || way === 'pay') answerRaid(t, way);
+    if (way === 'talk') {
+      const { plots, landings } = talkNeeds(t, raid);
+      for (let n = plots?.now ?? 0; n < (plots?.wants ?? 0); n++) putNear(t, 'plot');
+      if ((landings?.now ?? 0) < (landings?.wants ?? 0)) placeByWater(player, 'landing');
+      if (!answerRaid(t, 'talk') && monthsToRaid(t, raid) <= 1) answerRaid(t, 'pay');
+    }
+  }
+  const has = (kind: Kind) => t.state.blds.some((b) => b.kind === kind);
+  const isRich = countPeople(t) >= 250 && t.state.money > 450;
+  const arms: Kind[] =
+    way === 'beach'
+      ? ['armoury', 'shieldshop']
+      : way === 'fleet'
+        ? ['armoury', 'shieldshop', 'warsmithy', 'drillfield']
+        : [];
+  const sails = ['guard', 'watch', 'fleet'].includes(way);
+  if (sails) {
+    if (t.state.money > 250)
+      for (const kind of ['shipshed', 'slip'] as const)
+        if (!has(kind)) {
+          placeByWater(player, kind);
+          return;
+        }
+    const [slip] = t.listOf('slip', ['slip']);
+    // One guard boat more than they have boats.
+    const boats = Math.ceil((raid?.men ?? menFor(t, book, 'crews')) / 16);
+    const small = (n: number): HullKind[] => new Array(Math.max(0, n)).fill('guardboat');
+    const wants: HullKind[] =
+      way === 'fleet' ? ['liburna', ...small(Math.min(2, boats - 1))] : small(Math.min(3, boats + 1));
+    const next = wants[warShips(t).length];
+    const buys = { wood: 3, iron: 1, cloth: 1 };
+    if (slip && !slip.site && has('shipshed')) {
+      // He buys for the hull, and for nothing else of it afterwards.
+      const isOn = !!next || !!slip.hull;
+      for (const [good, loads] of Object.entries(buys) as [keyof typeof buys, number][]) {
+        const seller = partnersOf(t.map).find((one) => mostLoads(t, one, good, 'buy') > 0);
+        const isBought = !!seller && tradeOrder(t, seller, good).kind === 'buy';
+        if (seller && isOn !== isBought && !(good === 'cloth' && has('weaver')))
+          t.setTrade(seller, good, isOn ? { kind: 'buy', loads } : { kind: 'none', loads: 0 });
+      }
+      if (next && !slip.hull && t.state.money > 250) orderHull(t, slip.id, next);
+    }
+    // Nobody waits at empty stocks for a hull that nobody orders.
+    const rests = !!slip && !slip.site && !slip.hull && !next && !warShips(t).some(({ hit }) => hit);
+    if (slip && !slip.site && !!slip.paused !== rests) t.pause(slip.id, rests);
+    // On guard in the months in which they lie out there, or in each summer.
+    const isNear = !!raid && comesBySea(raid.who) && monthsToRaid(t, raid) < SEA.shuts;
+    for (const ship of warShips(t)) setGuard(t, ship.id, way === 'watch' || isNear);
+    // He counts first, as everybody would.
+    if (raid && isNear && !raid.answer && monthsToRaid(t, raid) <= 1) {
+      const odds = oddsAtSea(t, raid)?.odds;
+      answerRaid(t, odds === 'sure' || odds === 'likely' || odds === 'even' ? 'sail' : 'give');
+    }
+  }
+  if (isRich || (way === 'fleet' && has('shipshed') && t.state.money > 250)) {
+    const next = (way === 'fleet' && !has('shipshed') ? [] : arms).find((kind) => !has(kind));
+    if (next) putNear(t, next);
+  }
+  if (arms.length) {
+    for (const partner of partnersOf(t.map))
+      for (const good of ['iron', 'wood'] as const)
+        if (has('shieldshop') && t.rules.goods.includes(good) && mostLoads(t, partner, good, 'buy') > 0)
+          t.setTrade(partner, good, { kind: 'buy', loads: good === 'iron' ? 1 : 3 });
+    if (way === 'fleet' ? !book.bands.length : true) formBand(t, way === 'fleet' ? 'spearman' : 'levy');
+    if (way === 'fleet') for (const band of book.bands) setAboard(t, band.id, true);
+  }
+}
+/** The town grows in peace for eight years. Then the same town goes on once for each way, and nobody comes but by boat. */
+const GROWN = 96;
+/** The first word comes after so many months, and each next one after the rest that the rule gives, and some months of chance. */
+const [FIRST_WORD, WAITS] = [6, 5];
+const AFTER = 120;
+function grownAtWater(mapAt: number, start: number) {
+  const player = new Steward(FREE_MAPS[mapAt], SEA_TRADES[start % 3]);
+  varied(player.t, start);
+  while (player.t.month() < GROWN) {
+    const { t } = player;
+    if (t.state.tick % player.ways.pause === 0 && !atTheWater(player, start)) player.act();
+    t.step();
+    t.news = [];
+  }
+  return player;
+}
+function coastTown(grown: Steward, start: number, setting: 'raids' | 'wars', way: SeaWay) {
+  const player = grown.copy();
+  const { t } = player;
+  const who = t.map.key === 'comum' ? 'lakemen' : 'crews';
+  const before = { people: countPeople(t), money: Math.round(t.state.money) };
+  if (way !== 'peace') {
+    // Nobody else comes, so that only the boats make a difference.
+    t.state.freePlay!.war = { ...newWarBook(setting, t.month()), rests: t.month() + 120 };
+  }
+  const kinds: Record<string, number> = {};
+  let shut = 0;
+  while (t.month() < GROWN + AFTER && !t.state.freePlay!.ruined) {
+    const at = t.state.tick % MONTH;
+    const month = t.month() - GROWN;
+    const last = warOf(t)?.past.at(-1);
+    const rest = last
+      ? RAIDS.setting[setting].rest +
+        (ANSWER.rest[last.how] ?? 0) +
+        (last.sea && last.how === 'won' ? ANSWER.spears.rest : 0) +
+        WAITS
+      : FIRST_WORD;
+    const since = last ? t.month() - last.month : month;
+    // A year later it is the same month, and in June, July and in winter nobody comes.
+    if (
+      way !== 'peace' &&
+      at === 1 &&
+      !raidOf(t) &&
+      since >= rest &&
+      [4, 5, 8, 9, 10].includes(today(t).month)
+    ) {
+      if (menFor(t, warOf(t)!, who) > fleetCounts(t)) sendRaid(t, 12, undefined, who);
+      else warOf(t)!.past.push({ who, month: t.month(), men: 0, how: 'passed' });
+    }
+    if (t.state.tick % player.ways.pause === 0) {
+      if (!atTheWater(player, start)) player.act();
+      if (way !== 'peace') guardTheSea(player, way);
+    }
+    t.step();
+    t.news = [];
+    if (at === SCHEDULE.taxes)
+      for (const kind of COMES_IN) kinds[kind] = (kinds[kind] ?? 0) + (t.state.coins?.[kind]?.at(-2) ?? 0);
+    if (at === 400 && isSeaShut(t)) shut++;
+    if (process.env.SEA_TRACE && at === 400)
+      console.error(
+        way,
+        month,
+        countPeople(t),
+        Math.round(t.state.money),
+        'jobs',
+        countJobs(t),
+        'of',
+        countWorkers(t),
+        t.state.blds
+          .filter((b) => !b.staffed && !b.site && jobsOf(t, b))
+          .map((b) => b.kind)
+          .join(),
+        'food',
+        Math.round(foodMonths(t)),
+        shipsOf(t).length,
+      );
+  }
+  const past = warOf(t)?.past ?? [];
+  const sum = (pick: (one: (typeof past)[number]) => number) => past.reduce((all, one) => all + pick(one), 0);
+  const coins = Object.values(kinds).reduce((all, one) => all + one, 0);
+  return {
+    ...{ map: t.map.key, start, way, before, people: countPeople(t), coins: Math.round(coins) },
+    ...{ ruined: t.state.freePlay!.ruined, worth: sum((one) => one.worth ?? 0), shut },
+    visits: past.map(({ how, men }) => `${men}:${how}`),
+    ...{ called: sum((one) => one.ours?.called ?? 0), died: sum((one) => one.ours?.died ?? 0) },
+    kinds: Object.fromEntries(Object.entries(kinds).map(([kind, n]) => [kind, Math.round(n)])),
+    ships: shipsOf(t)
+      .map(({ kind }) => kind)
+      .join(),
+    at: t
+      .listOf('water', ['port', 'quay', 'landing'])
+      .map(({ kind }) => kind)
+      .join(),
+  };
+}
+if (what === 'coast') {
+  const [mapAt = 1, start = 0] = rest.filter((a) => /^\d+$/.test(a)).map(Number);
+  const setting = rest.includes('wars') ? 'wars' : 'raids';
+  const ways = SEA_WAYS.filter((way) => rest.includes(way));
+  const grown = grownAtWater(mapAt, start);
+  for (const way of ways.length ? ways : SEA_WAYS)
+    console.log(JSON.stringify(coastTown(grown, start, setting, way)));
+}
+
+// ---------- on the water ----------
+// Use: bun tools/war.ts sea [seeds]. Our ships against so many boats on open water, led by our captain.
+if (what === 'sea') {
+  const seeds = Number(rest[0] ?? 400);
+  const fleets: [string, Comes[]][] = [
+    ['1 guard boat', of('guardboat', 1)],
+    ['2 guard boats', of('guardboat', 2)],
+    ['3 guard boats', of('guardboat', 3)],
+    ['4 guard boats', of('guardboat', 4)],
+    ['5 guard boats', of('guardboat', 5)],
+    ['6 guard boats', of('guardboat', 6)],
+    ['1 liburna', of('liburna', 1)],
+    ['liburna, guard boat', [...of('liburna', 1), ...of('guardboat', 1)]],
+    ['liburna, 2 guard boats', [...of('liburna', 1), ...of('guardboat', 2)]],
+    ['2 liburnae', of('liburna', 2)],
+    ['3 liburnae', of('liburna', 3)],
+    ['1 trireme', of('trireme', 1)],
+    ['trireme, liburna', [...of('trireme', 1), ...of('liburna', 1)]],
+    ['trireme, 2 liburnae', [...of('trireme', 1), ...of('liburna', 2)]],
+  ];
+  console.log(
+    'Won of 100, and how many of 100 of ours fall'.padEnd(46),
+    '1 boat      2           3           4',
+  );
+  for (const [name, ours] of fleets) {
+    const cells = [1, 2, 3, 4].map((boats) => {
+      let [won, fell] = [0, 0];
+      for (let seed = 1; seed <= seeds; seed++) {
+        const f = playOut(
+          lineUp({ ...GROUND, sea: true }, seed * 7919, ours, of('raidboat', boats)),
+          THEIR_CAPTAINS.crews,
+          flat,
+        );
+        if (f.winner === 0) won++;
+        fell += fallenOf(f, 0) / menOf(f, 0);
+      }
+      const p = (n: number) => `${Math.round((100 * n) / seeds)}`.padStart(3);
+      return `${p(won)},${p(fell)}`.padEnd(12);
+    });
+    console.log(name.padEnd(46), cells.join(''));
   }
 }

@@ -22,8 +22,9 @@ export interface Comes {
   skill?: number;
   band?: number;
   ladders?: true;
+  ship?: number;
 }
-export type Ground = Pick<Fight, 'x' | 'y' | 'wide' | 'deep' | 'ours'>;
+export type Ground = Pick<Fight, 'x' | 'y' | 'wide' | 'deep' | 'ours' | 'sea'>;
 /** Tiles from the middle of one band to the next one, and from the first row to the edge behind it. */
 export const APART = 5;
 export const BEHIND = 2;
@@ -42,7 +43,7 @@ export function lineUp(
     const [across, along] = ax ? [deep, wide] : [wide, deep];
     // So many fit beside each other. The others stand in a second row.
     const most = Math.max(1, Math.floor(across / APART));
-    return list.map(({ unit, men = sizeOf(unit), skill = 0, band, ladders }, i) => {
+    return list.map(({ unit, men = sizeOf(unit), skill = 0, band, ladders, ship }, i) => {
       /** From minus a hundred to a hundred. */
       const day = (what: number) => luck(seed, -what, side * 64 + i) - 100;
       const inRow = Math.min(most, list.length - Math.floor(i / most) * most);
@@ -57,6 +58,7 @@ export function lineUp(
         side,
         ...(band !== undefined && { band }),
         ...(ladders && { ladders }),
+        ...(ship !== undefined && { ship }),
         x: px,
         y: py,
         wasX: px,

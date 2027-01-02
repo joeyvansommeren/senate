@@ -84,6 +84,8 @@ export const BUILDINGS: Record<Kind, BuildingDef> = {
   horseyard: { size: 3, cost: 180, jobs: 4 },
   signaltower: { size: 1, cost: 60, jobs: 2 },
   engineyard: { size: 3, cost: 260, jobs: 10 },
+  /** One who looks after it, and the rowers of its ships: see sim/war/fleet.ts. */
+  shipshed: { size: 4, cost: 300, jobs: 1 },
   /** The shipyard. While a hull grows its crew is that of the step: see hulls.ts. */
   slip: { size: 4, cost: 200, jobs: SHIPWRIGHTS },
   brewhouse: { size: 2, cost: 60, jobs: 2 },
@@ -170,6 +172,7 @@ export const STAFF_GROUPS: Record<StaffGroup, Kind[]> = {
     'horseyard',
     'signaltower',
     'engineyard',
+    'shipshed',
   ],
   workshops: [
     'claypit',

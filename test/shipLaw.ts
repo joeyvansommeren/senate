@@ -1,12 +1,14 @@
 // What must always be true of the ships of the town, in the form of the laws of the town.
 
 import { LOAD } from '../src/data/goods';
-import { CARRIAGE, HULLS, MOST_OWN } from '../src/data/hulls';
+import { CARRIAGE, HULLS, isWarHull, MOST_OWN } from '../src/data/hulls';
+import { FLEET } from '../src/data/war/ships';
 import { isOnStocks, ownShips, shipsOf } from '../src/sim/ships';
 import { stepsOf } from '../src/sim/slip';
 import type { Town } from '../src/sim/town';
 import type { Good } from '../src/sim/types';
 import { isAway } from '../src/sim/voyages';
+import { isArmed } from '../src/sim/war/book';
 import { canSail } from '../src/sim/ways';
 import type { Law } from './law';
 
@@ -25,6 +27,15 @@ export const SHIPS: Law = {
     const grows = t.listOf('slip', ['slip']).filter(({ hull }) => hull && hull.mends === undefined);
     const own = ownShips(t).length + grows.filter(({ hull }) => HULLS[hull!.kind].loads).length;
     if (own > MOST_OWN) yield `${own} ships of our own`;
+    const ofWar = ships.filter(({ kind }) => isWarHull(kind));
+    if (ofWar.length + grows.filter(({ hull }) => isWarHull(hull!.kind)).length > FLEET.most)
+      yield `${ofWar.length} ships of war`;
+    for (const shed of t.listOf('ship sheds', ['shipshed'])) {
+      const here = ofWar.filter(({ home }) => home === shed.id).length;
+      if (here > FLEET.bays) yield `${here} ships lie in shed ${shed.id}`;
+    }
+    for (const b of t.listOf('slip', ['slip']))
+      if (b.hull && isWarHull(b.hull.kind) && !isArmed(t)) yield `yard ${b.id} works for a war, at peace`;
     for (const ship of ships) {
       const trips = t.state.walkers.filter(({ trip }) => trip?.own === ship.id);
       if (trips.length > 1) yield `ship ${ship.id} makes ${trips.length} trips at once`;

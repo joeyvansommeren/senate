@@ -1,5 +1,6 @@
 // The wall of a town: where it stands, how it is built, who is behind it, and what it costs. Its tiles are taken like those of a
 // building. The street goes on through a gate, until the gates are shut.
+
 import { LOAD } from '../../data/goods';
 import { REFUND } from '../../data/rules';
 import { WALL_WORDS as words } from '../../data/text/war';
@@ -27,6 +28,7 @@ import { availableAt, isOpenStore } from '../stores';
 import type { Town } from '../town';
 import { isGrown } from '../trees';
 import type { Bld, Good, Wall } from '../types';
+import { hasWideWater } from '../waters';
 import { isArmed, newWarBook, warOf } from './book';
 import { crewed, isStanding, wallAt, wallsOf } from './wallLine';
 
@@ -268,7 +270,7 @@ export function removeWall(t: Town, w: Wall): boolean {
     () => {
       // With peace chosen in between the town may have forgotten its book.
       const free = t.state.freePlay!;
-      free.war ??= newWarBook('peace', t.month());
+      free.war ??= newWarBook('peace', t.month(), hasWideWater(t.map));
       free.war.walls = wallsBack(t, before);
     },
     undefined,

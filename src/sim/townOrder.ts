@@ -9,6 +9,7 @@ import { RANKS } from '../data/rank';
 import { ORDER_LINES } from '../data/text/townOrder';
 import { type Need, ORDERS, OWN_REASONS, REASONS } from '../data/townOrder';
 import { BARGE, homePartnersOf, OX_CART, PARTNER_DEFS, partnersOf } from '../data/trade';
+import { MOST_MONTHS_BACK } from '../data/war/rules';
 import { MONTH } from '../data/year';
 import { today } from './calendar';
 import { note } from './coins';
@@ -41,11 +42,14 @@ const yearOf = (month: number) =>
   FREE_PLAY_START.year + Math.floor((FREE_PLAY_START.month - 1 + month) / YEAR);
 
 // ---------- how far it is ----------
-type Wish = Pick<TownOrder, 'partner' | 'good' | 'due'>;
+type Wish = Pick<TownOrder, 'partner' | 'good' | 'due' | 'more'>;
+/** The month in which it ends: later than he said if boats stood before the coast. */
+export const endOf = ({ due, more = 0 }: Pick<TownOrder, 'due' | 'more'>) => due + more;
 // In a bargain both years have the same buyer and goods. A slow November cart belongs to just one.
 const servesOrder = (t: Town, trip: TradeTrip, order: Wish) =>
   trip.partner === order.partner &&
-  (!(t.state.freePlay?.contracts || t.state.freePlay?.visits) || trip.year === yearOf(order.due));
+  (!(t.state.freePlay?.contracts || t.state.freePlay?.visits) ||
+    (trip.year >= yearOf(order.due) && trip.year <= yearOf(endOf(order))));
 
 /** Units already loaded. A cart on its way to a store is still empty. */
 export function onCarts(t: Town, order: Wish): number {
@@ -71,15 +75,20 @@ export const leftOfOrder = (t: Town, order: TownOrder) =>
 /** Units of this good that nobody else may have. */
 export function heldForOrder(t: Town, good: Good): number {
   const order = takenOrder(t);
-  if (order && t.state.freePlay?.visits && t.month() >= order.due) return 0;
+  if (order && t.state.freePlay?.visits && t.month() >= endOf(order)) return 0;
   return order?.good === good ? leftOfOrder(t, order) : 0;
 }
 /** Everything left in time, also if the last cart is still on the road. */
 export const isSentInTime = (t: Town, order: TownOrder) =>
   order.state === 'done' || (order.state === 'taken' && notLoaded(t, order) <= ORDERS.forgives);
+/** Boats before the coast kept him at home, so he waits a month longer for the rest. */
+export function giveVisitBack(t: Town, partner: Partner) {
+  const order = takenOrder(t, partner);
+  if (order && !isSentInTime(t, order)) order.more = Math.min(MOST_MONTHS_BACK, (order.more ?? 0) + 1);
+}
 /** Units that will be on his carts in time, if the town goes on like this. */
 export function sentInTime(t: Town, order: TownOrder): number {
-  const months = Math.max(0, order.due - t.month());
+  const months = Math.max(0, endOf(order) - t.month());
   const later = yearAhead(t, countFloors(t), months, order).trips;
   const units = later.reduce(
     (sum, trip) => sum + (trip.forOrder && trip.after < months ? trip.units : 0),
@@ -335,7 +344,8 @@ export function countSent(
   less = 0,
 ) {
   const order = orderOfYear(t);
-  if (order?.partner !== partner || order.good !== good || yearOf(order.due) !== year) return;
+  if (order?.partner !== partner || order.good !== good) return;
+  if (year < yearOf(order.due) || year > yearOf(endOf(order))) return;
   const isTaken = order.state === 'taken';
   // What left too late for his thanks still stands on the receipt.
   if (!isTaken && !(order.state === 'late' && newsOf(t))) return;
@@ -361,7 +371,7 @@ function say(t: Town, order: TownOrder, what: 'asked' | 'done' | 'late') {
  * A November cart still gets paid for a late load. Older towns keep the sign writer's count. */
 export function checkDeliveryDay(t: Town) {
   const order = orderOfYear(t);
-  if (!t.state.freePlay?.visits || order?.due !== t.month()) return;
+  if (!t.state.freePlay?.visits || !order || endOf(order) !== t.month()) return;
   settleOrder(t);
   // A late order cannot have an open bargain, even for one tick. The sign writer
   // still records a kept second winter at his usual time.
@@ -382,7 +392,7 @@ export function stepOrder(t: Town) {
 function settleOrder(t: Town) {
   const order = orderOfYear(t);
   // A loaded cart can still be on its way to the gate.
-  if (order?.state === 'taken' && t.month() >= order.due) {
+  if (order?.state === 'taken' && t.month() >= endOf(order)) {
     const left = notLoaded(t, order);
     if (left > ORDERS.forgives) {
       order.state = 'late';
@@ -395,7 +405,7 @@ function settleOrder(t: Town) {
     }
   }
   // A barge over a long lake is still on its way in March. All of it is on board, so he can ask for the next one.
-  if (order?.state === 'taken' && t.month() > order.due && today(t).month === ORDERS.asksIn) {
+  if (order?.state === 'taken' && t.month() > endOf(order) && today(t).month === ORDERS.asksIn) {
     order.sent = order.units;
     finish(t, order);
   }

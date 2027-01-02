@@ -1,5 +1,6 @@
 // The panels of the four buildings: what a shop makes and what it waits for, what lies in the armoury, and who drills.
 import { BUILDING_NAMES, GOOD_NAMES, loadCount, WORKPLACE } from '../../data/text';
+import { FLEET_WORDS } from '../../data/text/ships';
 import { PIECE_LINES, PIECE_NAMES, SIGN_NAMES, UNIT_NAMES, WAR_WORDS } from '../../data/text/war';
 import { LOTS, PIECES_OF_ARMS, piecesBy } from '../../data/war/pieces';
 import { MONTH } from '../../data/year';
@@ -11,6 +12,7 @@ import { html } from '../dom';
 import { game } from '../game';
 import { svg } from '../icons';
 import { pauseButton, stateLine } from '../workplace';
+import { fleetHtml } from './fleet';
 
 export function warBuildingHtml(b: Bld) {
   const { town } = game;
@@ -19,6 +21,7 @@ export function warBuildingHtml(b: Bld) {
     `<h1>${BUILDING_NAMES[b.kind]}</h1>`,
     stateLine(b, isShop(b) && b.lot ? WAR_WORDS.making(b.lot) : WORKPLACE.works),
     `<table><tbody>${jobs ? row(WORKPLACE.hands, WORKPLACE.handsNow(b.staffed ? jobs : 0, jobs)) : ''}${isShop(b) ? lotRows(b) : b.kind === 'armoury' ? stockRows() : b.kind === 'drillfield' ? drillRows() : ''}</tbody></table>`,
+    b.kind === 'shipshed' && !b.site && (fleetHtml(b.id) || `<p class="dim">${FLEET_WORDS.empty}</p>`),
     ...piecesBy(b.kind).map((piece) => `<p class="dim">${PIECE_NAMES[piece]}: ${PIECE_LINES[piece]}.</p>`),
     `<div class="buttons"><button data-do="page" data-page="defence">${WAR_WORDS.toPage}${svg('next', 16)}</button>${pauseButton(b)}</div>`,
   );

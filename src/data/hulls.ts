@@ -1,12 +1,15 @@
 // The ships that the yard builds: what each step takes, what one sees on the stocks, who sails her and how long she stays sound.
 // The rules are in sim/slip.ts, sim/ships.ts and sim/voyages.ts, the words in text/ships.ts. See
-// docs/plan/34-traders-ports-and-the-water.md. The war ships of plan 35 are more rows of this table.
+// docs/plan/34-traders-ports-and-the-water.md. The ships of war (plan 35) are its last three rows.
 import type { Stock } from '../sim/types';
 import { LOAD } from './goods';
 import type { StageDef } from './works';
 
 export const HULL_KINDS = ['boat', 'barge', 'coaster'] as const;
-export type HullKind = (typeof HULL_KINDS)[number];
+/** The ships of war, from the smallest to the largest. What they are for is in data/war/ships.ts. */
+export const WAR_HULLS = ['guardboat', 'liburna', 'trireme'] as const;
+export type WarHull = (typeof WAR_HULLS)[number];
+export type HullKind = (typeof HULL_KINDS)[number] | WarHull;
 
 export interface HullDef {
   /** Coins, paid with the order: rope, lead and pitch too. */
@@ -79,7 +82,59 @@ export const HULLS: Record<HullKind, HullDef> = {
     mend: { wood: 2 * LOAD, cloth: LOAD },
     side: 'trade',
   },
+  // A ship of war has her oars before she goes down: she is light, and nobody rigs a mast at home. In a shed she dries, so she stays sound
+  // for longer than a ship that carries goods. To mend her takes about a fifth of what she took.
+  guardboat: {
+    coins: 20,
+    steps: [
+      step('keel', 6, 0.3, { wood: LOAD }),
+      step('planks', 6, 0.4, { wood: LOAD / 2 }),
+      step('ribs', 6, 0.3, { iron: LOAD / 2 }),
+      step('pitch', 6, 0.2, { wood: LOAD / 2 }),
+      step('oars', 6, 0.2, { wood: LOAD / 2, cloth: LOAD / 2 }),
+      step(LAUNCHED, 6, 0.1),
+    ],
+    crew: 11,
+    loads: 0,
+    soundYears: 12,
+    mend: { wood: LOAD / 2 },
+    side: 'war',
+  },
+  liburna: {
+    coins: 60,
+    steps: [
+      step('keel', 8, 0.6, { wood: 2 * LOAD }),
+      step('planks', 8, 0.8, { wood: 3 * LOAD }),
+      step('ribs', 8, 0.5, { wood: LOAD, iron: LOAD }),
+      step('pitch', 8, 0.4, { wood: LOAD }),
+      step('oars', 8, 0.5, { wood: LOAD, cloth: LOAD }),
+      step(LAUNCHED, 8, 0.2),
+    ],
+    crew: 12,
+    loads: 0,
+    soundYears: 12,
+    mend: { wood: 2 * LOAD },
+    side: 'war',
+  },
+  trireme: {
+    coins: 120,
+    steps: [
+      step('keel', 12, 0.7, { wood: 3 * LOAD }),
+      step('planks', 12, 1, { wood: 5 * LOAD }),
+      step('ribs', 12, 0.7, { wood: 3 * LOAD, iron: 2 * LOAD }),
+      step('ram', 12, 0.3, { bronze: LOAD }),
+      step('pitch', 12, 0.5, { wood: 2 * LOAD }),
+      step('oars', 12, 0.6, { wood: LOAD, cloth: 2 * LOAD }),
+      step(LAUNCHED, 12, 0.2),
+    ],
+    crew: 18,
+    loads: 0,
+    soundYears: 12,
+    mend: { wood: 3 * LOAD },
+    side: 'war',
+  },
 };
+export const isWarHull = (kind: HullKind): kind is WarHull => HULLS[kind].side === 'war';
 export const isLaunch = ({ id }: StageDef) => id === LAUNCHED;
 
 /** Only a hull with a mast can lose its sail, and it passes under no timber bridge. */

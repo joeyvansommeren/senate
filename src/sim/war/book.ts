@@ -8,6 +8,7 @@ import { SHUT } from '../../data/war/walls';
 import { today } from '../calendar';
 import type { Town } from '../town';
 import type { Band, Bld, WarBook, WarSetting } from '../types';
+import { type Sailing, spearsOut } from './fleet';
 import { crewed } from './wallLine';
 
 export const warOf = (t: Town): WarBook | undefined => (t.rules.war ? t.state.freePlay?.war : undefined);
@@ -18,7 +19,8 @@ export const isArmed = (t: Town) => settingOf(t) !== 'peace';
 export const mayChooseWar = (t: Town) =>
   t.rules.war && !!t.state.freePlay && !t.state.freePlay.scenario && !t.state.freePlay.saga;
 
-export const newWarBook = (setting: WarSetting, since = 0): WarBook => ({
+/** "isSea": the map has water for ships of war. */
+export const newWarBook = (setting: WarSetting, since = 0, isSea = true): WarBook => ({
   setting,
   since,
   bands: [],
@@ -28,6 +30,7 @@ export const newWarBook = (setting: WarSetting, since = 0): WarBook => ({
   past: [],
   paid: 0,
   steps: 0,
+  ...(isSea && { sea: true as const }),
 });
 // ---------- bands ----------
 export const piecesOf = (unit: OurUnit): readonly Piece[] => UNITS[unit].pieces;
@@ -95,19 +98,26 @@ export function crewHands(t: Town): number {
 }
 /** Hands that are paid but stand in a band now: called men, and half of those who drill outside of winter. "drills": who does, if the
  * people are still shared. */
-export function bandHands(t: Town, drills = training(t)): number {
+/** "when": in a plan, and for the ships of that time. The plan itself gives the ships their spears. */
+export function bandHands(t: Town, drills = training(t), when?: Sailing): number {
   const book = warOf(t);
   if (!book) return 0;
-  const crew = crewHands(t);
+  // If all go out on the ships, nobody stands at the gates or on the beach.
+  const crew = when === 'called' ? 0 : crewHands(t);
   if (!book.bands.length) return crew;
-  const called = book.bands.reduce((sum, b) => sum + (b.called ? b.men.length : 0), 0);
+  const ashore =
+    when === 'called'
+      ? 0
+      : book.bands.reduce((sum, b) => sum + (b.called && !b.aboard ? b.men.length : 0), 0);
+  // Of a band that serves on the ships only those leave their work who stand on a deck.
+  const called = ashore + (when === undefined ? spearsOut(t) : 0);
   return crew + called + halfOf(t, drills);
 }
 /** Hands that a town has less: its bands, who lies at home, and one in each house that mourns. */
-export function handsAway(t: Town, drills = training(t)): number {
+export function handsAway(t: Town, drills = training(t), when?: Sailing): number {
   const book = warOf(t);
   if (!book) return 0;
-  const away = bandHands(t, drills) + restingHands(t);
+  const away = bandHands(t, drills, when) + restingHands(t);
   if (!away) return 0;
   const all = t.state.blds.reduce((sum, b) => sum + (b.kind === 'plot' && b.live ? b.floors : 0), 0);
   return Math.min(away, all * WORKERS_PER_FLOOR);

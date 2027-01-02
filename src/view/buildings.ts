@@ -333,7 +333,7 @@ function renew(v: View, t: Town, b: Bld, flat: boolean, isFirst: boolean, now: n
   const great = flat ? undefined : greatLook(t, b);
   const altar = flat
     ? []
-    : [...godLayers(t, b), ...warLayers(t, b), ...layersOnYard(t, b)].map(
+    : [...godLayers(t, b), ...warLayers(t, b, sideOf(v, t, b)), ...layersOnYard(t, b)].map(
         (one) => `${one}_${sideOf(v, t, b)}`,
       );
   const more = b.site || burns ? [] : jarsAndLamps(t, b, name);

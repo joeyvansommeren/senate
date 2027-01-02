@@ -55,6 +55,7 @@ export const BUILDING_NAMES: Record<Kind, string> = {
   horseyard: 'Horse yard',
   signaltower: 'Signal tower',
   engineyard: 'Engine yard',
+  shipshed: 'Ship shed',
   brickyard: 'Brickyard',
   camp: "Builders' camp",
   greatBronze: 'The great bronze',

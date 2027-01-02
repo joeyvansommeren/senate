@@ -91,7 +91,7 @@ function provide(player: Steward, goods: Partial<Record<Good, number>>): boolean
   return false;
 }
 /** At the water, the nearest place to the homes, with as long a street as it takes. */
-function placeByWater(player: Steward, kind: Kind): boolean {
+export function placeByWater(player: Steward, kind: Kind): boolean {
   const { t } = player;
   if (t.state.tick % (3 * MONTH) > player.ways.pause) return false;
   const [mx, my] = middle(t);

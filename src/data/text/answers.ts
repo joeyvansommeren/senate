@@ -1819,6 +1819,7 @@ export const FACT = {
     races: 'Race day',
     guestsHere: 'A day of games, with guests',
     afterRaid: 'After the fight',
+    afterSea: 'After the fight on the water',
     showBefore: 'A show is coming',
     showGlad: 'A show in the theatre',
     showHungry: 'A show in the theatre',

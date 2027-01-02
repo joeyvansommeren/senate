@@ -79,7 +79,7 @@ import { askMore, runAhead } from './silver';
 import { countWorkers, filledJobs, isLent, planStaff, trouble } from './staff';
 import { has, hasOrders, isOpenStore, keepersOf, mostKept, orderOf, spaceIn } from './stores';
 import type { Town } from './town';
-import { promisedForOrder, takenOrder } from './townOrder';
+import { endOf, promisedForOrder, takenOrder } from './townOrder';
 import {
   canPay,
   exportsLeft,
@@ -652,7 +652,7 @@ function forecast(
         GOOD_DEFS[good].family
           ? Math.max(outside[good], floors * FOOD_KEPT_MONTHS - (food() - stock[good]))
           : outside[good] + kept[good] + (good === 'cloth' ? (takes.cloth ?? 0) * ORDERS.clothKept : 0);
-      const isDue = !!order && t.month() + after < order.due;
+      const isDue = !!order && t.month() + after < endOf(order);
       if (way === 'sell' && order?.partner === partner && isDue && ordered > 0) {
         const { good } = order;
         const units = Math.min(free, ordered, stock[good] - needed(good));

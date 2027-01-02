@@ -1,12 +1,14 @@
 // Who is on his way, what the town knows of it, and what it answers. A raid is announced a year before it comes, and it has a cause that
 // one can take away. Nobody comes to a town at peace.
 
+import { COUNCIL } from '../../data/council';
 import { canBurn } from '../../data/fire';
 import { GOOD_DEFS, LOAD } from '../../data/goods';
 import { textHash } from '../../data/hash';
-import { RAID_NEWS } from '../../data/text/war';
+import { RAID_NEWS, SEA_NEWS } from '../../data/text/war';
 import { BRINGS, ENEMIES, ENEMY_IDS, ENGINES, type Enemy, type Engine } from '../../data/war/enemies';
-import { ANSWER, BANDS, QUARREL, RAIDS } from '../../data/war/rules';
+import { ANSWER, BANDS, QUARREL, RAIDS, SEA } from '../../data/war/rules';
+import { WAR_SHIPS } from '../../data/war/ships';
 import { BAND } from '../../data/war/units';
 import { SHUT } from '../../data/war/walls';
 import { MONTH, SCHEDULE } from '../../data/year';
@@ -16,8 +18,10 @@ import { moveOld } from '../fresh';
 import { countUsed } from '../goods';
 import { tileAt, xyOf } from '../ground';
 import { countPeople } from '../homes';
-import { burnDown } from '../ruins';
-import { shareWorkers } from '../staff';
+import { knowsQuay } from '../posts';
+import { rankOf } from '../rank';
+import { burnDown, ruinsOf } from '../ruins';
+import { countWorkers, filledJobs, shareWorkers } from '../staff';
 import { addNotice } from '../story/wall';
 import type { Town } from '../town';
 import type { Band, Bld, Good, PastRaid, Raid, RaidAnswer, WarBook } from '../types';
@@ -25,8 +29,9 @@ import { beginLots } from './armoury';
 import { callBands, lookAtBands, whoStands } from './bands';
 import { beginFight } from './battle';
 import { isArmed, isDrillWinter, isReady, seesFar, training, warOf } from './book';
-import { type Field, findFields } from './field';
-import { headsOf, theirBands } from './odds';
+import { type Field, findFields, findSea } from './field';
+import { callSpears, fleetCounts, isKeptHome, type ShipWait, shipWait, warShips, whoSails } from './fleet';
+import { headsOf, type Odds, oddsAtSea, theirBands } from './odds';
 import { payPensions } from './pension';
 import {
   beginQuarrel,
@@ -37,6 +42,7 @@ import {
   peaceNeeds,
   stepQuarrel,
 } from './quarrel';
+import { comesBySea, isSeaShut, mayComeBySea, roadstead, sailsOut } from './sea';
 import { beginPeace, turnYear } from './setting';
 import { breakWall, hasBricks, isBehindWall, isClosed, meetsWall, strengthOf, wallsOf } from './walls';
 
@@ -46,7 +52,19 @@ export const monthsToRaid = (t: Town, raid: Raid) => raid.due - t.month();
 export const isAtGate = (t: Town, raid: Raid) => raid.waits !== undefined || monthsToRaid(t, raid) < 0;
 /** The number is known, and the town must say something. */
 export const isAsked = (t: Town, raid: Raid) => !!raid.seen || monthsToRaid(t, raid) <= RAIDS.told.number;
-export const readyBands = (t: Town): Band[] => warOf(t)?.bands.filter(isReady) ?? [];
+/** Those who stand in a field. Who serves on the ships is not among them. */
+export const readyBands = (t: Town): Band[] => warOf(t)?.bands.filter((b) => !b.aboard && isReady(b)) ?? [];
+/** Whom this answer calls out of their workshops. The ships call their own people: see callSpears(). */
+const calledFor = (t: Town, answer: RaidAnswer): Band[] =>
+  answer === 'go' || answer === 'shut' ? readyBands(t) : [];
+/** Months before the day on which they leave their work. On a beach one waits for a boat, and not for a day. */
+const calledBefore = ({ who }: Pick<Raid, 'who'>, answer: RaidAnswer) =>
+  answer === 'go' && comesBySea(who) ? SEA.waits : BANDS.called;
+/** The ships are ready, and there is room for a fight on the water. */
+function canSailOut(t: Town, when: 'now' | 'called' = 'called') {
+  const { length } = whoSails(t, when);
+  return length > 0 && !!findSea(t, length);
+}
 
 export function say(
   t: Town,
@@ -80,13 +98,18 @@ const paceOf = (book: WarBook) => RAIDS.setting[book.setting === 'wars' ? 'wars'
 /** The last ones ran from our spears, and we still have some. */
 export const isFeared = (book: WarBook) =>
   !!book.past.at(-1)?.spears && book.bands.some((b) => b.unit === 'spearman' && isReady(b));
+/** The last boats turned round before our ships, and we still have some. */
+const isSeaFeared = (t: Town, book: WarBook, who: Enemy) => {
+  const last = book.past.at(-1);
+  return comesBySea(who) && !!last?.sea && last.how === 'won' && whoSails(t, 'called').length > 0;
+};
 export function menFor(t: Town, book: WarBook, who: Enemy = 'road') {
   const { step, most } = paceOf(book);
   const { quarrel } = book;
   const more = quarrel?.who === who ? quarrel.visits * QUARREL.grows : 0;
   const bands =
     Math.min(QUARREL.most, Math.min(most, Math.floor(countPeople(t) / step)) + more) -
-    (isFeared(book) ? ANSWER.spears.fewer : 0) -
+    (isFeared(book) || isSeaFeared(t, book, who) ? ANSWER.spears.fewer : 0) -
     (ENEMIES[who].fewer ?? 0);
   return BAND * Math.max(1, bands);
 }
@@ -96,6 +119,7 @@ function whoComes(t: Town, book: WarBook, seed: number): Enemy | undefined {
     coinTotal(t, 'sold') >= ENEMIES[one].sold &&
     (!ENEMIES[one].setting || (ENEMIES[one].setting === book.setting && book.past.length > 0)) &&
     (!ENEMIES[one].map || ENEMIES[one].map === t.map.key) &&
+    (!ENEMIES[one].water || mayComeBySea(t, one, today(t).month)) &&
     (!ENEMIES[one].quarrel || mayQuarrel(t, book, one));
   const list = ENEMY_IDS.filter(isOpen);
   return list[seed % Math.max(1, list.length)];
@@ -107,6 +131,8 @@ function bringsNow(t: Town, { who, men }: Raid): Engine[] {
   const has = { ladders: true, ram: hasBricks(t), onager: wallsOf(t).some(({ kind }) => kind === 'tower') };
   return ENGINES.filter((one) => has[one] && groups >= BRINGS[one]);
 }
+/** Where somebody sees them first. */
+const placeOfThem = (t: Town, who: Enemy) => (comesBySea(who) ? roadstead(t) : t.map.gate);
 function look(t: Town, book: WarBook) {
   const now = t.month();
   const last = book.past.at(-1);
@@ -117,7 +143,8 @@ function look(t: Town, book: WarBook) {
   const { quarrel } = book;
   // Who has a quarrel does not wait for a good day. He is only not here every month.
   if (quarrel && last && now - last.month < QUARREL.rest) return;
-  const more = last ? (ANSWER.rest[last.how] ?? 0) + (last.spears ? ANSWER.spears.rest : 0) : 0;
+  const isTold = last?.spears || (last?.sea && last.how === 'won');
+  const more = last ? (ANSWER.rest[last.how] ?? 0) + (isTold ? ANSWER.spears.rest : 0) : 0;
   if (!quarrel && last !== undefined && now - last.month < paceOf(book).rest + more) return;
   const seed = textHash(t.state.freePlay!.start ?? 0, 'raid', now);
   if (!quarrel && seed / 2 ** 32 >= RAIDS.chance) return;
@@ -126,12 +153,13 @@ function look(t: Town, book: WarBook) {
   if (!aim || !who) return;
   if (ENEMIES[who].quarrel) beginQuarrel(t, book, who);
   const men = menFor(t, book, who);
-  // They look at the wall from the hill. With so many men at its gates and towers it is not worth a year of hunger.
-  if (isClosed(t) && men <= strengthOf(t, 0)) {
+  // They look at the wall from the hill, or at the ships from behind the point. With so many men there it is not worth a year of hunger.
+  const holds = comesBySea(who) ? fleetCounts(t) : isClosed(t) ? strengthOf(t, 0) : 0;
+  if (men <= holds) {
     const past: PastRaid = { who, month: now, men, how: 'passed' };
     book.past.push(past);
     countVisit(t, book, past);
-    say(t, `passed-${now}`, RAID_NEWS[who].passed(men), t.map.gate, 'news');
+    say(t, `passed-${now}`, RAID_NEWS[who].passed(men), placeOfThem(t, who), 'news');
     return;
   }
   book.coming = {
@@ -141,13 +169,20 @@ function look(t: Town, book: WarBook) {
     due: now + RAIDS.told.cause,
     men,
     aim: aim.id,
+    ...(comesBySea(who) && knowsQuay(t) && { quay: true as const }),
   };
-  say(t, `cause-${now}`, quarrel ? RAID_NEWS[who].again : RAID_NEWS[who].cause, t.map.gate);
+  say(t, `cause-${now}`, quarrel ? RAID_NEWS[who].again : RAID_NEWS[who].cause, placeOfThem(t, who));
 }
+/** No captain rows out for nothing. */
+const mayWinAtSea = (t: Town, raid: Raid) =>
+  comesBySea(raid.who) &&
+  canSailOut(t) &&
+  !(['unlikely', 'hopeless'] as (Odds | undefined)[]).includes(oddsAtSea(t, raid)?.odds);
 /** Each month one step nearer. */
 function goOn(t: Town, book: WarBook, raid: Raid) {
   const left = monthsToRaid(t, raid);
-  const isSeen = left === RAIDS.told.smoke && seesFar(t);
+  // Who lies out on the water can be counted from the bank, and one can row out to them.
+  const isSeen = left === RAIDS.told.smoke && (seesFar(t) || comesBySea(raid.who));
   if (left === RAIDS.told.smoke && !isSeen)
     say(t, `smoke-${raid.due}`, RAID_NEWS[raid.who].smoke, undefined, 'news');
   if (isSeen || (left === RAIDS.told.number && !raid.seen)) {
@@ -158,16 +193,36 @@ function goOn(t: Town, book: WarBook, raid: Raid) {
     say(
       t,
       `ask-${raid.due}`,
-      RAID_NEWS[raid.who].ask(headsOf(raid), t.bld(raid.aim)!.kind, isFeared(book), left),
+      RAID_NEWS[raid.who].ask(
+        headsOf(raid),
+        t.bld(raid.aim)!.kind,
+        isFeared(book) || isSeaFeared(t, book, raid.who),
+        left,
+      ),
       placeOf(t, raid.aim),
     );
   }
-  if (left === BANDS.called) {
-    // Who says nothing has a captain who does.
-    raid.answer ??= readyBands(t).length ? 'go' : 'give';
-    if (raid.answer === 'go' || raid.answer === 'shut') callBands(t, readyBands(t), true);
-    if (raid.answer === 'shut') shareWorkers(t);
+  // Who says nothing has a captain who does. He needs to know it when the first ones would leave their work.
+  if (left === BANDS.called)
+    raid.answer ??= mayWinAtSea(t, raid) ? 'sail' : readyBands(t).length ? 'go' : 'give';
+  if (
+    comesBySea(raid.who) &&
+    left === SEA.waits &&
+    !raid.answer &&
+    !mayWinAtSea(t, raid) &&
+    readyBands(t).length
+  )
+    raid.answer = 'go';
+  const { answer } = raid;
+  // Who was not ready for the beach in the first month goes there in the next one.
+  const isCall = !!answer && [calledBefore(raid, answer), BANDS.called].includes(left);
+  if (isCall && answer !== 'give') {
+    callBands(t, calledFor(t, answer), true);
+    callSpears(t);
+    if (answer === 'shut') shareWorkers(t);
   }
+  // In the last months they close the water, and wait for the day.
+  if (left === SEA.shuts - 1 && isSeaShut(t)) say(t, `blocks-${raid.due}`, SEA_NEWS.blocks, roadstead(t));
   // They are seen on the road. Who is outside now stays there, and so do the carts.
   if (!left && raid.answer === 'shut' && !answerProblem(t, raid, 'shut')) shutGates(t, true);
 }
@@ -196,10 +251,18 @@ export function leave(
   const past: PastRaid = { who: raid.who, month: t.month(), men: raid.men, how, ...more };
   book.past.push(past);
   const called = book.bands.filter((b) => b.called);
-  if (called.length) callBands(t, called, false);
+  if (called.length || warShips(t).length) callBands(t, called, false);
   t.revision++;
   openGates(t);
   countVisit(t, book, past);
+  if (how === 'give' || how === 'pay') councilOfBoats(t, past);
+}
+/** The council has its own thoughts about who comes by boat: once, and only where nobody built a shed. */
+export function councilOfBoats(t: Town, { who }: PastRaid) {
+  const visits = warOf(t)!.past.filter((one) => comesBySea(one.who) && one.how !== 'passed').length;
+  const hasShed = t.listOf('ship sheds', ['shipshed']).length > 0;
+  if (comesBySea(who) && visits === 1 && !hasShed && rankOf(t) >= COUNCIL.rank - 1)
+    say(t, `council-${t.month()}`, SEA_NEWS.council, undefined, 'news');
 }
 /** The fight is over, or they went. */
 export const openGates = (t: Town) => shutGates(t, false);
@@ -212,19 +275,67 @@ export const priceOfPeace = (t: Town, { men, who }: Raid) =>
   );
 /** What the talk asks for, and what the town has of it. */
 export const talkNeeds = (t: Town, { men, who }: Raid) => peaceNeeds(t, who, men);
+/** People need a month to gather, on the beach and on the ships. So in the last month nobody changes to one of these two. */
+const isTooLate = (t: Town, raid: Raid, answer: RaidAnswer) =>
+  (answer === 'go' || answer === 'sail') &&
+  answer !== raid.answer &&
+  comesBySea(raid.who) &&
+  ticksToRaid(t, raid) < BANDS.called * MONTH;
 /** Why the town cannot say this now. */
-export type AnswerProblem = 'early' | 'talk' | 'coins' | 'bands' | 'open' | 'noWall';
+export type AnswerProblem =
+  'early' | 'talk' | 'coins' | 'bands' | 'open' | 'noWall' | 'byWater' | 'byLand' | 'noShips' | 'late';
 export function answerProblem(t: Town, raid: Raid, answer: RaidAnswer): AnswerProblem | undefined {
   if (answer === 'talk') {
     return canMakePeace(t, talkNeeds(t, raid));
   }
   if (!isAsked(t, raid)) return 'early';
   if (answer === 'pay') return t.state.money - priceOfPeace(t, raid) < t.creditLimit ? 'coins' : undefined;
+  if (isTooLate(t, raid, answer)) return 'late';
+  if (answer === 'sail') {
+    if (!comesBySea(raid.who)) return 'byLand';
+    return canSailOut(t) ? undefined : 'noShips';
+  }
   if (answer === 'shut') {
+    // The wall looks at the road, and they come from the other side.
+    if (comesBySea(raid.who)) return 'byWater';
     if (!wallsOf(t).length) return 'noWall';
     return isClosed(t) ? undefined : 'open';
   }
   return answer === 'go' && !readyBands(t).length ? 'bands' : undefined;
+}
+/** What keeps the ships at home, and where one sees it. */
+export interface NoSail {
+  why: 'paused' | 'shed' | 'rowers' | 'marines' | 'broken' | 'old' | 'water';
+  /** So many on the ship that waits for them. */
+  spears: number;
+  /** The building, what a fire left of it, or a tile at the water. */
+  id?: number;
+  ruin?: number;
+  tile?: number;
+}
+/** What the player can change soonest comes first. */
+const STOPS: ShipWait[] = ['paused', 'rowers', 'marines', 'shed', 'yard', 'broken', 'old'];
+/** He said that the ships go out, and by now none of them can. */
+export function whyNoSail(t: Town): NoSail | undefined {
+  const book = warOf(t);
+  const raid = book?.coming;
+  if (raid?.answer !== 'sail' || book?.fight || canSailOut(t)) return undefined;
+  const tile = roadstead(t);
+  const all = warShips(t).map((ship) => ({ ship, wait: shipWait(t, ship) }));
+  const why = STOPS.find((stop) => all.some(({ wait }) => wait === stop));
+  if (!why) {
+    const shed = t.bld(warShips(t)[0]?.home);
+    return { why: 'water', spears: 0, ...(shed ? { id: shed.id } : { tile: tile ?? t.map.gate }) };
+  }
+  const { ship } = all.find(({ wait }) => wait === why)!;
+  const { marines: spears } = WAR_SHIPS[ship.kind];
+  if (why === 'shed') {
+    const ruin = ruinsOf(t).find(({ id }) => id === ship.home)?.id;
+    return { why, spears, ...(ruin === undefined ? { tile: tile ?? t.map.gate } : { ruin }) };
+  }
+  const [yard] = t.listOf('slip', ['slip']);
+  const isMended = why === 'yard' || why === 'broken';
+  return { why: isMended ? 'broken' : why, spears, id: isMended && yard ? yard.id : ship.home };
 }
 function spend(t: Town, coins: number) {
   t.state.money -= coins;
@@ -233,8 +344,14 @@ function spend(t: Town, coins: number) {
 /** The grounds on which we may meet them. Without a signal tower nobody sees them early enough to choose. */
 export function fieldsFor(t: Town, raid: Raid): Field[] {
   if (!seesFar(t)) return [];
-  const ours = Math.max(1, readyBands(t).length, warOf(t)!.bands.filter((b) => b.called).length);
-  const fields = findFields(t, t.bld(raid.aim), Math.max(ours, theirBands(raid).length));
+  const ours = Math.max(1, readyBands(t).length, warOf(t)!.bands.filter((b) => b.called && !b.aboard).length);
+  const fields = findFields(
+    t,
+    t.bld(raid.aim),
+    Math.max(ours, theirBands({ ...raid, answer: 'go' }).length),
+    3,
+    comesBySea(raid.who),
+  );
   return fields.length > 1 ? fields : [];
 }
 export function chooseField(t: Town, middle: number): boolean {
@@ -287,11 +404,23 @@ export function answerRaid(t: Town, answer: RaidAnswer): boolean {
   }
   raid.answer = answer;
   // The month of the call has come already.
-  const isCall = monthsToRaid(t, raid) <= BANDS.called;
-  const isOut = answer === 'go' || answer === 'shut';
-  if (isCall) callBands(t, isOut ? readyBands(t) : book.bands.filter((b) => b.called), isOut);
+  const isCall = monthsToRaid(t, raid) <= calledBefore(raid, answer);
+  if (isCall) {
+    // Who was called for another answer goes back to his work.
+    const goes = calledFor(t, answer);
+    callBands(
+      t,
+      book.bands.filter((b) => b.called && !goes.includes(b)),
+      false,
+    );
+    callBands(t, goes, true);
+  }
+  // He changed his mind before the month of the new call.
+  const waits = isCall ? [] : book.bands.filter((b) => b.called);
+  if (waits.length) callBands(t, waits, false);
   if (isCall && !monthsToRaid(t, raid)) shutGates(t, answer === 'shut');
   if (isCall) shareWorkers(t);
+  callSpears(t);
   t.revision++;
   return true;
 }
@@ -327,7 +456,10 @@ export function stepWar(t: Town, tickOfMonth: number) {
   if (!book) return;
   // The fight that they waited for is over.
   if (book.next === 'peace' && !book.fight) beginPeace(t, book);
+  callSpears(t);
   const { coming } = book;
+  // Whoever traded here by water knows the way, also when the quay is taken down later.
+  if (coming && !coming.quay && comesBySea(coming.who) && knowsQuay(t)) coming.quay = true;
   if (coming && !t.bld(coming.aim)) {
     // The store is gone, so they want the next one. With nothing to fetch nobody comes.
     const aim = fullestStore(t);
@@ -335,6 +467,8 @@ export function stepWar(t: Town, tickOfMonth: number) {
     else if (coming.waits === undefined) leave(t, book, coming, 'left');
   }
   if (tickOfMonth === SCHEDULE.taxes) {
+    // A ship on guard has her people from this month on, or until it.
+    if (isArmed(t) && warShips(t).length) shareWorkers(t);
     if (today(t).month === 1) {
       turnYear(t, book);
       payPensions(t);
@@ -363,16 +497,46 @@ export function stepWar(t: Town, tickOfMonth: number) {
     return;
   }
   if (tickOfMonth !== RAIDS.day || !raid || t.month() < raid.due) return;
+  const some = sailsOut(raid) && !canSailOut(t, 'now') ? meetThemAshore(t, book, raid) : undefined;
   const goes = whoStands(
     t,
     book.bands.filter((b) => b.called),
   );
   if (book.shut && standBefore(t, raid, goes)) return;
-  if ((raid.answer === 'go' || raid.answer === 'shut') && goes.length) {
-    beginFight(t, book, raid, goes);
+  const isMet = sailsOut(raid) ? canSailOut(t, 'now') : raid.answer !== 'give' && goes.length > 0;
+  if (isMet) {
+    beginFight(t, book, raid, goes, some);
     return;
   }
   takeTheirs(t, book, raid);
+}
+/** No ship can go out today. If the player kept them at home, nobody had time to gather on the beach. After an accident those run there who
+ * have no other work: at most half of each band. Gives how many of each. */
+function meetThemAshore(t: Town, book: WarBook, raid: Raid): Map<number, number> {
+  const isKept = isKeptHome(t);
+  raid.answer = 'give';
+  callBands(
+    t,
+    book.bands.filter((b) => b.called),
+    false,
+  );
+  const some = new Map<number, number>();
+  if (isKept) return some;
+  let free = Math.max(0, countWorkers(t) - filledJobs(t));
+  for (const band of whoStands(t, readyBands(t))) {
+    const men = Math.min(free, Math.ceil(band.men.length / 2));
+    if (!men) continue;
+    some.set(band.id, men);
+    free -= men;
+  }
+  if (!some.size) return some;
+  raid.answer = 'go';
+  callBands(
+    t,
+    book.bands.filter(({ id }) => some.has(id)),
+    true,
+  );
+  return some;
 }
 /** Nobody stops them. They carry off what they came for. */
 function takeTheirs(t: Town, book: WarBook, raid: Raid) {
@@ -444,6 +608,7 @@ export function sendRaid(
     due: now + months,
     men: men ?? menFor(t, book, who),
     aim: aim.id,
+    ...(comesBySea(who) && knowsQuay(t) && { quay: true as const }),
   };
   if (ENEMIES[who].quarrel && book.setting === 'wars') beginQuarrel(t, book, who);
   t.revision++;

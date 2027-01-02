@@ -8,7 +8,7 @@ import { ALL_GOODS, FARM, FIRED, GOOD_DEFS, isBlock, LOAD, ROOM, SMALLEST_TRIP }
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import { BRINGS, FETCHES } from '../data/making';
 import { POST_EXPORTS } from '../data/posts';
-import { TRADE_PROBLEMS, TRADE_WAITS } from '../data/text';
+import { MONTH_NAMES, TRADE_PROBLEMS, TRADE_WAITS } from '../data/text';
 import { NEWS_WORDS } from '../data/text/events';
 import { MARBLE, STONE } from '../data/text/stone';
 import { ORDERS } from '../data/townOrder';
@@ -32,7 +32,17 @@ import { countFloors } from './homes';
 import { needsMore } from './lenders';
 import { favourRuns } from './offerings';
 import { openPlaces, placesFor, withinReach } from './places';
-import { guestWait, isGuest, isOpenPost, loadsAtPost, POSTS, postExports, visitOf, waterPost } from './posts';
+import {
+  guestWait,
+  isGuest,
+  isOpenPost,
+  loadsAtPost,
+  POSTS,
+  postExports,
+  visitOf,
+  waitsForSea,
+  waterPost,
+} from './posts';
 import { marketOf, mostToTake, moveShelf, priceNow, priceOfNext, priceWanted, waitsForPrice } from './prices';
 import { comingTo } from './promises';
 import { unitsBought } from './resale';
@@ -54,6 +64,7 @@ import type {
   TradeRow,
   TradeTrip,
 } from './types';
+import { warOf } from './war/book';
 import { isShut as gatesShut } from './war/wallLine';
 
 const forEach = <T>(partners: Partner[], one: () => T) =>
@@ -418,11 +429,14 @@ export const openRows = (t: Town) => tradeRows(t).filter((row) => !row.isShut);
 const isBarred = (t: Town, partner: Partner, good: Good, way: Way) =>
   gatesShut(t) &&
   (visitOf(t, partner)?.by !== 'water' || (way === 'buy' && isBlock(good) && good !== 'marble'));
+/** The last month in which boats stand in the way, from 0 on. */
+const monthOfDue = (t: Town) => (today(t).month - 1 + warOf(t)!.coming!.due - t.month()) % 12;
 /** Half a load is the least that is worth a trip. */
 function whyNoTrade(t: Town, partner: Partner, good: Good): string {
   const { kind, loads } = tradeOrder(t, partner, good);
   if (kind === 'none') return '';
   const least = isBlock(good) ? LOAD : SMALLEST_TRIP;
+  if (waitsForSea(t, partner)) return TRADE_WAITS.boats(MONTH_NAMES[monthOfDue(t)]);
   if (kind === 'sell' && buysElsewhere(t, partner, good)) return NEWS_WORDS.elsewhere(partner);
   if (isGuest(partner) && isNextVisitShut(t, partner, true)) return guestWait(t, partner);
   if (t.rules.partners[partner].onlyBoat && isNextVisitShut(t, partner, hasQuay(t)))

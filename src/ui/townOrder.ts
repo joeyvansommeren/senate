@@ -1,5 +1,6 @@
 // The order of the year in free play: the question and the count on the panel of the sign writer, and the first part of the
 // page "Goods and trade".
+
 import { LOAD } from '../data/goods';
 import { GUIDE_WORDS, loadCount, number, orderWhy, TOWN_ORDER, WINTER_WORDS } from '../data/text';
 import { BARGAIN } from '../data/text/contracts';
@@ -14,6 +15,7 @@ import {
   bonusOf,
   canAnswer,
   coinsOfOrder,
+  endOf,
   lessForOrder,
   needOf,
   onCarts,
@@ -34,7 +36,7 @@ import { isPageOpen } from './ledger';
 import { orderDeadline, promiseDate } from './promises';
 import { withdrawnPrice } from './withdrawnPrice';
 
-const monthsLeft = (order: TownOrder) => TOWN_ORDER.monthsLeft(order.due - game.town.month());
+const monthsLeft = (order: TownOrder) => TOWN_ORDER.monthsLeft(endOf(order) - game.town.month());
 /** "2 of 4" loads. Goods on his cart count, because he took them. */
 const progress = (order: TownOrder) =>
   GUIDE_WORDS.countOf(

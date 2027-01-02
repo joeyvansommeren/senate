@@ -1,13 +1,16 @@
 // Peace, raids or wars: what the player chooses, and when it begins. Peace begins in the month in which he chooses it, and then nothing of
 // war costs, pays, works or hurts here. The other two wait for 1 January.
+
 import { QUARREL_NEWS } from '../../data/text/quarrels';
 import { RAID_NEWS } from '../../data/text/war';
 import { ENEMIES } from '../../data/war/enemies';
 import { ARMS_SHOPS } from '../../data/war/pieces';
 import { recallCarts } from '../people';
+import { giveUpWarHulls } from '../slip';
 import { shareWorkers } from '../staff';
 import type { Town } from '../town';
 import type { WarBook, WarSetting } from '../types';
+import { hasWideWater } from '../waters';
 import { dropBand } from './bands';
 import { mayChooseWar, newWarBook, settingOf } from './book';
 import { forgetQuarrel } from './quarrel';
@@ -25,7 +28,7 @@ export function chooseWar(t: Town, setting: WarSetting) {
   const isNow = setting === settingOf(t);
   if (!free.war && isNow) return;
   const isFirstDay = !t.state.tick;
-  free.war ??= newWarBook(isFirstDay ? setting : 'peace', t.month());
+  free.war ??= newWarBook(isFirstDay ? setting : 'peace', t.month(), hasWideWater(t.map));
   const book = free.war;
   if (isNow) delete book.next;
   else if (setting !== 'peace' && isFirstDay) book.setting = setting;
@@ -49,6 +52,7 @@ export function beginPeace(t: Town, book: WarBook) {
   book.hurt = [];
   // Their carts bring back what they have, and take nothing any more.
   for (const b of t.listOf('arms shops', ARMS_SHOPS)) recallCarts(t, b);
+  giveUpWarHulls(t);
   book.setting = 'peace';
   delete book.next;
   shareWorkers(t);

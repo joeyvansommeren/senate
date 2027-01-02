@@ -100,7 +100,7 @@ import { answerLetter, buyStreet, payLoan, rulesOfScenario } from './scenario';
 import { openShore } from './shore';
 import { isMooring } from './shoreSide';
 import { siteTicks, stepSites } from './sites';
-import { stepShips } from './slip';
+import { giveUpWarHulls, stepShips } from './slip';
 import { isUnneeded, setStaffOrder, shareWorkers, trouble } from './staff';
 import { setOrder } from './stores';
 import { stepStorm } from './storm';
@@ -132,6 +132,7 @@ import type {
   TradeOrder,
 } from './types';
 import { stepFight } from './war/battle';
+import { isArmed } from './war/book';
 import { stepWar } from './war/raids';
 import { passageOf, WALL_IN_LAND, wallAt, wallsOf } from './war/wallLine';
 import { refundOfWall, removeWall, stepWalls } from './war/walls';
@@ -882,6 +883,8 @@ export class Town {
     this.grovesAgain(last.groves, last.tick, isHeld);
     last.reverse?.(priorRuins ?? []);
     this.rebuild(true);
+    // A yard that comes back in peace has no ship of war on its stocks.
+    if (!isArmed(this)) giveUpWarHulls(this);
     // Nobody saw it standing. So the next building gets the same number as if it had never been there, and the town goes the same way.
     const [first, after] = last.numbers;
     if (this.state.tick === last.tick && this.state.next === after) this.state.next = first;

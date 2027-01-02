@@ -1,6 +1,6 @@
 // The panel of the shipyard: what grows on the stocks, the hulls that one can order, and all ships of the town.
 
-import { HULL_KINDS, HULLS, type HullKind } from '../data/hulls';
+import { HULL_KINDS, HULLS, type HullKind, WAR_HULLS } from '../data/hulls';
 import { BUILDING_NAMES, GOOD_ICONS, GOOD_NAMES, loadCount, loadsOf } from '../data/text';
 import { SHIP_GIVES, SHIP_NAMES, STEP_NAMES, SHIP_WORDS as words } from '../data/text/ships';
 import { MONTH } from '../data/year';
@@ -8,6 +8,7 @@ import { isOnStocks, isSound, leaks, shipsOf, soundUntil } from '../sim/ships';
 import { hullProblem, orderHull, stepsOf } from '../sim/slip';
 import type { Bld, Good, Ship, Stock } from '../sim/types';
 import { isAway, isSafeAtSea, setOctober } from '../sim/voyages';
+import { hasSeaWar } from '../sim/war/fleet';
 import { isSeenAtHome } from '../view/moorings';
 import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
@@ -66,7 +67,9 @@ function stocksHtml(b: Bld) {
 }
 
 function orderHtml(b: Bld) {
-  const buttons = HULL_KINDS.map((kind) => {
+  // A town at peace, or far from wide water, never hears of ships of war.
+  const kinds: HullKind[] = [...HULL_KINDS, ...(hasSeaWar(game.town) ? WAR_HULLS : [])];
+  const buttons = kinds.map((kind) => {
     const problem = hullProblem(game.town, b, kind);
     return html(
       `<button class="choice" data-do="order-hull" data-id="${b.id}" data-hull="${kind}"${problem ? ' disabled' : ''}>`,
@@ -91,7 +94,8 @@ function stateOfShip(ship: Ship) {
 /** Every ship of the town, and the one thing that the player says about her. */
 export function shipsHtml(): string {
   const { town } = game;
-  const ships = shipsOf(town);
+  // Those of war stand in the panel of their shed.
+  const ships = shipsOf(town).filter(({ kind }) => HULLS[kind].side === 'trade');
   if (!ships.length) return '';
   const rows = ships.map((ship) => {
     const isWell = isSound(town, ship) && !leaks(town, ship);

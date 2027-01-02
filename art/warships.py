@@ -13,7 +13,7 @@ from kit import S
 from people import Build, body, put
 from roof_steps import family_of
 from sizes import TALL
-from war_things import built, burning, leaning, tools_of_building
+from war_things import built, leaning, tools_of_building
 from water import arc, FRESH, OLD, STEPS, KIND, Hull, deck, detail_line, detail_strip, frames, lap, line_to, mate, sea, skin, slip, spine, standing, stocks, furled, WAY
 from work import stand
 
@@ -221,9 +221,12 @@ def shed(m, f, v):
     m.add([(x0 + BAY * 1.5 - .16, -1.97, .05), (x0 + BAY * 1.5 + .17, -1.97, .05), (x0 + BAY * 1.5 + .12, -.9, .078), (x0 + BAY * 1.5 - .12, -1.0, .075)], [(0, 1, 2, 3)], 'soilD')
     for k in range(9): m.rod((x0 - .2, -.9 + .02 * k, .03 + .035 * (k // 3)), (x0 - .16, .6 + .02 * k, .03 + .035 * (k // 3)), .011, None, ('warOarA', 'warOarB')[k % 2], 5) # oars that wait for new blades
 
+SMALL_IN_SHED = None # warboats.py puts its boat here
 def shedship(m, f, v):
-    """A ship in one bay of the shed, as a layer, stern first, so that she can leave at once. f: the bay, 1 to 3. v: 0 a trireme, 1 a liburna."""
-    shed(m, 1, 0); m.cover('shade'); kind = ('trireme', 'liburna')[v]; x = BAY * (f - 2); KIND[kind].z = 0; put(m, lambda q: warship(q, 0, kind, 'shut', water=False), x, -.1 if v else .1, .15, 0, 1.24)
+    """A ship in one bay of the shed, as a layer, stern first, so that she can leave at once. f: the bay, 1 to 3. v: 0 a trireme, 1 a liburna, 2 a guard boat."""
+    shed(m, 1, 0); m.cover('shade')
+    if v == 2: SMALL_IN_SHED(m, BAY * (f - 2)); return
+    kind = ('trireme', 'liburna')[v]; x = BAY * (f - 2); KIND[kind].z = 0; put(m, lambda q: warship(q, 0, kind, 'shut', water=False), x, -.1 if v else .1, .15, 0, 1.24)
     [m.rod((x + s * .42, y, .06), (x + s * .2, y, .4), .02, None, 'wtOldB', 6) for s in (-1, 1) for y in (-.8, .1, .9)]
 
 FIGURES, FRAMES = {}, {}
@@ -235,5 +238,5 @@ for _kind in ('trireme', 'liburna'):
             if _n != 8: FRAMES[_k + _h] = _n
 NO_SHADE = {n for n in FIGURES if n.startswith(('wake_', 'mast_'))}
 KINDS = {n: 'ship' for n in ('trireme', 'liburna', 'wake', 'mast')}
-MODELS = {'shipshed': (shed, 4, (1,), 1), 'shedship': (shedship, 4, (1, 2, 3), 2), 'shipshed_burns': burning(shed, 4), 'shedsite': (built(shed), 4, (1, 2), 1), **{f'slip_{k}': (warslip(k), 4, list(range(1, len(STEPS[k]) + 1)), 1) for k in ('trireme', 'liburna')}}
+MODELS = {'shipshed': (shed, 4, (1,), 1), 'shedship': (shedship, 4, (1, 2, 3), 3), 'shedsite': (built(shed), 4, (1, 2), 1), **{f'slip_{k}': (warslip(k), 4, list(range(1, len(STEPS[k]) + 1)), 1) for k in ('trireme', 'liburna')}}
 TWO_SIDES = {'shedsite'}

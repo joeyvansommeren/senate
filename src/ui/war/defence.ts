@@ -4,6 +4,7 @@
 import { box as boxLog } from '../../blackbox/box';
 import { BUILDING_NAMES, MONTH_NAMES, yearName } from '../../data/text';
 import { QUARREL_PANEL } from '../../data/text/quarrels';
+import { FLEET_WORDS, SAIL_STOPS, SAIL_WORDS } from '../../data/text/ships';
 import {
   ANSWER_NEEDS,
   ANSWER_WORDS,
@@ -27,7 +28,8 @@ import { xyOf } from '../../sim/ground';
 import type { Band, Kind, Raid, RaidAnswer } from '../../sim/types';
 import { bandProblem, dropBand, formBand, lacksField, mostBands, whatStops } from '../../sim/war/bands';
 import { drillLeft, isArmed, isReady, lacksOf, warOf } from '../../sim/war/book';
-import { headsOf, oddsOf, theirBands } from '../../sim/war/odds';
+import { mayServe, setAboard, warShips } from '../../sim/war/fleet';
+import { headsOf, oddsAtSea, oddsOf, slipsBy, theirBands } from '../../sim/war/odds';
 import { pensionsNow } from '../../sim/war/pension';
 import {
   buyRoad,
@@ -51,13 +53,16 @@ import {
   readyBands,
   talkNeeds,
   triesWall,
+  whyNoSail,
 } from '../../sim/war/raids';
+import { comesBySea } from '../../sim/war/sea';
 import { crewed, homesOutside, isClosed, strengthOf, wallsOf, wayIn } from '../../sim/war/walls';
 import { asText, html, onAction } from '../dom';
 import { commands, game } from '../game';
 import { mark, svg } from '../icons';
 import { closeLedger, type PageHtml } from '../ledger';
 import { forgetWarChange } from './choice';
+import { fleetHtml } from './fleet';
 import { pensionHtml } from './pension';
 import { signHtml } from './signs';
 
@@ -89,6 +94,7 @@ export function defencePage(): PageHtml {
       quarrelHtml(),
       raid && raidHtml(raid),
       isArmed(town) && bandsHtml(),
+      isArmed(town) && fleetHtml(),
       isArmed(town) && armsHtml(),
       isArmed(town) && ringHtml(),
       stoneHtml(),
@@ -97,16 +103,21 @@ export function defencePage(): PageHtml {
 }
 
 // ---------- what we say ----------
-const ANSWERS: RaidAnswer[] = ['talk', 'pay', 'go', 'shut', 'give'];
+/** Five for each side: who comes down the road finds a gate, and who comes by water a ship. */
+const ANSWERS: Record<'road' | 'water', RaidAnswer[]> = {
+  road: ['talk', 'pay', 'go', 'shut', 'give'],
+  water: ['talk', 'pay', 'go', 'sail', 'give'],
+};
 function raidHtml(raid: Raid) {
   const { town } = game;
   const asked = isAsked(town, raid);
-  const list = asked ? ANSWERS : ANSWERS.slice(0, 1);
+  const all = ANSWERS[comesBySea(raid.who) ? 'water' : 'road'];
+  const list = asked ? all : all.slice(0, 1);
   return html(
     asked && whoComesHtml(raid),
     `<section class="answers" data-key="answers"><h2>${WAR_WORDS.raid.choose}</h2>`,
     ...list.map((answer) => answerHtml(raid, answer)),
-    asked && `<p class="dim">${WAR_WORDS.raid.says}</p>`,
+    asked && `<p class="dim">${comesBySea(raid.who) ? WAR_WORDS.raid.saysSea : WAR_WORDS.raid.says}</p>`,
     `<button class="show" data-do="show-building" data-id="${raid.aim}">${svg('pin')}${WAR_WORDS.raid.show}</button>`,
     '</section>',
   );
@@ -114,7 +125,7 @@ function raidHtml(raid: Raid) {
 /** Which arms they carry, so that one knows what to form. */
 function whoComesHtml(raid: Raid) {
   const counts = new Map<TheirUnit, number>();
-  for (const { unit, men = 0 } of theirBands(raid))
+  for (const { unit, men = 0 } of theirBands(raid, comesBySea(raid.who)))
     counts.set(unit as TheirUnit, (counts.get(unit as TheirUnit) ?? 0) + men);
   const list = [...counts].map(([unit, men]) => THEIR_NAMES[unit].so(men));
   const brings = (raid.brings ?? []).map((one) =>
@@ -131,18 +142,22 @@ function answerHtml(raid: Raid, answer: RaidAnswer) {
   const { name, so } = ANSWER_WORDS[answer];
   const problem = answerProblem(town, raid, answer);
   const isSaid = raid.answer === answer;
+  const isOff = isSaid && answer === 'sail' && !!whyNoSail(town);
   return html(
-    `<div class="answer" data-key="${answer}"><button data-do="answer-raid" data-answer="${answer}" aria-pressed="${isSaid}"${problem ? ' disabled' : ''}>${isSaid ? mark('done') : ''}<span>${name}</span></button>`,
-    `<div><p>${so}</p>${costOf(raid, answer)}</div></div>`,
+    `<div class="answer" data-key="${answer}"><button data-do="answer-raid" data-answer="${answer}" aria-pressed="${isSaid}"${problem ? ' disabled' : ''}>${isSaid ? mark(isOff ? 'open' : 'done') : ''}<span>${name}</span></button>`,
+    `<div><p>${answer === 'go' && comesBySea(raid.who) ? beachSo(raid) : so}</p>${costOf(raid, answer)}</div></div>`,
   );
 }
-const needsHtml = ({ plots, farms, food, grain, coins }: PeaceNeeds) =>
+const beachSo = (raid: Raid) =>
+  `${WAR_WORDS.raid.beach}${slipsBy({ ...raid, answer: 'go' }) ? ` ${WAR_WORDS.raid.slips}` : ''}`;
+const needsHtml = ({ plots, farms, landings, food, grain, coins }: PeaceNeeds) =>
   html(
     coins > 0 && `<p><b>${ANSWER_NEEDS.coins(coins)}</b></p>`,
     '<ul class="marks">',
     grain && need(QUARREL_PANEL.grain, grain.now, grain.wants),
     plots && need(ANSWER_NEEDS.plots, plots.now, plots.wants),
     farms && need(QUARREL_PANEL.farms, farms.now, farms.wants),
+    landings && need(FLEET_WORDS.landings, landings.now, landings.wants),
     need(ANSWER_NEEDS.food, food.now, food.wants),
     '</ul>',
   );
@@ -188,7 +203,17 @@ function costOf(raid: Raid, answer: RaidAnswer): string {
   if (answer === 'give')
     return `<p><b>${ANSWER_NEEDS.loads(loadsFor(raid), aimName(town.bld(raid.aim)?.kind ?? 'store'))}</b></p>`;
   if (answer === 'shut') return shutHtml(raid);
-  const called = warOf(town)!.bands.filter((b) => b.called);
+  if ((answer === 'go' || answer === 'sail') && answerProblem(town, raid, answer) === 'late')
+    return `<p class="dim">${WAR_WORDS.raid.late}</p>`;
+  const stop = answer === 'sail' ? whyNoSail(town) : undefined;
+  if (stop) return `<p class="warn"><b>${SAIL_WORDS.off}</b> ${SAIL_STOPS[stop.why].long(stop.spears)}.</p>`;
+  if (answer === 'sail') {
+    const odds = oddsAtSea(town, raid);
+    return odds && !answerProblem(town, raid, 'sail')
+      ? oddsHtml(odds, WAR_WORDS.fight.onWater)
+      : `<p class="dim">${FLEET_WORDS.noShips}</p>`;
+  }
+  const called = warOf(town)!.bands.filter((b) => b.called && !b.aboard);
   const goes = called.length ? called : readyBands(town);
   const odds = oddsOf(town, raid, goes);
   if (!odds) return `<p class="dim">${ANSWER_NEEDS.none}</p>`;
@@ -245,7 +270,7 @@ function stopsHtml(bands: Band[]) {
 /** One word for its state, and a mark: never the colour alone. */
 function stateOf(band: Band): { text: string; isGood: boolean } {
   if (band.called) return { text: words.called, isGood: true };
-  if (isReady(band)) return { text: words.ready, isGood: true };
+  if (isReady(band)) return { text: band.aboard ? FLEET_WORDS.aboard : words.ready, isGood: true };
   const [lack] = lacksOf(band);
   // Nobody here makes such a thing.
   const maker = lack && LOTS[lack.piece].by;
@@ -285,12 +310,20 @@ function bandRow(band: Band) {
     isOpen && `<tr class="detail" data-key="men-${band.id}"><td colspan="4">${menHtml(band)}</td></tr>`,
   );
 }
+/** With a ship of war, and while nobody is out, a band of spears can change its place. */
+const isBoarding = (band: Band) =>
+  !band.called &&
+  !warOf(game.town)!.fight &&
+  mayServe(band) &&
+  (!!band.aboard || warShips(game.town).length > 0);
 /** Who they are, by name and by work, and what stands still without them. */
 function menHtml(band: Band) {
   return html(
     `<ul class="men">${band.men.map((man) => `<li><b>${asText(manName(man))}</b> ${tradeOf(man.trade)}</li>`).join('')}</ul>`,
     band.skill > 0 && `<p class="dim">${words.skill(band.skill)}</p>`,
     !band.called && stopsHtml([band]),
+    isBoarding(band) &&
+      `<button data-do="board-band" data-id="${band.id}">${band.aboard ? FLEET_WORDS.setAshore : FLEET_WORDS.setAboard}</button>`,
     !warOf(game.town)!.fight &&
       !band.called &&
       `<button data-do="drop-band" data-id="${band.id}">${words.drop}</button>`,
@@ -388,6 +421,11 @@ onAction({
   'open-band': ({ dataset }) => {
     const id = Number(dataset.id);
     open = open === id ? undefined : id;
+    commands.refresh();
+  },
+  'board-band': ({ dataset }) => {
+    const id = Number(dataset.id);
+    setAboard(game.town, id, !warOf(game.town)!.bands.find((b) => b.id === id)?.aboard);
     commands.refresh();
   },
   'drop-band': ({ dataset }) => {

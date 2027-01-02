@@ -21,6 +21,7 @@ import { RANKS, type RankDef } from '../data/rank';
 import { ANNAL_WORDS, quietNames, ROME_LINES, theatreYear } from '../data/text/annals';
 import { SHOWS } from '../data/theatre';
 import { withPartners } from '../data/trade';
+import { ENEMIES } from '../data/war/enemies';
 import { MONTH } from '../data/year';
 import { today } from './calendar';
 import { coinFace } from './coin';
@@ -178,10 +179,13 @@ const HAPPENED: Record<AnnalLine, (f: YearFacts) => boolean> = {
   quarrelWon: isQuarrelOver('won'),
   quarrelLost: isQuarrelOver('lost'),
   quarrelTired: isQuarrelOver('tired'),
-  raidLost: isRaid('lost', 'home', 'give'),
-  raidWon: isRaid('won'),
-  raidTalk: isRaid('talk'),
-  raidPaid: isRaid('pay'),
+  seaLost: isRaid(true, 'lost', 'home', 'give'),
+  seaWon: isRaid(true, 'won'),
+  seaTalk: isRaid(true, 'talk'),
+  raidLost: isRaid(false, 'lost', 'home', 'give'),
+  raidWon: isRaid(false, 'won'),
+  raidTalk: isRaid(false, 'talk'),
+  raidPaid: (facts) => isRaid(false, 'pay')(facts) || isRaid(true, 'pay')(facts),
   fiveHundred: ({ year, before }) => passes(500, year, before),
   grew: ({ year, before }) =>
     !!before && year.people >= before.people * (1 + GREW.part) && year.people >= before.people + GREW.people,
@@ -206,10 +210,13 @@ const HAPPENED: Record<AnnalLine, (f: YearFacts) => boolean> = {
   quietStreet: () => true,
   quietBread: () => true,
 };
-/** The last raid of this year ended like this. */
-function isRaid(...hows: PastRaid['how'][]) {
+/** The last raid of this year ended like this, on the road or from the water. */
+function isRaid(byBoat: boolean, ...hows: PastRaid['how'][]) {
   return ({ t }: YearFacts) =>
-    !!t.state.freePlay?.war?.past.some(({ how, month }) => month >= t.month() - 12 && hows.includes(how));
+    !!t.state.freePlay?.war?.past.some(
+      ({ who, how, month }) =>
+        month >= t.month() - 12 && hows.includes(how) && !!ENEMIES[who].water === byBoat,
+    );
 }
 function isQuarrelOver(end: QuarrelEnd) {
   return ({ t }: YearFacts) =>

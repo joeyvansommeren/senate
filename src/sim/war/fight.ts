@@ -1,9 +1,11 @@
 // One beat of a fight, and nothing else: no town, no picture and no clock. Whole numbers only, so that the browser and the tests give the
 // same end. Each beat looks at one and the same moment for all bands, and only then lets all of it happen: nobody gains by being first
 // in the list.
+
 import { FIGHT, FINE } from '../../data/war/rules';
 import { sizeOf, UNITS, type Unit } from '../../data/war/units';
 import { AT_WALL } from '../../data/war/walls';
+import type { Man } from '../types';
 import { filesFor, heightAt, isOpenAt, isWood, type Land, seenFrom, tileOf, wayTo, widthAt } from './land';
 
 export type Face = 'front' | 'left' | 'right' | 'rear';
@@ -31,6 +33,8 @@ export interface FightBand {
   side: 0 | 1;
   /** The id of our band. */
   band?: number;
+  /** The id of our ship. */
+  ship?: number;
   /** The middle of the band, in sixteenths of a tile, now and one beat ago. */
   x: number;
   y: number;
@@ -91,6 +95,10 @@ export interface Fight {
   y: number;
   wide: number;
   deep: number;
+  /** It is on the water. */
+  sea?: true;
+  /** Who is on board of each of our ships, by name: chosen when they go out, and the same ones are counted afterwards. */
+  crews?: { ship: number; rowers: Man[]; spears: (Man & { band: number })[] }[];
   /** Our men came in looking this way, and theirs the other way. */
   ours: Look;
   bands: FightBand[];
