@@ -54,19 +54,23 @@ export function stepPedlar(t: Town, tickOfMonth: number) {
   if (!good || !shop) return;
   const coins = Math.round((GOOD_DEFS[good].costs! * PEDLAR.asks * PEDLAR.units) / LOAD);
   const free = t.state.freePlay;
-  free.pedlar = { month: t.month(), good, units: PEDLAR.units, coins };
+  // An older town knows only his last basket.
+  const told = free.pedlar?.told ?? (free.pedlar ? [free.pedlar.good] : []);
+  const isNews = !told.includes(good);
+  free.pedlar = { month: t.month(), good, units: PEDLAR.units, coins, told: isNews ? [...told, good] : told };
   // His own number, and not the next one of the town: who only looks at his basket has the same town as without him.
   const next = t.state.next;
   send(t, 'pedlar', shop.place.id, shop.way).id = -t.month();
   t.state.next = next;
-  addNotice(
-    t,
-    free,
-    'news',
-    `pedlar-${t.month()}`,
-    POST_WORDS.pedlar.news(GOOD_NAMES[good].toLowerCase(), coins),
-    doorsOf(t, shop.place)[0],
-  );
+  if (isNews)
+    addNotice(
+      t,
+      free,
+      'news',
+      `pedlar-${t.month()}`,
+      POST_WORDS.pedlar.news(GOOD_NAMES[good].toLowerCase(), coins),
+      doorsOf(t, shop.place)[0],
+    );
   t.revision++;
 }
 /** At the shop he sits down, and then he goes back the same way. True if he is gone. */

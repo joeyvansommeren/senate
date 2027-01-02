@@ -11,8 +11,10 @@ import { buildSites, layoutOf } from './buildSites';
 import { streetsWithin } from './errands';
 import { previewFields, restOf } from './fields';
 import { isTooLate } from './fieldWork';
+import { fillShop, moreCarts } from './fillShop';
 import { localBakery } from './firstHours';
 import type { Free } from './freePlay';
+import { moreBread, moreSellers } from './goodStreet';
 import { doorsAt, doorsOf, neighbours, tileAt, tilesBetween, xyOf } from './ground';
 import { homesOf, takesBread } from './hawkers';
 import { countFloors, hasNeed } from './homes';
@@ -24,11 +26,11 @@ import { chestOf } from './money';
 import { nearPlaces, wantedOf } from './nearPlaces';
 import { placesFor } from './places';
 import { hasGoodTable, nextRank } from './rank';
-import { type ActLook, PLOTS_AT_ONCE, placeThatServes } from './rankActs';
+import { type ActLook, helpHome, PLOTS_AT_ONCE, placeThatServes } from './rankActs';
 import { homesOn, planRounds } from './rounds';
 import { wageNow } from './silver';
 import { availableAt, has, isOpenStore } from './stores';
-import { freeHands } from './story/advice';
+import { beforeShop, freeHands } from './story/advice';
 import type { Town } from './town';
 import { tradeRows } from './trade';
 import type { Bld, Good, GuideStep, Kind } from './types';
@@ -42,6 +44,8 @@ const step = (task: string, action: Partial<GuideStep>): GuideStep => ({
 });
 const build = (tool: Kind, place: number, task: string) => step(task, { offers: [{ tool, place }] });
 
+/** So many tables he looks at before he says what one of them misses. */
+const DOORS = 8;
 type Shop = 'food' | 'goods';
 const sites = new WeakMap<Town, { key: string; rounds: Map<string, Set<number>> }>();
 function round(t: Town, kind: Shop, tile: number) {
@@ -127,6 +131,18 @@ export function hungryStreet(f: Free, task?: string) {
     if (!doors.some((home) => home.hungry)) continue;
     const have = FOODS.reduce((sum, g) => sum + has(seller, g), 0);
     const need = doors.reduce((sum, home) => sum + home.floors, 0);
+    const fill =
+      have < need &&
+      !t.state.blds.some((b) => b.kind === 'granary' && b.site) &&
+      (fillShop(t, seller) ?? moreCarts(t, seller));
+    if (fill)
+      return step(fill.task, {
+        id: fill.id ?? 'hunger',
+        say: FREE_HUNGER.say,
+        place: fill.place,
+        ...(fill.tool && { tool: fill.tool }),
+        ...(fill.good && { good: fill.good }),
+      });
     if (have < need)
       return step(TABLE_GUIDE.short(have, need), {
         id: 'hunger',
@@ -138,6 +154,8 @@ export function hungryStreet(f: Free, task?: string) {
 
 function extraShop(f: Free) {
   if (f.food <= FOOD_WARNING.last || f.money < BUILDINGS.food.cost) return;
+  const [worst] = f.homes.filter((h) => h.hungry > 0).sort((a, b) => b.hungry - a.hungry);
+  if (!worst || beforeShop(f, worst)) return;
   const advice = shop(
     f,
     'food',
@@ -270,11 +288,21 @@ export function tableGuide(f: Free, look: ActLook): GuideStep | undefined {
   if (site) return step(WAIT_WORDS.site, { place: tileAt(t, site.x, site.y) });
   if (look.noRoom) {
     const act = book.corner?.act;
-    return roomAtTable(f, act === 'shrine' || act === 'fountain' ? act : 'plot');
+    const room = roomAtTable(f, act === 'shrine' || act === 'fountain' ? act : 'plot');
+    if (room) return room;
   }
   const cost = chestOf(t) + BUILDINGS.food.cost;
   if (money < cost) return step(TABLE_GUIDE.save(cost, money), {});
-  const waiting = f.homes.find((h) => !hasGoodTable(h));
+  const poor = f.homes.filter((h) => !hasGoodTable(h));
+  for (const one of poor.slice(0, DOORS)) {
+    const help = helpHome(f, one, 2, chestOf(t));
+    if (help) return { ...help, say: RANK_ACT_SAYS.praefectura };
+  }
+  // Everything stands there, and one man does not carry enough of it. That is something to do, and "check this house" is not.
+  const doors = poor.slice(0, DOORS);
+  const more = moreSellers(t, doors, freeHands(t)) ?? moreBread(t, doors, freeHands(t));
+  if (more) return { ...more, say: RANK_ACT_SAYS.praefectura };
+  const [waiting] = poor;
   if (waiting) return step(TABLE_GUIDE.meals(rank.steps[1].now), { place: tileAt(t, waiting.x, waiting.y) });
 }
 
@@ -298,7 +326,7 @@ export function roomAtTable(f: Free, kind: Kind, near?: number) {
       return step(TABLE_GUIDE.reserve(kind), { place });
     return step(words.streetFor(kind), { id: 'street-for', tool: 'street', place });
   }
-  return step(TABLE_GUIDE.clear, {});
+  return undefined;
 }
 
 function deliveryFor(f: Free) {

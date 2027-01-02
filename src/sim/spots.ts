@@ -7,6 +7,7 @@ import { YIELDS } from '../data/land';
 import { TERRAIN } from '../data/terrain';
 import { ALTAR } from '../data/works';
 import { isAlongArches } from './aqueduct';
+import { cartReaches } from './cartReach';
 import { streetStep } from './crossingLine';
 import { coversPit } from './faesulae';
 import { isField } from './fieldLand';
@@ -189,6 +190,7 @@ function search(t: Town, kind: Kind, near: number, streets: ReturnType<typeof su
   const [nearX, nearY] = xyOf(t, near);
   const { costs, behind } = streets;
   const serves = servesHome(t, kind, t.bld(t.buildingAt[near]));
+  const isFilled = cartReaches(t, kind);
   const keepPit = t.map.key === 'faesulae' && !t.state.freePlay?.scenario && kind !== 'claypit';
   const width = t.map.size;
   // Once there are enough places for a later street, only a door on a street of the gate can win.
@@ -240,6 +242,8 @@ function search(t: Town, kind: Kind, near: number, streets: ReturnType<typeof su
     const street = streetTo(x, y);
     if (street === undefined || (isLater ? !lacksOnlyStreet(t, kind, x, y) : street > 0)) continue;
     if (!serves(x, y)) continue;
+    // A place without a street has no cart yet: then the street decides.
+    if (!isLater && !isFilled(doorsAt(t, x, y, size))) continue;
     if (keepPit && coversPit(t, x, y, size)) continue;
     if (!YIELDS[kind] && takesMeadow(t, tilesIn(t, x, y, size))) {
       costly ??= { tile, street };
@@ -249,9 +253,12 @@ function search(t: Town, kind: Kind, near: number, streets: ReturnType<typeof su
     const full = YIELDS[kind]?.units;
     const gives = full ? yieldAt(t, kind, x, y)!.units / full : 1;
     const value = gives - street * WORTH.street - far * WORTH.far;
+    // Without a harvest every place does the same work, and the nearest free one beside a street costs no street.
+    if (!full && !isLater) {
+      best = { tile, street, value };
+      break;
+    }
     if (!best || value > best.value) best = { tile, street, value };
-    // Without a harvest the nearest place is the best one.
-    if (!full && !isLater) break;
   }
   if (!best) return costly;
   const { tile, street } = best;

@@ -131,7 +131,8 @@ views['3 no room'] = async (page) => {
       game.refresh();
     }, act);
     const task = await page.locator('#guide .task').textContent();
-    ok(task?.includes(act) && task.includes('Missing'), task ?? '');
+    // No ground is left, so he names the house that makes room.
+    ok(task?.includes(act) && task.includes('Remove this home'), task ?? '');
     await fits(page, '#guide');
   }
 };
@@ -139,7 +140,10 @@ views['4 wages and taxes'] = async (page) => {
   const tile = await page.evaluate(() => {
     const { town } = freeTown();
     const store = town.place('store', 10, 21)!;
-    Object.assign(store, { site: 0, stock: { clay: 80 } });
+    Object.assign(store, { site: 0, stock: { clay: 160 } });
+    // The only pit rests when the clay of a whole year lies in the store.
+    town.state.tick = 13 * 840;
+    town.state.flows.clay = { made: [40], used: [40] };
     town.pave(Array.from({ length: 6 }, (_, i) => (23 - i) * town.map.size + 4));
     const pit = town.place('claypit', 5, 18)!;
     pit.site = 0;

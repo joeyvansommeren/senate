@@ -44,7 +44,7 @@ import { BEST_QUALITY, HANDSOME, SETTLE_MONTHS } from '../data/homes';
 import { FISHING, HERDS, YIELDS } from '../data/land';
 import type { Level } from '../data/levels';
 import { FREE_PLAY_START, MODES } from '../data/modes';
-import { CREDIT, STREET_COST } from '../data/rules';
+import { CREDIT } from '../data/rules';
 import { FOOD_WARNING, MONEY_WARNING, STORY_EVERY } from '../data/story';
 import {
   GOOD_NAMES,
@@ -71,6 +71,7 @@ import {
   FREE_STEP_WORDS,
   FREE_STREET,
   FREE_STREET_OVER,
+  foodChoice,
   MAP_WORDS,
   type MapWords,
   NO_MAP_WORDS,
@@ -78,8 +79,10 @@ import {
   STERN_WINTER_WITH_LAMP,
   WINTER_BY_PORTUNUS,
 } from '../data/text/freePlay';
+import { STREET_WORDS } from '../data/text/goodStreet';
 import { WINTER_WORDS } from '../data/text/levels';
 import { CUT_OFF, RANK_ACT_SAYS, RANK_ACT_WORDS } from '../data/text/rankActs';
+import { buildingCalled, SAGA_WORDS } from '../data/text/sagas';
 import { WAIT_WORDS } from '../data/text/story';
 import { TABLE_GUIDE } from '../data/text/tableGuide';
 import { WORK_WORDS } from '../data/text/trust';
@@ -97,7 +100,8 @@ import { isBarleyLeft } from './barleyUse';
 import { stepBench } from './bench';
 import { isNews } from './bigPlans';
 import { hasBricks } from './bricks';
-import { burntPlace } from './burntPlace';
+import { buildSites } from './buildSites';
+import { burntPlace, tentsFirst } from './burntPlace';
 import { askForCoin } from './coin';
 import { isCouncilNotice, stepCouncil, stillAsking } from './council';
 import { crossingsOf, isOpenCrossing } from './crossingLine';
@@ -135,14 +139,15 @@ import { isToolHidden } from './hidden';
 import { countFloors, missingNeeds } from './homes';
 import { placesOnMap } from './ironworks';
 import { yieldAt, yieldsNow } from './land';
-import { fishAt, fisheryAt, shareFish } from './landing';
+import { fishAt, fisheryAt, netsStayHome, shareFish } from './landing';
 import { isWinterBreak, levelRules } from './levelRules';
 import { loafAsked } from './loaf';
+import { makeRoom } from './makeRoom';
 import { sellsFood, sellsGoods } from './market';
 import { FOODS, foodsInPantry } from './meals';
-import { chestOf, monthlyBalance } from './money';
+import { chestOf } from './money';
 import { FAMILY } from './names';
-import { endOfStreet, newStreetFor } from './nearPlaces';
+import { endOfStreet, nearPlaces, wantedOf } from './nearPlaces';
 import { favourRuns } from './offerings';
 import { stepOtherTowns } from './otherTown';
 import { coinsLast } from './outlook';
@@ -165,19 +170,25 @@ import {
   isAct,
   lookForGuide,
   lookOf,
+  moreFood,
   openSteps,
   PLOTS_AT_ONCE,
+  roomOrHelp,
   stepCorner,
 } from './rankActs';
+import { wakeAdvice } from './resting';
 import { homesOfRound } from './rounds';
 import { ruinsOf } from './ruins';
 import { debtOfSaga, sagaGuide, waitsForStory } from './saga';
 import { isFeastNear } from './sagaAdvice';
-import { cardsNow, giveBoats, scenarioGuide, stepScenario } from './scenario';
+import { cardsNow, giveBoats, playOf, scenarioGuide, stepScenario } from './scenario';
 import { theatreWish } from './shows';
 import { newSilver } from './silver';
 import { spotFor } from './spots';
 import { jobsOf } from './staff';
+import { stageLook } from './stageGuide';
+import { foundNow, noteSaid } from './steady';
+import { type LandOffer, landPrice } from './stepPrice';
 import { has, keepersOf, refuserOf } from './stores';
 import { isStormJustOver } from './storm';
 import {
@@ -198,10 +209,12 @@ import { checkRuin } from './story/end';
 import { dropOld, runList } from './story/events';
 import { kindsOf, type Scene, sceneOf } from './story/facts';
 import { FIRST_RULES, firstOpen, markDone, placeOf, type StepRule, saysAt, stepKey } from './story/steps';
+import { freePlayTools } from './story/tools';
 import { paintedWords, paintNext } from './story/wall';
 import { closerGranary } from './streetSupply';
 import { hungryStreet, roomAtTable, tableGuide } from './tableGuide';
 import { isTaxNoticeTrue, newTaxes } from './taxes';
+import { isTight } from './tightFood';
 import type { Town } from './town';
 import { stepOrder, stillOrdering } from './townOrder';
 import {
@@ -219,6 +232,8 @@ import { newWorkYear, timeForShift, warnedHome, warningKey } from './trust';
 import type { Bld, FreePlay, Good, GuideStep, GuideTool, Kind, MapDef, Notice, ToolName } from './types';
 import { snowNow } from './weather';
 import { stepBuckets } from './wolf';
+import { stagesOf } from './works';
+import { canPayYear, closeAdvice, earnsItsWages, endOfDebt, monthNow, yearShort } from './yearPay';
 
 /** What free play has and the story has not, on its first day. The cards are read: see beginFreePlay(). */
 export const newFreePlay = (map: MapDef, level: Level = 'roman'): FreePlay => ({
@@ -336,6 +351,8 @@ export const offersOf = (t: Town, offers: Offer[]) =>
     if (near === undefined || (tool === 'landing' && fishLeft(t, near) < POOR_FISHING)) return [];
     const spot = spotFor(t, tool, near);
     if (!spot || isPoorLand(t, tool, spot.tile)) return [];
+    // While strange boats lie out there no net goes into that water. He offers it again when they are gone.
+    if (tool === 'landing' && netsStayHome(t, spot.tile)) return [];
     return [
       {
         tool: tool as ToolName,
@@ -407,7 +424,7 @@ function nextNeed(f: Free): Look {
     .filter((b) => b.q === DECENT - 1)
     .map((home) => ({ home, lacks: missingNeeds(t, home, DECENT) }))
     .sort((a, b) => a.lacks.length - b.lacks.length);
-  const { wait, shrine, goods, plates, noRoom } = FREE_STEP_WORDS.decent;
+  const { wait, shrine, goods, plates } = FREE_STEP_WORDS.decent;
   if (!homes.length) return { task: wait, tool: null };
   // A home between other homes on all sides cannot be the first one.
   const possible = homes.find(({ home, lacks }) => {
@@ -429,7 +446,10 @@ function nextNeed(f: Free): Look {
     const look = doWork(t, there, 1);
     return look.done ? { task: wait, tool: null, place } : { ...look, place };
   };
-  if (!possible) return { task: noRoom, tool: 'street', place };
+  if (!possible) {
+    const room = makeRoom(t, need === 'fountain' ? 'fountain' : 'shrine', home);
+    return { task: room.task, tool: null, place: room.place, id: room.id };
+  }
   if (need === 'fountain') return oneNear('fountain', near('fountain', BUILDINGS.fountain.reach!));
   if (need === 'shrine') return oneNear('shrine', near('shrine', BUILDINGS.shrine.reach!), shrine);
   if (need !== 'goods') return { task: wait, tool: null, place };
@@ -437,8 +457,8 @@ function nextNeed(f: Free): Look {
   const look = oneNear('goods', shops, goods);
   if (look.task !== wait || shops.some((shop) => has(shop, 'pottery'))) return look;
   if (stockOf(t, 'pottery') >= LOAD) return { task: plates, tool: null, place };
-  const { say, tool } = moreOf(f, 'pottery');
-  return { task: `${FREE_STEP_WORDS.decent.noPlates} ${say}`, tool };
+  const { say, tool, place: maker } = moreOf(f, 'pottery');
+  return { task: `${FREE_STEP_WORDS.decent.noPlates} ${say}`, tool, place: maker };
 }
 
 /** Fish and pork lie in a granary, wool and clay in a store. Null if all these goods have such a place. */
@@ -459,7 +479,8 @@ export const keeperFirst = (t: Town, kinds = LAND_KINDS) =>
 
 /** What this town makes and a partner buys, the dearest first. Nobody has to sell his bread. */
 export function toSell(t: Town): Good[] {
-  const own: Good[] = ownGoods(t).filter((good) => good !== 'grain');
+  const isShort = isTight(t);
+  const own: Good[] = ownGoods(t).filter((good) => good !== 'grain' && !(isShort && FOODS.includes(good)));
   return goodsWithBuyers(t, own);
 }
 
@@ -508,7 +529,7 @@ const RULES: Record<FreeStepId, StepRule<Free>> = {
   corner: {
     look: (f) => {
       const look = nextNeed(f);
-      return begunCorner(f.t) && look.tool === null ? DONE : look;
+      return begunCorner(f.t) && look.tool === null && !look.id ? DONE : look;
     },
   },
   granary: { look: (f) => works(f, 'granary'), holds: ({ t }) => kindsOf(t, 'granary').length > 0 },
@@ -571,7 +592,7 @@ const makes = (b: Bld): Good | undefined => (b.kind === 'farmhouse' ? 'grain' : 
 function earnMore(f: Free): Look | null {
   const { t } = f;
   if (f.money >= COINS_TO_SPARE || !f.homes.length) return null;
-  const loses = Math.round(-monthlyBalance(t));
+  const loses = Math.round(-monthNow(t));
   if (loses <= 0) return null;
   const { sell, weave } = FREE_EARN;
   const look = (help: string, tool: ToolName | null = null): Look => ({
@@ -581,6 +602,7 @@ function earnMore(f: Free): Look | null {
   // Goods lie there, and a partner would take them.
   const rows = tradeRows(t);
   const isOffered = (good: Good) => rows.some((row) => row.good === good && row.order.kind === 'sell');
+  const isShort = isTight(t);
   // Nobody sells the grain that he paid for.
   const isBought = (good: Good) => rows.some((row) => row.good === good && row.order.kind === 'buy');
   if (
@@ -590,6 +612,7 @@ function earnMore(f: Free): Look | null {
         !isShut &&
         order.kind !== 'sell' &&
         stock - kept >= LOAD &&
+        !(isShort && FOODS.includes(good)) &&
         !isOffered(good) &&
         !isBought(good),
     )
@@ -604,6 +627,9 @@ function earnMore(f: Free): Look | null {
   if (kindsOf(t, 'sheep').length && !kindsOf(t, 'weaver').length) return look(weave, 'weaver');
   return null;
 }
+
+/** The chest is no comfort any more, and it goes down. */
+const losesCoins = ({ t, money }: Free) => money < COINS_TO_SPARE && monthNow(t) < 0;
 
 /** Empty plots that no street can reach. The sign on the map says so, and nobody waits for them. */
 export const lostPlots = (t: Town) =>
@@ -659,22 +685,43 @@ function breadRoad(f: Free): GuideStep | undefined {
   const near = shop && tileAt(t, shop.x, shop.y);
   return withTool(f, { id: 'rank-granary', say: again, task, done: false }, 'granary', near, near);
 }
+/** In a story too, a goal can wait and people cannot: a roof, food and the chest go before it. Only with what this story has. */
+function needsFirst(f: Free): GuideStep | undefined {
+  const { t } = f;
+  if (playOf(t)?.book.state !== 'open' || playOf(t)?.book.letter) return undefined;
+  const road = burntPlace(t) ?? tentsFirst(t);
+  if (road) return road;
+  const hunger = hungerOf(f);
+  const step = hunger && warns(f, 'hunger', hunger);
+  const has = (tool: GuideStep['tool']) =>
+    !tool || tool === 'street' || (freePlayTools(t) as string[]).includes(tool);
+  if (step && canDo(step) && has(step.tool) && (step.offers ?? []).every(({ tool }) => has(tool)))
+    return foodOnCredit(f, step);
+  return undefined;
+}
+/** The story has its own days and its own way out of a debt, so its guide goes before a word about the chest. */
+function guideOfStory(f: Free): GuideStep | null {
+  const { t } = f;
+  const step = needsFirst(f) ?? scenarioGuide(t);
+  return step || f.money >= CREDIT / 2 ? step : (wakeAdvice(t) ?? closeAdvice(t) ?? inDebt(f));
+}
 function nextStep(t: Town): GuideStep | null {
   const { freePlay } = t.state;
   if (!freePlay) return null;
-  if (freePlay.scenario) return scenarioGuide(t);
+  if (freePlay.scenario) return guideOfStory(freeOf(t, freePlay));
   if (freePlay.ruined) return null;
   // The clock stands. Nobody can be hungry or earn a coin before the next episode begins.
   if (freePlay.saga && waitsForStory(t)) return sagaGuide(t);
   const f = freeOf(t, freePlay);
-  const road = breadRoad(f);
+  // A saga has its own guide, and that one goes before the tents.
+  const road = breadRoad(f) ?? (freePlay.saga ? undefined : tentsFirst(t, true));
   if (road) return road;
   // They wait out there for one word, and the sign writer cannot say it.
-  if (!freePlay.saga && !isPressing(f) && asksAtSea(t))
+  if (!freePlay.saga && !isHard(f) && asksAtSea(t))
     return { id: 'boats', say: SEA_GUIDE.say, task: SEA_GUIDE.task, place: roadstead(t), done: false };
-  // In a saga hunger and an empty chest go first, then the story, and then what a free town is told.
+  // In a saga hunger goes first, and in a debt what brings coins goes before a task that costs some. Then the story, and then what a free town is told.
   const story = freePlay.saga ? sagaGuide(t) : null;
-  if (story && (!isPressing(f) || goesFirst(f, story))) return story;
+  if (story && (!isPressing(f, story) || goesFirst(f, story))) return story;
   // The episode is lost. The page of the loss asks what comes now, and nobody gives advice beside it.
   if (freePlay.saga?.book.state === 'lost') return null;
   const step = freeStep(f);
@@ -687,7 +734,9 @@ const ABOUT_COINS = ['hunger', 'earn', 'debt'];
 /** Fish lies in the boats until there is a granary, so that is the way out of hunger. And a feast does not wait for coins. */
 const goesFirst = (f: Free, story: GuideStep) =>
   story.tool === 'granary' || (f.food > FOOD_WARNING.last && isFeastNear(f.t));
-const isPressing = (f: Free) => f.people > 0 && (f.food <= FOOD_WARNING.last || f.money < 0);
+/** Hunger, or an empty chest. */
+const isHard = (f: Free) => f.people > 0 && (f.food <= FOOD_WARNING.last || f.money < 0);
+const isPressing = (f: Free, story: GuideStep) => isHard(f) && (f.food <= FOOD_WARNING.last || !!story.tool);
 function freeStep(f: Free): GuideStep | null {
   const { t, book: freePlay } = f;
   if (knowsEnough(f)) return rankStep(f);
@@ -696,8 +745,14 @@ function freeStep(f: Free): GuideStep | null {
   const isAfter = (id: FreeStepId) =>
     FREE_STEPS.indexOf(step) >= FREE_STEPS.findIndex((one) => one.id === id);
   const hunger = isAfter('store') && hungerOf(f);
+  const again = !hunger && isAfter('conduit') && wakeAdvice(t);
+  const close = !hunger && isAfter('conduit') && losesCoins(f) && closeAdvice(t);
   const earns = !hunger && isAfter('conduit') && earnMore(f);
   if (hunger) return foodOnCredit(f, warns(f, 'hunger', hunger));
+  const tents = tentsFirst(t);
+  if (tents) return tents;
+  if (again) return again;
+  if (close) return close;
   if (earns) return warns(f, 'earn', earns);
   const look = RULES[step.id].look(f);
   const guide = saysAt(freePlay, step.id, FREE_STEP_WORDS[step.id], look);
@@ -710,26 +765,37 @@ function freeStep(f: Free): GuideStep | null {
   }
   if (step.id === 'eat' && !look.tool) {
     guide.offers = offersOf(t, FOOD_OFFERS[t.map.key] ?? []);
+    // No land is left for it. Then grain comes from a partner, or there is nothing to say.
+    if (!guide.offers.length) Object.assign(guide, { task: FREE_HUNGER.buy, good: 'grain' });
+    else guide.task = choiceOf(guide.offers, false) ?? guide.task;
     return guide;
   }
   const place = look.place ?? ('place' in step ? placeOf(t, step.place) : undefined);
   const tool = look.tool === null ? undefined : (look.tool ?? ('tool' in step ? step.tool : undefined));
   return withTool(f, guide, tool, look.place, place);
 }
+/** A field brings nothing before its harvest, and ten people want their wages until then. So while one house waits for its first harvest
+ * nobody begins the next, and the chest keeps the wages of some weeks. Hunger of today wants grain from a partner. */
+export const mayBegin = (f: Free, offer: LandOffer) =>
+  !knowsEnough(f) ||
+  (!(offer.tool === 'farmhouse' && waitsForHarvest(f.t)) &&
+    f.money - landPrice(f.t, offer) >= chestOf(f.t) / 4);
+const choiceOf = (offers: NonNullable<GuideStep['offers']>, isShort: boolean) =>
+  foodChoice(
+    offers.map(({ tool }) => tool as Kind),
+    isShort,
+  );
 /** Hunger and an empty chest. */
 function warns(f: Free, id: 'hunger' | 'earn', look: Look): GuideStep {
   const { say } = id === 'hunger' ? FREE_HUNGER : FREE_EARN;
-  const guide: GuideStep = { id, say, task: look.task!, done: false };
+  const guide: GuideStep = { id: look.id ?? id, say, task: look.task!, done: false };
+  if (look.good) guide.good = look.good;
   if (GRAIN_TASKS.includes(guide.task)) guide.good = 'grain';
-  if (guide.task === FREE_HUNGER.more) guide.offers = goodOffers(f.t, FOOD_OFFERS[f.t.map.key] ?? []);
+  if (guide.task === FREE_HUNGER.more) {
+    guide.offers = goodOffers(f.t, FOOD_OFFERS[f.t.map.key] ?? []).filter((offer) => mayBegin(f, offer));
+    guide.task = choiceOf(guide.offers, true) ?? guide.task;
+  }
   return withTool(f, guide, look.tool ?? undefined, look.place, look.place);
-}
-type LandOffer = NonNullable<GuideStep['offers']>[number];
-/** All that this land costs before it feeds somebody: the building, the first field of a farmhouse, and the street to it. */
-function landPrice(t: Town, { tool, place, needsStreet }: LandOffer): number {
-  const kind = tool as Kind;
-  const land = kind === 'farmhouse' ? previewFarm(t, ...xyOf(t, place)).cost : BUILDINGS[kind].cost;
-  return land + (needsStreet ? (newStreetFor(t, kind, place)?.length ?? 0) : 0) * STREET_COST;
 }
 /** The free land around a farmhouse, sown with wheat. */
 export const priceOfTiles = (t: Town, house: Bld) => restOf(t, house.id, 'wheat').length * CROPS.wheat.coins;
@@ -749,6 +815,10 @@ function rankStep(f: Free): GuideStep | null {
     // The land that rested because he said so costs one click. Another farm costs coins and a year.
     const rested = (book.rank ?? 0) >= 3 && f.food < FOOD_WARNING.first && openAgain(f);
     if (rested) return rested;
+    // Every cart comes home empty now and then: then more food goes before one more look at the shop.
+    const more = hunger.tool !== 'food' && isTight(t) ? moreFood(f) : undefined;
+    if (more && canDo(more))
+      return foodOnCredit(f, { ...warns(f, 'hunger', more), good: more.good, offers: more.offers });
     const shop = nextRankDef(t)?.deed === 'table' ? hungryStreet(f, hunger.task) : foodWithinReach(f);
     if (shop) return shop;
     const usual = warns(f, 'hunger', hunger);
@@ -776,6 +846,8 @@ function rankStep(f: Free): GuideStep | null {
       return foodOnCredit(f, { ...warns(f, 'hunger', help), good: help.good, offers: help.offers });
     if (f.food <= FOOD_WARNING.last) return usual;
   }
+  const tents = tentsFirst(t);
+  if (tents) return tents;
   // Where no street can come the sign on the map and the ledger say so, and he goes on.
   const cut = t.state.blds.find(
     (b) =>
@@ -792,6 +864,11 @@ function rankStep(f: Free): GuideStep | null {
     const { place } = streetTo(t, cut);
     return { id: 'cutOff', say, task: task(cut.kind), tool: 'street', place, done: false };
   }
+  // What he asked to rest comes back as soon as somebody waits for it, also below zero: it costs wages, and it brings more.
+  const again = ((book.rank ?? 0) >= 3 ? openAgain(f) : undefined) ?? wakeAdvice(t);
+  if (again) return again;
+  const close = losesCoins(f) && closeAdvice(t);
+  if (close) return close;
   const earns = earnMore(f);
   const earning = earns && warns(f, 'earn', earns);
   if (
@@ -803,14 +880,16 @@ function rankStep(f: Free): GuideStep | null {
   // Below zero nothing is asked that costs coins, and he is never silent.
   if (f.money < 0) return { ...spared(f), id: 'debt' };
   const next = nextRankDef(t);
-  if (next?.deed === 'comfort') return goodStreet(f);
-  if (!next) return openAgain(f) ?? aimGuide(t);
+  if (next?.deed === 'comfort') return payable(f, goodStreet(f));
+  if (!next) return ownAim(f);
   if (!book.corner || !isAct(book.corner.act)) return null;
   const look = lookForGuide(f, book.corner.act);
   if (next.deed === 'table') {
     const table = tableGuide(f, look);
     if (table) return table;
   }
+  // What has no place is no task. He names the house that makes room for it, or he does something else for one of these doors.
+  if (look.noRoom) return roomOrHelp(f, book.corner.act);
   const guide: GuideStep = {
     id: look.id ?? `rank-${book.corner.act}`,
     say: RANK_ACT_SAYS[next.id],
@@ -823,11 +902,59 @@ function rankStep(f: Free): GuideStep | null {
   const price = priceOf(t, look);
   // Where the rank asks for trade, a workshop earns the coins of the reserve back. So it needs only half of it.
   const isTrade = book.corner.act === 'make' && openSteps(t).some(({ what }) => what === 'trade');
-  const kept = isTrade ? chestOf(t) / 2 : chestOf(t);
+  const kind = look.tool && look.tool in BUILDINGS ? (look.tool as Kind) : undefined;
+  const year = kind && !earnsItsWages(kind) ? yearShort(t, kind) : 0;
+  const kept = Math.max(year, isTrade ? chestOf(t) / 2 : chestOf(t));
   if (price && f.money < price + kept) return spared(f, price + kept, look);
   const said = withTool(f, guide, look.tool ?? undefined, look.place, look.place);
   if (look.isExact && said.tool === look.tool) said.place = look.place;
   return said;
+}
+/** It stands there already, and only its stages are missing: the next one by its name, or what the builders wait for. */
+function nextStage(f: Free, step: GuideStep, b: Bld): GuideStep {
+  const look = stageLook(f.t, b);
+  const place = tileAt(f.t, b.x, b.y);
+  const isIdle = !b.site && !b.work!.running && look?.tool !== 'street';
+  const stage = isIdle ? stagesOf(f.t, b)[b.work!.done] : undefined;
+  if (stage && f.money < stage.coins) return spared(f, stage.coins);
+  const name = stage && STAGES[stage.id]?.name;
+  const task = name ? SAGA_WORDS.begin(buildingCalled(b.kind), name.toLowerCase()) : look?.task;
+  return {
+    ...step,
+    tool: look?.tool,
+    place: look?.place ?? place,
+    task: task ?? step.task,
+    ...(look?.good && { good: look.good }),
+  };
+}
+/** An aim has time. A building for it waits until the wages of a year are there. */
+function ownAim(f: Free): GuideStep | null {
+  const step = aimGuide(f.t);
+  const kind = step?.tool && step.tool in BUILDINGS ? (step.tool as Kind) : undefined;
+  if (!step || !kind) return step;
+  const begun = kindsOf(f.t, kind).find((b) => b.work && b.work.done < stagesOf(f.t, b).length);
+  if (begun) return nextStage(f, step, begun);
+  if (!canPayYear(f.t, kind)) return spared(f, BUILDINGS[kind].cost + yearShort(f.t, kind));
+  // Its place, and first the street to it if there is none.
+  const placed = withTool(f, { ...step, tool: undefined }, kind, undefined, undefined);
+  if (placed.place !== undefined) return placed;
+  // A port stands far from the homes, where the shore is right for it.
+  const [site] = buildSites(f.t, kind);
+  if (site !== undefined) return { ...step, place: site };
+  const family = f.t.state.blds.find((b) => b.kind === 'family');
+  const near = family ? tileAt(f.t, family.x, family.y) : f.t.map.gate;
+  const [far] = nearPlaces(f.t, near, wantedOf(f.t, kind));
+  if (!far) return step;
+  return { ...step, tool: 'street', place: far.street.at(-1), task: FREE_STREET(inSentence(kind)) };
+}
+/** The best street can wait too, until the wages of a year for what it asks are there. */
+function payable({ t }: Free, step: GuideStep): GuideStep {
+  const kind = [step.tool, ...(step.offers ?? []).map(({ tool }) => tool)].find(
+    (one) => one && one in BUILDINGS,
+  );
+  if (!kind || canPayYear(t, kind as Kind)) return step;
+  const wanted = BUILDINGS[kind as Kind].cost + yearShort(t, kind as Kind);
+  return { id: 'good-street', say: step.say, task: STREET_WORDS.save(Math.ceil(wanted)), done: false };
 }
 /** Words only, or goods to sell: nothing to pay for. */
 const isFree = ({ tool, offers }: GuideStep) => !tool && !offers?.length;
@@ -846,7 +973,7 @@ function foodOnCredit(f: Free, step: GuideStep): GuideStep {
 }
 /** The chest is too low. He names the goods to buy less of or to sell, and only then he says "wait". */
 function spared(f: Free, wanted?: number, look?: ActLook): GuideStep {
-  const { say, first, nothing } = FREE_POOR;
+  const { say, first } = FREE_POOR;
   for (const act of ['less', 'sell'] as const) {
     const { task, good } = lookOf(f, act);
     // The loom needs this wool. Else the chapter of the street would stop the sale again at once.
@@ -858,8 +985,6 @@ function spared(f: Free, wanted?: number, look?: ActLook): GuideStep {
   const offers = waitsForHarvest(f.t) ? [] : (land.offers ?? []);
   const canPay = offers.filter((offer) => landPrice(f.t, offer) <= f.money);
   if (canPay.length) return { id: 'rank-land', say, task: land.task!, offers: canPay, done: false };
-  const field = offers.length || land.tool === 'field' ? fieldOnCredit(f) : undefined;
-  if (field) return field;
   const pause = !wanted && f.money < 0 && pauseAdvice(f.t);
   if (wanted && nextRankDef(f.t)?.deed === 'table') {
     const kind = look?.tool && look.tool in BUILDINGS ? (look.tool as Kind) : undefined;
@@ -867,40 +992,20 @@ function spared(f: Free, wanted?: number, look?: ActLook): GuideStep {
     const place = kind && look?.isExact ? look.place : undefined;
     return { id: 'poor', say, task, place, done: false };
   }
-  return { id: 'poor', say, task: wanted ? first(wanted) : nothing, done: false, ...(pause || {}) };
+  return { id: 'poor', say, task: wanted ? first(wanted) : debtTask(f), done: false, ...(pause || {}) };
 }
-/** Below zero he names one thing that costs coins: land for food, if the grain that the town bought this year has cost more
- * already. More tiles at a farmhouse come before a new field at a street. It never brings the chest deeper than half of the
- * credit. */
-function fieldOnCredit({ t, money }: Free): GuideStep | undefined {
-  const bill = tradeRows(t)
-    .filter(({ good, way }) => good === 'grain' && way === 'buy')
-    .reduce((sum, { done, price }) => sum + (done / LOAD) * price, 0);
-  const isGood = (cost: number) => cost < bill && money - cost >= CREDIT / 2;
-  const house = roomToSow(t);
-  if (house) {
-    const cost = priceOfTiles(t, house);
-    const { say, task } = FREE_POOR.tiles;
-    if (isGood(cost))
-      return {
-        id: 'debt',
-        say: say(cost),
-        task,
-        tool: 'field',
-        place: tileAt(t, house.x, house.y),
-        done: false,
-      };
-  }
-  const fields = (FOOD_OFFERS[t.map.key] ?? []).filter(({ tool }) => tool === 'farm' || tool === 'beans');
-  for (const offer of goodOffers(t, fields)) {
-    const kind = offer.tool as Kind;
-    const street = offer.needsStreet ? newStreetFor(t, kind, offer.place) : [];
-    if (!street) continue;
-    const cost = landPrice(t, offer);
-    if (!isGood(cost)) continue;
-    const { say, task } = FREE_POOR.field;
-    return { id: 'debt', say: say(cost), task: task(kind), offers: [offer], done: false };
-  }
+/** Something is needed that the chest cannot pay, and there is only debt. */
+function inDebt(f: Free): GuideStep {
+  const { t } = f;
+  const { say } = FREE_POOR;
+  const good = toSell(t).find((one) => !hasOrder(t, one, 'sell'));
+  if (good) return { id: 'poor', say, task: FREE_SELL(GOOD_NAMES[good].toLowerCase()), good, done: false };
+  return { id: 'poor', say, task: debtTask(f), done: false, ...(pauseAdvice(t) ?? {}) };
+}
+/** Nothing to sell and nothing to close: then the debt ends by itself, or he can only name the taxes. */
+function debtTask({ t, money }: Free) {
+  const months = money < 0 ? endOfDebt(t) : undefined;
+  return months ? FREE_POOR.climbs(months) : FREE_POOR.nothing;
 }
 /** The tool, the price, the hands and the place that go with a task. "asked" is the place that the task itself names. */
 function withTool(
@@ -924,12 +1029,13 @@ function withTool(
       const order = saveForBread(f);
       if (order) return order;
     }
-    const { say, task, debt, nothing } = FREE_POOR;
-    const what = inSentence(tool as Kind);
-    const inDebt = toSell(t).length ? debt : nothing;
-    const pause = f.money < 0 && inDebt === nothing && pauseAdvice(t);
-    return { id: 'poor', say, task: f.money < 0 ? inDebt : task(cost, what), done: false, ...(pause || {}) };
+    if (f.money < 0) return inDebt(f);
+    const { say, task } = FREE_POOR;
+    return { id: 'poor', say, task: task(cost, inSentence(tool as Kind)), done: false };
   }
+  // Its price is there, and the wages of a year are not.
+  const kind = tool && tool in BUILDINGS ? (tool as Kind) : undefined;
+  if (kind && knowsEnough(f) && !canPayYear(t, kind)) return spared(f, cost + yearShort(t, kind));
   const place = hands ? hands.place : (asked ?? (tool && landOf(t, tool)) ?? usual);
   if (place === undefined && !tool) return guide;
   if (!tool || !(tool in BUILDINGS)) {
@@ -940,10 +1046,13 @@ function withTool(
   if (tool === 'plot' && place === undefined) return guide;
   const spot = spotFor(t, tool as Kind, place ?? t.map.places.family ?? t.map.gate);
   if (!spot) {
-    if (nextRankDef(t)?.deed === 'table') return roomAtTable(f, tool as Kind, place);
+    const room = nextRankDef(t)?.deed === 'table' && roomAtTable(f, tool as Kind, place);
+    if (room) return room;
     // Without a marker he would build where it helps nobody, and be asked again. The first steps are still about any place.
-    if (knowsEnough(f)) Object.assign(guide, { task: RANK_ACT_WORDS.noRoom(tool as Kind), tool: undefined });
-    return guide;
+    const home = place === undefined ? undefined : t.bld(t.buildingAt[place]);
+    if (knowsEnough(f) && home?.kind === 'plot') return makeRoom(t, tool as Kind, home);
+    if (!knowsEnough(f)) return guide;
+    return roomOrHelp(f, tool) ?? { ...guide, task: RANK_ACT_WORDS.settles, tool: undefined };
   }
   guide.place = spot.tile;
   if (spot.street)
@@ -1316,6 +1425,8 @@ function stepTasks(f: Free) {
       addDeed(t, freePlay, deed, FREE_DEED_LINES[deed].line);
 }
 
+/** Every five seconds he notes what he said. Two sentences cannot take turns for longer than that. */
+const NOTES = 5 * STORY_EVERY;
 /** What these lines talk the player into. An episode of a saga may not have it yet. */
 const ABOUT: Partial<Record<FreeEventId, ToolName>> = {
   theatre: 'theatre',
@@ -1362,4 +1473,5 @@ export function stepFreePlay(t: Town, tickOfMonth: number) {
   });
   stepWolfVisit(t);
   paintNext(t, freePlay);
+  if (tickOfMonth % NOTES === 0) noteSaid(t, foundNow(t, freeGuide));
 }

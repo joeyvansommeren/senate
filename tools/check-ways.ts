@@ -553,6 +553,12 @@ export function wayChecks(tools: {
                 two,
               );
             }
+            // A window sees what another one removed a moment later.
+            if (goes === 'deleted')
+              await first.waitForFunction(
+                (name) => !Object.keys(localStorage).some((one) => one.includes(name)),
+                two,
+              );
             const before = await look(first);
             await first.bringToFront();
             await first.evaluate(() => {

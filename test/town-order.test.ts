@@ -4,7 +4,7 @@ import { OFFERS } from '../src/data/freePlay';
 import { GOODS, LOAD } from '../src/data/goods';
 import { FREE_MAPS, VALLEY } from '../src/data/maps';
 import { RANKS } from '../src/data/rank';
-import { ORDER_LINES } from '../src/data/text';
+import { DONE_LINES, ORDER_LINES } from '../src/data/text';
 import { ORDERS, OWN_REASONS, REASONS } from '../src/data/townOrder';
 import { FIELD_PARTNERS, JARS } from '../src/data/trade';
 import { MONTH } from '../src/data/year';
@@ -278,8 +278,10 @@ for (const map of FREE_MAPS)
     OFFERS[map.key].forEach(({ tool }, offer) => {
       if (!firstFourYears(map, offer).asked) never.push(tool);
     });
-    // One of the six towns of the two maps may keep all that it makes.
-    expect(never.length, never.join(', ')).toBeLessThanOrEqual(map.key === FREE_MAPS[0].key ? 1 : 0);
+    // One of the three towns of Arretium may keep all that it makes. So may the potter of Faesulae: he waits for the wages of a year before
+    // he builds a second kiln, and his first question comes in the fifth year.
+    const mayBeSilent = [FREE_MAPS[0].key, 'faesulae'].includes(map.key);
+    expect(never.length, never.join(', ')).toBeLessThanOrEqual(mayBeSilent ? 1 : 0);
   }, 30000);
 
 test('a barge that is still on a long lake in March does not cost the next question', () => {
@@ -391,4 +393,22 @@ test('a delayed request expires when answered, replaced or past its date', () =>
   expect(isFreeNoticeTrue(t, { ...notice, key: `${notice.key}0` })).toBe(false);
   t.state.tick += MONTH * ORDERS.answerUntil;
   expect(isFreeNoticeTrue(t, notice)).toBe(false);
+});
+
+test('each order that arrives has its own thanks, and the same reason is not painted twice', () => {
+  const buyer = 'Larthia';
+  expect(new Set(DONE_LINES.map((line) => line(buyer))).size).toBe(DONE_LINES.length);
+  const texts: string[] = [];
+  const t = taken();
+  for (let year = 0; year < 4; year++) {
+    const now = order(t);
+    if (now.state === 'asked') answerOrder(t, true);
+    const painted = [...t.state.freePlay!.queue, ...t.state.freePlay!.wall];
+    texts.push(...painted.filter(({ key }) => /^order-(asked|done)-/.test(key)).map(({ text }) => text));
+    runTo(t, 1);
+    run(t, ORDERS.asksAt + 20);
+  }
+  const reasons = [...new Set(texts)].map((text) => text.slice(text.indexOf('. ') + 2));
+  const full = reasons.filter((text) => text.includes('.'));
+  expect(new Set(full).size).toBe(full.length);
 });

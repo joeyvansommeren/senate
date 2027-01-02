@@ -150,13 +150,26 @@ export function orderNotice(key: string, text: string) {
   return text;
 }
 
+/** One for each order that arrives in full, and after the last one he only names what was sent. */
+export const DONE_LINES: ((buyer: string) => string)[] = [
+  (buyer) => `${buyer} counted twice. The second time was for the pleasure.`,
+  (buyer) => `${buyer} asked the driver to stay for supper. He brought home a cheese.`,
+  (buyer) => `${buyer} wrote our name on the wall of the store, below a cousin’s.`,
+  (buyer) => `${buyer} sent the sacks back, washed and folded.`,
+  (buyer) => `${buyer} walked beside the cart as far as the bridge.`,
+  (buyer) => `${buyer} has named the mule. The mule has not been told.`,
+];
 /** What the sign writer paints. */
 type Line = (order: TownOrder & { need: Need }) => string;
+/** Only what was asked, or what was sent. */
+export const shortLine = (what: 'asked' | 'done', order: TownOrder) =>
+  what === 'asked'
+    ? `${BUYERS[order.partner]} of ${PARTNER_NAMES[order.partner]} asks us for ${amount(order)}.`
+    : `${PARTNER_NAMES[order.partner]} has its ${amount(order)}.`;
 export const ORDER_LINES: Record<'asked' | 'done' | 'late', Line> = {
   asked: (order) =>
-    `${BUYERS[order.partner]} of ${PARTNER_NAMES[order.partner]} asks us for ${amount(order)}. ${WHY[order.partner as HomePartner][order.need]!(order.good)[0]}`,
-  done: (order) =>
-    `${PARTNER_NAMES[order.partner]} has its ${amount(order)}. ${BUYERS[order.partner]} counted twice. The second time was for the pleasure.`,
+    `${shortLine('asked', order)} ${WHY[order.partner as HomePartner][order.need]!(order.good)[0]}`,
+  done: (order) => `${shortLine('done', order)} ${DONE_LINES[0](BUYERS[order.partner])}`,
   late: (order) =>
     `${DAY}. We sent ${order.sent / LOAD} of ${loads(order.units)} to ${PARTNER_NAMES[order.partner]}. We keep the pay for what we sent.${order.smaller ? '' : ' We lose the extra coins.'}`,
 };

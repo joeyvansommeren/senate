@@ -4,6 +4,7 @@
 // never ruined, and never stands before one sentence for longer than a year.
 import { BUILDINGS } from '../../src/data/buildings';
 import { BUILDING_NAMES } from '../../src/data/text/rules';
+import { WAIT_WORDS } from '../../src/data/text/story';
 import { MONTH } from '../../src/data/year';
 import { doorFirst } from '../../src/sim/doorShop';
 import { answerFavour, favourAsked } from '../../src/sim/favours';
@@ -20,6 +21,7 @@ import {
 } from '../../src/sim/ground';
 import { homesOf } from '../../src/sim/hawkers';
 import { countPeople } from '../../src/sim/homes';
+import { newStreetFor } from '../../src/sim/nearPlaces';
 import { placesFor } from '../../src/sim/places';
 import { rankOf } from '../../src/sim/rank';
 import { PLOTS_AT_ONCE } from '../../src/sim/rankActs';
@@ -31,7 +33,16 @@ import type { Town } from '../../src/sim/town';
 import { answerOrder, orderOfYear } from '../../src/sim/townOrder';
 import { tradeRows } from '../../src/sim/trade';
 import type { Bld, GuideStep, Kind } from '../../src/sim/types';
-import { click, doTask, type FreeLog, placeNear, placeWatch, plantGarden, reachAndPlace } from './free';
+import {
+  click,
+  connect,
+  doTask,
+  type FreeLog,
+  placeNear,
+  placeWatch,
+  plantGarden,
+  reachAndPlace,
+} from './free';
 import { inArea } from './spots';
 
 /** He looks at the sign so often: every five seconds at normal speed. */
@@ -96,7 +107,9 @@ export function obey(t: Town, months: number, offer = 0): ObedientLog {
     for (const [sentence, one] of stands) if (tick - one.last >= SOON) close(sentence, one);
     hands.answer();
     const now = doorFirst(t, guide(t));
-    const sentence = now ? sentenceOf(now.task) : '';
+    // Two homes that burn are two sentences, and the words are the same.
+    const isRoof = now?.id === 'build-again';
+    const sentence = now ? `${sentenceOf(now.task)}${isRoof ? ` (${now.place})` : ''}` : '';
     if (sentence !== before) {
       if (now) log.told.push({ month: t.month(), id: now.id, task: now.task });
       // "A, B, A" within a month: the two take turns.
@@ -116,6 +129,9 @@ export function obey(t: Town, months: number, offer = 0): ObedientLog {
     lastTry.set(key, tick);
     const did = hands.follow(now);
     log.told.at(-1)!.did = did;
+    // The roof is there. When the same home burns again that is no return.
+    const roof = isRoof && did === 'done' && stands.get(sentence);
+    if (roof) close(sentence, roof);
     if (did !== 'cannot') return;
     const known = log.cannot.get(sentence);
     if (known) known.times++;
@@ -138,7 +154,7 @@ export function obey(t: Town, months: number, offer = 0): ObedientLog {
 }
 
 /** What he can do with the words, the button and the marker. */
-class Hands {
+export class Hands {
   private posts = new Set<string>();
   constructor(
     private t: Town,
@@ -169,25 +185,51 @@ class Hands {
     const { task, tool, place } = now;
     const before = this.print();
     const log: FreeLog = { tasks: [], built: [] };
-    if (tool && tool in BUILDINGS && !now.offers?.length && !this.isSpecial(now)) {
+    if (now.offers?.length) return this.offered(now) ? 'done' : 'cannot';
+    if (tool && tool in BUILDINGS && !this.isSpecial(now)) {
       const kind = tool as Kind;
       if (kind === 'plot') return this.plots(Number(task.match(/\d+/)?.[0] ?? PLOTS_AT_ONCE), place);
+      // A marker on free ground is the place. Only without one, or beside a home, he looks for himself.
+      if (place !== undefined && !t.buildingAt[place]) return this.marked(kind, place) ? 'done' : 'cannot';
       return this.build(kind, place ?? this.middle()) ? 'done' : 'cannot';
     }
     if (tool === 'garden') return plantGarden(t, place!) ? 'done' : 'cannot';
     if (tool === 'street' && now.id === 'decent' && /side street/.test(task))
       return this.sideStreet(place ?? this.middle()) ? 'done' : 'cannot';
-    if (!tool && !now.offers?.length) {
+    // "Draw a street to it", with the marker on the building.
+    const lonely = place === undefined ? undefined : t.bld(t.buildingAt[place]);
+    if (tool === 'street' && lonely && task === WAIT_WORDS.street(lonely.kind)) {
+      connect(t, lonely);
+      return this.print() !== before ? 'done' : 'cannot';
+    }
+    if (!tool && /^Open Money\. Pay /.test(task)) return t.payLoan() ? 'cannot' : 'done';
+    // "Sell your fish. Keep 2 loads at home."
+    const sale = /Keep (\d+) loads? at home/.exec(task);
+    if (sale && now.good) {
+      // As the page does: who chooses to sell it buys it no longer.
+      for (const row of tradeRows(t))
+        if (row.good === now.good && row.way === 'buy' && row.order.kind === 'buy')
+          t.setTrade(row.partner, row.good, { kind: 'none', loads: 0 });
+      for (const row of tradeRows(t))
+        if (row.good === now.good && row.way === 'sell' && !row.isShut)
+          t.setTrade(row.partner, row.good, { kind: 'sell', loads: Number(sale[1]) });
+      return this.print() !== before ? 'done' : 'cannot';
+    }
+    // "Click the port. Begin this stage." He opens its panel and presses the button.
+    if (!tool && lonely?.work && !lonely.work.running && task.startsWith('Click the ') && / stage/.test(task))
+      return t.startStage(lonely.id) ? 'cannot' : 'done';
+    if (!tool) {
       const b = place === undefined ? undefined : t.bld(t.buildingAt[place]);
       if (/\bPause /.test(task) && b) {
         t.pause(b.id, true);
         return 'done';
       }
       // "The clay pit is paused." Somebody who reads that lets it work again.
-      if (/ paused/.test(task)) {
+      if (/ paused|^Open |Open (the|your|this) [a-z ]+ again/.test(task) && /paused|again/.test(task)) {
         const names = (one: Bld) => task.toLowerCase().includes(BUILDING_NAMES[one.kind].toLowerCase());
         const resting = t.state.blds.filter((one) => one.paused);
-        const named = resting.filter((one) => one === b || names(one));
+        // The marker names one of them. Only a sentence without a marker is about all of that kind.
+        const named = b?.paused ? [b] : resting.filter(names);
         for (const one of named.length ? named : resting) t.pause(one.id, false);
         return resting.length ? 'done' : 'nothing to do';
       }
@@ -198,7 +240,7 @@ class Hands {
     doTask(t, now, this.offer, log);
     if (log.failed) return 'cannot';
     if (this.print() !== before) return 'done';
-    return tool || now.offers?.length || now.good ? 'cannot' : 'nothing to do';
+    return tool || now.good ? 'cannot' : 'nothing to do';
   }
 
   /** Tasks with a building as their tool that are about something else: see doTask. */
@@ -234,17 +276,25 @@ class Hands {
     ]);
   }
 
+  /** Exactly there, or not at all: a marker where nothing can stand is a fault of the guide. */
+  private marked(kind: Kind, place: number): Bld | null {
+    const [x, y] = xyOf(this.t, place);
+    return placeProblem(this.t, kind, x, y) ? null : click(this.t, kind, x, y);
+  }
+  /** Of some kinds of work he takes one. Where the guide says that it needs a street he draws that first. */
+  private offered(now: GuideStep) {
+    const { t } = this;
+    const offers = now.offers!;
+    const { tool, place, needsStreet } = offers[now.id === 'land' ? this.offer % offers.length : 0];
+    const kind = tool as Kind;
+    if (needsStreet && !t.pave(newStreetFor(t, kind, place) ?? [])) return false;
+    return !!this.marked(kind, place);
+  }
   private build(kind: Kind, near: number): Bld | null {
     const { t } = this;
     if (kind === 'food' || kind === 'goods') return this.shop(kind, near);
     const isFree = this.offCrops(kind);
-    const [x, y] = xyOf(t, near);
-    const isMarked = !placeProblem(t, kind, x, y) && isFree(x, y);
-    return (
-      (isMarked ? click(t, kind, x, y) : null) ??
-      placeNear(t, kind, near, isFree) ??
-      reachAndPlace(t, kind, near, isFree)
-    );
+    return placeNear(t, kind, near, isFree) ?? reachAndPlace(t, kind, near, isFree);
   }
   /** Beside a street, where the cart finds a granary or a store, and where the round passes the home that waits. */
   private shop(kind: 'food' | 'goods', near: number): Bld | null {

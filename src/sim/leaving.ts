@@ -21,7 +21,10 @@ export function whyLeft(t: Town, home: Bld): string {
   const shops = t.state.blds.filter(
     (b) => sellsFood(b) && !b.site && rounds.some((beat) => b.beats.includes(beat.id)),
   );
-  if (!shops.length) return LEFT.noHawker;
+  const { story } = t.state;
+  const isLater =
+    !!story && !story.allTools && !story.tools.includes('food') && !t.state.blds.some(sellsFood);
+  if (!shops.length) return isLater ? LEFT.noShopYet : LEFT.noHawker;
   const works = shops.filter((shop) => !trouble(t, shop));
   if (!works.length) {
     const why = trouble(t, shops[0]);

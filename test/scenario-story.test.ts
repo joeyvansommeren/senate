@@ -102,20 +102,17 @@ test('the food warning names the partner who sells grain here', () => {
   }
 });
 
-test('the first task asks for the grain switch until the first load is sold', () => {
+test('the first task asks for the sale of grain until somebody offers it', () => {
   const town = start();
   const first = scenarioGuide(town)!;
-  expect(first.task).toContain('Ledger');
-  expect(first.task).toContain('Sell to Pisae');
-  expect(first.task).toContain('Grain');
+  expect(first.task).toContain('Goods and trade');
+  expect(first.task).toContain('Sell grain');
   expect(first.tool).toBeUndefined();
   book(town).letter = 'night';
   expect(town.answerLetter('half')).toBe(true);
   expect(scenarioGuide(town)?.id).toBe(first.id);
-  countFoodSent(town, 'grain', LOAD - 1);
-  expect(scenarioGuide(town)?.id).toBe(first.id);
-  countFoodSent(town, 'grain', 1);
-  expect(scenarioGuide(town)?.id).not.toBe(first.id);
+  town.setTrade('pisae', 'grain', { kind: 'sell', loads: 8 });
+  expect(scenarioGuide(town)?.task).not.toBe(first.task);
 });
 
 test('a welcome needs plots, and the last page waits for the families to live here', () => {

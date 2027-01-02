@@ -12,6 +12,7 @@ import { fireNoticeTrue, firePrices } from './fire';
 import { freeCards, freeGuide, freeNoticeNow, isFreeNoticeTrue, stepFreePlay } from './freePlay';
 import { onTheWay, stockOf } from './goods';
 import { countScenarioNow, scenarioGoals } from './scenario';
+import { foundNow, steady } from './steady';
 import { giveDeed, giveDeeds } from './story/deeds';
 import { canCount, checkRuin, endEpisode } from './story/end';
 import { isCountDay, isStillTrue as isTrueNow, missedCount, runEvents, wordsNow } from './story/events';
@@ -66,7 +67,12 @@ export function goals(t: Town): Goal[] {
 /** The one thing to do now. It looks at the town itself, so it is also right while the clock stands still. */
 export function guide(t: Town): GuideStep | null {
   const f = facts(t);
-  return f ? guideOf(f) : freeGuide(t);
+  return f ? guideOf(f) : steady(t, freeGuide(t));
+}
+/** The same for the panels, which ask several times in one tick. */
+export function guideNow(t: Town): GuideStep | null {
+  const f = facts(t);
+  return f ? guideOf(f) : steady(t, foundNow(t, freeGuide));
 }
 /** The tools that the story has opened. A new one is always the last in the list. */
 export function tools(t: Town): ToolName[] {

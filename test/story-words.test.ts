@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { PIECES } from '../src/data/beauty';
 import { brewCosts } from '../src/data/beer';
+import { BUILDINGS } from '../src/data/buildings';
 import { EPISODES } from '../src/data/episodes';
 import { LOAD } from '../src/data/goods';
 import { handbook } from '../src/data/handbook';
@@ -11,6 +12,7 @@ import { BUILDING_CARDS, PEOPLE_CARDS, THING_CARDS } from '../src/data/text/card
 import { buyerReply, EVENT_WORDS, NEWS_WORDS } from '../src/data/text/events';
 import { FAVOUR, FAVOUR_LINES, FAVOUR_WORDS } from '../src/data/text/favours';
 import { FIRE_NEWS } from '../src/data/text/fire';
+import { STREET_WORDS } from '../src/data/text/goodStreet';
 import { LEVEL_START_LINES } from '../src/data/text/levels';
 import { RANK_ACT_WORDS } from '../src/data/text/rankActs';
 import { END_WORDS } from '../src/data/text/story';
@@ -22,7 +24,7 @@ import { PARTNER_DEFS } from '../src/data/trade';
 import { BOATMAN, WOLF } from '../src/data/visits';
 import { MONTH } from '../src/data/year';
 import { annalWords, writeYear } from '../src/sim/annals';
-import { tileAt } from '../src/sim/ground';
+import { doorsAt, doorsOf, tileAt, tilesBetween, xyOf } from '../src/sim/ground';
 import {
   answerLetter,
   bookOf,
@@ -37,6 +39,7 @@ import { doorsWithoutFood } from '../src/sim/story/advice';
 import { sceneOf } from '../src/sim/story/facts';
 import { toolsOfSteps } from '../src/sim/story/tools';
 import { Town } from '../src/sim/town';
+import { tradeRows } from '../src/sim/trade';
 import type { Good, Partner } from '../src/sim/types';
 import { groupOf } from '../src/ui/groups';
 import { bookRules } from '../src/ui/handbook/rules';
@@ -140,6 +143,8 @@ test('the creditor takes a full instalment or the smaller balance, never a part 
   book.letter = 'smallPayment';
   expect(t.answerLetter('pay')).toBe(true);
   for (let i = 0; i < 3; i++) expect(t.payLoan()).toBe('');
+  for (const { partner, good, way } of tradeRows(t))
+    if (good === 'pottery' && way === 'sell') t.setTrade(partner, good, { kind: 'sell', loads: 0 });
   expect(scenarioGuide(t)?.task).toContain('Pay 500');
   for (let i = 0; i < 3; i++) expect(t.payLoan()).toBe('');
   expect(book.loan!.left).toBe(200);
@@ -155,7 +160,7 @@ test('the creditor names the actual day after the loan changes hands, even with 
   book.loan!.left = 1200;
   book.loan!.holdsStreet = false;
   t.state.tick = (book.ends - 1) * MONTH;
-  expect(scenarioGuide(t)?.task).toContain('1 September 22 BCE');
+  expect(scenarioGuide(t)?.say).toContain('1 September 22 BCE');
 });
 
 test('Rufa can receive grain but no bread. The lamp names what was sent', () => {
@@ -313,7 +318,7 @@ test('the brewer’s yearly bill follows the cost of repairs in that town', () =
   }
 });
 
-test('a shop 43 tiles from food gets a route warning, but a cart can fetch it at 40', () => {
+test('a shop 43 tiles from food gets a granary closer to it, but a cart can fetch it at 40', () => {
   for (const y of [10, 13]) {
     const t = valley('freePlay');
     const [home] = settlers(t, 1);
@@ -325,8 +330,9 @@ test('a shop 43 tiles from food gets a route warning, but a cart can fetch it at
     home.hungry = 2;
     const advice = doorsWithoutFood(sceneOf(t));
     if (y === 10) {
-      expect(advice?.task).toContain('43 tiles away. This cart reaches 40.');
-      expect(advice?.place).toBe(tileAt(t, shop.x, shop.y));
+      expect(advice).toMatchObject({ tool: 'granary', task: RANK_ACT_WORDS.closer('food', 'granary') });
+      const doors = doorsAt(t, ...xyOf(t, advice!.place!), BUILDINGS.granary.size);
+      expect(tilesBetween(t, doorsOf(t, shop), doors, true)).toBeLessThanOrEqual(BUILDINGS.food.fetch!);
       expect(advice?.task?.split(/\s+/).length).toBeLessThanOrEqual(12);
     } else {
       expect(advice?.task).toContain('shelves');
@@ -346,11 +352,12 @@ test('a nearby granary only shortens the food trip when it can supply the shop',
   home.hungry = 2;
   t.customers.set(shop.id, [home]);
   const task = () => doorsWithoutFood(sceneOf(t))?.task;
-  expect(task()).toContain('43 tiles away');
+  // It is near enough and empty, and your house is full: no second granary, but a cart.
+  expect(task()).toBe(STREET_WORDS.fetch('granary', 'grain'));
   store.stock.fish = LOAD;
   expect(task()).toContain('shelves');
   store.paused = true;
-  expect(task()).toContain('43 tiles away');
+  expect(task()).toBe(RANK_ACT_WORDS.closer('food', 'granary'));
 });
 
 test('a one-month warning can already mean debt and keeps its date when read again', () => {

@@ -87,6 +87,8 @@ export const POST_WORDS = {
   pedlar: {
     news: (good: string, coins: number) =>
       `A pedlar sits in our street. Half a load of ${good}, ${coins} coins.`,
+    /** In his own panel, above the button. */
+    basket: (good: string) => `In his basket: half a load of ${good}.`,
     buy: (coins: number) => `Buy for ${coins}`,
     no: 'Not today',
     /** Why the button is off. */

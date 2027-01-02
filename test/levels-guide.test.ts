@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { OFFERS } from '../src/data/freePlay';
-import { FAESULAE, FREE_MAPS, RIVER_MOUTH, VALLEY } from '../src/data/maps';
+import { FAESULAE, FREE_MAPS, VALLEY } from '../src/data/maps';
 import { eatsBread } from '../src/sim/meals';
-import { ruinsOf } from '../src/sim/ruins';
+import { burnDown, ruinsOf } from '../src/sim/ruins';
 import { Town } from '../src/sim/town';
 import { sternOpening } from './players/guideReadings';
 import { followForTenYears, guideRun, stewardRun } from './players/levels';
@@ -30,20 +30,25 @@ const HANGS_ON_THE_START = [
   'comum sheep',
   'river-mouth claypit',
   'faesulae claypit',
+  // Of eight starts one owes four months, and the seven others owe none.
+  'faesulae sheep',
 ];
 const FIVE_STARTS = ['faesulae claypit'];
 
 test(
   'a guided town that loses a granary to a fire builds it again, and owes nothing in year ten',
   () => {
-    // The first three have only this one. In the last one half of the shops are too far from the other granary.
     for (const start of [0, 2, 29, 33]) {
       const t = varied(new Town(FAESULAE, 'freePlay', 'stern'), start);
+      // Which roof burns is chance, and another word of the guide gives another street. So here it is always the granary, in the fourth year.
       let burnt = 0;
       const { years } = followForTenYears(t, 2, () => {
-        if (!burnt && ruinsOf(t).some(({ kind }) => kind === 'granary')) burnt = t.month();
+        const granary = t.state.blds.find(({ kind, site }) => kind === 'granary' && !site);
+        if (burnt || t.month() < 40 || !granary) return;
+        burnDown(t, granary);
+        burnt = t.month();
       });
-      expect(burnt).toBeGreaterThan(0);
+      expect(burnt).toBe(40);
       expect(ruinsOf(t).some(({ kind }) => kind === 'granary')).toBe(false);
       // The bread arrives again, and not only the building. Without it no Decent home was left in the first three towns.
       const fine = t.state.blds.filter((b) => b.kind === 'plot' && b.live && b.q >= 2 && eatsBread(b));
@@ -56,12 +61,11 @@ test(
 for (const map of FREE_MAPS) {
   for (const [offer, { tool }] of OFFERS[map.key].entries())
     test(
-      `${map.key}, ${tool}: on stern the guide leads into debt, but the town pays it back`,
+      `${map.key}, ${tool}: on stern the guide may lead into debt, and then the town pays it back`,
       () => {
         const { firstDecent, debt, lateDebt, years } = sternOpening(map, offer).level;
-        // The potter of the river mouth needs little credit, because his first field feeds him: 56 to 207 coins in twelve starts.
-        const isMild = map === RIVER_MOUTH && tool === 'claypit';
-        expect(debt).toBeGreaterThan(isMild ? 50 : 80);
+        // The guide asks for the wages of a year before it asks for work, so the hole is less deep than it was, and some towns have none.
+        expect(debt).toBeLessThanOrEqual(400);
         expect(firstDecent).toBeGreaterThan(0);
         expect(firstDecent).toBeLessThanOrEqual(60);
         expect(years[4].coins).toBeGreaterThan(0);

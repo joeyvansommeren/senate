@@ -2,10 +2,11 @@
 // price, so the guide asks for that before anything else.
 import { BUILDINGS } from '../data/buildings';
 import { CREDIT } from '../data/rules';
-import { BURNT_PLACE } from '../data/text/fire';
+import { BURNT_PLACE, TENTS_WORDS } from '../data/text/fire';
 import { doorsAt, doorsOf, tileAt, tilesBetween } from './ground';
 import { homesOf } from './hawkers';
-import { rebuildPrice, rebuildProblem, ruinsOf } from './ruins';
+import { inTents, rebuildPrice, rebuildProblem, ruinsOf } from './ruins';
+import { spotFor } from './spots';
 import { kindsOf } from './story/facts';
 import type { Town } from './town';
 import type { GuideStep, Kind, Ruin } from './types';
@@ -45,4 +46,39 @@ export function burntPlace(t: Town): GuideStep | undefined {
       done: false,
     };
   }
+}
+
+/** So many months the notice of the fire has the word alone, and longer than so many nobody sleeps in a tent without his word. */
+const TENTS = { from: 1, most: 12 };
+/** Families who wait for their roof. "isLate": only those who have waited for a year, and they go before everything else. */
+export function tentsFirst(t: Town, isLate = false): GuideStep | undefined {
+  const homes = ruinsOf(t)
+    .filter((r) => r.floors && t.month() - r.month >= (isLate ? TENTS.most : TENTS.from))
+    .sort((a, b) => a.month - b.month || a.id - b.id);
+  const coinsNow = Math.max(0, t.state.money);
+  const ready = homes.find((r) => !rebuildProblem(t, r) && rebuildPrice(r).coins <= coinsNow);
+  const ruin = ready ?? (isLate ? homes[0] : undefined);
+  // Below zero the debt has the word: a roof on credit helps nobody.
+  if (!ruin || (!ready && t.state.money < 0)) return undefined;
+  const { coins, wood } = rebuildPrice(ruin);
+  const people = homes.reduce((sum, one) => sum + inTents(one), 0);
+  const say = TENTS_WORDS.say(people);
+  if (!ready && coins <= coinsNow) {
+    // Only wood is lacking. Where somebody cuts it, it comes by itself.
+    const foresters = kindsOf(t, 'forester');
+    const resting = foresters.find((b) => b.paused);
+    if (foresters.some((b) => !b.paused)) return undefined;
+    const task = TENTS_WORDS.wood(wood, !!resting);
+    if (resting) return { id: 'tents', say, task, place: tileAt(t, resting.x, resting.y), done: false };
+    const spot = spotFor(t, 'forester', t.map.places.wood ?? t.map.gate);
+    if (!spot || spot.street || t.state.money < BUILDINGS.forester.cost) return undefined;
+    return { id: 'tents', say, task, tool: 'forester', place: spot.tile, done: false };
+  }
+  return {
+    id: ready ? 'build-again' : 'tents',
+    say,
+    task: ready ? TENTS_WORDS.again(coins) : TENTS_WORDS.coins(coins),
+    place: tileAt(t, ruin.x, ruin.y),
+    done: false,
+  };
 }

@@ -1,6 +1,7 @@
 // What the corner says after the first Decent home: one act for the next rank. The rules for the voice are those of freePlay.ts:
 // dry, warm, short. The task says what to do, and it is true in each town that can hear it.
 import type { Good, Kind } from '../../sim/types';
+import { BUILDINGS } from '../buildings';
 import type { RankDef } from '../rank';
 import { plural } from './format';
 import { aBuilding, GOOD_NAMES, inSentence, verbOf } from './rules';
@@ -34,6 +35,10 @@ export const RANK_ACT_WORDS = {
   granary: 'Place a granary close to the homes.',
   closer: (shop: Kind, keeper: Kind) =>
     `The ${inSentence(shop)} ${verbOf(shop, 'is', 'are')} empty. Place ${aBuilding(keeper)} closer to it.`,
+  moreCarts: 'This shop sells faster than its cart can bring. Place a granary near it.',
+  /** No shop on this street would ever be filled. */
+  keeperFirst: (shop: Kind, keeper: Kind) =>
+    `Here the ${inSentence(shop)} needs ${aBuilding(keeper)} within ${BUILDINGS[shop].fetch} tiles. Place one.`,
   grain: (loads: number) => `The bakery needs grain. Open Goods and trade. Buy grain under ${loads}.`,
   /** Nobody can do without grain, so of that he buys a little. */
   less: (good: Good, loads: number) => {
@@ -44,6 +49,9 @@ export const RANK_ACT_WORDS = {
   weaver: 'Place a weaver near the store.',
   weaves: 'Wait. The first cloth is on the loom.',
   keepWool: 'Stop selling wool under Goods and trade. The weaver needs it.',
+  /** Homes are hungry, and carts bring this food to somebody else. */
+  keepFood: (good: Good) =>
+    `Stop selling ${GOOD_NAMES[good].toLowerCase()} under Goods and trade. Our own homes need it.`,
   sell: (good: Good) => `Open Goods and trade. Sell your ${GOOD_NAMES[good].toLowerCase()}.`,
   buy: (good: Good) => `Open Goods and trade. Buy ${GOOD_NAMES[good].toLowerCase()} for the homes.`,
   sideStreet: (kind: Kind) =>
@@ -59,6 +67,12 @@ export const RANK_ACT_WORDS = {
   noRoom: (kind: Kind) => `No room for the ${inSentence(kind)} here. Check Missing.`,
   noGarden: 'There is no free ground near these homes. Make room for a garden.',
   time: 'Wait. A good month takes a month.',
+};
+/** Every tile of a street is built on. One house goes, and the others get what they miss. */
+export const MAKE_ROOM = {
+  say: 'I measured this street twice. Every house stands on its neighbour’s toes, and nobody left a gap for the rest.',
+  here: (kind: Kind) => `Remove this home. Its ground is for ${aBuilding(kind)}.`,
+  itself: (kind: Kind) => `Remove this home. No ${inSentence(kind)} can ever serve this door.`,
 };
 /** One thought for each rank that comes next. The rank stands above it with its numbers. */
 export const RANK_ACT_SAYS: Record<RankDef['id'], string> = {

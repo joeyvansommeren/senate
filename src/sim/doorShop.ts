@@ -1,15 +1,17 @@
 import { BUILDINGS } from '../data/buildings';
 import { FOOD_WARNING } from '../data/story';
-import { RANK_ACT_WORDS } from '../data/text/rankActs';
 import { HUNGER_WORDS } from '../data/text/story';
 import { foodMonths } from './goods';
 import { tileAt } from './ground';
 import { homesOf } from './hawkers';
+import { makeRoom } from './makeRoom';
 import { onSale, sellsFood } from './market';
 import { FOODS } from './meals';
 import { homesOn } from './rounds';
 import { spotFor } from './spots';
 import { has } from './stores';
+import { beforeShop } from './story/advice';
+import { sceneOf } from './story/facts';
 import type { Town } from './town';
 import type { Bld, GuideStep } from './types';
 
@@ -27,8 +29,17 @@ export function doorFirst(t: Town, step: GuideStep | null) {
   const missed = hungry.filter((b) => !served.has(b)).sort((a, b) => b.hungry - a.hungry)[0];
   if (!missed) return step;
   const place = tileAt(t, missed.x, missed.y);
-  if (!spotFor(t, 'food', place))
-    return { ...step, place, task: RANK_ACT_WORDS.noRoom('food'), tool: undefined };
+  const first = beforeShop(sceneOf(t), missed);
+  if (first)
+    return {
+      ...step,
+      place: first.place,
+      task: first.task!,
+      tool: first.tool ?? undefined,
+      ...(first.id && { id: first.id }),
+      ...(first.good && { good: first.good }),
+    };
+  if (!spotFor(t, 'food', place)) return makeRoom(t, 'food', missed);
   return { ...step, place, task: HUNGER_WORDS.shop, tool: 'food' as const };
 }
 

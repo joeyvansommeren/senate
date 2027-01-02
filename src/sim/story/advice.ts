@@ -22,6 +22,7 @@ import { today } from '../calendar';
 import { bankToward } from '../crossingDrag';
 import { farmNeedsWorkers } from '../farms';
 import { farmHands } from '../fieldWork';
+import { fillShop, moreCarts } from '../fillShop';
 import { floorsOfFields, foodLasts, grainRoom, LOOK_AHEAD, monthsFed } from '../food';
 import { foodRoad } from '../foodRoad';
 import { flow } from '../goods';
@@ -40,11 +41,13 @@ import { countFloors } from '../homes';
 import { sellsFood } from '../market';
 import { FOODS } from '../meals';
 import { withinReach } from '../places';
+import { spotFor } from '../spots';
 import { countJobs, countWorkers, isLent, jobsOf } from '../staff';
 import { has } from '../stores';
 import type { Town } from '../town';
 import type { Bld, Good, GuideTool, Kind, ToolName } from '../types';
 import { lackingGoods, runningStage, stagesOf } from '../works';
+import { isSpare } from '../yearPay';
 import { type Facts, kindsOf, type Scene } from './facts';
 
 /** What a step finds in the town. */
@@ -56,6 +59,9 @@ export interface Look {
   tool?: GuideTool | null;
   /** "Show me" points at this tile. */
   place?: number;
+  /** What the task is about, and its name if it is one that the page and the players know. */
+  good?: Good;
+  id?: string;
 }
 export const DONE: Look = { done: true };
 
@@ -67,10 +73,10 @@ export const isCutOff = (t: Town, b: Bld) => !doorsOf(t, b).some((door) => reach
 const LONGEST_GAP = 8;
 /** The player has drawn a street to these tiles, but some tiles between it and the gate are missing. "Show me" points at
  * the first one. Undefined if there is no such gap. */
-export function gapBefore(t: Town, tiles: number[]): Look | undefined {
+export function gapBefore(t: Town, tiles: number[], isOnLand = false): Look | undefined {
   const cut = tiles.filter((tile) => t.state.roads[tile] && !reached(t, tile));
   const gap = cut.length ? gapTo(t, new Set(cut)) : null;
-  if (cut.length && !gap) return overRiver(t, cut);
+  if (cut.length && !gap) return isOnLand ? undefined : overRiver(t, cut);
   if (!gap?.length || gap.length > LONGEST_GAP) return undefined;
   return { task: GAP_TASK(gap.length), tool: 'street', place: gap[0] };
 }
@@ -91,7 +97,7 @@ function overRiver(t: Town, goal: number[]): Look | undefined {
 }
 /** What joins this building to the gate. */
 export const streetTo = (t: Town, b: Bld): Look =>
-  gapBefore(t, doorsOf(t, b)) ??
+  gapBefore(t, doorsOf(t, b), missingStreet(t, b) < Number.POSITIVE_INFINITY) ??
   (t.rules.crossings && missingStreet(t, b) === Number.POSITIVE_INFINITY
     ? overRiver(t, besides(t, b))
     : undefined) ?? { task: WAIT_WORDS.street(b.kind), tool: 'street', place: tileAt(t, b.x, b.y) };
@@ -105,8 +111,10 @@ export function works({ t }: Scene, kind: Kind, count = 1, needsHands = true): L
 export function doWork(t: Town, all: Bld[], count = all.length, needsHands = true): Look {
   const ready = all.filter((b) => !b.site);
   if (ready.length < count) return { task: WAIT_WORDS.site, tool: null };
-  const free = ready.filter((b) => !b.paused);
-  if (free.length < count) return { task: WAIT_WORDS.paused, tool: null };
+  // What rests without being missed is no reason to open it again.
+  const free = ready.filter((b) => !b.paused || isSpare(t, b));
+  const resting = free.length < count && ready.find((b) => b.paused && !free.includes(b));
+  if (resting) return { task: WAIT_WORDS.paused, tool: null, place: tileAt(t, resting.x, resting.y) };
   const cutOff = free.find((b) => isCutOff(t, b));
   if (cutOff) return streetTo(t, cutOff);
   // A field in winter and a boat on the bank want nobody.
@@ -176,6 +184,8 @@ export interface Help {
   why: keyof typeof STAGE_HELP;
   say: string;
   tool: ToolName | null;
+  /** The building that it is about, if it stands there already. */
+  place?: number;
 }
 /** What brings more of this good. */
 export function moreOf(f: Scene, good: Made): Help {
@@ -192,7 +202,7 @@ export function moreOf(f: Scene, good: Made): Help {
   const site = makers.find((b) => b.site);
   if (site) return help('site', site.kind);
   const paused = makers.find((b) => b.paused);
-  if (paused) return help('paused', paused.kind);
+  if (paused) return { ...help('paused', paused.kind), place: tileAt(t, paused.x, paused.y) };
   const lost = makers.find((b) => isCutOff(t, b));
   if (lost) return help('street', lost.kind, 'street');
 
@@ -206,6 +216,9 @@ export function moreOf(f: Scene, good: Made): Help {
   if (good === 'pottery' && makers.length >= KILNS_PER_PIT * kindsOf(t, 'claypit').length)
     return moreOf(f, 'clay');
   if (good !== 'pottery' && makers.length >= ENOUGH_MAKERS) return help('slow');
+  // Two pits can hold all the clay that there is. Then no other one helps, and he does not ask for it.
+  const isFull = t.state.freePlay && kind === 'claypit' && !spotFor(t, kind, t.map.places.clay ?? t.map.gate);
+  if (isFull) return help('slow');
   if (freeHands(t) >= BUILDINGS[kind].jobs) return help('more', kind, kind);
   if (isComing) return help('families');
   return plot ? help('people', kind, plot) : help('slow');
@@ -260,9 +273,11 @@ function stageTask(f: Scene, b: Bld): Look {
       if (!store.done) return store.task ? store : { task: say(STAGE_HELP.store()), tool: 'store' };
       if (months <= (t.state.freePlay ? SOON_IN_FREE_PLAY : SOON))
         return { task: say(STAGE_HELP.carts()), tool: null };
-      const { why, say: help, tool } = moreOf(f, good);
+      const { why, say: help, tool, place } = moreOf(f, good);
       // A stage passes, and new homes stay. So it is no reason for more of them.
-      return why === 'people' ? { task: say(STAGE_HELP.slow()), tool: null } : { task: say(help), tool };
+      return why === 'people'
+        ? { task: say(STAGE_HELP.slow()), tool: null }
+        : { task: say(help), tool, place };
     };
     // Free play may ask for a pit and a forester at once. In the episodes both are there long before.
     const isUnmade = !!t.state.freePlay && !makersOf(t, good).length;
@@ -290,10 +305,10 @@ export function stage(f: Scene, kind: 'conduit' | 'temple', upTo: number, start:
 const IDLE: Help['why'][] = ['paused', 'street', 'hands'];
 /** The coins for the next stage come from plates. */
 function coinsTask(f: Scene, coins: number): Look {
-  const { why, say, tool } = moreOf(f, 'pottery');
+  const { why, say, tool, place } = moreOf(f, 'pottery');
   // Nobody buys a workshop on credit to pay for a temple.
   const canBuy = why === 'more' && f.money >= BUILDINGS[tool as Kind].cost;
-  if (canBuy || IDLE.includes(why)) return { task: STAGE_WAITS.coins(coins, say), tool };
+  if (canBuy || IDLE.includes(why)) return { task: STAGE_WAITS.coins(coins, say), tool, place };
   return { task: STAGE_WAITS.merchant(coins), tool: null };
 }
 
@@ -306,8 +321,27 @@ const YEAR = 12;
 /** So many homes without food are more than one late cart, and so is one home that waits for so many months. */
 const HUNGRY = { homes: 3, months: 2 };
 
+/** With so many food shops one more is never the first answer. */
+const ENOUGH_SHOPS = 2;
+/** What comes before a third food shop for this door: the round of those that are there, their crew, a granary in reach, and food at all.
+ * Undefined: then a shop it is. */
+export function beforeShop({ t, food }: Scene, missed: Bld): Look | undefined {
+  const shops = t.state.blds.filter(sellsFood);
+  if (!t.state.freePlay || shops.length < ENOUGH_SHOPS) return undefined;
+  const place = tileAt(t, missed.x, missed.y);
+  const crew = doWork(t, shops);
+  if (!crew.done) return { ...crew, place: crew.place ?? place };
+  for (const shop of shops) {
+    const fill = FOODS.every((good) => !has(shop, good)) && fillShop(t, shop);
+    if (fill) return fill;
+  }
+  if (food <= FOOD_WARNING.first) return { task: HUNGER_WORDS.empty, tool: null, place };
+  // The rounds change when a home comes or goes, so for the first month the seller only has to find the way.
+  return missed.hungry < HUNGRY.months ? { task: HUNGER_WORDS.coming, tool: null, place } : undefined;
+}
 /** There is food, but it does not come to all doors. */
-function shopTask({ t }: Scene, hungry: Bld[]): Look {
+function shopTask(f: Scene, hungry: Bld[]): Look {
+  const { t } = f;
   const worstOf = (homes: Bld[]) => [...homes].sort((a, b) => b.hungry - a.hungry)[0];
   const placeOf = (home: Bld) => tileAt(t, home.x, home.y);
   const place = placeOf(worstOf(hungry));
@@ -327,13 +361,22 @@ function shopTask({ t }: Scene, hungry: Bld[]): Look {
     ({ shop, homes }) => FOODS.reduce((sum, good) => sum + has(shop, good), 0) < floorsOf(homes),
   )?.shop;
   if (short) {
+    // A granary near enough, or food in the one that is near: that can be done. Waiting for a cart that never comes helps nobody.
+    const fill =
+      t.state.freePlay &&
+      !kindsOf(t, 'granary').some((b) => b.site) &&
+      (fillShop(t, short) ?? (t.state.freePlay.scenario ? undefined : moreCarts(t, short)));
+    if (fill) return fill;
     // Measure the same road the player sees in the shop.
     const trip = FOODS.some((good) => has(short, good)) ? undefined : foodRoad(t, short);
     if (trip?.short) return { task: HUNGER_WORDS.tooFar(trip.tiles), tool: null, place: placeOf(short) };
     return { task: HUNGER_WORDS.empty, tool: null, place };
   }
   const missed = hungry.filter((home) => !shops.some(({ homes }) => homes.includes(home)));
-  if (missed.length) return { task: HUNGER_WORDS.shop, tool: 'food', place: placeOf(worstOf(missed)) };
+  if (missed.length) {
+    const worst = worstOf(missed);
+    return beforeShop(f, worst) ?? { task: HUNGER_WORDS.shop, tool: 'food', place: placeOf(worst) };
+  }
   // One man carries food for so many floors. If he is not tired, he only has to come.
   const isTired = shops.some(({ homes }) => floorsOf(homes) > HAWKER_FLOORS);
   return isTired

@@ -21,6 +21,7 @@ import { svg } from './icons';
 import { closeLedger } from './ledger';
 import { freeMiddle, freeWork, showBuilding } from './look';
 import { forgetOrder } from './orders';
+import { basketHtml } from './pedlar';
 import { pumpHtml } from './pumpPanel';
 import { roundHtml } from './round';
 import { slipHtml } from './slip';
@@ -195,6 +196,7 @@ export function refreshInfo() {
       `<div data-key="${[b, beat, crossing, wall, piece, ruin].map((one) => one?.id ?? '').join('-')}${ditch && view.chosen.ditch}">`,
       quote && `<blockquote>${quote}</blockquote>`,
       quote && isThere() && walkButton(),
+      person && person.job === 'pedlar' && basketHtml(),
       b && buildingHtml(b),
       beat && b?.kind !== 'plot' && roundHtml(beat),
       crossing && crossingHtml(crossing),

@@ -78,6 +78,16 @@ export const RUIN = {
   rises: 'The builders are back. The family sleeps in the tents until the roof is on.',
 };
 
+/** What the guide says about a family that still has no roof. */
+export const TENTS_WORDS = {
+  say: (people: number) =>
+    `${people} people still sleep in tents. They have swept the ground where their door was.`,
+  again: (coins: number) => `Click the burnt home. A new roof costs ${coins} coins.`,
+  coins: (coins: number) => `Keep ${coins} coins for their roof. Then click the burnt home.`,
+  /** Nobody cuts wood now: there is no forester, or he rests. */
+  wood: (loads: number, rests: boolean) =>
+    `Their roof needs ${loads} ${loads === 1 ? 'load' : 'loads'} of wood. ${rests ? 'Open this forester again.' : 'Place a forester.'}`,
+};
 /** What the guide says when the fire took a workplace that the town cannot do without. */
 export const BURNT_PLACE = {
   say: {
@@ -95,6 +105,8 @@ export const FIRE_DEADLINE = {
   record: (date: string, price: string, next: boolean) =>
     `${next ? 'Next roof' : 'Fire warning'} · ${date}. ${price}`,
   round: 'Check the watch round.',
+  /** There is a post, and its round ends before this door. */
+  missed: (price: string) => `No watchman passes this roof. ${price}`,
 };
 
 export const FIRE_NEWS = {

@@ -16,7 +16,7 @@ import { nearest, placesFor } from './places';
 import { nextRank, nextRankDef } from './rank';
 import { spotFor } from './spots';
 import { availableAt, has, isOpenStore } from './stores';
-import { freeHands, isCutOff } from './story/advice';
+import { beforeShop, freeHands, isCutOff } from './story/advice';
 import type { Scene } from './story/facts';
 import { tradeRows, underOrder } from './trade';
 import type { GuideStep } from './types';
@@ -51,6 +51,8 @@ export function foodWithinReach({ t, homes, money, food }: Scene): GuideStep | u
   );
   if (!missed.length) return;
   const worst = missed.sort((a, b) => b.hungry - a.hungry)[0];
+  // The usual list of causes has the word first.
+  if (beforeShop({ t, homes, money, food } as Scene, worst)) return;
   const distance = (tile: number) => {
     const [x, y] = xyOf(t, tile);
     return Math.hypot(worst.x - x, worst.y - y);

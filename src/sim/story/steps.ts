@@ -57,8 +57,8 @@ const firstHarvestCame = (f: Facts) => f.year > 1 || f.month >= HARVEST_MONTH;
 
 /** The loads that Pisae still wants, and what helps. */
 function platesTask(f: Facts): Look {
-  const { say, tool } = moreOf(f, 'pottery');
-  return { task: EPISODES[f.story.episode].words.plates(say), tool };
+  const { say, tool, place } = moreOf(f, 'pottery');
+  return { task: EPISODES[f.story.episode].words.plates(say), tool, place };
 }
 
 /** The first steps of every town, also in free play. */

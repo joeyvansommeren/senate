@@ -5,7 +5,7 @@ import { BUILDINGS } from '../buildings';
 import { LOAD } from '../goods';
 import { TEMPLE_HARVEST } from '../works';
 import { BIG_STAGES } from './bigTown';
-import { number, plural } from './format';
+import { number, plural, yearName } from './format';
 import { GOD_STAGES } from './gods';
 import { GREAT_STAGES } from './greatWorks';
 import { POST_STAGE_WORDS } from './posts';
@@ -22,8 +22,6 @@ export const loadsOf = (n: number) => `${n} ${plural(n, 'load', 'loads')}`;
 /** The same to the last unit, for a price: three units are 0.15 loads. */
 export const exactLoads = (units: number) => loadsOf(Math.round((units / LOAD) * 100) / 100);
 export const months = (n: number) => `${n} ${plural(n, 'month', 'months')}`;
-/** The rules count the years in one line: 1 BCE is -1 and 1 CE is 0. Nobody ever reads that 0. */
-export const yearName = (year: number) => (year < 0 ? `${-year} BCE` : `${year + 1} CE`);
 export const dateName = (month: string, year: number) => `${month}, ${yearName(year)}`;
 export const signed = (n: number) => `${n < 0 ? '−' : '+'}${number(Math.abs(Math.round(n)))}`;
 export const coins = (n: number) => `${n < 0 ? '−' : ''}${number(Math.abs(n))}`;
@@ -656,6 +654,8 @@ export const SLOWED = 'Speed 1 again, for this news.';
 export const LEFT = {
   noFood: 'A family left. The town has no food for it.',
   noHawker: 'A family left. There is food, but no Food shop’s round reaches their street.',
+  /** In an episode that has no food shop yet, so nobody is told to build one. */
+  noShopYet: 'A family left. The food in your house does not reach their street.',
   stopped: (why: string) => `A family left. The food shop of their street stands still: ${why}.`,
   empty: 'A family left. There is food, but it never reached the food shop of their street.',
   soldOut: 'A family left. The Food shop ran out before the round reached their door.',

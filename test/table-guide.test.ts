@@ -136,8 +136,9 @@ test('a closed winter road leaves the cost of the missing wages visible', () => 
   expect(check()?.task).toBe(TABLE_GUIDE.winter(wages, t.state.money));
   t.state.money = wages - 1;
   expect(check()?.task).toContain('1 more coin ');
+  // The wages are there, so he names what the first table misses, and no longer only that it misses something.
   t.state.money = wages;
-  expect(check()?.task).toBe(TABLE_GUIDE.meals(0));
+  expect(check()).toMatchObject({ tool: 'well', task: RANK_ACT_WORDS.tasks.water });
 });
 
 test('a winter reserve cannot send a town with enough bakers back for another', () => {

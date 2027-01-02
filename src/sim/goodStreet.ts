@@ -1,6 +1,7 @@
 import { BEAUTY, PIECES, REACH, SACRED_REACH } from '../data/beauty';
 import { aqueductStages } from '../data/bigTown';
 import { BUILDINGS } from '../data/buildings';
+import { COINS_TO_SPARE } from '../data/freePlay';
 import { LOAD } from '../data/goods';
 import { BEST_QUALITY } from '../data/homes';
 import { COMFORTABLE_HOMES, RANKS } from '../data/rank';
@@ -8,12 +9,14 @@ import { STREET_COST } from '../data/rules';
 import { FOOD_WARNING } from '../data/story';
 import { STREET_WORDS as words } from '../data/text/goodStreet';
 import { RANK_ACT_WORDS as tasks } from '../data/text/rankActs';
+import { WAIT_WORDS } from '../data/text/story';
 import { freeSprings, waterFor } from './aqueduct';
 import { beautyAt, beautyDetails, bestView, gradeOf } from './beauty';
 import { checkDesign } from './beautyBuildings';
 import { pieceAt } from './beautyLayout';
 import { leastWater, waterLeft } from './bigPlans';
 import { buildSites, layoutOf } from './buildSites';
+import { canClear } from './clearing';
 import { served } from './councilWorks';
 import { homesWithin } from './errands';
 import { fieldAt, fieldsOf } from './fieldLand';
@@ -28,12 +31,26 @@ import { losersOf, sharedYields, yieldAt } from './land';
 import { doesWorkOf } from './market';
 import { chestOf, monthlyBalance } from './money';
 import { newStreetFor } from './nearPlaces';
+import { ovensEnough, PLENTY_OF_BREAD } from './ovens';
+import { canWait } from './pauseAdvice';
 import { pavingOffer } from './paving';
 import { bestFaces, fieldsNow, proposeQuarry, yardNear } from './quarryPlan';
 import { comfortableHomes } from './rank';
-import { GARDEN_PRICE, lookOf, placeThatServes, waterFirst } from './rankActs';
+import {
+  GARDEN_PRICE,
+  helpHome,
+  largerOrder,
+  lookOf,
+  PLENTY,
+  PLOTS_AT_ONCE,
+  placeThatServes,
+  roomOrHelp,
+  waterFirst,
+} from './rankActs';
+import { inReach, needsClay, WOOD_LOW } from './resting';
 import { spotFor } from './spots';
-import { freeHands } from './story/advice';
+import { has } from './stores';
+import { freeHands, moreOf } from './story/advice';
 import { kindsOf } from './story/facts';
 import { bathSite } from './streetSite';
 import { fetchForStreet } from './streetSupply';
@@ -42,6 +59,7 @@ import { Town } from './town';
 import { hasOrder } from './trade';
 import type { Bld, GuideStep, Kind } from './types';
 import { stagesOf } from './works';
+import { canPayYear } from './yearPay';
 
 const step = (task: string, extra: Partial<GuideStep> = {}): GuideStep => ({
   id: 'good-street',
@@ -50,6 +68,13 @@ const step = (task: string, extra: Partial<GuideStep> = {}): GuideStep => ({
   done: false,
   ...extra,
 });
+/** Units of wool a year, and the most flocks that he asks for because of it. */
+const THIN = 2 * LOAD;
+const FLOCKS = 3;
+/** With so many coins a second house for baths is no risk. */
+const RICH = 3000;
+/** So many doors he looks at before he says what one of them misses. */
+const DOORS = 8;
 const at = (t: Town, b: Bld) => tileAt(t, b.x, b.y);
 function build(tool: Kind, place: number, task: string) {
   return step(task, { id: `street-${tool}`, offers: [{ tool, place }] });
@@ -150,6 +175,46 @@ function view(t: Town, homes: Bld[]) {
     ),
   );
   if (next.length) return adorn(t, next);
+}
+const viewRooms = new WeakMap<Town, { key: string; answer?: GuideStep }>();
+/** So many doors, and so many things in front of each of them, are tried. Each trial takes a copy of the town. */
+const VIEWS = 3;
+const TRIALS = 8;
+/** These doors miss only a better view, and no piece has a free place there. A bit of field, a tree or the poorest house beside them goes
+ * for it, when something green can really stand there after that. */
+function roomForView(t: Town, doors: Bld[]): GuideStep | undefined {
+  const plain = doors
+    .filter((h) => missingNeeds(t, h, BEST_QUALITY).every((need) => need === 'pleasant' || need === 'cloth'))
+    .filter((h) => !hasNeed(t, h, 'pleasant'))
+    .slice(0, VIEWS);
+  if (!plain.length) return undefined;
+  const key = [layoutOf(t), ...plain.map(({ id }) => id)].join();
+  const old = viewRooms.get(t);
+  if (old?.key === key) return old.answer;
+  let answer: GuideStep | undefined;
+  for (const home of plain) {
+    const [x, y] = xyOf(t, bestView(t, home));
+    const near: { tile: number; cost: number; task: string }[] = [];
+    for (let j = y - REACH[1]; j <= y + REACH[1]; j++)
+      for (let i = x - REACH[1]; i <= x + REACH[1]; i++) {
+        if (!inside(t, i, j)) continue;
+        const tile = tileAt(t, i, j);
+        const b = t.bld(t.buildingAt[tile]);
+        if (fieldAt(t, tile)) near.push({ tile, cost: 1, task: words.viewField });
+        else if (!b && canClear(t.map, tile)) near.push({ tile, cost: 0, task: words.viewTree });
+        else if (b?.kind === 'plot' && b !== home && b.q < BEST_QUALITY && tile === at(t, b))
+          near.push({ tile, cost: 2 + b.floors * (b.live ? 1 : 0), task: words.viewHome });
+      }
+    for (const { tile, task } of near.sort((a, b) => a.cost - b.cost || a.tile - b.tile).slice(0, TRIALS)) {
+      const copy = new Town(t.map, structuredClone(t.state));
+      if (!copy.remove(tile) || !view(copy, [copy.bld(home.id)!])) continue;
+      answer = step(task, { tool: 'remove', place: tile });
+      break;
+    }
+    if (answer) break;
+  }
+  viewRooms.set(t, { key, answer });
+  return answer;
 }
 function adorn(t: Town, views: number[]) {
   const shrines = kindsOf(t, 'shrine');
@@ -276,21 +341,62 @@ function service(t: Town, kind: 'watch' | 'shrine' | 'fountain' | 'goods' | 'foo
   }
 }
 /** What rested because he said so must open again in time. This lasts beyond the last rank: without wood the baths close. */
-export function openAgain({ t, food }: Free): GuideStep | undefined {
+export function openAgain({ t, food, money }: Free): GuideStep | undefined {
+  // In the debt he said that this could wait. Now the coins are there again.
+  const rests = money >= COINS_TO_SPARE && t.state.blds.find((b) => b.paused && canWait(b.kind));
+  if (rests) return step(WAIT_WORDS.paused, { id: 'earn', place: at(t, rests) });
   if (food < FOOD_WARNING.first) {
     const resting = t.state.blds.find((b) => b.paused && (b.kind === 'pigs' || b.kind === 'farmhouse'));
     if (resting) return step(words.start(resting.kind), { id: 'earn', place: at(t, resting) });
   }
   for (const [kind, good, low] of [
-    ['forester', 'wood', 100],
+    ['forester', 'wood', WOOD_LOW],
     ['claypit', 'pottery', 30],
     ['kiln', 'pottery', 10],
     ['weaver', 'cloth', 10],
   ] as const) {
     const resting = kindsOf(t, kind).find((b) => b.paused);
-    if (resting && stockOf(t, good) < low)
+    // A pit is no help while its clay still lies in the stores.
+    if (resting && inReach(t, good) < low && (kind !== 'claypit' || needsClay(t)))
       return step(words.start(kind), { id: 'earn', place: at(t, resting) });
   }
+}
+/** One seller carries one tray. Where bread or the second food comes and goes at the best doors, a town with coins to spare lets a second
+ * man walk there: first a shop that rests, and then a new one. */
+export function moreSellers(t: Town, homes: Bld[], hands: number): GuideStep | undefined {
+  for (const [kind, needs, goods] of [
+    ['food', ['food', 'bread', 'variety'], ['bread', 'beans', 'fish', 'pork']],
+    ['goods', ['cloth', 'goods'], ['cloth', 'pottery']],
+  ] as const) {
+    const missing = homes.filter((h) => needs.some((need) => !hasNeed(t, h, need)));
+    // Without the goods a second man only walks beside the first.
+    if (!missing.length || !goods.some((good) => inReach(t, good) >= LOAD)) continue;
+    const shops = t.state.blds.filter((b) => doesWorkOf(b, kind));
+    const serves = (b: Bld) => missing.some((h) => homesOf(t, b).includes(h));
+    const rests = shops.find((b) => b.paused && serves(b));
+    if (rests) return step(WAIT_WORDS.paused, { id: 'earn', place: at(t, rests) });
+    // A hall sends out two men, so its doors see enough of them.
+    const sellers = (h: Bld) =>
+      shops.reduce((sum, b) => sum + (homesOf(t, b).includes(h) ? (BUILDINGS[b.kind].rounds ?? 1) : 0), 0);
+    const lonely = missing.filter((h) => sellers(h) < 2);
+    if (!lonely.length || hands < BUILDINGS[kind].jobs || !canPayYear(t, kind)) continue;
+    const help = service(t, kind, lonely);
+    if (help) return help;
+  }
+  return undefined;
+}
+/** Bread fails at the best doors now and then, and the town has coins to spare: first more grain for an oven that waits for it, then one more
+ * oven. */
+export function moreBread(t: Town, homes: Bld[], hands: number): GuideStep | undefined {
+  if (homes.every((h) => hasNeed(t, h, 'bread'))) return undefined;
+  const ovens = kindsOf(t, 'bakery').filter((b) => !b.site && !b.paused);
+  const order = ovens.some((b) => has(b, 'grain') < LOAD) ? largerOrder(t) : undefined;
+  if (order?.task) return step(order.task, { id: 'rank-bread', good: order.good });
+  const isEnough = ovensEnough(t, 0, PLENTY_OF_BREAD) || kindsOf(t, 'bakery').some((b) => b.site);
+  if (isEnough || hands < BUILDINGS.bakery.jobs || !canPayYear(t, 'bakery')) return undefined;
+  const [granary] = kindsOf(t, 'granary');
+  const spot = spotFor(t, 'bakery', granary ? at(t, granary) : t.map.gate);
+  return spot && !spot.street ? build('bakery', spot.tile, tasks.tasks.bread) : undefined;
 }
 export function goodStreet(f: Free): GuideStep {
   const { t, book, money } = f;
@@ -308,7 +414,15 @@ export function goodStreet(f: Free): GuideStep {
   if (good.length >= COMFORTABLE_HOMES) {
     const hire = workers(f, false);
     if (hire) return hire;
-    if (f.people < RANKS.at(-1)!.people) return step(words.people);
+    if (f.people < RANKS.at(-1)!.people) {
+      // New homes, or a street for them. Where no land is left, the poorer homes can still grow a floor.
+      const plots = lookOf(f, 'plots');
+      const price = (plots.coins ?? BUILDINGS.plot.cost * PLOTS_AT_ONCE) + reserve;
+      if (plots.tool && plots.place !== undefined && money >= price)
+        return step(plots.task!, { id: plots.id ?? 'street-plot', tool: plots.tool, place: plots.place });
+      const help = roomOrHelp(f, 'plot');
+      return help ? { ...help, say: words.say } : step(words.people);
+    }
     return step(words.good(book.goodMonths ?? 0));
   }
   const clean = byScore(
@@ -373,9 +487,13 @@ export function goodStreet(f: Free): GuideStep {
   // New fields can take the whole meadow.
   const wool = sharedYields(t);
   const starving = kindsOf(t, 'sheep').filter((b) => !b.site && !wool.get(b.id));
+  // A flock on a few tiles of grass gives cloth for one door. With coins to spare the town keeps a second and a third one.
+  const thin =
+    money >= PLENTY ? kindsOf(t, 'sheep').filter((b) => !b.site && (wool.get(b.id) ?? 0) < THIN) : [];
+  const poor = thin.length && thin.length < FLOCKS ? thin : starving;
   for (const kind of ['sheep', 'weaver'] as const) {
     // Such a flock gives no wool, and the town needs another one.
-    if (kindsOf(t, kind).length > (kind === 'sheep' ? starving.length : 0) || stockOf(t, 'cloth')) continue;
+    if (kindsOf(t, kind).length > (kind === 'sheep' ? poor.length : 0) || stockOf(t, 'cloth')) continue;
     const near =
       kind === 'sheep' ? t.map.sights?.homeMeadow?.tile : kindsOf(t, 'store').map((b) => at(t, b))[0];
     let spot = spotFor(t, kind, near ?? t.map.gate);
@@ -433,6 +551,27 @@ export function goodStreet(f: Free): GuideStep {
       service(t, kind, missed) ?? (kind === 'watch' && needWatch ? roomForService(f, missed) : undefined);
     if (help) return help;
   }
+  const more = money >= PLENTY && moreSellers(t, homes, hands);
+  if (more) return more;
+  const bread = money >= PLENTY ? moreBread(t, homes, hands) : undefined;
+  if (bread) return bread;
+  // Five doors near the baths are just enough, so each late cart costs a good month. A rich town gives other doors baths too.
+  const far = clean.filter((h) => !near.includes(h));
+  if (
+    money >= RICH &&
+    baths.length === 1 &&
+    near.length < COMFORTABLE_HOMES + 2 &&
+    far.length >= COMFORTABLE_HOMES &&
+    waterLeft(t) >= BUILDINGS.baths.water! &&
+    hands >= BUILDINGS.baths.jobs &&
+    canPayYear(t, 'baths')
+  ) {
+    const site = bathSite(t, far);
+    if (site?.first !== undefined)
+      return step(words.road, { id: 'street-for', tool: 'street', place: site.first });
+    if (site?.clear !== undefined) return step(words.clear, { tool: 'remove', place: site.clear });
+    if (site) return build('baths', site.place, tasks.tasks.baths);
+  }
   if (
     homes.some((h) => !hasNeed(t, h, 'bread')) &&
     kindsOf(t, 'bakery').length < 2 &&
@@ -462,8 +601,9 @@ export function goodStreet(f: Free): GuideStep {
       if (help) return help;
     }
   }
+  // Beauty comes out of what is over, and never out of the wages. Only clay paving costs next to nothing.
   const nice = book.pleasant && view(t, homes);
-  if (nice) return nice;
+  if (nice && (nice.tool === 'paving' || money >= chestOf(t))) return nice;
   if (mine) {
     if (money >= BUILDINGS.quarry.cost + reserve) {
       // A street at the end of the bank may change the watchman's round. Keep a working route first.
@@ -488,12 +628,26 @@ export function goodStreet(f: Free): GuideStep {
   }
   const fetch = fetchForStreet(t, homes);
   if (fetch) return fetch;
-  const door = (near.length ? near : clean).find((h) => h.q < BEST_QUALITY);
+  const doors = (near.length ? near : clean).filter((h) => h.q < BEST_QUALITY);
+  for (const one of doors.slice(0, DOORS)) {
+    const help = helpHome(f, one, BEST_QUALITY, reserve);
+    if (help) return { ...help, say: words.say };
+  }
+  const room = money >= PLENTY && book.pleasant ? roomForView(t, doors) : undefined;
+  if (room) return room;
+  // Nothing helps today. So he looks at another door each half year, and nobody stands before one of them for years.
+  const door = doors[Math.floor(t.month() / 6) % doors.length];
   if (door) {
     const needs = missingNeeds(t, door, BEST_QUALITY);
     const need = needs.find((n) => n !== 'cloth') ?? needs[0];
     if (need === 'cloth' && starving.length && !stockOf(t, 'cloth'))
       return step(words.flock, { place: at(t, starving[0]) });
+    // An empty shop is no fault of the shop when nobody makes what it sells.
+    const made = need === 'goods' ? 'pottery' : undefined;
+    if (made && inReach(t, made) < LOAD) {
+      const { why, say, tool, place } = moreOf(f, made);
+      if (why !== 'slow') return step(say, { ...(tool && { tool }), ...(place !== undefined && { place }) });
+    }
     return step(need ? words.missing(need) : words.settled, { place: at(t, door) });
   }
   return step(words.find);

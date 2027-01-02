@@ -69,9 +69,15 @@ test('a forester that rested for the baths opens again after the last rank too',
     task: STREET_WORDS.start('forester'),
     place: tileAt(t, forester.x, forester.y),
   });
+  // Wood beside a forester that rests is of no use, and wood in the store is.
   forester.stock.wood = 100;
-  expect(guide(t)).toBeNull();
+  expect(guide(t)?.task).toBe(STREET_WORDS.start('forester'));
   forester.stock.wood = 0;
+  const store = put(t, 'store', 8, 21);
+  store.site = 0;
+  store.stock.wood = 100;
+  expect(guide(t)).toBeNull();
+  store.stock.wood = 0;
   forester.paused = false;
   expect(guide(t)).toBeNull();
 });
@@ -170,7 +176,7 @@ test('a bath site covers five front doors and follows an edit, reload and Undo',
   expect(bathSite(t, homes)).toEqual(first);
 });
 
-test('the last pit keeps its potters in business after Praefectura', () => {
+test('the last pit keeps its potters in business at every rank', () => {
   const t = valley('freePlay');
   settlers(t, 8, 2);
   const store = put(t, 'store', 10, 17);
@@ -179,10 +185,10 @@ test('the last pit keeps its potters in business after Praefectura', () => {
   t.rebuild();
   store.stock.clay = 80;
   const book = t.state.freePlay!;
-  book.rank = 2;
-  expect(pauseAdvice(t)?.place).toBe(tileAt(t, pit.x, pit.y));
-  book.rank = 3;
-  expect(pauseAdvice(t)).toBeUndefined();
+  for (const rank of [0, 2, 3]) {
+    book.rank = rank;
+    expect(pauseAdvice(t)).toBeUndefined();
+  }
 });
 
 test('one store can fetch cloth from beyond the reach of a shop', () => {
@@ -240,7 +246,7 @@ test('one piece of clay paving goes through the same garden order as a whole squ
   t.rebuild();
   t.state.money = 6;
   const request = guide(t)!;
-  expect(request.tool).toBe('paving');
+  expect(request.tool, request.task).toBe('paving');
   const tile = request.place;
   if (tile === undefined) throw Error('The guide did not mark a tile');
   let orders = 0;
@@ -254,4 +260,17 @@ test('one piece of clay paving goes through the same garden order as a whole squ
   expect(book.pieces).toHaveLength(1);
   expect(t.state.money).toBe(3);
   expect(store.stock.pottery).toBe(49);
+});
+test('five good homes in a town that is too small ask for plots at a place, and not only for more people', () => {
+  const { t, book, homes, advice } = street();
+  book.rank = 3;
+  t.state.money = 3000;
+  for (const home of homes) home.q = 3;
+  const wellFed = advice();
+  expect(wellFed.offers?.[0].tool).toBe('plot');
+  // With little food the quick offer of one plot is not there, and he still names a place.
+  t.state.blds.find((b) => b.kind === 'family')!.stock.grain = 60;
+  const now = advice();
+  expect(now.place, now.task).toBeDefined();
+  expect(['plot', 'street']).toContain(now.tool as string);
 });

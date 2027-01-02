@@ -4,6 +4,7 @@
 import { expect, test } from 'bun:test';
 import { MARKET_HALL } from '../src/data/bigTown';
 import { BUILDINGS, ROUND_SERVICES } from '../src/data/buildings';
+import { STREET_WORDS } from '../src/data/text/goodStreet';
 import { goodStreet } from '../src/sim/goodStreet';
 import { tileAt } from '../src/sim/ground';
 import { missingOn } from '../src/sim/market';
@@ -75,7 +76,8 @@ test('the hall on the round of a home, and large baths near it, are who gives it
   expect(giversNear(t, home, 'baths')).toEqual([baths]);
 });
 
-test('the sign writer does not ask for a small shop on the round of a hall', () => {
+/** A street with all that a good home wants, and a hall that sells there. */
+function goodTown() {
   const t = valley('freePlay');
   const book = t.state.freePlay!;
   t.state.blds.find((b) => b.kind === 'conduit')!.work!.done = 3;
@@ -101,6 +103,10 @@ test('the sign writer does not ask for a small shop on the round of a hall', () 
   familyOf(t).stock = { grain: 1000, wood: 200 };
   t.state.money = 3000;
   book.rank = 3;
+  return { t, book, homes };
+}
+test('the sign writer does not ask for a small shop on the round of a hall', () => {
+  const { t, book } = goodTown();
   const tool = goodStreet({ ...sceneOf(t), book }).offers?.[0].tool;
   expect(['goods', 'food']).not.toContain(tool!);
 });
@@ -128,4 +134,18 @@ test('nobody fetches fish for a hall that cannot sell it yet', () => {
   } finally {
     BUILDINGS.marketHall.fetch = fetch;
   }
+});
+
+test('an empty shop is no fault of the shop when the kilns have nobody', () => {
+  const { t, book, homes } = goodTown();
+  for (const home of homes) home.got.goods = 0;
+  for (const b of t.state.blds) {
+    b.stock.pottery = 0;
+    if (b.kind === 'family') b.staffed = false;
+  }
+  t.state.freePlay!.trade.orders.pisae = { cloth: { kind: 'sell', loads: 1 } };
+  t.state.money = 150;
+  const { task } = goodStreet({ ...sceneOf(t), book });
+  expect(task).not.toBe(STREET_WORDS.missing('goods'));
+  expect(task).toContain('kiln');
 });

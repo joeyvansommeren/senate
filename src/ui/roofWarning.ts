@@ -29,5 +29,6 @@ export function roofWarning(t: Town, notice: Notice) {
     ? FIRE_DEADLINE.smoke(date, !!free.fire!.neighbour)
     : FIRE_DEADLINE.burns(date, notice.key === 'fire-jumped');
   // What a new roof costs stands in the panel of the building.
-  return `${line} ${watch || FIRE_DEADLINE.round}`;
+  const hasPost = !!watch && t.state.blds.some((b) => b.kind === 'watch' && !b.paused);
+  return `${line} ${hasPost ? FIRE_DEADLINE.missed(watch) : watch || FIRE_DEADLINE.round}`;
 }

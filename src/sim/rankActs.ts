@@ -10,19 +10,21 @@ import { COMFORTABLE_HOMES } from '../data/rank';
 import { STREET_COST } from '../data/rules';
 import { BUILDABLE } from '../data/terrain';
 import { FREE_KEEPER, FREE_STAGE } from '../data/text/freePlay';
-import { RANK_ACT_WORDS } from '../data/text/rankActs';
+import { RANK_ACT_SAYS, RANK_ACT_WORDS } from '../data/text/rankActs';
 import { STAGES } from '../data/text/ui';
 import { isAlongArches, newTowerReaches } from './aqueduct';
 import { isCold } from './baths';
 import { checkDesign } from './beautyBuildings';
 import { pieceAt } from './beautyLayout';
 import { proposeGarden } from './beautyPlans';
+import { cartReaches, KEEPER_OF } from './cartReach';
 import { coinsOf } from './coins';
 import { served } from './councilWorks';
 import { streetStep } from './crossingLine';
 import { doorInReach, floorsServed, loadOf, streetsWithin } from './errands';
 import { hasFields, isField } from './fieldLand';
 import { beansPay, yieldOfFarm } from './fieldWork';
+import { fillShop, keeperNear, keeperOf } from './fillShop';
 import { floorsOfFields } from './food';
 import {
   type Free,
@@ -31,6 +33,7 @@ import {
   keeperFirst,
   landOf,
   lostPlots,
+  mayBegin,
   offersOf,
   priceOfTiles,
   roomToSow,
@@ -55,8 +58,13 @@ import {
 import { homesOf } from './hawkers';
 import { countFloors, hasNeed, missingNeeds, needsOf } from './homes';
 import { yieldsNow } from './land';
+import { netsStayHome } from './landing';
+import { makeRoom } from './makeRoom';
 import { sellsFood, sellsGoods } from './market';
 import { FOODS } from './meals';
+import { chestOf } from './money';
+import { endOfStreet } from './nearPlaces';
+import { ovensEnough, PLENTY_OF_BREAD } from './ovens';
 import { type Remedy, remedyFor, sendersPast } from './quiet';
 import { nextRank, nextRankDef, type RankStep } from './rank';
 import { homesOn } from './rounds';
@@ -64,10 +72,12 @@ import { enclosedStreets, spotFor, streetMayGo } from './spots';
 import { has, isOpenStore } from './stores';
 import { DONE, doWork, isCutOff, type Look, moreOf, morePeople, stage } from './story/advice';
 import { kindsOf } from './story/facts';
+import { isTight, soldAway } from './tightFood';
 import type { Town } from './town';
 import { hasOrder, openRows, tradeRows } from './trade';
 import type { Bld, Good, GuideStep, Kind, Need } from './types';
 import { stagesOf, waterSupply } from './works';
+import { yearShort } from './yearPay';
 
 /** What a home can miss and a player can bring, in the order in which it is asked. Cloth takes a year, so it goes before what
  * only costs coins. */
@@ -198,8 +208,11 @@ export function nearlyComfortable(t: Town): Bld[] {
     cost.set(home, Math.hypot(home.x - first.x, home.y - first.y) + 3 * cost.get(home)!);
   return [...homes].sort((a, b) => cost.get(a)! - cost.get(b)! || a.id - b.id).slice(0, COMFORTABLE_HOMES);
 }
+/** The door that somebody asks about now. Then the acts below speak of that one door. */
+let asked: Bld | undefined;
 /** Those who miss this need for a rank that asks for it. */
 function without({ t }: Free, need: NeedAct): Bld[] {
+  if (asked) return hasNeed(t, asked, need) ? [] : [asked];
   const all = new Set<Bld>();
   const level = needsOf(t).findIndex((list) => list.includes(need));
   if (level < 0 || level > BEST_QUALITY) return [];
@@ -291,15 +304,22 @@ function asRules(t: Town, work: () => void) {
 const isStillFree = (t: Town, kind: Kind, tile: number) =>
   [undefined, 'money', 'street'].includes(placeProblem(t, kind, ...xyOf(t, tile)));
 /** The place that serves most of these homes. The nearest free place is not enough: the way there can be long. */
-export const placeThatServes = (t: Town, kind: Kind, homes: Bld[], least: number): number | undefined =>
+export const placeThatServes = (
+  t: Town,
+  kind: Kind,
+  homes: Bld[],
+  least: number,
+  anyRoad = false,
+): number | undefined =>
   known(
     t,
-    [kind, least, ...homes.map(({ id }) => id)].join(),
-    () => findPlace(t, kind, homes, least),
+    [kind, least, anyRoad, ...homes.map(({ id }) => id)].join(),
+    () => findPlace(t, kind, homes, least, anyRoad),
     (tile) => isStillFree(t, kind, tile),
   );
-function findPlace(t: Town, kind: Kind, homes: Bld[], least: number): number | undefined {
+function findPlace(t: Town, kind: Kind, homes: Bld[], least: number, anyRoad: boolean): number | undefined {
   const { size, reach } = BUILDINGS[kind];
+  const isFilled = anyRoad ? () => true : cartReaches(t, kind);
   // The ways from each home are the same for all places.
   const ways = reach ? homes.map((home) => stepsAround(t, doorsOf(t, home), reach)) : [];
   const countAt = (tile: number, doors: number[]) => {
@@ -335,7 +355,7 @@ function findPlace(t: Town, kind: Kind, homes: Bld[], least: number): number | u
           const count = countAt(tile, doors);
           if (count < least) continue;
           const worth = count - (wakes(doors) ? 2 : 0) - Math.hypot(home.x - x, home.y - y) / 100;
-          if (!best || worth > best.worth) best = { tile, worth };
+          if ((!best || worth > best.worth) && isFilled(doors)) best = { tile, worth };
         }
     if (best) return best.tile;
   }
@@ -622,6 +642,18 @@ function withRoom(t: Town, look: ActLook): ActLook {
 function placeFor(f: Free, kind: Kind, homes: Bld[], task: string): ActLook {
   const least = Math.min(homes.length, f.money >= PLENTY ? 1 : MANY);
   const place = placeThatServes(f.t, kind, homes, least);
+  const keeper = KEEPER_OF[kind];
+  // A shop beyond the reach of its cart stays empty. Then the store comes first.
+  if (place === undefined && keeper && placeThatServes(f.t, kind, homes, least, true) !== undefined)
+    return (
+      keeperNear(
+        f.t,
+        doorsOf(f.t, homes[0]),
+        keeper,
+        BUILDINGS[kind].fetch!,
+        RANK_ACT_WORDS.keeperFirst(kind, keeper),
+      ) ?? { ...wait(RANK_ACT_WORDS.noRoom(kind)), noRoom: true }
+    );
   if (place === undefined)
     return kind === 'baths' || kind === 'watch' ? roomFor(f.t, kind) : roomFor(f.t, kind, homes, least);
   return { task, tool: kind, place, isExact: true };
@@ -662,7 +694,7 @@ function serve(f: Free, homes: Bld[], kind: WalkedTo | Passing, task: string): A
     // Cold water is no reason for more homes.
     return { task: RANK_ACT_WORDS.cold(help), tool: why === 'people' ? null : tool };
   }
-  return ((kind === 'food' || kind === 'goods') && fillShop(f, all, kind)) || wait(RANK_ACT_WORDS.settles);
+  return ((kind === 'food' || kind === 'goods') && fillOne(f, all)) || wait(RANK_ACT_WORDS.settles);
 }
 /** Keep the layout, never the answer about what the stores can pay. An edit can block any of the nine tiles. */
 const gardenFor = (t: Town, homes: Bld[]) =>
@@ -696,15 +728,15 @@ function findGarden(t: Town, homes: Bld[]) {
 /** The side of a small garden, and how far from a home it lies at most. */
 const SMALL = 3;
 const SEES = 5;
-/** A shop with an empty basket needs a granary or a store close to it. */
-function fillShop({ t }: Free, shops: Bld[], kind: 'food' | 'goods'): ActLook | undefined {
-  const keeper = kind === 'food' ? 'granary' : 'store';
-  const keepers = kindsOf(t, keeper);
-  if (keepers.some((b) => b.site)) return undefined;
-  const sold = kind === 'food' ? FOODS : (['pottery'] as const);
-  const isNear = (shop: Bld) => keepers.some((b) => Math.hypot(b.x - shop.x, b.y - shop.y) < NEAR_KEEPER);
-  const empty = shops.find((shop) => sold.every((good) => has(shop, good) < 1) && !isNear(shop));
-  return empty && { task: RANK_ACT_WORDS.closer(empty.kind, keeper), tool: keeper, place: placeOf(t, empty) };
+/** A shop with an empty basket: what would fill it. */
+function fillOne({ t }: Free, shops: Bld[]): ActLook | undefined {
+  for (const shop of shops) {
+    if (kindsOf(t, keeperOf(shop)).some((b) => b.site)) continue;
+    const sold = sellsFood(shop) ? FOODS : (['pottery'] as const);
+    const look = sold.every((good) => has(shop, good) < 1) && fillShop(t, shop);
+    if (look) return look;
+  }
+  return undefined;
 }
 
 /** The tower has too little water for one more of these, so the next stage of the old channel goes first. */
@@ -748,7 +780,8 @@ export function goodOffers(t: Town, offers: Parameters<typeof offersOf>[1]): Off
           const now = offersOf(t, [offer]);
           return now.length ? now : undefined;
         },
-        ([{ tool, place }]) => isStillFree(t, tool as Kind, place),
+        ([{ tool, place }]) =>
+          isStillFree(t, tool as Kind, place) && !(tool === 'landing' && netsStayHome(t, place)),
       ) ?? [];
     if (found) good.push(found);
   }
@@ -768,6 +801,10 @@ function sowFirst(t: Town): ActLook | undefined {
     }
   );
 }
+/** So much of it lies in the stores that he says: buy less. Then he never says in the same year: buy more. Of a second food they eat less, so
+ * half of the grain lasts as long. */
+const liesHigh = (t: Town, good: Good) =>
+  stockOf(t, good) >= (good === 'grain' ? GRAIN_ORDERS[0] : GRAIN_ORDERS[0] / 2) * LOAD;
 /** A trader brings food at once, and each year again for coins. So he is asked for a little grain, then the land, and then he
  * brings more. */
 function moreGrain(t: Town): ActLook {
@@ -782,7 +819,7 @@ function moreGrain(t: Town): ActLook {
   if (offers.length) return { task: RANK_ACT_WORDS.tasks.land, tool: null, offers };
   const next = GRAIN_ORDERS.find((loads) => loads > now);
   if (grain && next) return buy(next);
-  const other = rows.find(({ order }) => order.kind !== 'buy');
+  const other = rows.find(({ good, order }) => order.kind !== 'buy' && !liesHigh(t, good));
   return other
     ? { task: RANK_ACT_WORDS.buy(other.good), tool: null, good: other.good }
     : wait(RANK_ACT_WORDS.settles);
@@ -873,8 +910,8 @@ const ACTS: Record<Exclude<RankAct, 'plots'>, (f: Free) => ActLook> = {
     if (!homes.length) return DONE;
     const look = serve(f, homes, 'goods', RANK_ACT_WORDS.tasks.goods);
     if (look.task !== RANK_ACT_WORDS.settles || stockOf(f.t, 'pottery') >= 20) return look;
-    const { say, tool } = moreOf(f, 'pottery');
-    return { task: say, tool };
+    const { say, tool, place } = moreOf(f, 'pottery');
+    return { task: say, tool, place };
   },
   bread: (f) => {
     const { t } = f;
@@ -889,9 +926,14 @@ const ACTS: Record<Exclude<RankAct, 'plots'>, (f: Free) => ActLook> = {
     // It waits for a cart while grain lies in the stores: more grain would only cost coins.
     if (bakeries.some((b) => !has(b, 'grain')))
       return stockOf(t, 'grain') < GRAIN_ORDERS[0] * LOAD ? moreGrain(t) : wait(RANK_ACT_WORDS.settles);
-    // Bread lies in the stores: then it does not reach the door.
-    if (stockOf(t, 'bread') > countFloors(t)) return serve(f, homes, 'food', RANK_ACT_WORDS.tasks.food);
-    return { task: RANK_ACT_WORDS.tasks.bread, tool: 'bakery', place: placeOf(t, granary) };
+    // Bread lies in the stores, or the ovens wait for somebody who wants it: then it does not reach the door.
+    // With coins to spare a quarter far from the ovens gets one of its own, beside the granary that its homes live from.
+    const spare = f.money >= PLENTY ? PLENTY_OF_BREAD : undefined;
+    if (ovensEnough(t, 0, spare) || stockOf(t, 'bread') > countFloors(t))
+      return serve(f, homes, 'food', RANK_ACT_WORDS.tasks.food);
+    const far = (b: Bld) => Math.hypot(b.x - homes[0].x, b.y - homes[0].y);
+    const near = spare ? [...kindsOf(t, 'granary')].sort((a, b) => far(a) - far(b))[0] : granary;
+    return { task: RANK_ACT_WORDS.tasks.bread, tool: 'bakery', place: placeOf(t, near) };
   },
   cloth: (f) => {
     const { t } = f;
@@ -936,7 +978,10 @@ const ACTS: Record<Exclude<RankAct, 'plots'>, (f: Free) => ActLook> = {
     if (beans) return beans;
     const row = openRows(t).find(
       ({ good, way, order }) =>
-        way === 'buy' && order.kind !== 'buy' && ['beans', 'pork', 'fish'].includes(good),
+        way === 'buy' &&
+        order.kind !== 'buy' &&
+        ['beans', 'pork', 'fish'].includes(good) &&
+        !liesHigh(t, good),
     );
     return row
       ? { task: RANK_ACT_WORDS.buy(row.good), tool: null, good: row.good }
@@ -996,7 +1041,12 @@ const ACTS: Record<Exclude<RankAct, 'plots'>, (f: Free) => ActLook> = {
     // What lies there and nobody needs goes first, and then what is made here.
     const lies = all.find(
       ({ good, way, isShut, stock, kept }) =>
-        !isShut && way === 'sell' && !['grain', 'wool'].includes(good) && stock - kept >= LOAD && !isOn(good),
+        !isShut &&
+        way === 'sell' &&
+        !['grain', 'wool'].includes(good) &&
+        stock - kept >= LOAD &&
+        !isOn(good) &&
+        !(isTight(t) && FOODS.includes(good)),
     );
     const good = lies?.good ?? toSell(t).find((one) => !isOn(one));
     return good ? { task: RANK_ACT_WORDS.sell(good), tool: null, good } : DONE;
@@ -1009,8 +1059,7 @@ const ACTS: Record<Exclude<RankAct, 'plots'>, (f: Free) => ActLook> = {
         order.kind === 'buy' &&
         FOODS.includes(good) &&
         (good !== 'grain' || order.loads > little) &&
-        // Of a second food they eat less, so half of that lasts as long.
-        stockOf(t, good) >= (good === 'grain' ? little : little / 2) * LOAD,
+        liesHigh(t, good),
     );
     if (!row) return DONE;
     const { good } = row;
@@ -1018,12 +1067,12 @@ const ACTS: Record<Exclude<RankAct, 'plots'>, (f: Free) => ActLook> = {
   },
   make: (f) => {
     const { t } = f;
-    const { why, say, tool } = moreOf(f, 'pottery');
+    const { why, say, tool, place } = moreOf(f, 'pottery');
     const { clay, wood } = t.map.places;
     const near = tool === 'claypit' ? clay : tool === 'forester' ? wood : undefined;
     // Two pits may hold all the clay that there is.
     const isFull = near !== undefined && !spotFor(t, tool as Kind, near);
-    return why === 'slow' || isFull ? wait(RANK_ACT_WORDS.settles) : { task: say, tool };
+    return why === 'slow' || isFull ? wait(RANK_ACT_WORDS.settles) : { task: say, tool, place };
   },
   // Only good months take time. For the rest the numbers on the card are enough.
   wayOut: ({ t }) => {
@@ -1056,6 +1105,86 @@ export const lookOf = (f: Free, act: RankAct): ActLook => {
   return roomFor(f.t, 'plot');
 };
 
+/** These are no larger than a house, so one house that goes makes room for them. */
+const SMALL_HELP: Partial<Record<Need, Kind>> = {
+  water: 'well',
+  food: 'food',
+  fountain: 'fountain',
+  shrine: 'shrine',
+  goods: 'goods',
+  watch: 'watch',
+};
+/** What brings this one home the first thing that it misses and that can be done today. One list of causes for every rank: the acts above
+ * look at the shop, its store, its crew and its road before they ask for one more. */
+export function helpHome(f: Free, home: Bld, quality: number, kept: number): GuideStep | undefined {
+  const { t } = f;
+  for (const need of missingNeeds(t, home, quality)) {
+    // A quieter street takes a trial of the whole town for each door. The good street and the corner ask for it themselves.
+    if (need === 'quiet' || !(NEEDS_IN_TURN as readonly Need[]).includes(need)) continue;
+    asked = home;
+    let look: ActLook;
+    try {
+      look = withRoom(t, ACTS[need as NeedAct](f));
+    } finally {
+      asked = undefined;
+    }
+    const small = SMALL_HELP[need];
+    if (look.noRoom && small && f.money >= BUILDINGS[small].cost + kept) return makeRoom(t, small, home);
+    if (!canDo(look)) continue;
+    const { task, tool, good, isExact } = look;
+    // The price of land is in its offers, and that of a garden is a guess.
+    const offers = look.offers?.filter((offer) => mayBegin(f, offer));
+    if (look.offers && !offers?.length) continue;
+    if (tool === 'garden' && f.money < GARDEN_PRICE + kept) continue;
+    const kind = tool && tool in BUILDINGS ? (tool as Kind) : undefined;
+    const price = look.coins ?? (kind ? BUILDINGS[kind].cost : 0);
+    if (price && f.money < price + Math.max(kept, kind ? yearShort(t, kind) : 0)) continue;
+    const spot = kind && !isExact && look.place !== undefined ? spotFor(t, kind, look.place) : undefined;
+    const end = spot?.street ? endOfStreet(t, kind!, spot.tile) : undefined;
+    return {
+      id: end === undefined ? (look.id ?? `rank-${need}`) : 'street-for',
+      say: '',
+      task: end === undefined ? task! : RANK_ACT_WORDS.streetFor(kind!),
+      done: false,
+      ...(tool && { tool: end === undefined ? tool : ('street' as const) }),
+      place: end ?? spot?.tile ?? look.place ?? placeOf(t, home),
+      ...(good && { good }),
+      ...(offers && { offers }),
+    };
+  }
+  return undefined;
+}
+
+/** So many doors he looks at. */
+const DOORS = 8;
+/** Something has no free place. The house that makes room for it, or something else that one of the poorer homes misses. */
+export function roomOrHelp(f: Free, what: string): GuideStep | null {
+  const { t } = f;
+  const need = (Object.keys(SMALL_HELP) as Need[]).find((one) => one === what || SMALL_HELP[one] === what);
+  const kept = chestOf(t);
+  const home = need && f.homes.find((one) => !hasNeed(t, one, need));
+  const kind = need && SMALL_HELP[need];
+  if (kind && home && f.money >= BUILDINGS[kind].cost + kept) {
+    // Free ground that serves fewer doors costs nobody his home, also when it serves a single one.
+    const place = placeThatServes(t, kind, without(f, need as NeedAct), 1);
+    if (place === undefined) return makeRoom(t, kind, home);
+    if (f.money >= BUILDINGS[kind].cost + yearShort(t, kind))
+      return {
+        id: `rank-${need}`,
+        say: RANK_ACT_SAYS[nextRankDef(t)?.id ?? 'vicus'],
+        task: RANK_ACT_WORDS.tasks[need as keyof typeof RANK_ACT_WORDS.tasks],
+        tool: kind,
+        place,
+        done: false,
+      };
+  }
+  for (const one of f.homes.filter(({ q }) => q < DECENT).slice(0, DOORS)) {
+    const help = helpHome(f, one, DECENT, kept);
+    if (help) return { ...help, say: RANK_ACT_SAYS[nextRankDef(t)?.id ?? 'vicus'] };
+  }
+  return null;
+}
+
 /** When even a side street will not fit, a short turn can still open a plot near the best homes.
  * Only offer this on the panel, once the ordinary search has spent half a year looking for another task. */
 export function lookForGuide(f: Free, act: RankAct): ActLook {
@@ -1074,9 +1203,32 @@ export function lookForGuide(f: Free, act: RankAct): ActLook {
 /** Homes are hungry, and the usual advice is to wait. What the player can do: food, or a granary closer to their shop. */
 export function hungerHelp(f: Free): ActLook | undefined {
   const { t } = f;
-  if (foodInStores(t) < countFloors(t) * LITTLE) return [moreGrain(t), ACTS.land(f)].find(canDo);
+  if (foodInStores(t) < countFloors(t) * LITTLE) return moreFood(f);
   const hungry = livesIn(t).filter((home) => !hasNeed(t, home, 'food'));
   return hungry.length ? [serve(f, hungry, 'food', RANK_ACT_WORDS.tasks.food)].find(canDo) : undefined;
+}
+/** The town has too little: first it keeps what it sells, then land or a larger order. */
+export function moreFood(f: Free): ActLook | undefined {
+  const { t } = f;
+  const sold = soldAway(t);
+  if (sold) return { task: RANK_ACT_WORDS.keepFood(sold), tool: null, good: sold };
+  // Only land that the chest can pay, with something left for the wages until the harvest. Else the partner brings more grain.
+  const isPaid = ({ coins = 0 }: ActLook) => !coins || f.money - coins >= chestOf(t) / 4;
+  const looks = [moreGrain(t), ACTS.land(f)].map((look) => ({
+    ...look,
+    ...(look.offers && { offers: look.offers.filter((offer) => mayBegin(f, offer)) }),
+  }));
+  // Beans from a trader cost their coins each year again. While food for some months lies there the chest has to be full for that.
+  const isCheap = ({ good }: ActLook) =>
+    !good || good === 'grain' || f.money >= chestOf(t) || foodInStores(t) < countFloors(t) * LITTLE;
+  return looks.find((look) => canDo(look) && isPaid(look) && isCheap(look)) ?? largerOrder(t);
+}
+/** The next step of the grain that a partner brings. Undefined if it is the largest one already. */
+export function largerOrder(t: Town): ActLook | undefined {
+  const grain = openRows(t).find(({ good, way }) => good === 'grain' && way === 'buy');
+  const now = grain?.order.kind === 'buy' ? grain.order.loads : 0;
+  const next = GRAIN_ORDERS.find((loads) => loads > now);
+  return grain && next ? { task: RANK_ACT_WORDS.grain(next), tool: null, good: 'grain' } : undefined;
 }
 const foodInStores = (t: Town) => FOODS.reduce((sum, good) => sum + stockOf(t, good), 0);
 

@@ -211,7 +211,7 @@ export const STAGE_HELP = {
   more: (kind: Kind) => `Another ${inSentence(kind)} helps.`,
   first: (kind: Kind) => `Place ${aBuilding(kind)} for it.`,
   site: (kind: Kind) => `The ${inSentence(kind)} ${verbOf(kind, 'is', 'are')} unfinished.`,
-  paused: (kind: Kind) => `${itsName(kind)} ${verbOf(kind, 'is', 'are')} paused.`,
+  paused: (kind: Kind) => `Open ${kind === 'family' ? 'your kiln' : `the ${inSentence(kind)}`} again.`,
   street: (kind: Kind) => `${itsName(kind)} ${verbOf(kind, 'needs', 'need')} a street.`,
   hands: (kind: Kind) => `${itsName(kind)} ${verbOf(kind, 'needs', 'need')} hands.`,
   /** The workers are at the harvest. */

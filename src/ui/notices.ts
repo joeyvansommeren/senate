@@ -32,7 +32,7 @@ import { isFavourNotice, isKilnReminder } from '../sim/favours';
 import { idleAfterHarvest } from '../sim/fields';
 import { tileAt } from '../sim/ground';
 import { answerLoaf, loafAsked } from '../sim/loaf';
-import { buyFromPedlar, pedlarOffer, pedlarProblem } from '../sim/pedlar';
+import { buyFromPedlar, pedlarProblem } from '../sim/pedlar';
 import type { Town } from '../sim/town';
 import type { Notice } from '../sim/types';
 import { answerButtons } from './answers';
@@ -41,6 +41,7 @@ import { coinButton } from './coinPictures';
 import { $, asText, html, onAction, paint } from './dom';
 import { commands, game } from './game';
 import { svg } from './icons';
+import { buyButton } from './pedlar';
 import { gardenWaits, roofWarning } from './roofWarning';
 import { savingProblem } from './saves';
 
@@ -242,10 +243,10 @@ function loafButtons(key: string): string {
 
 /** What the pedlar has is told once, and he takes an answer until he goes. */
 function pedlarButtons(key: string): string {
-  const offer = key.startsWith('pedlar-') && pedlarOffer(game.town);
-  if (!offer) return '';
+  const buy = key.startsWith('pedlar-') && buyButton();
+  if (!buy) return '';
   const why = pedlarProblem(game.town);
-  return `${why && `<p class="dim">${why}</p>`}<button class="main" data-do="buy-pedlar"${why ? ' disabled' : ''}>${POST_WORDS.pedlar.buy(offer.coins)}</button><button data-do="close-notice">${POST_WORDS.pedlar.no}</button>`;
+  return `${why && `<p class="dim">${why}</p>`}${buy}<button data-do="close-notice">${POST_WORDS.pedlar.no}</button>`;
 }
 
 /** A street writes, or Hilarus sends a cart. That is good news, but nobody earned a milestone with it. */

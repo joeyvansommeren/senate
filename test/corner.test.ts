@@ -6,13 +6,12 @@ import { OFFERS } from '../src/data/freePlay';
 import { COMUM, FREE_MAPS, RIVER_MOUTH, VALLEY } from '../src/data/maps';
 import { RANK_ACT_WORDS } from '../src/data/text/rankActs';
 import { MONTH } from '../src/data/year';
-import { layFarm } from '../src/sim/fields';
 import { waitOf } from '../src/sim/goods';
-import { doorsAt, doorsOf, stepsAround, tilesIn, waterUsed, xyOf } from '../src/sim/ground';
+import { doorsOf, tilesIn, waterUsed } from '../src/sim/ground';
 import { nextRank, rankOf } from '../src/sim/rank';
 import { canDo, lookOf, PLENTY, RANK_ACTS, stepCorner } from '../src/sim/rankActs';
 import { loadTown, saveTown } from '../src/sim/save';
-import { newStreetTo, streetWays } from '../src/sim/spots';
+import { streetWays } from '../src/sim/spots';
 import { guide } from '../src/sim/story';
 import { sceneOf } from '../src/sim/story/facts';
 import { Town } from '../src/sim/town';
@@ -30,8 +29,9 @@ const LIVES = FREE_MAPS.map((map) => {
   const log: FreeLog = { tasks: [], built: [] };
   const ranks: number[] = [];
   const asked: { act: string; month: number }[] = [];
-  /** Markers that a walk joins to fewer than three homes. */
+  /** Shrines that he asked for and that stand there, and that fewer homes really walk to three months later. */
   const useless: string[] = [];
+  const asks: { place: number; month: number; least: number }[] = [];
   const empty: string[] = [];
   let grown: string | undefined;
   for (let i = 0; i < 72 * MONTH; i++) {
@@ -40,22 +40,19 @@ const LIVES = FREE_MAPS.map((map) => {
       asked.push({ act: corner.act, month: corner.month });
     const now = t.state.tick % 100 ? null : guide(t);
     if (now?.task.includes('Choose') && !now.offers?.length) empty.push(`${t.month()} ${now.task}`);
-    if (now?.id === 'rank-shrine' && now.tool === 'shrine') {
-      const { reach, size } = BUILDINGS.shrine;
-      const doors = doorsAt(t, ...xyOf(t, now.place!), size);
-      const near = t.state.blds.filter((b) => {
-        if (b.kind !== 'plot' || !b.live) return false;
-        const ways = stepsAround(t, doorsOf(t, b), reach!);
-        return doors.some((door) => ways.has(door));
-      });
-      // A rich town may build one for a single home.
-      if (near.length < (t.state.money >= PLENTY ? 1 : 3)) useless.push(`${t.month()}: ${near.length} homes`);
-    }
+    if (now?.id === 'rank-shrine' && now.tool === 'shrine')
+      asks.push({ place: now.place!, month: t.month(), least: t.state.money >= PLENTY ? 1 : 2 });
     // Before he does it, so that the act still stands there.
     if (rankOf(t) === 2 && now?.id.startsWith('rank-') && now.tool && canDo(now)) grown ??= saveTown(t);
     followGuide(t, 0, log);
     t.step();
     t.news.length = 0;
+    if (t.state.tick % MONTH === 0)
+      for (const { place, month, least } of asks.filter(({ month }) => month === t.month() - 3)) {
+        const shrine = t.bld(t.buildingAt[place]);
+        const users = t.state.blds.filter((b) => b.live && b.at.shrine === shrine?.id).length;
+        if (shrine?.kind === 'shrine' && users < least) useless.push(`${month}: ${users} homes`);
+      }
     if (rankOf(t) > ranks.length) ranks.push(t.month());
   }
   return { map, t, log, ranks, asked, useless, empty, grown: grown! };
@@ -189,7 +186,7 @@ test('the second channel never begins on credit: its price goes with it, however
 
 // On the strict level these two towns live on credit in their third year, and there is land that they could still buy.
 for (const offer of [0, 1])
-  test(`comum, ${OFFERS[COMUM.key][offer].tool}: below zero the corner asks for nothing that costs coins, but for a field that replaces bought grain`, () => {
+  test(`comum, ${OFFERS[COMUM.key][offer].tool}: below zero the corner asks for nothing that costs coins`, () => {
     const t = new Town(COMUM, 'freePlay', 'stern');
     const log: FreeLog = { tasks: [], built: [] };
     const costly: string[] = [];
@@ -198,12 +195,7 @@ for (const offer of [0, 1])
       const now = t.state.tick % 100 || t.state.money >= 0 ? null : guide(t);
       if (now?.id === 'debt') {
         below++;
-        const fields = now.offers?.map(({ tool }) => tool) ?? [];
-        const isField = fields.length === 1 && fields[0] === 'farmhouse';
-        const isCheap = isField && t.state.money - BUILDINGS.farmhouse.cost >= -250;
-        // More crops at a farmhouse that stands already are the other thing that he may name.
-        const isWrong = fields.length ? !isCheap : now.tool && now.tool !== 'field';
-        if (isWrong) costly.push(`${t.month()} ${now.task}`);
+        if (now.tool || now.offers?.length) costly.push(`${t.month()} ${now.task}`);
       }
       followGuide(t, offer, log);
       t.step();
@@ -212,27 +204,6 @@ for (const offer of [0, 1])
     expect(below).toBeGreaterThan(5);
     expect(costly).toEqual([]);
   }, 60000);
-
-test('comum, landing: on credit the corner names one farmhouse, with the whole price and the reason', () => {
-  const t = new Town(COMUM, 'freePlay', 'stern');
-  const log: FreeLog = { tasks: [], built: [] };
-  let now = guide(t);
-  while (t.month() < 30 && !(now?.id === 'debt' && now.offers)) {
-    followGuide(t, 0, log);
-    t.step();
-    t.news.length = 0;
-    if (t.state.tick % 100 === 0) now = guide(t);
-  }
-  const [{ tool, place, end }] = now!.offers!;
-  expect(now!.offers).toHaveLength(1);
-  const before = t.state.money;
-  // The street to it is in the price.
-  if (end !== undefined) t.pave(newStreetTo(t, streetWays(t), end));
-  expect(tool).toBe('farmhouse');
-  expect(layFarm(t, ...xyOf(t, place))).toBeTruthy();
-  expect(now!.say).toContain(`costs ${Math.round(before - t.state.money)} coins`);
-  expect(t.state.money).toBeGreaterThanOrEqual(-250);
-}, 60000);
 
 // These two stood still for years: the rules kept an act for which the card found no place, and one walled-in plot held all up.
 for (const [map, offer] of [

@@ -1,8 +1,9 @@
 // What the buildings of the land say about their year, and why they wait.
+
 import type { Good } from '../../sim/types';
 import { FISHING, HERDS } from '../land';
+import { yearName } from './format';
 import { GOOD_NAMES, MONTH_NAMES } from './rules';
-import { yearName } from './ui';
 
 const named = (month: number) => MONTH_NAMES[month - 1];
 /** 'November, December and January' */

@@ -654,7 +654,8 @@ test('below a high bank the porter goes over the stairs, and not through the air
 test('the coast can be searched in pieces, and gives the same places', () => {
   const t = fresh(FREE_MAPS.find(({ key }) => key === 'comum')!);
   let pieces = 1;
-  while (!prepareCoast(t, ['port', 'slip'], 2)) pieces++;
+  // Without any time it still does one piece at each call, so this does not depend on how fast the machine is.
+  while (!prepareCoast(t, ['port', 'slip'], 0)) pieces++;
   expect(pieces).toBeGreaterThan(2);
   const before = searches.count;
   const places = (kind: Kind) => coastFronts(t, kind).length;

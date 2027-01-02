@@ -12,6 +12,7 @@ import {
   FREE_HUNGER,
   FREE_LINES,
   FREE_POOR,
+  FREE_SELL,
   FREE_STEP_WORDS,
   MAP_WORDS,
 } from '../src/data/text/freePlay';
@@ -154,7 +155,7 @@ test('he never asks for a building without hands or coins for it', () => {
   t.state.money = 100;
   expect(guide(t)).toMatchObject({ id: 'poor', task: FREE_POOR.task(150, 'granary') });
   t.state.money = -10;
-  expect(guide(t)).toMatchObject({ id: 'poor', task: FREE_POOR.debt });
+  expect(guide(t)).toMatchObject({ id: 'poor', good: 'pork', task: FREE_SELL('pork') });
   t.state.money = 1000;
   for (const home of homes.slice(3)) home.floors = 0;
   t.rebuild();

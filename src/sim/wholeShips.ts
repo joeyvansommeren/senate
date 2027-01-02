@@ -86,7 +86,11 @@ export function dropStrangeShips(state: State): State {
     isWhole(pedlar.month, 0, Math.floor(state.tick / MONTH)) &&
     isWhole(pedlar.units, 1, 1000) &&
     isWhole(pedlar.coins, 1, 100000) &&
-    isFlag(pedlar.taken);
+    isFlag(pedlar.taken) &&
+    (pedlar.told === undefined ||
+      (Array.isArray(pedlar.told) &&
+        new Set(pedlar.told).size === pedlar.told.length &&
+        pedlar.told.every((good) => ALL_GOODS.includes(good))));
   if (pedlar !== undefined && !isPedlar) delete free.pedlar;
   // A trader whose ship is gone goes on as the barge of the partner.
   for (const { trip } of Array.isArray(state.walkers) ? state.walkers : [])

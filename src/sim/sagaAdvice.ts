@@ -3,9 +3,9 @@
 import { GODS, type God } from '../data/gods';
 import { LOAD } from '../data/goods';
 import { MONTH_NAMES, PARTNER_NAMES } from '../data/text';
+import { yearName } from '../data/text/format';
 import { feastDay } from '../data/text/gods';
 import { buildingCalled, SAGA_WORDS } from '../data/text/sagas';
-import { yearName } from '../data/text/ui';
 import { DAY } from '../data/theatre';
 import { partnersOf } from '../data/trade';
 import { MONTH, SCHEDULE } from '../data/year';

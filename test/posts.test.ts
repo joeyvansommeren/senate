@@ -35,6 +35,7 @@ import type { Bld, Good } from '../src/sim/types';
 import { openWaresOf } from '../src/sim/wares';
 import { wayToEdge } from '../src/sim/water';
 import { isWhole as isWholeTown } from '../src/sim/whole';
+import { dropStrangeShips } from '../src/sim/wholeShips';
 import { put } from './elite-town';
 import { type FreeLog, followGuide } from './players/free';
 import { GUEST_HARBOUR, harbour, live, MAIN, ready, SEA } from './water-town';
@@ -434,4 +435,35 @@ test('a coaster that sails in November behind the breakwater leaves the offering
   };
   expect(sail('puteoli', 11)).toEqual({ job: 'barge', spent: false });
   expect(sail('pisae', 12)).toEqual({ job: 'barge', spent: true });
+});
+
+test('the sign writer speaks of a pedlar only when his basket has something new, and the man comes all the same', () => {
+  const t = harbour();
+  ready(t, 'food', 20, MAIN + 1);
+  ready(t, 'store', 12, 23);
+  const free = t.state.freePlay!;
+  const told = () => [...free.queue, ...free.wall].filter(({ key }) => key.startsWith('pedlar-')).length;
+  let [before, baskets] = [told(), 0];
+  const heard = new Set<Good>();
+  for (let month = 0; month < 30; month++) {
+    live(t, 1, () => !!pedlarOffer(t));
+    const offer = pedlarOffer(t);
+    if (!offer) continue;
+    baskets++;
+    expect(told() - before, offer.good).toBe(heard.has(offer.good) ? 0 : 1);
+    heard.add(offer.good);
+    expect(free.pedlar!.told).toEqual([...heard]);
+    before = told();
+    live(t, 1);
+  }
+  expect(baskets).toBeGreaterThan(heard.size);
+  // The check of a save keeps a true list, and drops a false one with the basket.
+  const checked = (list: Good[]) => {
+    const state = structuredClone(t.state);
+    state.freePlay!.pedlar!.told = list;
+    dropStrangeShips(state);
+    return state.freePlay!.pedlar?.told;
+  };
+  expect(checked([...heard])).toEqual([...heard]);
+  expect(checked(['wood', 'wood'])).toBeUndefined();
 });

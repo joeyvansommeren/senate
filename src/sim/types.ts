@@ -914,7 +914,8 @@ export interface FreePlay {
    * of it Undo has brought in again since then. */
   bids?: { tick: number; paid: number; share: number; back: number };
   /** What the last pedlar has in his basket, in that month. "taken": somebody bought it. */
-  pedlar?: { month: number; good: Good; units: number; coins: number; taken?: true };
+  /** "told": the goods of which the sign writer spoke when he brought them. He does not tell the same twice. */
+  pedlar?: { month: number; good: Good; units: number; coins: number; taken?: true; told?: Good[] };
   /** Ships that our yard built, the oldest one first. */
   ships?: Ship[];
   /** One harvest year of paid work, only in new open towns. */

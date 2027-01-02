@@ -24,6 +24,5 @@ export const TABLE_GUIDE = {
   hands: 'Open People. Put Services above Workshops, and this street gets hands first.',
   street: 'Extend this street to the mark. There is a place for a house.',
   vacant: 'Remove this empty plot. We need its place beside the street.',
-  reserve: (kind: Kind) => `Extend the street here. There is room for ${aBuilding(kind)} at this mark.`,
-  clear: 'Extend a street. We need new ground past the last houses.',
+  reserve: (kind: Kind) => `Extend the street to this mark. Then there is room for ${aBuilding(kind)}.`,
 };

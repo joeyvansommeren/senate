@@ -19,7 +19,7 @@ export function growthStep(t: Town, step: GuideStep | null) {
 export function urgentStep(step: GuideStep | null) {
   return (
     !!step &&
-    (['hunger', 'earn', 'debt', 'poor', 'cutOff', 'build-again'].includes(step.id) ||
+    (['hunger', 'earn', 'debt', 'poor', 'cutOff', 'build-again', 'tents'].includes(step.id) ||
       step.say === FREE_HUNGER.say)
   );
 }

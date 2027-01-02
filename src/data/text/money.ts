@@ -48,7 +48,9 @@ export const PRICE_WORDS = {
   ours: (loads: number) =>
     loads ? `They have ${loads} ${loads === 1 ? 'load' : 'loads'} of ours.` : 'They have none of ours.',
   theirs: (loads: number) =>
-    loads ? `We took ${loads} ${loads === 1 ? 'load' : 'loads'} from them.` : 'Their store is full.',
+    loads
+      ? `We took ${loads} ${loads === 1 ? 'load' : 'loads'} from them.`
+      : 'We took nothing from them lately.',
   season: (good: Good, isDear: boolean, until: number) => {
     const says = SEASON_SAYS[good];
     return says ? `${isDear ? says.dear : says.cheap}, until the end of ${month(until)}.` : '';

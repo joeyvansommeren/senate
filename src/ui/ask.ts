@@ -15,7 +15,17 @@ import { lastForecast } from '../sim/farms';
 import { flow, foodMonths, stockOf, waiting } from '../sim/goods';
 import { waitsForFood } from '../sim/homes';
 import { isUnneeded } from '../sim/staff';
-import { goals, guide, isStillTrue, noticeNow, openingCard, report, ruin, tools, wall } from '../sim/story';
+import {
+  goals,
+  guideNow,
+  isStillTrue,
+  noticeNow,
+  openingCard,
+  report,
+  ruin,
+  tools,
+  wall,
+} from '../sim/story';
 import type { Town } from '../sim/town';
 import type { Bld } from '../sim/types';
 
@@ -39,7 +49,7 @@ function deedsOf(t: Town) {
 export const ask = {
   deedsOf,
   goals,
-  guide,
+  guide: guideNow,
   tools,
   openingCard,
   wall,

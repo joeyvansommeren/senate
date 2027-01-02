@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { VALLEY } from '../src/data/maps';
 import { TERRAIN } from '../src/data/terrain';
+import { RANK_ACT_WORDS } from '../src/data/text/rankActs';
 import { doorFirst, doorShop } from '../src/sim/doorShop';
 import { tileAt } from '../src/sim/ground';
 import { guide } from '../src/sim/story';
@@ -20,9 +21,9 @@ test('a missed door comes before another hungry street with bare shelves', () =>
   town.customers.set(shop.id, [served]);
   served.hungry = 3;
   missed.hungry = 1;
+  // No cart comes as far as this shop, so he asks for a granary near it.
   const plan = doorsWithoutFood(sceneOf(town))!;
-  expect(plan.place).toBe(tileAt(town, shop.x, shop.y));
-  expect(plan.task).toContain('43 tiles');
+  expect(plan).toMatchObject({ tool: 'granary', task: RANK_ACT_WORDS.closer('food', 'granary') });
   const step = { id: 'hunger', say: '', task: plan.task!, place: plan.place, done: false };
   const advice = doorFirst(town, step);
   expect(advice?.place).toBe(tileAt(town, missed.x, missed.y));
@@ -60,7 +61,7 @@ test('the door pin cannot offer an unaffordable shop or one with no site', () =>
   town.state.money = 9000;
   town.map.terrain.fill(TERRAIN.mountain);
   town.rebuild();
-  expect(sign().place).toBe(place);
+  // Nothing can be built any more. He asks for nothing that has no place, and says which house stands in the way of it.
   expect(sign().tool).toBeUndefined();
-  expect(sign().task).toContain('No room for the food shop');
+  expect(sign().id).toBe('make-room');
 });

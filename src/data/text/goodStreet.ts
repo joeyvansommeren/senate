@@ -36,6 +36,10 @@ export const STREET_WORDS = {
 
   urn: 'Set an urn here, where the windows can see it.',
   herbs: 'Plant herbs here. The windows of this street want something green.',
+  /** Nothing green finds a place in front of these windows, so something else goes. */
+  viewField: 'Clear this bit of field. Then these windows can look at something green.',
+  viewTree: 'Clear this patch. Then there is room for a better view.',
+  viewHome: 'Remove this home. The windows beside it want something green to look at.',
   offering: 'Place an offering table here. It makes a better view for this street.',
   fountain: 'The baths need water. Remove this fountain, and every home still has its own.',
   /** No fountain can go without leaving a home dry. */

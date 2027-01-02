@@ -9,7 +9,7 @@ import { today } from './calendar';
 import { shareWorked } from './effort';
 import { noteLostCatch } from './favours';
 import { add, countMade } from './goods';
-import { neighbours } from './ground';
+import { neighbours, xyOf } from './ground';
 import { lostBelow } from './ironworks';
 import { lightOnNet } from './lighthouse';
 import { send, setOff } from './people';
@@ -88,6 +88,15 @@ export function fisheryAt(t: Town, place: Place): Fishery | undefined {
 }
 
 /** Landings whose boats go over this water to the fish. */
+const isShut = (t: Town, { tiles }: FishGround) =>
+  isSeaShut(t) && WIDE_WATER.includes(waterAt(t.map, tiles[0])!);
+/** Would a landing here catch nothing now, because of the boats before the coast? */
+export function netsStayHome(t: Town, tile: number): boolean {
+  if (!isSeaShut(t)) return false;
+  const [x, y] = xyOf(t, tile);
+  const fishery = fisheryAt(t, { id: t.state.next, kind: 'landing', x, y });
+  return !!fishery && isShut(t, fishery.ground);
+}
 export const landingsBehind = (t: Town, water: number[]) =>
   t.listOf('landing', ['landing']).filter((b) => {
     const f = fisheryAt(t, b);
@@ -201,7 +210,7 @@ export function stepLanding(t: Town, b: Bld) {
   if (!fishery || (countsFish(t) && !b.takes && isThin(t, fishery.ground.tiles[0]))) return;
   const { ground, berth } = fishery;
   // Strange boats lie out there, and nobody rows past them for a net.
-  if (isSeaShut(t) && WIDE_WATER.includes(waterAt(t.map, ground.tiles[0])!)) {
+  if (isShut(t, ground)) {
     noteLostCatch(t);
     return;
   }

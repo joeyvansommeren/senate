@@ -5,12 +5,12 @@ import type { Kind } from '../../sim/types';
 import type { FreeDeed, FreeEventId, FreeStepId } from '../freePlay';
 import { FREE_DEED_COUNTS } from '../freePlay';
 import { LOAD } from '../goods';
-import { HERDS } from '../land';
+import { HERDS, YIELDS } from '../land';
 import { CREDIT, RUIN } from '../rules';
 import { BARGE, OX_CART } from '../trade';
 import { number, plural, storedMonths } from './format';
 import { WINTER_WORDS } from './levels';
-import { aBuilding, BUILDING_NAMES } from './rules';
+import { BUILDING_NAMES, GOOD_NAMES } from './rules';
 import type { StepWords } from './story';
 import { LENS_NAMES } from './ui';
 
@@ -148,7 +148,6 @@ export const FREE_STEP_WORDS = {
     goods: 'Place a pottery shop near the homes.',
     plates: 'The pottery shop needs plates. Check its cart.',
     noPlates: 'The pottery shop has no pottery.',
-    noRoom: 'No room for a shrine or a fountain here. Draw a side street.',
     wait: 'Wait. This home misses little now.',
   },
 } satisfies Record<FreeStepId, StepWords>;
@@ -161,6 +160,21 @@ export const FREE_HUNGER = {
   sow: 'Food runs short. Sow the free land around the farmhouse.',
   until: 'Buy grain under Goods and trade until the harvest.',
 };
+const OFFER_NAMES: Partial<Record<Kind, string>> = {
+  farm: 'a field',
+  farmhouse: 'a farmhouse',
+  beans: 'beans',
+  pigs: 'pigs',
+  landing: 'boats',
+};
+/** Only what the land still offers: nobody hears of boats when all the fish is taken. */
+export function foodChoice(kinds: Kind[], isShort: boolean) {
+  const names = [...new Set(kinds.flatMap((kind) => OFFER_NAMES[kind] ?? []))];
+  const last = names.pop();
+  const all = names.length ? `${names.join(', ')} or ${last}` : last;
+  if (!all) return undefined;
+  return `${isShort ? 'Food runs short' : 'We buy too much of our food'}. ${names.length ? 'Choose' : 'Add'}: ${all}.`;
+}
 /** What he says in place of these tasks where no old farm can be built. */
 export const FARMHOUSE_TASKS: Record<string, string> = {
   [FREE_STEP_WORDS.eat.task]: 'Build a farmhouse, keep pigs or catch fish.',
@@ -191,29 +205,31 @@ export const FREE_EARN = {
   kiln: 'The store is full of clay. A second kiln burns it, and partners pay for pottery.',
   weave: 'A weaver earns more with your wool.',
 };
+/** Before "Open this clay pit again": see STREET_WORDS.start. */
+export const WAKE_SAY = 'Somebody has been resting there for a while. Now we miss what he makes.';
+/** Work that costs wages and that nobody would miss. */
+export const CLOSE_WORK = {
+  say: 'I walked past it twice. The man inside had counted everything there is to count.',
+  twice: (kind: Kind, coins: number) =>
+    `Pause this ${BUILDING_NAMES[kind].toLowerCase()}. It costs ${coins} ${plural(coins, 'coin', 'coins')} a month for nothing.`,
+  little: (kind: Kind, units: number, coins: number) =>
+    `Pause this ${BUILDING_NAMES[kind].toLowerCase()}. ${units} ${GOOD_NAMES[YIELDS[kind]!.good].toLowerCase()} a year cost ${coins} coins.`,
+};
 /** The next building costs more than there is. */
 export const FREE_POOR = {
   say: 'I can paint a building, but then it stays paint. First the coins.',
   task: (coins: number, what: string) => `Wait until there are ${number(coins)} coins for the ${what}.`,
   /** The chest keeps the wages of a month. */
   first: (coins: number) => `Wait until there are ${number(coins)} coins. Wages come first.`,
-  /** Waiting does not help when there is only credit. */
-  debt: 'Open Goods and trade or pause what can wait.',
   /** This town makes nothing that a partner buys. */
   nothing: 'The taxes come each month. Until then, pause what can wait.',
+  /** More comes in than goes out, so the debt ends by itself. */
+  climbs: (months: number) => `Buy nothing now, and the debt ends by itself. Months to wait: ${months}.`,
   pause: (kind: Kind, wages: number) =>
     `We have enough. Pause ${kind === 'family' ? '' : 'the '}${BUILDING_NAMES[kind]} and save ${wages} coins a month.`,
-  /** The only thing that he asks for on credit, so he gives the reason. The price has its street in it. */
-  tiles: {
-    say: (coins: number) =>
-      `More crops cost ${number(coins)} coins now. The grain that we buy costs more each year.`,
-    task: 'Sow the free land around the farmhouse.',
-  },
-  field: {
-    say: (coins: number) =>
-      `A field costs ${number(coins)} coins now. The grain that we buy costs more each year.`,
-    task: (kind: Kind) => `Place ${aBuilding(kind)}. It can feed more homes from our own land.`,
-  },
+  /** The debt grows, and this feeds nobody and sells nothing. */
+  rest: (kind: Kind, wages: number) =>
+    `This can wait. Pause the ${BUILDING_NAMES[kind].toLowerCase()} and save ${wages} coins a month.`,
 };
 
 // ---------- the wall ----------

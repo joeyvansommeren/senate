@@ -2,6 +2,8 @@
 // Count only complete months on hand, before any crop or purchase arrives.
 export const storedMonths = (food: number) => Math.floor(food);
 /** 1234 -> 1,234 */
+/** There is no year 0. Inside, the years are one row of numbers, and the one after -1 has the number 0: so it is the year 1 of our era. */
+export const yearName = (year: number) => (year < 0 ? `${-year} BCE` : `${year + 1} CE`);
 export const number = (n: number) => Math.floor(n).toLocaleString('en');
 export const plural = (n: number, one: string, more: string) => (n === 1 ? one : more);
 const SPELLED = [

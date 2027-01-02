@@ -6,12 +6,12 @@ import { BEST_QUALITY, MAX_FLOORS } from '../data/homes';
 import { MADE } from '../data/making';
 import { FREE_PLAY_START, MODES } from '../data/modes';
 import { RANKS } from '../data/rank';
-import { ORDER_LINES } from '../data/text/townOrder';
-import { type Need, ORDERS, OWN_REASONS, REASONS } from '../data/townOrder';
+import { DONE_LINES, ORDER_LINES, shortLine } from '../data/text/townOrder';
+import { BUYERS, type Need, ORDERS, OWN_REASONS, REASONS } from '../data/townOrder';
 import { BARGE, homePartnersOf, OX_CART, PARTNER_DEFS, partnersOf } from '../data/trade';
 import { MOST_MONTHS_BACK } from '../data/war/rules';
 import { MONTH } from '../data/year';
-import { today } from './calendar';
+import { startOf, today } from './calendar';
 import { note } from './coins';
 import { contractLine, renewOrder, settleContract } from './contracts';
 import { buysElsewhere, canBearLoss, isRoadShut, newsOf, stepNews } from './events';
@@ -362,8 +362,21 @@ function finish(t: Town, order: TownOrder) {
   say(t, order, 'done');
   t.news.push({ what: 'goal', id: 0, key: 'townOrder' });
 }
+/** Nobody hears the same words twice. A buyer with the same reason as last year only says what he wants, and each thanks has its own words,
+ * until there are none left. */
+function lineOf(t: Town, order: TownOrder, what: 'asked' | 'done' | 'late') {
+  const full = ORDER_LINES[what]({ ...order, need: needOf(order) });
+  if (what === 'late') return full;
+  const short = shortLine(what, order);
+  if (what === 'asked') {
+    const reason = full.slice(short.length);
+    return t.state.freePlay!.wall.some(({ text }) => text.endsWith(reason)) ? short : full;
+  }
+  const words = DONE_LINES[yearOf(order.due) - startOf(t).year]?.(BUYERS[order.partner]);
+  return words ? `${short} ${words}` : short;
+}
 function say(t: Town, order: TownOrder, what: 'asked' | 'done' | 'late') {
-  const line = contractLine(t, order, what) ?? ORDER_LINES[what]({ ...order, need: needOf(order) });
+  const line = contractLine(t, order, what) ?? lineOf(t, order, what);
   addNotice(t, t.state.freePlay!, 'important', `order-${what}-${yearOf(order.due)}`, line);
 }
 

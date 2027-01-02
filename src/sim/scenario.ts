@@ -71,6 +71,7 @@ import { countPeople, emptyHome } from './homes';
 import { sellsFood } from './market';
 import { FOODS } from './meals';
 import { SCENE_MEASURES } from './measures';
+import { breadGuide, creditorGuide } from './oldStories';
 import { sentHome, stepRaft } from './otherTown';
 import { send, sendFamily } from './people';
 import { giveBack, placesFor } from './places';
@@ -1082,6 +1083,9 @@ export function scenarioGuide(t: Town): GuideStep | null {
     const advice = knotGuide(f);
     if (advice) return advice;
   }
+  const old =
+    f.def.id === 'creditor' ? creditorGuide(f) : f.def.id === 'bread-for-rome' ? breadGuide(f) : undefined;
+  if (old) return old;
   const wedding = f.def.id === 'the-wedding-ladder';
   const holdingSupper = f.def.id === SUPPER.id && (left !== undefined || keepsGoals(f));
   // While he waits for a feast there is other work. The offering goes before the boat, and the boat before one more home.

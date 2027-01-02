@@ -21,6 +21,7 @@ import {
 } from '../../src/sim/ground';
 import { homesOf } from '../../src/sim/hawkers';
 import { yieldAt } from '../../src/sim/land';
+import { FOODS } from '../../src/sim/meals';
 import { paveWithStone } from '../../src/sim/paving';
 import { buildQuarry, proposeQuarry, yardNear } from '../../src/sim/quarryPlan';
 import { remedyFor, sendersPast } from '../../src/sim/quiet';
@@ -247,6 +248,10 @@ export function doTask(
     if (b) log.built.push(kind);
     log.failed = b ? undefined : now.task;
   };
+  if (now.id === 'make-room') {
+    if (!t.remove(now.place!)) log.failed = now.task;
+    return;
+  }
   if (now.id === 'build-again') {
     const b = buildAgain(t, t.buildingAt[now.place!]);
     if (b) log.built.push(b.kind);
@@ -336,7 +341,11 @@ export function doTask(
     return;
   }
   // What rested because he said so works again when he says so.
-  if (now.task === WAIT_WORDS.paused) for (const b of t.state.blds) if (b.paused) t.pause(b.id, false);
+  if (now.task === WAIT_WORDS.paused) {
+    // The one at the marker, and not each other one that rests for a good reason.
+    const one = now.place === undefined ? undefined : t.bld(t.buildingAt[now.place]);
+    for (const b of one?.paused ? [one] : t.state.blds) if (b.paused) t.pause(b.id, false);
+  }
   const cutOff = () =>
     t.state.blds.find((b) => b.kind !== 'plot' && !isJoined(t, [t.map.gate], doorsOf(t, b)));
   if (now.tool === 'field') {
@@ -364,18 +373,24 @@ export function doTask(
     const b = t.bld(t.buildingAt[now.place])!;
     t.pause(b.id, !b.paused);
   } else if (now.id === 'earn' && !now.tool) {
-    // "Sell more in the ledger": all that lies there and is not needed.
+    // "Sell more in the ledger": all that lies there and is not needed. Nobody can spare food while homes are hungry.
+    const isHungry = t.state.blds.some((b) => b.live && b.hungry > 0);
     for (const { partner, good, way, order, stock, kept } of tradeRows(t))
-      if (way === 'sell' && order.kind === 'none' && stock - kept >= LOAD)
+      if (
+        way === 'sell' &&
+        order.kind === 'none' &&
+        stock - kept >= LOAD &&
+        !(isHungry && FOODS.includes(good))
+      )
         t.setTrade(partner, good, { kind: 'sell', loads: 1 });
   } else if (now.tool && now.tool in BUILDINGS) build(now.tool as Kind, now.place ?? familyTile(t));
   else if (now.good && now.good !== 'grain' && now.task.includes('Sell your'))
     for (const { partner, good, way } of tradeRows(t)) {
       if (way === 'sell' && good === now.good) t.setTrade(partner, good, { kind: 'sell', loads: 1 });
     }
-  else if (now.good === 'wool')
+  else if (now.good && now.task.startsWith('Stop selling'))
     for (const { partner, good } of tradeRows(t)) {
-      if (good === 'wool') t.setTrade(partner, good, { kind: 'none', loads: 0 });
+      if (good === now.good) t.setTrade(partner, good, { kind: 'none', loads: 0 });
     }
   else if (now.good && now.task.includes('Stop buying')) {
     for (const { partner, good, way } of tradeRows(t))

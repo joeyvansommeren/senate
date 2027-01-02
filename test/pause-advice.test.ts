@@ -4,6 +4,7 @@ import { WAGE } from '../src/data/rules';
 import { tileAt } from '../src/sim/ground';
 import { pauseAdvice } from '../src/sim/pauseAdvice';
 import { jobsOf } from '../src/sim/staff';
+import { isSpare } from '../src/sim/yearPay';
 import { familyOf, put, settlers, valley } from './small-valley';
 
 test('a pause names paid work with spare stock, never an unpaid or promised batch', () => {
@@ -30,6 +31,23 @@ test('a pause names paid work with spare stock, never an unpaid or promised batc
   family.paused = true;
   expect(pauseAdvice(t)).toBeUndefined();
 });
+test('a debt that grows closes the baths and no shop, and they open again with coins to spare', () => {
+  const t = valley('freePlay');
+  settlers(t, 8, 2);
+  t.state.blds.find((b) => b.kind === 'conduit')!.work!.done = 3;
+  const baths = put(t, 'baths', 10, 17);
+  Object.assign(baths, { site: 0, staffed: true });
+  t.rebuild();
+  t.state.money = -300;
+  t.state.freePlay!.pay.hands = 60;
+  const advice = pauseAdvice(t)!;
+  expect(advice.place).toBe(tileAt(t, baths.x, baths.y));
+  expect(advice.task).toContain('This can wait');
+  baths.paused = true;
+  expect(isSpare(t, baths)).toBe(true);
+  t.state.money = 400;
+  expect(isSpare(t, baths)).toBe(false);
+});
 test('spare clay covers the kilns before the guide suggests the pit', () => {
   const t = valley('freePlay');
   settlers(t, 8, 2);
@@ -37,7 +55,12 @@ test('spare clay covers the kilns before the guide suggests the pit', () => {
   const pit = put(t, 'claypit', 5, 21);
   store.site = pit.site = 0;
   t.rebuild();
-  store.stock.clay = 80;
+  store.stock.clay = 120;
+  // The kilns live from this one pit, and nobody knows yet what they burn in a year. So it does not rest.
+  expect(pauseAdvice(t)).toBeUndefined();
+  const second = put(t, 'claypit', 2, 21);
+  second.site = 0;
+  t.rebuild();
   expect(pauseAdvice(t)?.place).toBe(tileAt(t, pit.x, pit.y));
   store.stock.clay = 1;
   expect(pauseAdvice(t)).toBeUndefined();
