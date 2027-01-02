@@ -678,6 +678,16 @@ const checks: Record<string, () => Promise<void>> = {
         for (let i = 0; i < 40; i++) step(100);
       });
       equal(await page.evaluate(() => game.town.state.tick), tick, 'the clock');
+      // An open page of the ledger makes room for the sign.
+      const gap = await page.evaluate(() => {
+        act('ledger');
+        step(100);
+        const [sign, page] = ['late', 'ledger'].map((id) => document.getElementById(id)!);
+        const room = sign.getBoundingClientRect().top - page.getBoundingClientRect().bottom;
+        act('close-ledger');
+        return room;
+      });
+      ok(gap >= 0, `the sign covers ${-gap} pixels of the ledger`);
       await press(page, 'late-save');
       await until(page, () => document.getElementById('late')!.textContent!.includes('is saved'));
       await context.setOffline(false);

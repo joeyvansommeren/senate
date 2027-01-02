@@ -34,7 +34,7 @@ import { cropsHtml, dropBrush, hasFieldTool, takeNextCrop } from './fieldTool';
 import { firstCost } from './firstCost';
 import { commands, dropDrag, game, type Tool } from './game';
 import { formOf, isDesign, isPiece, nextForm, setForm, toolOfPiece } from './gardens';
-import { godRow, goToTemple, isGodTool } from './gods';
+import { giftSays, godRow, goToTemple, isGodTool } from './gods';
 import {
   ALL_OPEN,
   BAR_TOOLS,
@@ -306,7 +306,7 @@ function groupHtml({ name, tools, more }: ReturnType<typeof groupsWith>[number])
     related &&
       hasTool(related) &&
       !limitedStory(toolsNow()) &&
-      `<button class="flat item" data-do="group" data-to="${groupOf(related)}"><span>${nameOf(related)}</span>${svg('next', 16)}</button>`,
+      `<button class="flat item" data-do="group" data-to="${groupOf(related)}"><span>${nameOf(related)}${related === 'temple' ? `<small>${giftSays(related)}</small>` : ''}</span>${svg('next', 16)}</button>`,
   );
 }
 

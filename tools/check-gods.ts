@@ -4,9 +4,10 @@ import { deepEqual, equal, ok } from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import type { Town } from '../src/sim/town';
 import type { Kind } from '../src/sim/types';
+import type { View } from '../src/view/view';
 
 // The page helpers are installed by check-page.
-declare const game: { town: Town; tool: string; refresh(): void };
+declare const game: { town: Town; view: View; tool: string; refresh(): void };
 declare function freeTown(): { town: Town };
 declare function step(ms?: number): void;
 
@@ -46,6 +47,14 @@ export const godChecks = (newTown: () => Promise<Page>): Record<string, () => Pr
       return top >= 0 && bottom <= innerHeight;
     });
     ok(inside, 'the whole page is in the window, or scrolls inside it');
+    // Each says what he gives, also one who cannot come yet, and so does the way to Ceres.
+    const gifts = await page.locator('#subject-list [data-do=god] span').allInnerTexts();
+    deepEqual(
+      gifts.filter((text) => text.split('\n').length < 2),
+      [],
+    );
+    ok(gifts.some((text) => text.includes('Partners pay 10% more')));
+    ok((await page.locator('#subject-list [data-do=group]').innerText()).includes('10% more'));
     // Who cannot come says why, and a click does nothing.
     const quay = page.locator('#subject-list [data-tool=portunus]');
     equal(await quay.getAttribute('aria-disabled'), 'true');
@@ -91,4 +100,56 @@ export const godChecks = (newTown: () => Promise<Page>): Record<string, () => Pr
     deepEqual(after, { money: coins - 60, god: 'vulcan', isThere: true });
     equal(await page.locator('#info [data-do=give-offering]').count(), 0);
   },
+  'gods: the page and the panel say what each one gives, and the sign of the pictures covers no word':
+    async () => {
+      const page = await newTown();
+      await prepare(page);
+      const id = await page.evaluate(() => {
+        const b = game.town.place('vulcan' as Kind, 14, 25)!;
+        b.site = 0;
+        b.work!.done = 1;
+        game.town.rebuild();
+        step();
+        game.view.chosen = { bld: b.id };
+        game.refresh();
+        return b.id;
+      });
+      const panel = await page.locator('#info .power').innerText();
+      ok(/% more pots/.test(panel) && panel.includes('From the roof on'), panel);
+      await page.evaluate((temple) => {
+        game.town.bld(temple)!.work!.done = 3;
+        game.town.bld(temple)!.god!.whole = false;
+        game.refresh();
+      }, id);
+      for (const [width, height] of [
+        [1440, 900],
+        [1180, 820],
+        [900, 640],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => {
+          game.view.chosen = {};
+          game.refresh();
+        });
+        await page.keyboard.press('g');
+        await page.keyboard.press('c');
+        const rows = await page.locator('#ledger .temples tr').allInnerTexts();
+        equal(rows.length, 9);
+        ok(rows[0].includes('Vulcan') && rows[0].includes('8% more pots') && rows[0].includes('Half power'));
+        // The sign with its longest words and its buttons, over the longest page.
+        const covers = await page.evaluate(() => {
+          const sign = document.getElementById('late')!;
+          sign.hidden = false;
+          sign.innerHTML =
+            '<p>Some pictures did not arrive, so the town waits. Check your connection and try again.</p><div class="buttons"><button>Try again</button><button>Save</button></div>';
+          document.body.style.setProperty('--sign', `${sign.offsetHeight + 24}px`);
+          const [a, b] = [sign, document.getElementById('ledger')!].map((box) => box.getBoundingClientRect());
+          const isOver = a.top < b.bottom && a.left < b.right && b.top < a.bottom && b.left < a.right;
+          sign.hidden = true;
+          return isOver;
+        });
+        equal(covers, false, `the sign at ${width}`);
+        await page.keyboard.press('Escape');
+      }
+    },
 });

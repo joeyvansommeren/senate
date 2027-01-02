@@ -1,20 +1,22 @@
 // The temples of the gods in the panels: the tool rows, the note in the hand, the parts of the panel below the
-// stages, and the line in the ledger.
+// stages, and the table in the ledger.
 
 import { BUILDINGS } from '../data/buildings';
-import { type God, godOf, isGod, OFFERING, OPEN, templeHas } from '../data/gods';
+import { GOD_IDS, type God, godOf, isGod, OFFERING, OPEN, ROOF, templeHas } from '../data/gods';
 import { LOAD } from '../data/goods';
 import { GOOD_ICONS, GOOD_NAMES, loadsOf, MONTH_NAMES, WORK } from '../data/text';
 import {
+  CERES,
+  CERES_SHORT,
   FAVOUR_LINES_OF_GODS,
   feastDay,
   GOD_NAMES,
   GOD_PANEL,
   GOD_PLACE,
-  GODS_LINE,
   IN_HAND,
   LIKES_WORDS,
   POWER_LINES,
+  POWER_SHORT,
   TWO_VOICES,
   WANTS_SHORT,
   WORTH_GOODS,
@@ -41,6 +43,7 @@ import {
 } from '../sim/offerings';
 import { feastSays } from '../sim/sagaAdvice';
 import type { Bld } from '../sim/types';
+import { stagesOf, templeStageCalled } from '../sim/works';
 import { isThere, pictureOf } from '../view/art';
 import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
@@ -48,6 +51,7 @@ import { firstCost } from './firstCost';
 import { commands, game } from './game';
 import { mark, svg } from './icons';
 import { showInfo } from './info';
+import { placeRow } from './ledger';
 import { showBuilding } from './look';
 import { painted } from './paint';
 
@@ -57,6 +61,22 @@ export const hasGodsPage = () => game.town.rules.gods && !!game.town.state.freeP
 const isTempleTool = (tool: string): tool is Temple => tool === 'temple' || isGod(tool as God);
 const standing = (kind: Temple) =>
   game.town.state.blds.find((b) => b.kind === kind || (kind !== 'temple' && godOf(b) === kind));
+
+// ---------- what each god gives ----------
+const nameOfGod = (kind: Temple) => (kind === 'temple' ? CERES : GOD_NAMES[kind]);
+/** In a few words, with the whole power: why somebody would choose this god. */
+export const giftSays = (kind: Temple) =>
+  kind === 'temple' ? Object.values(CERES_SHORT).join(' ') : POWER_SHORT[kind](1);
+/** What the temple of Ceres gives with the stages that are ready. Empty before the second one. */
+const ceresNow = (b: Bld) =>
+  (Object.keys(CERES_SHORT) as (keyof typeof CERES_SHORT)[])
+    .filter((stage) => b.work!.done >= templeStageCalled(stage))
+    .map((stage) => CERES_SHORT[stage])
+    .join(' ');
+/** A town of another version can have more temples than places. Those have no power. */
+const isCounted = (god: God) => godTemples(game.town).some((b) => godOf(b) === god);
+/** So much of the power would come with a roof today. On its terrace a great temple has all of it. */
+const shareAhead = (b: Bld, god: God) => (!isGod(b.kind) || likesPlace(game.town, god, b) ? 1 : 0.5);
 
 // ---------- the temple rows ----------
 /** Why this god cannot come now, in a few words. Empty if he can, or if he is here. */
@@ -76,14 +96,14 @@ function faceOf(kind: Temple) {
   const size = FACE / Math.max(width, height);
   return `<i class="face"><img src="${url}" alt="" width="${Math.round(width * size)}" height="${Math.round(height * size)}"></i>`;
 }
-/** One god: his picture, his name, and what his roof gives. One who is here has a tick, and a click goes to him. */
+/** One god: his picture, his name, what his roof gives, and why he cannot come yet. One who is here has a tick, and a click goes to him. */
 export function godRow(kind: Temple, extra = '') {
   const isHere = !!standing(kind);
   const why = whyNotYet(kind);
   return html(
     `<button class="tool god${why ? ' later' : ''}" data-do="god" data-tool="${kind}" data-key="${kind}"`,
     ` aria-pressed="${game.tool === kind}"${why ? ' aria-disabled="true"' : ''}${extra}>`,
-    `${faceOf(kind)}<span>${kind === 'temple' ? GODS_LINE.ceres : GOD_NAMES[kind]}${why ? `<small>${why}</small>` : ''}</span>`,
+    `${faceOf(kind)}<span>${nameOfGod(kind)}<small>${giftSays(kind)}</small>${why ? `<small>${why}</small>` : ''}</span>`,
     !isHere && `<small>${BUILDINGS[kind].cost || firstCost(kind)}</small>`,
     isHere && `<small title="${GOD_PLACE.stands}">${svg('check', 16)}</small>`,
     '</button>',
@@ -117,11 +137,23 @@ export function godNotes(god: God, x: number, y: number): string {
 
 // ---------- the panel ----------
 const monthName = (since: number) => dateOfMonth(game.town, since);
-/** Below the stages: the power as soon as there is a roof, and the offering when the doors are open. */
+/** Below the stages: the power, and the offering when the doors are open. */
 export function godHtml(b: Bld): string {
   const god = godOf(b);
-  if (!god || !templeHas(b, 'roof')) return '';
+  if (b.kind === 'temple' && hasGodsPage()) {
+    const now = ceresNow(b);
+    return now && `<div class="stage power"><p><b>${now}</b></p></div>`;
+  }
+  if (!god) return '';
+  if (!templeHas(b, 'roof')) return powerAhead(b, god);
   return html(powerHtml(b, god), isOpenTemple(b) && offeringHtml(b, god));
+}
+/** The stage of the roof says it itself. */
+function powerAhead(b: Bld, god: God) {
+  if (!isCounted(god) || (isGod(b.kind) && b.work!.done === ROOF - 1)) return '';
+  const share = shareAhead(b, god);
+  const half = share < 1 ? ` ${GOD_PANEL.half}. ${LIKES_WORDS[god].half}.` : '';
+  return `<div class="stage power"><p><b>${POWER_LINES[god](share)}</b></p><p>${GOD_PANEL.later}.${half}</p></div>`;
 }
 function powerHtml(b: Bld, god: God) {
   const share = godShare(game.town, god);
@@ -177,20 +209,32 @@ function offeringHtml(b: Bld, god: God) {
 }
 
 // ---------- the ledger ----------
-/** "Gods: Ceres, Vulcan, 1 place free". Empty as long as there is nothing to say. */
-export function godsLine(): string {
-  if (isHidden(game.town, 'gods')) return '';
-  if (!hasGodsPage()) return '';
+/** What one god gives, and how it stands with his temple. */
+function templeRow(kind: Temple) {
   const { town } = game;
-  const temples = godTemples(town);
-  const free = godPlaces(town) - temples.length;
-  const names = [
-    standing('temple') && GODS_LINE.ceres,
-    ...temples.map((b) => GOD_NAMES[godOf(b)!]),
-    free > 0 && GODS_LINE.free(free),
-  ].filter(Boolean);
-  if (!names.length) return '';
-  return `<p class="gods"><b>${GODS_LINE.title}:</b> ${names.join(', ')}</p>`;
+  const b = standing(kind);
+  const row = (gift: string, state: string) =>
+    placeRow(nameOfGod(kind), [`<td>${gift}</td><td>${state}</td>`], b);
+  if (!b) return row(giftSays(kind), whyNotYet(kind));
+  const stages = stagesOf(town, b).length;
+  const { done } = b.work!;
+  const stage = done < stages ? WORK.stageOf(done + 1, stages) : WORK.finished;
+  if (kind === 'temple') return row(ceresNow(b) || giftSays(kind), stage);
+  if (!isCounted(kind)) return row(giftSays(kind), GOD_PLACE.taken);
+  const share = godShare(town, kind);
+  if (!share) return row(POWER_SHORT[kind](shareAhead(b, kind)), stage);
+  return row(POWER_SHORT[kind](share), share === 1 ? GOD_PANEL.whole : GOD_PANEL.half);
+}
+/** All gods, those who have a temple here first. */
+export function godsTable(): string {
+  const { town } = game;
+  if (isHidden(town, 'gods') || !hasGodsPage()) return '';
+  const all: Temple[] = ['temple', ...GOD_IDS];
+  const inOrder = [...all.filter(standing), ...all.filter((kind) => !standing(kind))];
+  return html(
+    `<section><h2>${GOD_PLACE.title} <small>${GOD_PLACE.used(godTemples(town).length, godPlaces(town))}</small></h2>`,
+    `<table class="temples"><tbody>${inOrder.map(templeRow).join('')}</tbody></table></section>`,
+  );
 }
 
 onAction({

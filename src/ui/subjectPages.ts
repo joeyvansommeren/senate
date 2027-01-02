@@ -5,7 +5,7 @@ import { hasRoof, heatWord, openRoofs } from '../sim/fire';
 import { dryPlaces } from '../sim/ground';
 import { html, onAction } from './dom';
 import { game } from './game';
-import { godsLine } from './gods';
+import { godsTable } from './gods';
 import { type PageHtml, placeRow } from './ledger';
 import { waterTable, worksTable } from './pageGoals';
 import { councilWorks } from './promises';
@@ -59,7 +59,7 @@ export function subjectPage(page: 'water' | 'safety' | 'works' | 'culture'): Pag
     case 'culture':
       return {
         says: REPORT.rites,
-        body: godsLine(),
+        body: godsTable(),
       };
     case 'works':
       return {

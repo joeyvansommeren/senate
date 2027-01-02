@@ -539,6 +539,7 @@ body:has(#screen-title .phone) #hud{display:none}
 .coming::before{content:"";display:block;height:100%;width:calc(var(--share,0)*100%);background:var(--roof-red)}
 #screen-late .buttons,#late .buttons{margin-top:16px}
 #late{position:absolute;left:50%;top:calc(var(--beam) + 16px);transform:translateX(-50%);width:max-content;max-width:min(420px,calc(100% - 32px));padding:14px 18px;z-index:3}
+.reads #late{top:auto;bottom:calc(var(--foot) + 12px);left:calc((100% - var(--tools))/2);max-width:min(420px,calc(100% - var(--tools) - 24px))}
 #stage>.box{position:absolute;left:0;top:clamp(24px,16vh,160px);width:370px;padding:34px 48px 36px;border-left:0;display:grid;gap:20px;justify-items:start;font-size:18px}
 #screen-title nav button{min-height:52px;padding:0 20px;justify-content:space-between;font-size:19px}
 #screen-title nav small{font-weight:400;font-size:15px}
@@ -715,7 +716,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;b
 .quarters .better span{flex:1 1 200px}
 .quarters .better small{flex-basis:100%}
 .quarters .links{display:flex;gap:20px;margin-top:10px}
-#ledger{left:var(--left);top:var(--beam);width:788px;max-width:calc(100% - var(--tools));max-height:calc(100% - var(--beam) - var(--foot));display:grid;grid-template-columns:198px 1fr;grid-template-rows:minmax(0,1fr);z-index:2}
+#ledger{left:var(--left);top:var(--beam);width:788px;max-width:calc(100% - var(--tools));max-height:calc(100% - var(--beam) - var(--foot) - var(--sign,0px));display:grid;grid-template-columns:198px 1fr;grid-template-rows:minmax(0,1fr);z-index:2}
 #ledger.alone{grid-template-columns:1fr;width:560px}
 #ledger nav{overflow-y:auto;padding:12px 6px;background:var(--soft) var(--fibres);border-right:4px double var(--cut)}
 #ledger tbody tr:nth-child(2n+1):not(.detail){background:#e4d4b266}
@@ -756,6 +757,9 @@ td.end svg{margin-left:auto}
 #ledger .quarters th:first-child .go{overflow-wrap:anywhere}
 #ledger :is(.people,.quarters) td.note{white-space:normal}
 .people td:nth-child(2){text-align:left;padding-right:10px}
+#ledger .temples td:not(.end){text-align:left;white-space:normal;font-weight:400;padding:6px 12px 6px 0}
+#ledger .temples td:nth-child(3){color:var(--dim)}
+#ledger .temples th{width:104px}
 #ledger .rank td.end{width:36px}
 #ledger .rank .why{border-top:0}
 #ledger .rank .why :is(th,td){padding-left:20px;color:var(--dim)}
@@ -1301,7 +1305,13 @@ body.panel-folded{--tools:var(--strip)}
 #subject-list .tool{min-height:var(--row-height,44px);padding-block:3px}
 #subject-list .tool small{color:inherit}
 #subject-list .tool.god span small{font-size:13px}
+#subject-list .item span small{display:block;font-size:13px;color:var(--dim)}
 #subject-list .tool.god .face{width:32px}
+/* The price stands beside the name, so that the line below it has the whole width. */
+#subject-list .tool.god{position:relative}
+#subject-list .tool.god>span{flex:1}
+#subject-list .tool.god>span>small{max-width:none}
+#subject-list .tool.god>small{position:absolute;top:4px;right:8px;line-height:1.25}
 #subject-list .face img{max-width:100%;object-fit:contain}
 #subject-list .tool span{min-width:0;overflow-wrap:anywhere}
 #subject-list .tool>small{max-width:36%;text-align:right}

@@ -92,12 +92,15 @@ export function refreshLate(now: number) {
     if (!wanted) said = undefined;
   } else since ||= now;
   const shows = isLate || (waits && now - since > SAY_AFTER);
-  setHidden($('late'), !shows);
+  const sign = $('late');
+  setHidden(sign, !shows);
   if (shows)
     paint(
-      $('late'),
+      sign,
       isLate ? `<p>${waits ? LATE.late : LATE.inHand}</p>${buttons(waits)}` : `<p>${LATE.waits}</p>`,
     );
+  // An open page of the ledger ends above it, so that it covers no word.
+  document.body.style.setProperty('--sign', shows ? `${sign.offsetHeight + 24}px` : '0px');
 }
 
 export function wireLate(save: () => boolean) {

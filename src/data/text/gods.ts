@@ -1,6 +1,7 @@
 // The words for the temples of the eight gods: menu, card in the hand, panel, news. The game never says whether the gods exist.
 // Only a believer says that a god acted, and somebody else has another reason for the same thing. Both may be right.
 import { FAVOUR_LASTS, GODS, type God, LIKES, OFFERING, POWER, WANTS } from '../gods';
+import { TEMPLE_HARVEST } from '../works';
 import { number, plural } from './format';
 
 export const GOD_NAMES: Record<God, string> = {
@@ -45,21 +46,29 @@ export const POWER_LINES: Record<God, (share: number) => string> = {
   hercules: (share) =>
     share === 1
       ? 'Stores, granaries and quays need half the hands.'
-      : 'Stores, granaries and quays need a quarter fewer hands.',
+      : 'Stores, granaries and quays need 1 hand fewer each.',
   portunus: (share) => `Each load over the quay pays ${POWER.portunus * share} coins.`,
   mercury: (share) => `Partners pay ${POWER.mercury * share}% more and ask ${POWER.mercury * share}% less.`,
 };
-/** In the menu, at most four words. */
-export const POWER_SHORT: Record<God | 'temple', string> = {
-  temple: 'Homes, harvest and grain',
-  jupiter: `${POWER.jupiter}% more tax`,
-  minerva: `${POWER.minerva}% more cloth, wine`,
-  venus: `${POWER.venus} more beauty everywhere`,
-  diana: 'Pork in winter',
-  vulcan: `${POWER.vulcan}% more pots`,
-  hercules: 'Stores need fewer hands',
-  portunus: 'Coins at the quay',
-  mercury: 'Better prices',
+/** The same in a few words, for the menu and the ledger. */
+export const POWER_SHORT: Record<God, (share: number) => string> = {
+  jupiter: (share) => `Homes pay ${POWER.jupiter * share}% more tax`,
+  minerva: (share) => `${POWER.minerva * share}% more cloth, wine and oil`,
+  venus: (share) => `${POWER.venus * share} more beauty everywhere`,
+  diana: (share) => `${POWER.diana * share} pork a month in winter`,
+  vulcan: (share) => `${POWER.vulcan * share}% more pots`,
+  hercules: (share) =>
+    share === 1
+      ? 'Stores, granaries and quays need half the hands'
+      : 'Stores, granaries and quays need 1 hand fewer',
+  portunus: (share) => `${POWER.portunus * share} coins for each load over the quay`,
+  mercury: (share) => `Partners pay ${POWER.mercury * share}% more and ask ${POWER.mercury * share}% less`,
+};
+/** Ceres gives something with each of these stages of her temple. */
+export const CERES_SHORT = {
+  platform: 'Homes near her settle sooner.',
+  walls: `Harvest hands carry ${Math.round((TEMPLE_HARVEST - 1) * 100)}% more.`,
+  roof: 'Grain, fish and shells keep in the stores.',
 };
 
 // ---------- before you build ----------
@@ -70,7 +79,7 @@ export const WANTS_SHORT: Record<God, string> = {
   venus: `Wants ${WANTS.venus} Pleasant homes`,
   diana: `Wants ${WANTS.diana} trees`,
   vulcan: `Wants ${WANTS.kilns} kilns`,
-  hercules: `Wants ${WANTS.stores} stores or granaries`,
+  hercules: `Wants ${WANTS.stores} stores, granaries or quays`,
   portunus: 'Wants a working quay',
   mercury: `Wants ${WANTS.sales} coins from sales`,
 };
@@ -144,6 +153,8 @@ export const IN_HAND = {
 export const GOD_PANEL = {
   whole: 'Whole power',
   half: 'Half power',
+  /** Before the roof is on. */
+  later: 'From the roof on',
   terrace: 'On a terrace every ground is good',
   feast: 'Feast',
   offering: 'Offering',
@@ -269,12 +280,7 @@ export const STRANGER_CARD: Record<God, string> = {
   portunus: 'Nobody here knows this person. The people at the quay found every rope coiled.',
   mercury: 'Nobody here knows this person. The shopkeeper gave a very good price and cannot say why.',
 };
-/** One line in the ledger: "Gods: Ceres, Vulcan, 1 place free." */
-export const GODS_LINE = {
-  title: 'Gods',
-  ceres: 'Ceres',
-  free: (n: number) => `${n} ${plural(n, 'place', 'places')} free`,
-};
+export const CERES = 'Ceres';
 /** For the panel "Beauty". */
 export const GOD_BEAUTY = 'a temple';
 export const feastDay = (god: God, monthNames: string[]) =>
