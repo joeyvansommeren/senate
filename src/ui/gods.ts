@@ -1,7 +1,8 @@
-// The temples of the gods in the panels: the page in the tool drawer, the note in the hand, the parts of the panel below the
+// The temples of the gods in the panels: the tool rows, the note in the hand, the parts of the panel below the
 // stages, and the line in the ledger.
 
-import { GOD_IDS, type God, godOf, isGod, OFFERING, OPEN, templeHas } from '../data/gods';
+import { BUILDINGS } from '../data/buildings';
+import { type God, godOf, isGod, OFFERING, OPEN, templeHas } from '../data/gods';
 import { LOAD } from '../data/goods';
 import { GOOD_ICONS, GOOD_NAMES, loadsOf, MONTH_NAMES, WORK } from '../data/text';
 import {
@@ -14,7 +15,6 @@ import {
   IN_HAND,
   LIKES_WORDS,
   POWER_LINES,
-  POWER_SHORT,
   TWO_VOICES,
   WANTS_SHORT,
   WORTH_GOODS,
@@ -32,9 +32,10 @@ import {
 } from '../sim/offerings';
 import { feastSays } from '../sim/sagaAdvice';
 import type { Bld } from '../sim/types';
-import { pictureOf } from '../view/art';
+import { isThere, pictureOf } from '../view/art';
 import { dateOfMonth } from './dates';
 import { html, onAction } from './dom';
+import { firstCost } from './firstCost';
 import { commands, game } from './game';
 import { mark, svg } from './icons';
 import { showInfo } from './info';
@@ -48,7 +49,7 @@ const isTempleTool = (tool: string): tool is Temple => tool === 'temple' || isGo
 const standing = (kind: Temple) =>
   game.town.state.blds.find((b) => b.kind === kind || (kind !== 'temple' && godOf(b) === kind));
 
-// ---------- the page in the drawer ----------
+// ---------- the temple rows ----------
 /** Why this god cannot come now, in a few words. Empty if he can, or if he is here. */
 function whyNotYet(kind: Temple): string {
   const { town } = game;
@@ -60,7 +61,9 @@ function whyNotYet(kind: Temple): string {
 const FACE = 44;
 /** The temple itself, very small. Until all of them are drawn it is the sign of the group. */
 function faceOf(kind: Temple) {
-  const { url, width, height } = pictureOf(kind === 'temple' ? 'temple_5_0_0' : `god_${kind}_${OPEN}_0_0`);
+  const name = kind === 'temple' ? 'temple_5_0_0' : `god_${kind}_${OPEN}_0_0`;
+  if (!isThere(name)) return `<i class="face">${painted(kind)}</i>`;
+  const { url, width, height } = pictureOf(name);
   const size = FACE / Math.max(width, height);
   return `<i class="face"><img src="${url}" alt="" width="${Math.round(width * size)}" height="${Math.round(height * size)}"></i>`;
 }
@@ -71,22 +74,10 @@ export function godRow(kind: Temple, extra = '') {
   return html(
     `<button class="tool god${why ? ' later' : ''}" data-do="god" data-tool="${kind}" data-key="${kind}"`,
     ` aria-pressed="${game.tool === kind}"${why ? ' aria-disabled="true"' : ''}${extra}>`,
-    `${faceOf(kind)}<span>${kind === 'temple' ? GODS_LINE.ceres : GOD_NAMES[kind]}<small>${why || POWER_SHORT[kind]}</small></span>`,
+    `${faceOf(kind)}<span>${kind === 'temple' ? GODS_LINE.ceres : GOD_NAMES[kind]}${why ? `<small>${why}</small>` : ''}</span>`,
+    !isHere && `<small>${BUILDINGS[kind].cost || firstCost(kind)}</small>`,
     isHere && `<small title="${GOD_PLACE.stands}">${svg('check', 16)}</small>`,
     '</button>',
-  );
-}
-/** "Temples" in the group Town, at the place of the temple of Ceres. */
-export const templesRow = () =>
-  html(
-    `<button class="tool" data-do="gods-page" data-key="temples" aria-pressed="${isTempleTool(game.tool)}">`,
-    `<i>${painted('temple')}</i><span>${GOD_PLACE.title}</span><small>${svg('next', 16)}</small></button>`,
-  );
-export function godsPageHtml() {
-  const { town } = game;
-  return html(
-    `<div data-key="gods-back"><button class="tool" data-do="gods-back" data-key="back"><i>${svg('back')}</i><span>${GOD_PLACE.title}</span><small>${GOD_PLACE.used(godTemples(town).length, godPlaces(town))}</small></button></div>`,
-    `<div data-key="gods">${(['temple', ...GOD_IDS] as const).map((kind) => godRow(kind)).join('')}</div>`,
   );
 }
 /** A temple that stands is not built again: the click shows it. True if that was so. */

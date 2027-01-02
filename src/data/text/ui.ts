@@ -53,15 +53,18 @@ export const BAR = {
 export const TOOL_NAMES = { street: 'Street', round: 'Draw a round', remove: 'Remove' };
 export const NEW_TOOL = 'New';
 export const GROUP_NAMES = {
-  streets: 'Streets',
+  today: 'Today',
   homes: 'Homes',
   water: 'Water',
+  safety: 'Safety',
   food: 'Food',
-  work: 'Work',
-  trade: 'Stores and trade',
-  town: 'Town',
-  defence: 'Defence',
+  work: 'Workshops',
+  trade: 'Trade',
+  money: 'Money',
+  gods: 'Gods',
   gardens: 'Gardens',
+  shows: 'Shows',
+  works: 'Great works',
 };
 /** Below the groups. */
 export const TOOL_ACTIONS = { find: 'Find', copy: 'Copy', more: 'More' };
@@ -75,6 +78,10 @@ export const LENS_NAMES = {
   busy: 'Carts',
   beauty: 'Beauty',
   safety: 'Fire risk',
+  drinking: 'Drinking water',
+  labour: 'Work at the bench',
+  meals: 'Food at the door',
+  worship: 'Shrines',
 };
 
 // ---------- the note beside the pointer ----------
@@ -467,7 +474,11 @@ export const TRADE = {
 
 // ---------- the pages of the ledger ----------
 export const PAGE_NAMES = {
-  town: 'Town',
+  goals: 'Goals and council',
+  water: 'Water',
+  safety: 'Safety',
+  culture: 'Gods and shows',
+  works: 'Great works',
   people: 'People',
   districts: 'Districts',
   food: 'Food',
@@ -480,12 +491,7 @@ export type PageName = keyof typeof PAGE_NAMES;
 
 /** Each page begins with one or two of these: what its numbers mean. src/ui/conclusions.ts chooses. */
 export const CONCLUSIONS = {
-  // Town
   nobody: 'Nobody lives here yet.',
-  things: (n: number) => (n === 1 ? 'One thing needs you.' : `${number(n)} things need you.`),
-  foodFirst: 'Food comes first.',
-  moneyFirst: 'Money comes first.',
-  calm: 'Nothing needs you now.',
   // People
   hands: (n: number) => (n === 1 ? 'One hand is missing.' : `${number(n)} hands are missing.`),
   waits: (n: number) => (n === 1 ? 'One place stands still.' : `${number(n)} places stand still.`),
@@ -519,7 +525,7 @@ export const TROUBLES = {
   each: 'each',
   /** For what a home loses. */
   misses: (what: string, isOne: boolean) => `${isOne ? 'misses' : 'miss'} ${what}`,
-  hungry: (isOne: boolean) => `${isOne ? 'has' : 'have'} no food`,
+  hungry: (isOne: boolean) => `${isOne ? 'is' : 'are'} hungry`,
   home: 'Home',
   round: (n: number) => `Round ${n}: the street is cut`,
   before: 'The one before',
@@ -527,7 +533,7 @@ export const TROUBLES = {
 };
 
 /** What needs the player and has a page of its own. */
-export const TOWN_PAGE = {
+export const TODAY_WORDS = {
   debt: (coins: number) => `The town owes ${number(coins)} ${plural(coins, 'coin', 'coins')}`,
   noFood: 'Less than a month of food remains',
   food: (n: number) => `Food lasts ${months(n)}`,

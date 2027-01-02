@@ -68,7 +68,7 @@ export function talkChecks(newTown: (options?: BrowserContextOptions) => Promise
           const controls = Array.from(card.querySelectorAll('button'), (b) => [
             b.offsetWidth,
             b.offsetHeight,
-          ]);
+          ]).filter(([w, h]) => w || h);
           return {
             visible:
               left >= 0 &&
@@ -92,7 +92,10 @@ export function talkChecks(newTown: (options?: BrowserContextOptions) => Promise
       equal(await card.locator('.book-help').count(), 1);
       ok(await page.locator('#speaker-mark').isVisible());
       const rect = (await card.boundingBox())!;
-      ok(rect.width <= 490 && rect.width >= 470);
+      if (width === 900) {
+        equal(rect.width, (await page.locator('#panel').boundingBox())!.width);
+        ok(await card.locator('.back').isVisible());
+      } else ok(rect.width <= 490 && rect.width >= 470);
       if (width >= 1180) ok(rect.x > x || rect.x + rect.width < x);
       await page.evaluate(async () => {
         await artIsHere();
@@ -115,7 +118,12 @@ export function talkChecks(newTown: (options?: BrowserContextOptions) => Promise
         const before = quote.textContent;
         const tooBig = lines.find((line) => {
           quote.textContent = `“${line}”`;
-          return card.scrollWidth > card.clientWidth || card.offsetHeight > (innerHeight - 152) / 2;
+          return (
+            card.scrollWidth > card.clientWidth ||
+            (innerWidth <= 1000
+              ? card.scrollHeight > card.clientHeight
+              : card.offsetHeight > (innerHeight - 152) / 2)
+          );
         });
         quote.textContent = before;
         return tooBig;
@@ -128,7 +136,12 @@ export function talkChecks(newTown: (options?: BrowserContextOptions) => Promise
         const before = fact.textContent;
         const tooBig = facts.find((line) => {
           fact.textContent = line;
-          return card.scrollWidth > card.clientWidth || card.offsetHeight > (innerHeight - 152) / 2;
+          return (
+            card.scrollWidth > card.clientWidth ||
+            (innerWidth <= 1000
+              ? card.scrollHeight > card.clientHeight
+              : card.offsetHeight > (innerHeight - 152) / 2)
+          );
         });
         fact.textContent = before;
         return tooBig;
@@ -223,7 +236,7 @@ export function talkChecks(newTown: (options?: BrowserContextOptions) => Promise
       for (let y = 130; y <= 550; y += 10) {
         world.position.set(380 - 2 * box.x, y - 2 * box.y);
         step(50);
-        const { top, bottom } = document.getElementById('card')!.getBoundingClientRect();
+        const { left, right, top, bottom } = document.getElementById('card')!.getBoundingClientRect();
         const feet = world.y + 2 * box.y;
         const pin = document.getElementById('speaker-mark')!.getBoundingClientRect();
         if (
@@ -231,7 +244,12 @@ export function talkChecks(newTown: (options?: BrowserContextOptions) => Promise
           Math.abs(pin.bottom - (feet - 104)) > 12
         )
           return { pin: pin.bottom, feet };
-        if (top < 0 || bottom > innerHeight || (top < feet + 48 && bottom > feet - 104))
+        const centre = world.x + 2 * box.x;
+        if (
+          top < 0 ||
+          bottom > innerHeight ||
+          (left < centre + 48 && right > centre - 48 && top < feet + 48 && bottom > feet - 104)
+        )
           return { top, bottom, feet };
       }
       return town.state.tick > start && oldX !== box.x;

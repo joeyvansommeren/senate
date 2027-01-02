@@ -10,7 +10,7 @@ import { closeLedger } from '../ledger';
 import { showBuilding, showPlace } from '../look';
 import { closeScreen, isOpen, showScreen } from '../screens';
 import { hear } from '../talk';
-import { closeDrawer } from '../tools';
+import { closeFind } from '../tools';
 import { readBook } from './reader';
 import { bookRules } from './rules';
 import { buildingTopic, toolTopic, walkerTopic } from './topics';
@@ -24,7 +24,7 @@ function toMap() {
   close();
   closeCard();
   closeLedger();
-  closeDrawer();
+  closeFind();
   commands.setTool('hand');
 }
 

@@ -314,7 +314,7 @@ export function cropsUnder(tiles: number[]): { lost: number[]; crops: string } {
 }
 /** The button went up. */
 export function finishStroke() {
-  $('drawer').classList.remove('draws');
+  $('subject-list').classList.remove('draws');
   if (plant) return finishGrove();
   const { town } = game;
   const now = stroke;
@@ -406,10 +406,11 @@ function showFarm(id: number | undefined, preview?: FieldPreview) {
   paintCrops();
 }
 function paintCrops() {
-  const box = $('drawer');
+  const box = $('subject-list');
   // In a small window only the crop in the hand and the farm stay while he draws.
   box.classList.toggle('draws', game.drag?.kind === 'field');
-  if (game.tool === 'field' && !box.hidden && box.classList.contains('crops')) paint(box, cropsHtml());
+  if (game.tool === 'field' && !box.hidden && box.classList.contains('crops'))
+    paint($('crop-options'), cropsHtml());
 }
 /** The map moves as little as it can, until no panel lies over the land of this house. */
 export function showLand(id: number) {
@@ -431,14 +432,14 @@ export function showLand(id: number) {
     return box.width && box.height ? box[side] : none;
   };
   const roof = edge('bar', 'bottom', 0);
-  // A guide inside the cabinet takes no room below the fields.
+
   const guide = $('guide').getBoundingClientRect();
   const floor = Math.min(
     edge('plans', 'top', innerHeight),
     guide.width && !guide.left ? guide.top : innerHeight,
   );
   const news = edge('notice', 'bottom', roof);
-  const wall = Math.min(edge('drawer', 'left', innerWidth), edge('tools', 'left', innerWidth));
+  const wall = Math.min(edge('subject-list', 'left', innerWidth), edge('tools', 'left', innerWidth));
   // What is too large for the open part stands in its middle.
   const shift = (from: number, to: number, low: number, high: number) =>
     to - from > high - low ? (low + high - from - to) / 2 : Math.max(0, low - from) + Math.min(0, high - to);

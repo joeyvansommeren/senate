@@ -42,6 +42,8 @@ import { breakWall, hasBricks, isBehindWall, isClosed, meetsWall, strengthOf, wa
 
 export const raidOf = (t: Town): Raid | undefined => warOf(t)?.coming;
 export const monthsToRaid = (t: Town, raid: Raid) => raid.due - t.month();
+/** Their day is over and they are still here: before a shut gate they wait three weeks. */
+export const isAtGate = (t: Town, raid: Raid) => raid.waits !== undefined || monthsToRaid(t, raid) < 0;
 /** The number is known, and the town must say something. */
 export const isAsked = (t: Town, raid: Raid) => !!raid.seen || monthsToRaid(t, raid) <= RAIDS.told.number;
 export const readyBands = (t: Town): Band[] => warOf(t)?.bands.filter(isReady) ?? [];

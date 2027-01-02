@@ -146,6 +146,7 @@ export const PIERS = {
 export const WATER_TABLE = {
   title: 'Water',
   used: (used: number, all: number) => `${number(used)} of ${number(all)} used`,
+  taken: (units: number) => `${number(units)} used`,
   old: 'Old conduit',
   fountains: 'Fountains',
   baths: 'Baths',

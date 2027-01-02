@@ -16,7 +16,11 @@ export const helpButton = (id: string) =>
     : `<button type="button" class="book-help" data-do="handbook" data-topic="${id}" title="${BOOK.name} (?)" aria-label="${BOOK.name}">?</button>`;
 
 export const ledgerTopics: Record<PageName, string> = {
-  town: 'growth',
+  goals: 'growth',
+  water: 'b-well',
+  safety: 'b-watch',
+  culture: 'b-shrine',
+  works: 'b-temple',
   people: 'work',
   districts: 'districts',
   food: 'food',

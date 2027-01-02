@@ -72,7 +72,7 @@ test('a building that only rests is nothing that needs the player', () => {
   for (const b of rests) expect(standsStill(t, b), b.kind).toBe('');
 });
 
-test('a port, an inn or a hall that works and has no hands or no goods stands on page Town', () => {
+test('a port, an inn or a hall that works and has no hands or no goods stands in Today', () => {
   const t = harbour(24);
   const port = ready(t, 'port', 30, SEA - 2);
   Object.assign(port.work!, { done: PORT.crane });

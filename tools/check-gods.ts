@@ -1,4 +1,4 @@
-// The temples of the eight gods on the page: the drawer, the find box, the panel and an offering, with the keyboard alone and in the
+// The temples of the eight gods on the page: the panelList, the find box, the panel and an offering, with the keyboard alone and in the
 // smallest window.
 import { deepEqual, equal, ok } from 'node:assert/strict';
 import type { Page } from 'playwright-core';
@@ -35,31 +35,30 @@ export const godChecks = (newTown: () => Promise<Page>): Record<string, () => Pr
     const page = await newTown();
     await page.setViewportSize({ width: 900, height: 640 });
     await prepare(page);
-    await page.focus('#tools [data-group=town]');
+    if (await page.isVisible('[data-do=all-subjects]')) await page.click('[data-do=all-subjects]');
+    await page.focus('#tools [data-group=gods]');
     await page.keyboard.press('Enter');
-    equal(await page.locator('#drawer [data-tool=vulcan]').count(), 0, 'the gods have a page of their own');
-    await page.focus('#drawer [data-do=gods-page]');
-    await page.keyboard.press('Enter');
-    equal(await focused(page), 'back');
-    equal(await page.locator('#drawer [data-do=god]').count(), 9);
+    equal(await focused(page), 'gods');
+    equal(await page.locator('#subject-list [data-do=god]').count(), 8);
+    equal(await page.locator('#subject-list [data-tool=temple]').count(), 0);
     const inside = await page.evaluate(() => {
-      const { top, bottom } = document.getElementById('drawer')!.getBoundingClientRect();
+      const { top, bottom } = document.getElementById('subject-list')!.getBoundingClientRect();
       return top >= 0 && bottom <= innerHeight;
     });
     ok(inside, 'the whole page is in the window, or scrolls inside it');
     // Who cannot come says why, and a click does nothing.
-    const quay = page.locator('#drawer [data-tool=portunus]');
+    const quay = page.locator('#subject-list [data-tool=portunus]');
     equal(await quay.getAttribute('aria-disabled'), 'true');
     ok((await quay.innerText()).includes('quay'));
     await quay.focus();
     await page.keyboard.press('Enter');
     equal(await page.evaluate(() => game.tool), 'hand');
-    await page.focus('#drawer [data-do=gods-back]');
+    await page.focus('#tab-gods');
+    await page.keyboard.press('ArrowDown');
+    equal(await focused(page), await page.locator('#tab-gods + button').getAttribute('data-key'));
+    await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Enter');
-    equal(await focused(page), 'temples');
-    await page.focus('#drawer [data-do=gods-page]');
-    await page.keyboard.press('Enter');
-    await page.focus('#drawer [data-tool=vulcan]');
+    await page.focus('#subject-list [data-tool=vulcan]');
     await page.keyboard.press('Enter');
     equal(await page.evaluate(() => game.tool), 'vulcan');
   },
@@ -78,8 +77,8 @@ export const godChecks = (newTown: () => Promise<Page>): Record<string, () => Pr
     });
     await page.keyboard.press('t');
     await page.keyboard.type('gods');
-    equal(await page.locator('#drawer [data-do=god]').count(), 9);
-    await page.fill('#drawer input', 'vulcan');
+    equal(await page.locator('#subject-list [data-do=god]').count(), 9);
+    await page.fill('#subject-list input', 'vulcan');
     await page.keyboard.press('Enter');
     equal(await page.evaluate(() => game.tool), 'hand');
     ok((await page.locator('#info').innerText()).includes('Vulcan'));

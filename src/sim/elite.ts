@@ -167,6 +167,13 @@ function isNear(t: Town, b: Bld, kinds: Kind[], works: (place: Bld) => boolean, 
 }
 const isWet = (t: Town, b: Bld) => !t.rules.bigTown || !dryPlaces(t).has(b.id);
 
+// A domus has no assigned well. Show the best public source it can reach.
+export function eliteWaterSource(t: Town, b: Bld) {
+  const available = (o: Bld) => isOpen(o) && isWet(t, o);
+  if (isNear(t, b, ['fountain', 'fountainWall'], available)) return 'fountain';
+  return isNear(t, b, ['well'], available) ? 'well' : 'dry';
+}
+
 /** The grass alone is no theatre: they want a bench. */
 const WITH_BENCHES = 2;
 function sawShow(t: Town, b: Bld) {

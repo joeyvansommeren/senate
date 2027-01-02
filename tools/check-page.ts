@@ -43,6 +43,7 @@ import { mendedChecks } from './check-mended';
 import { patronChecks } from './check-patron';
 import { snowChecks } from './check-snow';
 import { squareChecks } from './check-square';
+import { subjectChecks } from './check-subjects';
 import { talkChecks } from './check-talk';
 import { touchChecks } from './check-touch';
 import { twoStreetChecks } from './check-two-streets';
@@ -1844,7 +1845,7 @@ const checks: Record<string, () => Promise<void>> = {
         if (fold?.offsetWidth && fold.ariaExpanded === 'false') fold.click();
         return [...document.querySelectorAll<HTMLElement>('#hud button')]
           .filter((button) => {
-            if (button.matches('.guide-fold') && !button.offsetWidth) return false;
+            if (!button.offsetWidth || getComputedStyle(button).visibility === 'hidden') return false;
             // The list of tools and the panel may scroll.
             button.scrollIntoView({ block: 'nearest' });
             const { left, right, top, bottom } = button.getBoundingClientRect();
@@ -1855,8 +1856,11 @@ const checks: Record<string, () => Promise<void>> = {
       });
       deepEqual(covered, [], `${width} x ${height}`);
       const boxes = await page.evaluate(() =>
-        ['bar', 'guide', 'info', 'tools', 'plans']
-          .map((id) => ({ id, box: document.getElementById(id)!.getBoundingClientRect() }))
+        ['bar', 'guide', 'info', 'rail', 'plans', ...(innerWidth > 1000 ? ['panel'] : [])]
+          .map((id) => ({
+            id,
+            box: document.getElementById(id)!.getBoundingClientRect(),
+          }))
           .flatMap(({ id, box }, i, all) =>
             all
               .slice(i + 1)
@@ -2396,41 +2400,41 @@ const checks: Record<string, () => Promise<void>> = {
       }, tools);
     // Episode 1 has few tools: all lie open, below the quiet names of their groups.
     const few = await look();
-    deepEqual(few, { groups: [], tools: ['street', 'plot', 'well', 'remove'] });
-    deepEqual(await page.locator('#tools h3').allInnerTexts(), ['Streets', 'Homes', 'Water']);
+    deepEqual(few, { groups: ['today', 'story'], tools: ['plot', 'well'] });
+    deepEqual(await page.locator('#tools h3').allInnerTexts(), ['Homes', 'Water']);
     // As the story opens them, and not as they stand on the screen.
     const all = await look('street plot well remove food round claypit forester store kiln');
-    deepEqual(all.groups, []);
-    deepEqual(all.tools, 'street round plot well claypit forester kiln food store remove'.split(' '));
+    deepEqual(all.groups, ['today', 'story']);
+    deepEqual(all.tools, 'plot well claypit forester kiln food store'.split(' '));
     // Episode 2 has many, so it begins with groups, also when most of its tools are not there yet.
     await page.evaluate(() => {
       game.town.startEpisode(2);
       game.town.state.story!.card = -1;
     });
     const early = await look('street plot well remove');
-    deepEqual(early, { groups: ['streets', 'homes', 'water'], tools: ['remove'] });
+    deepEqual(early, { groups: ['today', 'homes', 'water'], tools: [] });
     const late = await look('street plot well remove farm fountain kiln granary');
-    deepEqual(late.groups, ['streets', 'homes', 'water', 'food', 'work', 'trade']);
+    deepEqual(late.groups, ['today', 'homes', 'water', 'food', 'work', 'trade']);
     // The group says in a word that something is new, until the player has looked.
     const water = page.locator('[data-group=water]');
     ok((await water.innerText()).includes('New'));
     await water.click();
-    const names = await page.locator('#drawer [data-tool] span').allInnerTexts();
+    const names = await page.locator('#subject-list [data-tool] span').allInnerTexts();
     deepEqual(names, ['Well', 'Fountain']);
-    const drawer = (await page.locator('#drawer').boundingBox())!;
-    const list = (await page.locator('#tools').boundingBox())!;
-    ok(drawer.x + drawer.width <= list.x, 'it opens to the left');
-    // One at a time, and Escape closes it.
+    const panelList = (await page.locator('#subject-list').boundingBox())!;
+    const list = (await page.locator('#rail').boundingBox())!;
+    ok(panelList.x + panelList.width <= list.x, 'it opens to the left');
+    // Escape returns to Today.
     await page.click('[data-group=food]');
-    equal(await page.locator('#drawer [data-tool]').first().getAttribute('data-tool'), 'farm');
+    equal(await page.locator('#subject-list [data-tool]').first().getAttribute('data-tool'), 'farm');
     await page.keyboard.press('Escape');
-    ok(await page.locator('#drawer').isHidden());
+    equal(await page.locator('#tab-today').getAttribute('aria-selected'), 'true');
     equal((await water.innerText()).includes('New'), false);
     // The guide can always give a tool, and its group shows it.
     await page.evaluate(() => game.setTool('fountain'));
-    equal(await water.getAttribute('aria-pressed'), 'true');
+    equal(await water.getAttribute('aria-selected'), 'true');
     // There is nothing to copy before the first building.
-    equal(await page.locator('[data-do=copy]').count(), 0);
+    ok(await page.locator('#plans [data-do=copy]').isDisabled());
   },
   'tools 42: T and a few letters find a tool': async () => {
     const page = await newTown();
@@ -2443,15 +2447,16 @@ const checks: Record<string, () => Promise<void>> = {
     await page.keyboard.press('t');
     // These letters are also keys for a street, a page and the plans.
     await page.keyboard.type('sg1');
-    equal(await page.locator('#drawer input').inputValue(), 'sg1');
+    equal(await page.locator('#subject-list input').inputValue(), 'sg1');
     equal(await page.evaluate(() => game.view.lens), 'none');
     ok(await page.locator('#ledger').isHidden());
-    equal(await page.locator('#drawer [data-tool]').count(), 0);
-    await page.locator('#drawer input').fill('');
+    equal(await page.locator('#subject-list [data-tool]').count(), 0);
+    await page.locator('#subject-list input').fill('');
     await page.keyboard.type('GRA');
     await page.keyboard.press('Enter');
     equal(await tool(), 'granary');
-    ok(await page.locator('#drawer').isHidden());
+    ok(await page.locator('#subject-list input').isHidden());
+    ok(await page.locator('#subject-list [data-tool=granary][aria-pressed=true]').isVisible());
     // The arrows choose another one, and Escape leaves everything as it was.
     await page.keyboard.press('t');
     await page.keyboard.type('s');
@@ -2466,7 +2471,8 @@ const checks: Record<string, () => Promise<void>> = {
     equal(await tool(), 'plot');
   },
   'mouse 43: one click is one building, Shift keeps the tool, C takes it again': async () => {
-    const page = await newTown();
+    // This street spans 520 pixels between the open guide and the tools.
+    const page = await newTown({ viewport: { width: 1440, height: 900 } });
     const places = await page.evaluate(() => {
       game.town.pave(row(3, 24, 20));
       game.view.centre(game.town, 14, 24);
@@ -2501,11 +2507,12 @@ const checks: Record<string, () => Promise<void>> = {
     equal(await tool(), 'well');
   },
   'mouse 44: a tool that costs too much says how many coins are short': async () => {
-    const page = await newTown();
+    // This street spans 520 pixels between the open guide and the tools.
+    const page = await newTown({ viewport: { width: 1440, height: 900 } });
     const [place, street] = await page.evaluate(() => {
       const { town, view } = game;
       town.pave(row(3, 24, 20));
-      // Keep the last tile of the street clear of the cabinet.
+      // Keep the last tile of the street clear of the panel.
       view.centre(town, 16, 24);
       step();
       town.state.story!.allTools = true;
@@ -2539,7 +2546,7 @@ const checks: Record<string, () => Promise<void>> = {
         return box.hidden ? '' : box.querySelector<HTMLElement>('nav [aria-pressed=true]')!.dataset.page;
       });
     for (const [letter, name] of [
-      ['t', 'town'],
+      ['t', 'goals'],
       ['p', 'people'],
       ['g', 'goods'],
       ['m', 'money'],
@@ -2558,7 +2565,7 @@ const checks: Record<string, () => Promise<void>> = {
     equal(await now(), 'goods');
     await page.keyboard.press('Escape');
     // These were tools once.
-    for (const letter of 'wfpyvkoabiu') await page.keyboard.press(letter);
+    for (const letter of 'wfyvkoabiu') await page.keyboard.press(letter);
     equal(await page.evaluate(() => game.tool), 'hand');
     const start = await page.evaluate(() => {
       step();
@@ -2569,6 +2576,10 @@ const checks: Record<string, () => Promise<void>> = {
     await page.keyboard.press('Home');
     const back = await page.evaluate(() => [game.view.world.x, game.view.world.y, game.view.turn]);
     deepEqual(back, [...start, 0]);
+    await page.keyboard.press('p');
+    ok(await page.locator('#panel').isHidden());
+    await page.keyboard.press('p');
+    ok(await page.locator('#panel').isVisible());
   },
   'view 51: a new map opens with the house and the gate between the panels': async () => {
     for (const [width, height] of [
@@ -2626,13 +2637,15 @@ const checks: Record<string, () => Promise<void>> = {
     await page.locator('#ledger .leads', { hasText: 'Workshops' }).click();
     ok(await page.locator('#ledger').isHidden());
     ok((await words(page, '#info h1')).length > 0);
-    // One page needs no list.
+    // The test map has its own water page with the well.
     const pages = await page.evaluate(() => {
       (game as unknown as { open(map: string): void }).open('terrace');
       act('ledger');
-      return document.querySelectorAll('#ledger nav').length;
+      return [...document.querySelectorAll<HTMLElement>('#ledger nav [data-page]')].map(
+        (b) => b.dataset.page,
+      );
     });
-    equal(pages, 0);
+    ok(pages.includes('goals') && pages.includes('water'), String(pages));
   },
   'first hour: an empty plot can still need a street to the gate': async () => {
     const page = await newTown();
@@ -2641,11 +2654,11 @@ const checks: Record<string, () => Promise<void>> = {
       town.pave(row(11, 24, 4));
       const plot = town.place('plot', 12, 25);
       game.refresh();
-      turnPage('town');
+      document.getElementById('tab-today')!.click();
       return !!plot;
     });
     ok(placed);
-    ok((await words(page, '#ledger')).includes('no street leads to the gate'));
+    ok((await words(page, '#subject-list')).includes('no street leads to the gate'));
   },
   'troubles 47: equal troubles are one line, and N goes past them': async () => {
     const page = await newTown();
@@ -2658,10 +2671,11 @@ const checks: Record<string, () => Promise<void>> = {
       Object.assign(town.place('plot', 4, 25)!, { live: true, floors: 1 });
       town.rebuild();
       game.refresh();
-      turnPage('town');
+      document.getElementById('tab-today')!.click();
       return shops.filter((b) => !b.staffed).map((b) => b.id);
     });
-    const line = page.locator('#ledger .lines tr', { hasText: 'pottery shops' });
+    if (await page.isVisible('[data-do=more-trouble]')) await page.click('[data-do=more-trouble]');
+    const line = page.locator('#subject-list [data-do=trouble]', { hasText: 'pottery shops' });
     equal(await line.count(), 1);
     ok((await line.innerText()).startsWith('3 pottery shops need 3 workers each'));
     const chosen = () => page.evaluate(() => game.view.chosen.bld);
@@ -2710,6 +2724,7 @@ const checks: Record<string, () => Promise<void>> = {
   'small map 49: it comes with a large town, leads there, and rests while the map rests': async () => {
     const page = await newTown();
     ok(await page.locator('#small').isHidden());
+    await page.setViewportSize({ width: 1180, height: 820 });
     const draws = await page.evaluate(() => {
       const { town } = game;
       town.pave(row(3, 24, 45));
@@ -2744,8 +2759,8 @@ const checks: Record<string, () => Promise<void>> = {
       ]) {
         const box = canvas.getBoundingClientRect();
         const part = 172 / (2 * size);
-        const clientX = box.left + 90 + (a - b) * part;
-        const clientY = box.top + 2 + ((a + b) * part) / 2;
+        const clientX = box.left + (box.width / 180) * (90 + (a - b) * part);
+        const clientY = box.top + (box.height / 90) * (2 + ((a + b) * part) / 2);
         for (const kind of ['pointerdown', 'pointerup'])
           canvas.dispatchEvent(new PointerEvent(kind, { clientX, clientY, pointerId: 1 }));
         // It lies in the free middle of the screen now.
@@ -2765,7 +2780,8 @@ const checks: Record<string, () => Promise<void>> = {
     const fold = page.locator('#guide .guide-fold');
     const task = page.locator('#guide .task');
     ok(await fold.isVisible());
-    ok((await page.locator('#guide').boundingBox())!.height <= 44);
+    ok(await task.isHidden());
+    ok((await page.locator('#guide').boundingBox())!.height <= 58);
     ok(await task.isHidden());
     await fold.press('Enter');
     ok(await task.isVisible());
@@ -2774,7 +2790,7 @@ const checks: Record<string, () => Promise<void>> = {
     await fold.click();
     await page.click('#guide [data-do=show-place]');
     await settled(page);
-    ok(await task.isHidden());
+    ok(await task.isVisible());
     ok(await page.evaluate(() => game.view.markedTile !== undefined));
     await page.setViewportSize({ width: 1440, height: 900 });
     ok(await fold.isHidden());
@@ -2803,7 +2819,7 @@ const checks: Record<string, () => Promise<void>> = {
         const wrong = await page.evaluate(() => {
           game.refresh();
           const bad: string[] = [];
-          const boxes = ['bar', 'tools', 'plans', 'small', 'ledger', 'drawer', 'info', 'guide']
+          const boxes = ['bar', 'rail', 'plans', 'panel', 'ledger', 'info', 'guide']
             .map((id) => document.getElementById(id)!)
             .filter((box) => !box.hidden && getComputedStyle(box).visibility === 'visible')
             .map((box) => ({ id: box.id, box, at: box.getBoundingClientRect() }));
@@ -2814,8 +2830,7 @@ const checks: Record<string, () => Promise<void>> = {
               if (part.textContent && part.clientWidth && part.scrollWidth > part.clientWidth + 1)
                 bad.push(`${id}: "${part.textContent?.slice(0, 30)}" is cut`);
           }
-          // The drawer lies over the others on purpose.
-          const flat = boxes.filter(({ id }) => id !== 'drawer');
+          const flat = boxes;
           flat.forEach((a, i) => {
             for (const b of flat.slice(i + 1))
               if (
@@ -2830,10 +2845,15 @@ const checks: Record<string, () => Promise<void>> = {
         });
         deepEqual(wrong, [], `${size}, ${what}`);
       };
-      ok(await page.locator('#small').isVisible(), size);
+      equal(await page.locator('#small').isVisible(), height >= 740, size);
+      if (height < 740) {
+        await page.keyboard.press('m');
+        ok(await page.locator('#small').isVisible(), size);
+        await page.keyboard.press('m');
+      }
       await holds('closed');
       const scrolls = await page.evaluate(() => {
-        const box = document.getElementById('tools')!;
+        const box = document.getElementById('rail')!;
         return box.scrollHeight > box.clientHeight + 1;
       });
       equal(scrolls, false, `${size}: the closed groups need no scrolling`);
@@ -2844,7 +2864,7 @@ const checks: Record<string, () => Promise<void>> = {
       await page.keyboard.press('Escape');
       await page.keyboard.press('t');
       await holds('find');
-      ok((await page.locator('#drawer [data-tool]').count()) >= 45);
+      ok((await page.locator('#subject-list [data-tool]').count()) >= 45);
       await page.keyboard.press('Escape');
       for (const letter of 'tpfgm') {
         await page.keyboard.press('g');
@@ -3426,6 +3446,7 @@ const checks: Record<string, () => Promise<void>> = {
     const money = await page.evaluate(() => game.town.state.money);
     await page.mouse.move(...near);
     await says('2 homes lose their quiet street');
+    ok(await page.isVisible('#tip.warning:not(.bad)'));
     ok((await loses()) >= 2);
     await page.mouse.move(...far);
     await page.waitForTimeout(200);
@@ -3438,6 +3459,7 @@ const checks: Record<string, () => Promise<void>> = {
     await page.mouse.down();
     await page.mouse.move(x, y);
     await says('3 homes lose their quiet street');
+    ok(await page.isVisible('#tip.warning:not(.bad)'));
     equal(await loses(), 3);
     equal(await page.evaluate(() => game.town.state.money), money);
     await page.mouse.up();
@@ -3785,7 +3807,7 @@ const checks: Record<string, () => Promise<void>> = {
     equal(await chosen.count(), 1);
     await page.keyboard.press('Escape');
     await page.evaluate(() => {
-      turnPage('town');
+      turnPage('goals');
       act('wall');
     });
     ok((await words(page, '#screen-wall')).includes('The first barge'));
@@ -4115,6 +4137,15 @@ Object.assign(
   eveningChecks(() => newTown({ viewport: { width, height } })),
   patronChecks(() => newTown({ viewport: { width, height } })),
   fishChecks(newTown),
+  subjectChecks(
+    () => newTown({ viewport: { width: 1440, height: 900 } }),
+    async (page) => {
+      await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+      await reload(page);
+      await goOn(page);
+      await page.evaluate(() => game.refresh());
+    },
+  ),
   squareChecks(newTown, async () => {
     const page = await open(await newVisitor({ viewport: { width: 1440, height: 900 } }));
     await beginSaga(page);
@@ -5013,7 +5044,7 @@ Object.assign(checks, {
     async () => {
       const page = await open(await newVisitor());
       await freeTownOn(page, 'arretium-open');
-      await page.evaluate(() => turnPage('town'));
+      await page.evaluate(() => turnPage('goals'));
       equal(await page.locator('#ledger [data-page=annals]').count(), 0);
       await page.evaluate(() => act('close-ledger'));
       deepEqual(await wholeYear(page), [1, 1]);
@@ -5080,7 +5111,7 @@ Object.assign(checks, {
       await wholeYear(page);
       await toTitle(page);
       await freeTownOn(page, 'river-mouth');
-      await page.evaluate(() => turnPage('town'));
+      await page.evaluate(() => turnPage('goals'));
       equal(await page.locator('#ledger [data-page=annals]').count(), 0);
       deepEqual(await wholeYear(page), [1, 1]);
       const inDatabase = () =>
@@ -5528,7 +5559,7 @@ Object.assign(checks, {
     await page.evaluate(() => {
       act('next-card');
       game.setSpeed(0);
-      turnPage('town');
+      turnPage('goals');
     });
     const level = () => page.evaluate(() => [game.town.state.freePlay!.level, game.town.state.money]);
     deepEqual(await level(), ['stern', 2000]);
@@ -5580,7 +5611,7 @@ Object.assign(checks, {
     const questions = () => page.locator('[data-do=answer-favour]:visible').count();
     equal(await questions(), 2);
     await page.evaluate(() => {
-      turnPage('town');
+      turnPage('goals');
       game.refresh();
     });
     equal(await questions(), 2);
@@ -5690,8 +5721,8 @@ Object.assign(checks, {
     await press(page, 'continue');
     await page.evaluate(() => game.setSpeed(0));
     deepEqual(await look(), [false, '']);
-    // The Town page says what the next one asks.
-    await page.evaluate(() => turnPage('town'));
+    // The Goals and council page says what the next one asks.
+    await page.evaluate(() => turnPage('goals'));
     const town = await words(page, '#ledger .rank');
     ok(town.includes('Vicus') && town.includes('180 of 450'), town);
     await page.keyboard.press('Escape');
@@ -5730,7 +5761,7 @@ Object.assign(checks, {
         return (await screenNow(page)) === 'screen-end' ? await words(page, '#screen-end h1') : '';
       };
       await page.evaluate(() => {
-        turnPage('town');
+        turnPage('goals');
         for (let i = 0; i < 2; i++) {
           game.town.state.freePlay!.rank! += 1;
           step();
@@ -5832,7 +5863,7 @@ Object.assign(checks, {
       for (const home of homes)
         Object.assign(home, { live: true, floors: 1, q: 2, meals: ['bread', 'fish', 'bread'], got, at });
       town.state.freePlay!.rank = 3;
-      turnPage('town');
+      turnPage('goals');
       return homes.every((home) => home.live);
     });
     ok(isSet, 'the town');
@@ -5853,7 +5884,7 @@ Object.assign(checks, {
     await page.evaluate(() => step());
     await page.click('#ledger [data-key=why-0] button');
     ok(await page.locator('#ledger').isHidden(), 'the ledger closes');
-    ok((await words(page, '#plans [aria-pressed=true]')).includes('Carts'), 'the plan of the carts');
+    equal(await page.evaluate(() => game.view.lens), 'busy');
     await page.click('#legend button:has-text("Weaver")');
     ok((await words(page, '#info')).includes('Its loads pass 4 homes.'), await words(page, '#info'));
     const money = () => page.evaluate(() => game.town.state.money);
@@ -5970,10 +6001,13 @@ Object.assign(checks, {
       const tip = (await words(page, '#tip')).split('\n');
       deepEqual([tip.length, tip[0]], [3, 'Warm']);
       await page.keyboard.press('6');
-      // The ledger knows the roof, and leads to its panel. From there the tool comes into the hand.
-      await page.evaluate(() => turnPage('town'));
-      ok((await words(page, '#ledger table.lines')).startsWith('It smells of smoke near a roof'));
-      await page.click('#ledger [data-do=trouble]');
+      // Today knows the roof and leads to its panel.
+      await page.click('#tab-today');
+      const smoke = page.locator('#subject-list [data-do=trouble]', {
+        hasText: 'It smells of smoke near a roof',
+      });
+      if (!(await smoke.count())) await page.click('[data-do=more-trouble]');
+      await smoke.click();
       await page.evaluate(() => step());
       ok((await words(page, '#info')).includes('In 2 months this roof burns'));
       const prices = await words(page, '#info');
@@ -6269,7 +6303,8 @@ Object.assign(checks, {
           Object.assign(town.place(kind, x, 25)!, { site: 0 });
         Object.assign(town.place('plot', 24, 25)!, { live: true, floors: 2, q: 1, site: 0 });
         town.rebuild();
-        turnPage('town');
+        for (const b of town.state.blds) b.heat = 30;
+        turnPage('safety');
         step();
       });
       const rows = page.locator('#ledger article tbody tr');
@@ -6304,6 +6339,9 @@ Object.assign(checks, {
         const wood = [...terrain.keys()].find((i) => {
           const isFree = (tile: number) => !town.buildingAt[tile] && terrain[tile] === 0;
           return (
+            i >= size * 10 &&
+            i % size >= 10 &&
+            i % size < size - 10 &&
             terrain[i] === 2 &&
             isFree(i - 1) &&
             isFree(i - 2) &&
@@ -6314,6 +6352,7 @@ Object.assign(checks, {
         town.pave([wood - 1, wood - 2]);
         const [x, y] = [wood % size, Math.floor(wood / size)];
         view.centre(town, x, y);
+        view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
         step();
         return [x, y] as const;
       });
@@ -6327,6 +6366,7 @@ Object.assign(checks, {
       await page.evaluate(() => game.setTool('remove'));
       await dragOver(page, [x - 2, y], [x, y]);
       deepEqual(await state(), [0, 0]);
+      await page.evaluate(() => step());
       await page.mouse.click(...(await placeOf(page, x, y)));
       deepEqual(await state(), [0, 1]);
     },
@@ -6357,14 +6397,26 @@ Object.assign(checks, {
         [900, 640],
       ] as const) {
         const page = await cardTown({ viewport: { width, height } });
+        const fold = page.locator('#guide .guide-fold[aria-expanded=true]');
+        if (await fold.isVisible()) await fold.click();
         for (const [x, y] of [
           [13, 26],
           [16, 26],
           [20, 26],
         ] as const) {
+          await page.evaluate(
+            ([x, y]) => {
+              const view = game.view;
+              view.centre(game.town, x!, y!);
+              view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
+              step();
+            },
+            [x, y],
+          );
           await askAt(page, x, y);
-          // In a small window the map goes a little aside for the card.
-          await page.evaluate(() => {
+          ok(await page.isVisible('#card.open'), `${width} at ${x}, ${y}`);
+          await page.evaluate(async () => {
+            await artIsHere();
             for (let i = 0; i < 20; i++) step(100);
           });
           const [px, py] = await placeOf(page, x, y);
@@ -6436,45 +6488,43 @@ Object.assign(checks, {
     for (const part of ['Open ground', 'Good for', 'Level', 'Well, 3 steps', 'Surroundings'])
       ok(card.includes(part), card);
   },
-  'cards 8: in the smallest window only one of two stays: the guide waits behind the card, and comes back':
-    async () => {
-      const page = await open(await newVisitor({ viewport: { width: 900, height: 640 } }));
-      await newFreeTown(page);
-      // A single line now leaves room for both. Open the guide to force a real overlap.
-      await page.click('[data-do=fold-guide]');
-      let waited = 0;
-      for (const x of [340, 420, 500, 580, 660])
-        for (const y of [160, 260, 360, 460, 560]) {
-          await page.mouse.click(x, y, { button: 'right' });
-          const seen = await page.evaluate(() => {
-            step();
-            const isShown = (box: HTMLElement) => getComputedStyle(box).visibility === 'visible';
-            const card = document.getElementById('card')!;
-            if (!card.classList.contains('open')) return { over: [], waits: 0 };
-            // It slides to its place, and only the place matters here.
-            for (const move of card.getAnimations()) move.finish();
-            const { left, right, top, bottom } = card.getBoundingClientRect();
-            const isOver = (id: string) => {
-              const box = document.getElementById(id)!;
-              const other = box.getBoundingClientRect();
-              const isClear =
-                left >= other.right || right <= other.left || top >= other.bottom || bottom <= other.top;
-              return !isClear && isShown(box);
-            };
-            return {
-              over: ['bar', 'tools', 'plans', 'guide', 'notice'].filter(isOver),
-              waits: document.querySelectorAll('.behind').length,
-            };
-          });
-          deepEqual(seen.over, [], `${x} ${y}`);
-          waited += seen.waits;
-          // Otherwise the next right click can hit this card and just ask it for another line.
-          await page.keyboard.press('Escape');
-          equal(await page.locator('.behind').count(), 0);
-          ok(await page.locator('#guide').isVisible());
-        }
-      ok(waited > 0, 'the card never met the guide');
-    },
+  'cards 8: the small card replaces the panel and leaves the guide and the strip clear': async () => {
+    const page = await open(await newVisitor({ viewport: { width: 900, height: 640 } }));
+    await newFreeTown(page);
+    ok(await page.locator('#guide .guide-fold').isVisible());
+    let shown = 0;
+    for (const x of [340, 420, 500])
+      for (const y of [160, 260, 360, 460, 560]) {
+        await page.mouse.click(x, y, { button: 'right' });
+        const seen = await page.evaluate(() => {
+          step();
+          const isShown = (box: HTMLElement) => getComputedStyle(box).visibility === 'visible';
+          const card = document.getElementById('card')!;
+          if (!card.classList.contains('open')) return { over: [], waits: 0 };
+          // It slides to its place, and only the place matters here.
+          for (const move of card.getAnimations()) move.finish();
+          const { left, right, top, bottom } = card.getBoundingClientRect();
+          const isOver = (id: string) => {
+            const box = document.getElementById(id)!;
+            const other = box.getBoundingClientRect();
+            const isClear =
+              left >= other.right || right <= other.left || top >= other.bottom || bottom <= other.top;
+            return !isClear && isShown(box);
+          };
+          return {
+            over: ['bar', 'rail', 'panel', 'plans', 'guide', 'notice'].filter(isOver),
+            waits: Number(left === document.getElementById('panel')!.getBoundingClientRect().left),
+          };
+        });
+        deepEqual(seen.over, [], `${x} ${y}`);
+        shown += seen.waits;
+        // Otherwise the next right click can hit this card and just ask it for another line.
+        await page.keyboard.press('Escape');
+        equal(await page.locator('.behind').count(), 0);
+        ok(await page.locator('#guide').isVisible());
+      }
+    ok(shown > 0, 'the card was never in the place of the panel');
+  },
   'cards 5: a fast town goes on slowly while somebody talks, and who looks longer at a person hears of the button once':
     async () => {
       const page = await cardTown();
@@ -6740,7 +6790,7 @@ Object.assign(checks, {
       step();
     });
     const { x, y } = await farmAt(page);
-    await page.locator('#drawer [data-crop=barley]').click();
+    await page.locator('#subject-list [data-crop=barley]').click();
     const [from, to] = await Promise.all([placeOf(page, x + 3, y), placeOf(page, x + 6, y + 3)]);
     await page.mouse.move(...from);
     await page.mouse.down();
@@ -6807,9 +6857,9 @@ Object.assign(checks, {
       equal(await page.locator('#info .year .reap').count(), 2);
       await page.click('#info [data-do=lay-fields]');
       equal(await page.evaluate(() => String(game.tool)), 'field');
-      equal(await page.locator('#drawer [data-crop=vine][aria-pressed=true]').count(), 1);
+      equal(await page.locator('#subject-list [data-crop=vine][aria-pressed=true]').count(), 1);
       // Without a farmhouse no crop is in the list.
-      equal(await page.locator('#drawer [data-crop]').count(), 1);
+      equal(await page.locator('#subject-list [data-crop]').count(), 1);
       await settled(page);
       await page.evaluate(() => {
         game.view.centre(game.town, 7, 13);
@@ -6904,9 +6954,9 @@ Object.assign(checks, {
       ok(wheat >= 20 && wheat <= 32, `${wheat}`);
       equal(await page.evaluate(() => String(game.tool)), 'field');
       // The months of every crop stand below each other, and what fills the year of the farm has a frame.
-      equal(await page.locator('#drawer [data-crop]').count(), 5);
-      ok((await page.locator('#drawer .farm .fills').count()) > 0);
-      ok((await page.locator('#drawer .farm .reap svg').count()) > 0, 'a harvest has a second sign');
+      equal(await page.locator('#subject-list [data-crop]').count(), 5);
+      ok((await page.locator('#subject-list .farm .fills').count()) > 0);
+      ok((await page.locator('#subject-list .farm .reap svg').count()) > 0, 'a harvest has a second sign');
       await page.keyboard.press('Meta+z');
       deepEqual(await cropsOf(page), {});
       equal(await countKind(page, 'farmhouse'), 0);
@@ -6921,7 +6971,7 @@ Object.assign(checks, {
           step();
         }, scale);
         const { x, y } = await farmAt(page);
-        await page.click('#drawer [data-crop=millet]');
+        await page.click('#subject-list [data-crop=millet]');
         // Below the house, on open ground.
         await page.evaluate(() => {
           game.town.state.freePlay!.fields = {};
@@ -6979,7 +7029,7 @@ Object.assign(checks, {
           },
           [month, others, x, y] as const,
         );
-        await page.click('#drawer [data-crop=millet]');
+        await page.click('#subject-list [data-crop=millet]');
         await sow(page, [x, y + 3], [x + 2, y + 5]);
         const note = await words(page, '#crossing');
         await page.keyboard.press('Escape');
@@ -7002,7 +7052,7 @@ Object.assign(checks, {
       await page.evaluate(() => step());
       const why = await words(page, '#tip');
       ok(why.includes('Too far from a farmhouse'), why);
-      await page.click('#drawer [data-crop=millet]');
+      await page.click('#subject-list [data-crop=millet]');
       await sow(page, [x - 3, y + 3], [x + 5, y + 5]);
       await page.mouse.up();
       // The rest of its land is more than its people can work.
@@ -7014,7 +7064,7 @@ Object.assign(checks, {
         Object.values(await cropsOf(page)).reduce((sum, n) => sum + n),
         40,
       );
-      const count = await words(page, '#drawer .farm');
+      const count = await words(page, '#subject-list .farm');
       ok(count.includes('40 of 40'), count);
       equal(await page.evaluate(() => game.view.hints.sowing!.free.length), 0, 'full hands invite nobody');
       // Remove shows which fields nobody would work.
@@ -7049,7 +7099,7 @@ Object.assign(checks, {
       );
       await page.click('#info [data-do=lay-fields]');
       await settled(page);
-      return page.getAttribute('#drawer [aria-pressed=true]', 'data-crop');
+      return page.getAttribute('#subject-list [data-crop][aria-pressed=true]', 'data-crop');
     };
     equal(await offered(), 'millet');
     await page.evaluate(() => {
@@ -7178,6 +7228,7 @@ Object.assign(checks, {
       await page.evaluate(
         ([x, y]) => {
           game.view.centre(game.town, 21 + x, 26 + y);
+          game.view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
           step();
         },
         [dx, dy] as const,
@@ -7192,7 +7243,7 @@ Object.assign(checks, {
       });
       ok(tiles.length > 40);
       const boxes = await page.evaluate(() =>
-        ['drawer', 'tools', 'bar', 'guide', 'plans'].map((id) => {
+        ['subject-list', 'tools', 'bar', 'guide', 'plans'].map((id) => {
           const { left, right, top, bottom } = document.getElementById(id)!.getBoundingClientRect();
           return { id, left, right, top, bottom };
         }),
@@ -7203,7 +7254,7 @@ Object.assign(checks, {
         const over = boxes.find((b) => px > b.left && px < b.right && py > b.top && py < b.bottom);
         ok(!over, `${over?.id} lies over ${x},${y}`);
       }
-      await page.click('#drawer [data-crop=vegetables]');
+      await page.click('#subject-list [data-crop=vegetables]');
       await page.mouse.move(...(await placeOf(page, 21, 30)));
       await page.evaluate(() => step());
       equal(
@@ -7219,12 +7270,19 @@ Object.assign(checks, {
       const page = await farmTown({ viewport: { width: 900, height: 640 } });
       const { x, y } = await farmAt(page);
       const fits = await page.evaluate(() => {
-        const [list, tools, bar] = ['drawer', 'tools', 'bar'].map((id) =>
+        const [list, tools, bar] = ['subject-list', 'rail', 'bar'].map((id) =>
           document.getElementById(id)!.getBoundingClientRect(),
         );
-        const box = document.getElementById('drawer')!;
+        const box = document.getElementById('subject-list')!;
         return (
-          list!.right <= tools!.left && list!.top >= bar!.bottom && box.scrollHeight <= box.clientHeight + 1
+          list!.right <= tools!.left &&
+          list!.top >= bar!.bottom &&
+          box.scrollWidth <= box.clientWidth + 1 &&
+          [...box.querySelectorAll('[data-crop]')].every((row) => {
+            row.scrollIntoView({ block: 'nearest' });
+            const r = row.getBoundingClientRect();
+            return r.top >= list.top - 1 && r.bottom <= list.bottom + 1;
+          })
         );
       });
       ok(fits);
@@ -7238,6 +7296,10 @@ Object.assign(checks, {
         step();
       });
       await dragOver(page, [x, y], [x + 2, y + 2]);
+      await page.evaluate(() => {
+        game.view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
+        step();
+      });
       await page.mouse.move(...(await placeOf(page, x + 9, y + 1)));
       await page.evaluate(() => step());
       ok((await words(page, '#block')).includes('tiles of crops'), await words(page, '#block'));
@@ -7305,7 +7367,7 @@ Object.assign(checks, {
     const page = await gardenTown();
     await page.evaluate(() => game.setTool('border'));
     await page.keyboard.press('v');
-    equal(await page.locator('#drawer [aria-pressed=true]').innerText(), 'Garden wall');
+    equal(await page.locator('#subject-list [data-form][aria-pressed=true]').innerText(), 'Garden wall');
     await dragOver(page, [15, 21], [18, 21]);
     deepEqual(await pieces(page), ['wall', 'wall', 'wall', 'wall']);
     equal(await page.evaluate(() => game.tool), 'border');
@@ -7385,14 +7447,14 @@ Object.assign(checks, {
         Object.assign(home.at, { water: fountain.id, shrine: fountain.id, baths: fountain.id });
       }
       town.state.freePlay!.rank = 3;
-      turnPage('town');
+      turnPage('goals');
     });
     await page.click('#ledger [data-step=homes] button');
     const why = await words(page, '#ledger [data-key=why-0]');
     ok(why.includes('3 homes') && why.includes('Pleasant'), why);
     await page.click('#ledger [data-key=why-0] button');
     ok(await page.locator('#ledger').isHidden(), 'the ledger closes');
-    ok((await words(page, '#plans [aria-pressed=true]')).includes('Beauty'), 'the plan Beauty');
+    equal(await page.evaluate(() => game.view.lens), 'beauty');
     ok(['herbs', 'plane', 'urn'].includes(await page.evaluate(() => game.tool)), 'a tool in the hand');
     await page.evaluate(() => step());
     const signs = await page.evaluate(() => game.view.marks.signs);
@@ -7400,9 +7462,9 @@ Object.assign(checks, {
     const legend = await words(page, '#legend');
     ok(legend.includes('Splendid') && legend.includes('Pleasant'), legend);
   },
-  'gardens 7: the episodes have no gardens and four plans': async () => {
+  'gardens 7: the episodes have no gardens and eight plans': async () => {
     const page = await newTown();
-    equal(await page.locator('#plans [data-do=lens]').count(), 4);
+    equal(await page.locator('#subject [data-do=lens]').count(), 8);
     equal(await page.locator('[data-group=gardens]').count(), 0);
   },
   'gardens 8: all tools fit in a small window, and the open group stays above the plans': async () => {
@@ -7410,19 +7472,20 @@ Object.assign(checks, {
     await page.setViewportSize({ width: 900, height: 640 });
     await page.evaluate(() => step());
     const list = await page.evaluate(() => {
-      const box = document.getElementById('tools')!;
+      const box = document.getElementById('rail')!;
       return box.scrollHeight - box.clientHeight;
     });
     ok(list <= 1, String(list));
+    if (await page.isVisible('[data-do=all-subjects]')) await page.click('[data-do=all-subjects]');
     await page.locator('[data-group=gardens]').click();
     await press(page, 'more-tools');
-    const [drawer, plans] = await page.evaluate(() =>
-      ['drawer', 'plans'].map(
+    const [panelList, plans] = await page.evaluate(() =>
+      ['subject-list', 'plans'].map(
         (id) => document.getElementById(id)!.getBoundingClientRect().toJSON() as DOMRect,
       ),
     );
-    ok(drawer!.bottom <= plans!.top, `${drawer!.bottom} ${plans!.top}`);
-    equal(await page.locator('#drawer [data-tool]').count(), 23);
+    ok(panelList!.bottom <= plans!.top, `${panelList!.bottom} ${plans!.top}`);
+    equal(await page.locator('#subject-list [data-tool]').count(), 23);
   },
   'page 110: the start waits only for the pictures of the town, and a free town brings its own': async () => {
     const page = await open(await newVisitor(), () => {
@@ -7696,6 +7759,7 @@ Object.assign(checks, {
         town.state.money = 5000;
         town.rebuild();
         view.centre(town, 22, 21);
+        view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
         game.setTool('garden');
         step();
       });
@@ -7703,6 +7767,8 @@ Object.assign(checks, {
       await page.evaluate(() => {
         game.town.rebuild();
         game.view.centre(game.town, 27, 38);
+        // Keep both banks in the map, clear of the permanent right panel.
+        game.view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
         game.setTool('street');
         step();
       });
@@ -7747,7 +7813,10 @@ Object.assign(checks, {
   'build 21: a wall shows the edge under the pointer, its size while you draw, and no warning afterwards':
     async () => {
       const page = await gardenTown();
-      await page.evaluate(() => game.setTool('border'));
+      await page.evaluate(() => {
+        game.view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
+        game.setTool('border');
+      });
       await page.keyboard.press('v');
       const { size } = await page.evaluate(() => ({ size: game.town.map.size }));
       const tile = 20 * size + 16;
@@ -7829,7 +7898,21 @@ Object.assign(checks, {
       last = index;
     }
     ok(!panel.includes('(15, 25)') && !panel.includes('Bread, bread'), panel);
-    ok(await page.locator('#info').evaluate((box) => box.scrollHeight <= box.clientHeight), panel);
+    // The full list of wishes can scroll. The remedy for tonight's meal must be visible immediately.
+    ok(
+      await page
+        .locator('#info')
+        .evaluate(
+          (box) =>
+            box.scrollWidth <= box.clientWidth &&
+            [...box.querySelectorAll('button')].some(
+              (b) =>
+                b.textContent?.includes('Show the shop') &&
+                b.getBoundingClientRect().bottom <= box.getBoundingClientRect().bottom,
+            ),
+        ),
+      panel,
+    );
     const pin = page.locator('#info .house-name [data-do=pin-family]');
     await pin.click();
     equal(await pin.getAttribute('aria-pressed'), 'true');
@@ -7854,7 +7937,7 @@ Object.assign(checks, {
     await page.evaluate(() => {
       const book = game.town.state.freePlay!;
       book.rank = book.rankSeen = 4;
-      turnPage('town');
+      turnPage('goals');
       game.refresh();
     });
     const ledger = await words(page, '#ledger');
@@ -8522,7 +8605,7 @@ Object.assign(checks, {
     await page.evaluate(() => {
       act('next-card');
       game.setSpeed(0);
-      turnPage('town');
+      turnPage('goals');
     });
     deepEqual(await page.evaluate(() => game.town.state.freePlay!.names), {
       family: 'Statilius',
@@ -9283,7 +9366,7 @@ Object.assign(checks, {
       Object.assign(home, { live: true, q: 3, floors: 4, meals: ['bread', 'fish', 'bread'] });
       home.got.food = 0;
       town.state.freePlay!.rank = 2;
-      turnPage('town');
+      turnPage('goals');
     });
     await page.click('#ledger [data-step=table]');
     ok((await words(page, '#ledger')).includes('no food at the door'));
@@ -9318,7 +9401,7 @@ Object.assign(checks, {
         town.state.freePlay!.coin = { state: 'short', since: town.month() };
         town.rebuild();
         game.setSpeed(0);
-        turnPage('town');
+        turnPage('goals');
       });
       ok((await words(page, '#ledger')).includes('Small coins run short'));
       await page.click('#ledger [data-do=coin]');
@@ -9348,7 +9431,7 @@ Object.assign(checks, {
       ok(at, 'the mint has a place');
       equal(await page.evaluate(() => game.town.state.freePlay!.coin!.state), 'struck');
       equal(await page.locator('.stat .coin.money').count(), 1);
-      await page.evaluate(() => turnPage('town'));
+      await page.evaluate(() => turnPage('goals'));
       ok((await words(page, '#ledger')).includes('An ox'));
       equal(await page.locator('#ledger [data-do=coin]').count(), 0);
       // Nobody works in the mint any more, so nobody can pause it.
@@ -9392,10 +9475,10 @@ Object.assign(checks, {
       equal(await screenNow(page), 'screen-council');
       const card = await words(page, '#screen-council');
       ok(card.includes('Marcus Petronius') && card.includes('become') && card.includes('coins'), card);
-      // "Show me" puts it away and answers nothing. The row on the page Town brings it back.
+      // "Show me" puts it away and answers nothing. The row on the page Goals and council brings it back.
       await page.click('#screen-council [data-do=show-council]');
       equal(await screenNow(page), '');
-      await page.evaluate(() => turnPage('town'));
+      await page.evaluate(() => turnPage('goals'));
       ok((await words(page, '#ledger')).includes('Petronius asks for a garden'));
       await page.click('#ledger [data-do=council]');
       await page.keyboard.press('Escape');
@@ -9420,7 +9503,7 @@ Object.assign(checks, {
         game.setSpeed(0);
         game.view.chosen = { piece: game.town.state.freePlay!.council!.stones[0].ids[0] };
         step();
-        turnPage('town');
+        turnPage('goals');
       });
       ok((await words(page, '#info')).includes('PETRONIVS'));
       ok((await words(page, '#ledger')).includes('Garden, as Petronius asked'));
@@ -9452,7 +9535,7 @@ async function checkTouchButtons(page: Page, selector: string) {
       for (const button of box.querySelectorAll('button')) {
         if (!button.offsetHeight || getComputedStyle(button).visibility !== 'visible') continue;
         count++;
-        if (button.closest('#ledger article, #drawer, #info, #screen-settings'))
+        if (button.closest('#ledger article, #subject-list, #info, #screen-settings'))
           button.scrollIntoView({ block: 'center', inline: 'nearest' });
         const { left, right, top, bottom, height } = button.getBoundingClientRect();
         const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
@@ -9469,8 +9552,9 @@ async function checkTouchButtons(page: Page, selector: string) {
     }
     return { count, bad };
   });
-  ok(result.count, selector);
-  deepEqual(result.bad, [], selector);
+  const subject = await page.locator('#panel').getAttribute('data-subject');
+  ok(result.count, `${selector} empty on ${subject}`);
+  deepEqual(result.bad, [], `${selector} on ${subject}: ${result.bad.join(', ')}`);
 }
 
 for (const [width, height] of [
@@ -9486,22 +9570,23 @@ for (const [width, height] of [
     for (const box of ['#bar', '#tools', '#plans', '#guide']) await checkTouchButtons(page, box);
     for (const group of await page.locator('#tools .group').all()) {
       await group.tap();
-      await checkTouchButtons(page, '#drawer');
-      const more = page.locator('#drawer [data-do=more-tools]');
+      // A subject may have facts and a report before it has a building.
+      await checkTouchButtons(page, '#panel');
+      const more = page.locator('#subject-list [data-do=more-tools]');
       if (await more.isVisible()) {
         await more.tap();
-        await checkTouchButtons(page, '#drawer');
+        await checkTouchButtons(page, '#subject-list');
       }
     }
     await page.keyboard.press('Escape');
-    await page.locator('#tools [data-do=find]').tap();
-    await checkTouchButtons(page, '#drawer');
+    await page.locator('#plans [data-do=find]').tap();
+    await checkTouchButtons(page, '#subject-list');
     await page.keyboard.press('Escape');
     await page.locator('#bar [data-do=settings]').tap();
     await checkTouchButtons(page, '#screen-settings');
     await page.keyboard.press('Escape');
     await fillLedger(page);
-    for (const name of ['goods', 'town', 'people', 'districts', 'food', 'money', 'annals']) {
+    for (const name of ['goods', 'goals', 'people', 'districts', 'food', 'money', 'annals']) {
       await page.evaluate((name) => {
         turnPage(name);
         if (name === 'districts') act('open-district');
@@ -9539,16 +9624,14 @@ for (const [width, height] of [
     ok((await words(page, '#card-name')).includes('Well'));
     await checkTouchButtons(page, '#card');
     await page.locator('#card .close').tap();
-    await page.locator('#tools [data-group=streets]').tap();
-    await page.locator('#drawer [data-tool=street]').tap();
+    await page.locator('#plans [data-tool=street]').tap();
     await touch('touchStart', await placeOf(page, 13, 22));
     await touch('touchMove', await placeOf(page, 16, 22));
     await touch('touchEnd');
     ok(await page.evaluate(() => row(13, 22, 4).every((tile) => game.town.state.roads[tile])), 'street');
-    await page.locator('#tools [data-group=streets]').tap();
-    await page.locator('#drawer [data-tool=street]').tap();
+    await page.locator('#plans [data-tool=street]').tap();
     equal(await page.evaluate(() => game.tool), 'hand');
-    const x = width / 2;
+    const x = (await page.locator('#tools').boundingBox())!.x / 2;
     const y = height / 2;
     const before = await page.evaluate(() => game.view.world.x);
     await touch('touchStart', [x, y]);
@@ -9575,6 +9658,8 @@ async function blockTown(options?: BrowserContextOptions) {
     for (const x of [11, 13]) Object.assign(town.place('plot', x, 25)!, { live: true, floors: 1, q: 1 });
     town.rebuild();
     view.centre(town, 16, 24);
+    // Leave space to put the copy east of the street.
+    view.world.x -= 120;
     step();
   });
   return page;
@@ -9744,7 +9829,7 @@ Object.assign(checks, {
             asked: asks.map((ask) => ({ ...ask, month: 0 })),
           };
           step();
-          turnPage('town');
+          turnPage('goals');
           act('council');
           step();
         }, works);
@@ -9761,7 +9846,7 @@ Object.assign(checks, {
         town.state.money = 3000;
         town.rebuild();
         step();
-        turnPage('town');
+        turnPage('goals');
         act('coin');
         step();
       });
@@ -9891,7 +9976,7 @@ Object.assign(checks, {
               [...document.querySelectorAll<HTMLElement>('#ledger [data-page]')].map((b) => b.dataset.page!),
             ),
           ];
-          for (const name of ['town', 'people', 'districts', 'food', 'goods', 'money', 'annals', ...pages]) {
+          for (const name of ['goals', 'people', 'districts', 'food', 'goods', 'money', 'annals', ...pages]) {
             turnPage(name as never);
             step();
             const buttons = [...document.querySelectorAll<HTMLElement>('#ledger button')].filter(
@@ -10047,7 +10132,7 @@ Object.assign(checks, {
       [844, 390],
     ]) {
       await page.setViewportSize({ width, height });
-      for (const name of ['goods', 'town', 'people', 'districts', 'food', 'money', 'annals']) {
+      for (const name of ['goods', 'goals', 'people', 'districts', 'food', 'money', 'annals']) {
         const sizes = await page.evaluate(async (name) => {
           turnPage(name);
           if (name === 'districts') act('open-district');
@@ -10113,7 +10198,7 @@ Object.assign(checks, {
       const names = () =>
         page.evaluate(() => game.town.state.freePlay!.districts?.map(({ name }) => name) ?? []);
       // The page comes with a town that is too large for one look.
-      await page.evaluate(() => turnPage('town'));
+      await page.evaluate(() => turnPage('goals'));
       equal(await page.locator('[data-page=districts]').count(), 0);
       await page.evaluate(() => {
         for (const b of game.town.state.blds) if (b.kind === 'plot') b.floors = 25;
@@ -10305,7 +10390,7 @@ Object.assign(checks, {
         const store = town.place('store', 9, 25)!;
         Object.assign(store, { site: 0, stock: { wood: 60, pottery: 60 } });
         town.rebuild();
-        turnPage('town');
+        turnPage('goals');
       });
       await page.click('#ledger [data-do=council]');
       ok((await words(page, '#screen-council')).includes('coins in all'));
@@ -10324,7 +10409,7 @@ Object.assign(checks, {
       await page.click('#info [data-do=start-stage]');
       await page.evaluate(() => {
         for (let i = 0; i < 60; i++) game.town.step();
-        turnPage('town');
+        turnPage('goals');
         game.refresh();
       });
       equal(await page.evaluate(() => game.town.state.freePlay!.council!.state), 'taken');
@@ -10334,6 +10419,7 @@ Object.assign(checks, {
       );
       // What a stage waits for may be long, and the table stays on its page.
       const isWide = await page.evaluate(() => {
+        turnPage('works');
         const table = document.querySelector('#ledger .works')!;
         return table.scrollWidth > table.parentElement!.clientWidth + 1;
       });
@@ -10359,8 +10445,8 @@ Object.assign(checks, {
       game.refresh();
     });
     ok((await words(page, '#info')).includes('No water comes here'));
-    await page.evaluate(() => turnPage('town'));
-    ok((await words(page, '#ledger')).includes('no water comes here'));
+    await page.evaluate(() => turnPage('water'));
+    ok((await words(page, '#ledger')).toLowerCase().includes('no water comes here'));
   },
 });
 
@@ -11068,7 +11154,7 @@ Object.assign(checks, {
     },
   'stone 1: rings show the faces, the card says price and stone, and one click builds street and quarry':
     async () => {
-      const page = await open(await newVisitor());
+      const page = await open(await newVisitor({ viewport: { width: 1440, height: 900 } }));
       await bigTown(page);
       await page.evaluate(() => {
         game.town.place('store', 11, 25)!.site = 0;
@@ -11185,7 +11271,7 @@ Object.assign(checks, {
       const page = await open(await newVisitor());
       await bigTown(page);
       await page.keyboard.press('s');
-      ok(await page.locator('#drawer').isHidden());
+      equal(await page.locator('#subject-list [data-surface]').count(), 0);
       await page.evaluate(() => {
         const { town } = game;
         const store = town.place('store', 11, 25)!;
@@ -11194,9 +11280,9 @@ Object.assign(checks, {
         game.refresh();
         step();
       });
-      ok((await words(page, '#drawer')).includes('Quiet stone'));
+      ok((await words(page, '#subject-list')).includes('Quiet stone'));
       await page.keyboard.press('v');
-      equal(await words(page, '#drawer [aria-pressed=true]'), 'Quiet stone');
+      equal(await words(page, '#subject-list [data-surface][aria-pressed=true]'), 'Quiet stone');
       const stones = () => page.evaluate(() => game.town.state.roads.filter((road) => road === 4).length);
       const paved = () => page.evaluate(() => game.town.state.roads.filter(Boolean).length);
       const streets = await paved();
@@ -11214,9 +11300,9 @@ Object.assign(checks, {
       // The next time the tool is common again.
       await page.keyboard.press('Escape');
       await page.keyboard.press('s');
-      equal(await words(page, '#drawer [aria-pressed=true]'), 'Common');
+      equal(await words(page, '#subject-list [data-surface][aria-pressed=true]'), 'Common');
     },
-  'stone 3: an old bridge is mended from its notice, and a broken one is a line in the ledger': async () => {
+  'stone 3: an old bridge is mended from its notice, and a broken one is a line in Today': async () => {
     const page = await open(await newVisitor());
     await page.evaluate(() => {
       const { town } = freeTown();
@@ -11258,12 +11344,14 @@ Object.assign(checks, {
       delete c.since;
       town.rebuild(true);
       view.chosen = {};
-      turnPage('town');
       game.refresh();
       step();
     });
-    ok((await words(page, '#ledger')).includes('a bay gave way'), await words(page, '#ledger'));
-    await page.locator('#ledger [data-trouble^="deck"]').click();
+    await page.click('#tab-today');
+    const deck = page.locator('#subject-list [data-trouble^="deck"]');
+    if (!(await deck.count())) await page.click('[data-do=more-trouble]');
+    ok((await deck.innerText()).includes('a bay gave way'));
+    await deck.click();
     ok((await words(page, '#info')).includes('Only people can pass'));
     await page.click('#info [data-do=mend-crossing]');
     ok(await page.evaluate(() => game.town.state.freePlay!.crossings![0].ticksLeft > 0));
@@ -11600,6 +11688,7 @@ async function fieldTown() {
     town.state.money = 5000;
     town.pave([23 * town.map.size + 41]);
     view.centre(town, 38, 27);
+    view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
     game.setTool('farmhouse' as never);
     step();
   });
@@ -11612,6 +11701,7 @@ async function fieldTown() {
     // The map glides to the land of the new farm first.
     for (let i = 0; i < 30; i++) step(100);
     view.centre(town, 38, 27);
+    view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
     step();
   });
   return page;
@@ -11790,8 +11880,9 @@ Object.assign(checks, {
         page.evaluate(() => {
           for (const b of game.town.state.blds) b.site = 0;
           game.town.rebuild();
-          // Keep the hill at (27, 26) on the map beside the full-height cabinet.
+          // Keep the hill at (27, 26) on the map beside the full-height panel.
           game.view.centre(game.town, 21, 32);
+          game.view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
           game.setTool('pump' as never);
           step();
         });
@@ -11802,8 +11893,16 @@ Object.assign(checks, {
         [22, 39],
         [27, 26],
       ]) {
+        await page.evaluate(
+          ([x, y]) => {
+            game.view.centre(game.town, x, y);
+            game.view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
+            step();
+          },
+          [x, y] as const,
+        );
         await holdOver(page, x, y);
-        equal(await words(page, '#tip'), 'Put it on a white place');
+        equal(await words(page, '#tip'), 'Put it on a white place', `${x},${y}`);
         ok(await page.locator('#tip.bad').isHidden());
       }
       const places = await page.evaluate(() => {
@@ -11818,7 +11917,15 @@ Object.assign(checks, {
       for (const [x, y] of places)
         for (const inside of [0.25, 1, 1.75]) {
           await take();
-          const [a, b] = await page.evaluate(([x, y]) => at(x, y), [x, y] as const);
+          const [a, b] = await page.evaluate(
+            ([x, y]) => {
+              game.view.centre(game.town, x, y);
+              game.view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
+              step();
+              return at(x, y);
+            },
+            [x, y] as const,
+          );
           const [c, d] = await page.evaluate(([x, y]) => at(x, y), [x + 1, y + 1] as const);
           // at() is the middle of a tile, and the place has two on each side.
           const part = inside - 0.5;
@@ -12280,7 +12387,7 @@ for (const viewport of [
     const page = await farmTown({ viewport });
     await farmAt(page);
     await bookPicture(page, 'farm');
-    await page.click('#drawer .book-help');
+    await page.click('#subject-list .book-help');
     await reading(page, 'fields');
     await page.waitForSelector('canvas[data-scene=fields]');
     equal(await page.locator('.book .year i').count(), 24);
@@ -12417,9 +12524,9 @@ Object.assign(checks, {
     await page.keyboard.press('Escape');
     ok(await focused('#bar [data-do=ledger]'));
     await page.keyboard.press('t');
-    await page.fill('#drawer input', 'zzzzzzz');
-    equal(await page.locator('#drawer input').getAttribute('aria-activedescendant'), null);
-    ok(await page.locator('#drawer [role=status]').isVisible());
+    await page.fill('#subject-list input', 'zzzzzzz');
+    equal(await page.locator('#subject-list input').getAttribute('aria-activedescendant'), null);
+    ok(await page.locator('#subject-list [role=status]').isVisible());
     await page.keyboard.press('Escape');
     ok(await focused('#bar [data-do=ledger]'));
   },
@@ -12702,11 +12809,11 @@ Object.assign(checks, {
     });
     const find = async () => {
       await page.keyboard.press('t');
-      ok(await page.evaluate(() => document.activeElement?.matches('#drawer input')));
+      ok(await page.evaluate(() => document.activeElement?.matches('#subject-list input')));
     };
     const left = async () => {
-      ok(await page.evaluate(() => !document.activeElement?.closest('#drawer, [hidden]')));
-      ok(await page.locator('#drawer input').isHidden());
+      ok(await page.evaluate(() => !document.activeElement?.closest('#subject-list, [hidden]')));
+      ok(await page.locator('#subject-list input').isHidden());
     };
     await find();
     await page.keyboard.type('GRA');
@@ -12714,7 +12821,7 @@ Object.assign(checks, {
     await left();
     equal(await page.evaluate(() => game.tool), 'granary');
     await find();
-    await page.click('#drawer [data-tool=well]');
+    await page.click('#subject-list [data-tool=well]');
     await left();
     equal(await page.evaluate(() => game.tool), 'well');
     await page.keyboard.press('Escape');
@@ -12723,9 +12830,10 @@ Object.assign(checks, {
     await page.mouse.click(450, 320);
     await left();
     await find();
+    if (await page.isVisible('[data-do=all-subjects]')) await page.click('[data-do=all-subjects]');
     await page.click('#tools [data-group=food]');
     await left();
-    ok(await page.locator('#drawer [data-tool=farm]').isVisible());
+    ok(await page.locator('#subject-list [data-tool=farm]').isVisible());
     await page.keyboard.press('Escape');
     await find();
     // Click without moving focus first. The dialog must not return to a hidden field.
@@ -12751,8 +12859,8 @@ Object.assign(checks, {
     await page.setViewportSize({ width: 900, height: 640 });
     await page.waitForSelector('#ledger', { state: 'hidden' });
     await page.keyboard.type('a');
-    equal(await page.inputValue('#drawer input'), 'gra');
-    ok(await page.locator('#drawer input').isVisible());
+    equal(await page.inputValue('#subject-list input'), 'gra');
+    ok(await page.locator('#subject-list input').isVisible());
     await page.keyboard.press('Escape');
     await left();
     await page.keyboard.press('h');
@@ -12779,13 +12887,13 @@ Object.assign(checks, {
     ok(await page.evaluate(() => document.activeElement?.matches('.book-fold')));
     await page.keyboard.press('Escape');
     await page.keyboard.press('t');
-    ok(await page.evaluate(() => document.activeElement?.matches('#drawer input')));
+    ok(await page.evaluate(() => document.activeElement?.matches('#subject-list input')));
   },
 });
 
 const args = process.argv.slice(2);
 const atOnce = Number(args.find((a) => a.startsWith('--at-once='))?.split('=')[1] ?? 3);
-const wanted = args.find((a) => !a.startsWith('--')) ?? '';
+const filters = args.filter((a) => !a.startsWith('--'));
 /** The small part that GitHub plays on each change, in some minutes: the title, a free town, a story, save and open again, touch, keys. */
 const SMALL = [
   'title: Continue names',
@@ -12797,7 +12905,7 @@ const SMALL = [
   'touch screen: the phone message',
   'mended:',
 ];
-const parts = args.includes('--small') ? SMALL : [wanted];
+const parts = args.includes('--small') ? SMALL : filters.length ? filters : [''];
 const waiting = Object.entries(checks).filter(([name]) => parts.some((word) => name.includes(word)));
 let failed = 0;
 // A word that fits nothing checks nothing, and that is not good.
@@ -12818,6 +12926,8 @@ async function runOne(name: string, check: () => Promise<void>) {
   } catch (e) {
     failed++;
     const why = String(e).split('\n').slice(0, 14);
+    const source = e instanceof Error && e.stack?.split('\n').find((line) => line.includes('tools/check-'));
+    if (source) why.push(source);
     if (errors.length) why.push(`in the page: ${errors.join(' | ')}`);
     console.error(`BAD   ${name}\n      ${why.join('\n      ')}`);
   }

@@ -157,6 +157,7 @@ import {
 } from './title';
 import { closeFind, knowTools, refreshTools, setTool, wireTools } from './tools';
 import { placeShade } from './touch';
+import { prepareItaly } from './tradeMap';
 import { troublesNow } from './troubles';
 import { makeVillage, VILLAGE_MIDDLE } from './village';
 import { fightWaits, watchFight } from './war/battle';
@@ -236,6 +237,27 @@ function startPosition(): Point {
   const first = spots([family, gate ?? town.map.gate]);
   const all = [...first, ...spots([placeA])];
   const room = freeRoom();
+  // A short guide leaves the top left free for the gate. If both panels are tall,
+  // use the next sharp zoom step so the first street fits between them.
+  const [house, entrance] = first;
+  const labelWidth = 96;
+  if (entrance && room.left && Math.abs(house[0] - entrance[0]) + labelWidth > room.right - room.left) {
+    const aboveGuide = $('guide').getBoundingClientRect().top - room.top;
+    if (
+      aboveGuide >= ROOF + FREE_EDGE &&
+      entrance[0] < house[0] &&
+      entrance[1] < house[1] &&
+      house[0] - entrance[0] <= room.right - 3 * FREE_EDGE
+    ) {
+      return [Math.round(room.right - 2 * FREE_EDGE - house[0]), Math.round(room.top + ROOF - entrance[1])];
+    }
+    view.zoom(0.5);
+    const scale = view.world.scale.x;
+    return [
+      Math.round((room.left + room.right - (house[0] + entrance[0]) * scale) / 2),
+      Math.round(room.top + ROOF - Math.min(house[1], entrance[1]) * scale),
+    ];
+  }
   const move = (side: 0 | 1, from: number, to: number) => {
     const least = (places: Point[]) => Math.min(...places.map((place) => place[side]));
     const most = (places: Point[]) => Math.max(...places.map((place) => place[side]));
@@ -319,6 +341,7 @@ function enter(town: Town, playing = true) {
   forgetProblems();
   clearNotices(waitingIn(town));
   knowTools();
+  if (game.town.state.freePlay) prepareItaly().catch(() => {});
   setTool('hand');
   showInfo();
   refresh();
@@ -825,10 +848,10 @@ function refresh() {
 function paintPanels() {
   refreshBar();
   refreshSmallMap();
+  refreshGuide();
   refreshTools();
   refreshLenses();
   refreshLedger();
-  refreshGuide();
   refreshInfo();
   refreshCard();
   refreshCrossingCard();

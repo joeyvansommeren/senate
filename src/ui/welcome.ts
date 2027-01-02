@@ -110,7 +110,7 @@ function calmWords() {
 }
 
 /** Empty for a town that has just begun: there the guide says everything. "trouble" is the first thing that needs the
- * player, as the page "Town" says it. A warm roof is urgent, and goes before the rest. */
+ * player, as the page "Goals and council" says it. A warm roof is urgent, and goes before the rest. */
 export function welcomeSays(t: Town, trouble = '', isUrgent = false): string {
   if (t.isTest || !countPeople(t) || t.state.story?.ended) return '';
   const needs = trouble && BACK_NOW.trouble(trouble);

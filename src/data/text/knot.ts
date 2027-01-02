@@ -19,7 +19,7 @@ export const KNOT_STEPS = {
     tool: 'goldWasher',
   },
   picture: {
-    say: 'The changer pays for gold. Vettia also needs a bronze coin from our Mint. Open Ledger, then Town.',
+    say: 'The changer pays for gold. Vettia also needs a bronze coin from our Mint. Open Ledger, then Goals and council.',
     task: 'Choose A coin of our own, then Strike our own.',
   },
   sale: {

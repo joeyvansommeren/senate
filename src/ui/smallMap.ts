@@ -89,7 +89,7 @@ function isLarger(t: Town) {
     const all = feet.map((foot) => foot[side]);
     return all.length ? Math.max(...all) - Math.min(...all) : 0;
   };
-  return spread(0) * scale.x > width || spread(1) * scale.y > height;
+  return spread(0) * scale.x > width - $('tools').offsetWidth || spread(1) * scale.y > height;
 }
 export const hasSmallMap = () => !$('small').hidden;
 export function toggleSmallMap() {
@@ -293,7 +293,7 @@ export function refreshSmallMap() {
   const box = $('small');
   // The nearest rock may lie outside the screen, and so may good ground without a street. Then the map is there.
   const isAsked = game.tool === 'quarry' || game.view.nearPlaces.length > 0;
-  const isThere = wanted ?? (isAsked || isLarger(game.town));
+  const isThere = wanted ?? (innerHeight >= 740 && (isAsked || isLarger(game.town)));
   if (box.hidden === !isThere) return;
   box.hidden = !isThere;
   document.body.classList.toggle('mapped', isThere);

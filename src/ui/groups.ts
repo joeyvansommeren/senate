@@ -20,9 +20,10 @@ interface Group {
   more?: ToolName[];
 }
 export const GROUPS: Group[] = [
-  { name: 'streets', tools: ['street', 'round'] },
+  { name: 'today', tools: [] },
   { name: 'homes', tools: ['plot', 'elite', 'patron'] },
   { name: 'water', tools: ['well', 'fountain', 'aqueduct', 'baths', 'largeBaths'] },
+  { name: 'safety', tools: ['watch', 'yard', ...WALL_TOOL_LIST, ...WAR_KINDS] },
   {
     name: 'food',
     tools: [
@@ -36,10 +37,10 @@ export const GROUPS: Group[] = [
       'shorehut',
       'oysterbed',
       'bakery',
-      'ditch',
-      'pump',
       'winePress',
       'olivePress',
+      'ditch',
+      'pump',
       'fieldTrough',
     ],
   },
@@ -64,15 +65,20 @@ export const GROUPS: Group[] = [
     name: 'trade',
     tools: ['food', 'goods', 'marketHall', 'store', 'granary', 'quay', 'gateInn', 'port', 'slip'],
   },
-  // The eight gods have a page of their own behind the row "Temples": see gods.ts.
+  { name: 'money', tools: ['mint', 'clerks'] },
+  { name: 'gods', tools: ['shrine', ...GOD_IDS] },
   {
-    name: 'town',
+    name: 'gardens',
+    tools: [...(Object.keys(DESIGNS) as DesignTool[]), ...MEMORIALS, ...FIRST_PIECES],
+    more: MORE_PIECES,
+  },
+  { name: 'shows', tools: ['theatre'] },
+  {
+    name: 'works',
     tools: [
-      'shrine',
       'temple',
-      'theatre',
-      'greatBronze',
       'greatTemple',
+      'greatBronze',
       'circus',
       'greatArch',
       'peaceAltar',
@@ -86,21 +92,10 @@ export const GROUPS: Group[] = [
       'greatSundial',
       'lighthouse',
       'camp',
-      'mint',
-      'clerks',
-      'yard',
-      'watch',
     ],
-    more: [...GOD_IDS],
-  },
-  // Only in a town that knows raids.
-  { name: 'defence', tools: [...WAR_KINDS, ...WALL_TOOL_LIST] },
-  {
-    name: 'gardens',
-    tools: [...(Object.keys(DESIGNS) as DesignTool[]), ...MEMORIALS, ...FIRST_PIECES],
-    more: MORE_PIECES,
   },
 ];
+export const BAR_TOOLS: ToolName[] = ['street', 'round', 'remove'];
 /** With more tools than this in the whole episode only one group is open at a time. Remove is no tool of a group. */
 export const ALL_OPEN = 12;
 
@@ -111,8 +106,10 @@ export const groupsWith = (tools: ToolName[]) =>
     tools: all.filter((tool) => tools.includes(tool)),
     more: more.filter((tool) => tools.includes(tool)),
   })).filter((group) => group.tools.length > 0);
-export const groupOf = (tool: string) =>
-  GROUPS.find(({ tools, more = [] }) => ([...tools, ...more] as string[]).includes(tool))?.name;
+const owners = new Map<string, GroupName>();
+for (const { name, tools, more = [] } of GROUPS)
+  for (const tool of [...tools, ...more]) owners.set(tool, name);
+export const groupOf = (tool: string) => owners.get(tool);
 
 /** Whoever looks for a god finds all of them. */
 const GOD_WORDS = ['god', 'gods', 'temples'];
@@ -123,13 +120,22 @@ export function findTools(words: string, tools: ToolName[], nameOf: (tool: ToolN
   // One letter stands in nearly every name.
   const isWord = wanted.length > 1;
   const rank = (tool: ToolName) => {
+    if (tool === 'street' && ['bridge', 'ferry'].some((alias) => alias.startsWith(wanted))) return 0;
+    if (tool === 'sheep' && 'wool'.startsWith(wanted) && wanted.length > 1) return 0;
     const name = nameOf(tool).toLowerCase();
     if (name.startsWith(wanted)) return 0;
     if (name.includes(` ${wanted}`)) return 1;
     if (isWord && name.includes(wanted)) return 2;
     if (isWord && isTemple(tool as Kind) && GOD_WORDS.some((word) => word.startsWith(wanted))) return 2;
     const group = groupOf(tool);
-    return isWord && group && GROUP_NAMES[group].toLowerCase().startsWith(wanted) ? 3 : -1;
+    return isWord &&
+      group &&
+      GROUP_NAMES[group]
+        .toLowerCase()
+        .split(' ')
+        .some((word) => word.startsWith(wanted))
+      ? 3
+      : -1;
   };
   // sort() keeps the order of equal ones.
   return tools.filter((tool) => rank(tool) >= 0).sort((a, b) => rank(a) - rank(b));

@@ -31,6 +31,7 @@ import { asText, html, onAction } from './dom';
 import { commands, game } from './game';
 import { svg } from './icons';
 import { isPageOpen } from './ledger';
+import { orderDeadline, promiseDate } from './promises';
 import { withdrawnPrice } from './withdrawnPrice';
 
 const monthsLeft = (order: TownOrder) => TOWN_ORDER.monthsLeft(order.due - game.town.month());
@@ -73,7 +74,7 @@ function question(order: TownOrder) {
     less && `<button data-do="answer-order" data-take="small">${TOWN_ORDER.amount(less.pledge)}</button>`,
     order.state === 'asked' && `<button data-do="answer-order">${TOWN_ORDER.refuse}</button>`,
   );
-  return { body: terms(order, choices), buttons };
+  return { body: `<b>${promiseDate(orderDeadline(order), game.town)}</b>${terms(order, choices)}`, buttons };
 }
 
 const whyOf = (order: TownOrder) => orderWhy(needOf(order), order);
@@ -101,7 +102,7 @@ export function orderLine(): string {
   return html(
     `<section class="goals" data-key="order-${order.state}"><button class="fold" data-do="page" data-page="goods">`,
     `<span>${isTaken ? TOWN_ORDER.short(order) : TOWN_ORDER.asks(order)}</span>`,
-    isTaken && `<small>${progress(order)}<i> · ${monthsLeft(order)}</i></small>`,
+    `<small>${isTaken ? `${progress(order)} · ` : ''}${promiseDate(orderDeadline(order), game.town)}</small>`,
     `${svg('next', 16)}</button></section>`,
   );
 }
@@ -172,7 +173,7 @@ function takenHtml(order: TownOrder) {
   const inTime = sentInTime(town, order);
   const isSlow = inTime < order.units - ORDERS.forgives;
   return html(
-    `<p><b>${TOWN_ORDER.short(order)}</b>, ${TOWN_ORDER.day}. ${monthsLeft(order)}.</p>`,
+    `<p><b>${TOWN_ORDER.short(order)}</b> · ${promiseDate(orderDeadline(order), game.town)}. ${monthsLeft(order)}.</p>`,
     !dealFor(town, order) && `<p>${whyOf(order)}</p>`,
     order.smaller && `<p>${TOWN_ORDER.ordinary}</p>`,
     `<p>${TOWN_ORDER.sent(loadCount(order.sent), loadCount(onCarts(town, order)))}</p>`,

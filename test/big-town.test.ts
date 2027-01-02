@@ -32,12 +32,13 @@ test('a town of 10,000 people lives with the real rules', () => {
   expect(countPeople(t)).toBeGreaterThan(9500);
 });
 
-/** The whole state, free play included. The annals only tell what happened, and no rule reads them, so a new line in the
- * texts is no other play. */
+/** The whole state, free play included. The annals and the words of a message only tell what happened, and no rule reads
+ * them, so a new line in the texts is no other play. */
+const withoutWords = (key: string, value: unknown) => (key === 'text' ? undefined : value);
 const hash = ({ state }: Town) => {
   const { annals: _annals, ...freePlay } = state.freePlay ?? {};
   return new Bun.CryptoHasher('sha1')
-    .update(JSON.stringify({ ...state, freePlay }))
+    .update(JSON.stringify({ ...state, freePlay }, withoutWords))
     .digest('hex')
     .slice(0, 12);
 };

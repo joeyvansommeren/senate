@@ -27,13 +27,13 @@ export function episodeWords(episode: number) {
 }
 
 /** The deeds of this mode, and which of them are done. */
-function deedsOf(t: Town): { name: string; isDone: boolean }[] {
+function deedsOf(t: Town) {
   const { story, freePlay } = t.state;
   if (freePlay?.scenario) return [];
   const lines: Record<string, { name: string }> = story ? DEED_LINES : FREE_DEED_LINES;
   const done = (story ?? freePlay)?.deeds ?? [];
   const all = story ? DEEDS : FREE_DEEDS.filter((id) => id !== 'handsome' || t.rules.handsome);
-  return all.map((id) => ({ name: lines[id].name, isDone: done.includes(id) }));
+  return all.map((id) => ({ id, name: lines[id].name, isDone: done.includes(id) }));
 }
 
 export const ask = {

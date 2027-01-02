@@ -39,7 +39,7 @@ let isHeld = false;
 
 /** Another town opens. */
 export function beginGoals() {
-  $('guide').classList.remove('expanded');
+  $('guide').classList.add('expanded');
   const { story, freePlay } = game.town.state;
   isOpen = false;
   reading = '';
@@ -65,7 +65,7 @@ export function closeList() {
 }
 
 /** Months until the date of a goal. Undefined if it has none. */
-function dueOf({ id, main }: Goal): number | undefined {
+export function dueOf({ id, main }: Goal): number | undefined {
   const { town } = game;
   const { story } = town.state;
   const book = bookOf(town);
@@ -112,7 +112,7 @@ export function rankHtml(growth: boolean): string {
   return html(
     `<section class="goals rank"><button class="fold" data-do="fold-rank" aria-expanded="${!isFolded}"${isAsked() ? ' disabled' : ''}>`,
     isFolded
-      ? `<span>${roman}</span><small>${nearest ? `${RANK_PAGE.short[nearest.what]} ${count}` : ''}</small>`
+      ? `<span>${roman}</span><small>${nearest ? `${RANK_PAGE.steps[nearest.what]} ${count}` : ''}</small>`
       : `<h2>${RANK_PAGE.nextShort(roman)}</h2><small>${plain}</small>`,
     `${isAsked() ? '' : svg(isFolded ? 'down' : 'up', 16)}</button>`,
     !isFolded && `<ul class="marks">${goalRows(goals)}</ul>`,
@@ -172,7 +172,7 @@ const COUNTED: Record<string, () => number> = {
   food: () => Math.floor(ask.foodMonths(game.town)),
 };
 /** First the goals that end the episode, then the small ones. */
-function goalRows(goals: Goal[]) {
+export function goalRows(goals: Goal[]) {
   const main = goals.filter((goal) => goal.main);
   const small = goals.filter((goal) => !goal.main);
   return html(
@@ -190,11 +190,11 @@ const goalRow = (goal: Goal) =>
 
 /** The folded list. */
 /** "Until 1 March 8 CE", in the episode of a saga. */
-const untilDay = () =>
+export const untilDay = () =>
   game.town.state.freePlay?.saga && bookOf(game.town)?.state === 'open'
     ? SAGA_WORDS.counted(countDay(game.town))
     : '';
-function shortLine(goal: Goal) {
+export function shortLine(goal: Goal) {
   const { id, text, of } = goal;
   const now = isCounted(goal) ? COUNTED[id]() : goal.now;
   // "2 of 5" stays on one line, and so does the day behind it.
@@ -269,14 +269,7 @@ function cellsOf(goal: Goal) {
 }
 
 export function wireGoals() {
-  // Free the map before the action centres a place or puts a tool in the hand.
   const guide = $('guide');
-  guide.addEventListener('click', (event) => {
-    if (!guide.classList.contains('expanded')) return;
-    if (!(event.target as Element).closest('[data-do=show-place],[data-do=take],[data-do=offer]')) return;
-    guide.classList.remove('expanded');
-    commands.refresh();
-  });
   const isOnGoals = (e: Event) => !!(e.target as Element).closest('.goals');
   guide.addEventListener('pointerover', (e) => {
     isHeld = isOnGoals(e);

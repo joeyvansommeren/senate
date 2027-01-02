@@ -16,9 +16,8 @@ import {
   nearestGoal,
   peopleSay,
   placeSays,
-  townSays,
 } from '../src/ui/conclusions';
-import { findTools, GROUPS, groupOf, groupsWith, type ToolName } from '../src/ui/groups';
+import { BAR_TOOLS, findTools, GROUPS, groupOf, groupsWith, type ToolName } from '../src/ui/groups';
 import { nameOf } from '../src/ui/toolNames';
 
 test('equal troubles become one sentence', () => {
@@ -58,17 +57,6 @@ test('names are counted as a person would', () => {
   ]);
   expect(countOf("Builders' yard", 2)).toBe("2 builders' yards");
   expect(listOf(['a', 'b', 'c'])).toBe('a, b and c');
-});
-
-test('the page "Town" says how much there is to do and what comes first', () => {
-  const calm = { people: 60, things: 0, isPoor: false, isHungry: false };
-  expect(townSays(calm)).toBe('Nothing needs you now.');
-  expect(townSays({ ...calm, people: 0 })).toBe('Nobody lives here yet.');
-  expect(townSays({ ...calm, things: 1, isHungry: true })).toBe('One thing needs you.');
-  expect(townSays({ ...calm, things: 3, isHungry: true, isPoor: true })).toBe(
-    '3 things need you. Food comes first.',
-  );
-  expect(townSays({ ...calm, things: 2, isPoor: true })).toBe('2 things need you. Money comes first.');
 });
 
 test('the page "People" names what stands still', () => {
@@ -145,7 +133,7 @@ test('the folded goals show the nearest date, and else the first big goal that n
 });
 
 test('each tool has one group, and the order never changes', () => {
-  const all = GROUPS.flatMap(({ tools, more = [] }) => [...tools, ...more]);
+  const all = [...BAR_TOOLS, ...GROUPS.flatMap(({ tools, more = [] }) => [...tools, ...more])];
   expect(new Set(all).size).toBe(all.length);
   // These stand on the map from the start.
   // Large works have rules but no tools until the free play switch opens.
@@ -156,14 +144,14 @@ test('each tool has one group, and the order never changes', () => {
   if (!MODES.freePlay.coin) fixed.push('mint');
   const lost = (Object.keys(BUILDINGS) as Kind[]).filter((kind) => !fixed.includes(kind) && !groupOf(kind));
   expect(lost).toEqual([]);
-  expect(groupsWith(['kiln', 'street', 'claypit']).map(({ tools }) => tools)).toEqual([
-    ['street'],
-    ['claypit', 'kiln'],
-  ]);
+  expect(groupsWith(['kiln', 'street', 'claypit']).map(({ tools }) => tools)).toEqual([['claypit', 'kiln']]);
 });
 
 test('the search puts the best name first', () => {
-  const tools: ToolName[] = GROUPS.flatMap((group) => (group.name === 'gardens' ? [] : group.tools));
+  const tools: ToolName[] = [
+    ...BAR_TOOLS,
+    ...GROUPS.flatMap((group) => (group.name === 'gardens' ? [] : group.tools)),
+  ];
   const find = (words: string) => findTools(words, tools, nameOf);
   expect(find('gra')).toEqual(['granary']);
   expect(find('ST').slice(0, 2)).toEqual(['street', 'store']);

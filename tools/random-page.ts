@@ -398,7 +398,7 @@ async function play(browser: Browser, size: string, initial: ReturnType<typeof o
     );
     const more = buttons.filter((b) => !choices.has(b.key));
     const inside = buttons.filter((b) =>
-      ['drawer', 'info', 'ledger', 'crossing', 'district', 'notice'].includes(b.panel ?? ''),
+      ['subject-list', 'info', 'ledger', 'crossing', 'district', 'notice'].includes(b.panel ?? ''),
     );
     function chooseButton() {
       if (step === 0) return buttons.find((b) => b.action === 'continue');

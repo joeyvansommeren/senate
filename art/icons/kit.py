@@ -69,7 +69,7 @@ FIRE = C((135, 61, 51), (186, 92, 52), (214, 133, 66), (236, 208, 142))
 class I:
     def __init__(self, s):
         self.s = s
-        N = 24 * s
+        N = round(24 * s)
         self.N = N
         g = (np.arange(N) + 0.5) / s
         self.X, self.Y = np.meshgrid(g, g)

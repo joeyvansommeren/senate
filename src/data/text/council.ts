@@ -335,7 +335,7 @@ export const COUNCIL_NOTICES = {
   done: (ask: CouncilAsk) => `${COUNCIL_NAMES[ask.member].name}: “${lineOf(THANKS[ask.member], ask)}”`,
 };
 
-/** The card, the row on the page Town and the stone. */
+/** The card, the row on the page Goals and council and the stone. */
 export const COUNCIL_WORDS = {
   title: 'The council',
   hearBoth: 'Hear them',

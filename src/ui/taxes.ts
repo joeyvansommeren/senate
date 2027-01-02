@@ -51,7 +51,7 @@ function linesOf(of: TaxClass): string {
   return html(past && dim(past), dim(words.before(of, more, roomsIn, leaveIn)));
 }
 
-function classHtml(of: TaxClass): string {
+function classHtml(of: TaxClass, compact = false): string {
   const { town } = game;
   const taxes = taxesOf(town)!;
   const homes = homesOfClass(town, of);
@@ -59,12 +59,12 @@ function classHtml(of: TaxClass): string {
   const coins = Math.round(homes.reduce((sum, b) => sum + monthlyTax(town, b), 0) * 12);
   const mayBeHeavy = hasBooks(town, [of]);
   const choice = (rate: Rate) =>
-    `<label><input type="radio" name="tax-${of}" data-change="tax-rate" data-class="${of}" value="${rate}"${taxes.rate[of] === rate ? ' checked' : ''}${rate === 'heavy' && !mayBeHeavy && taxes.rate[of] !== 'heavy' ? ' disabled' : ''}>${words.rates[rate]}</label>`;
+    `<label><input type="radio" name="${compact ? 'subject-' : ''}tax-${of}" data-change="tax-rate" data-class="${of}" value="${rate}"${taxes.rate[of] === rate ? ' checked' : ''}${rate === 'heavy' && !mayBeHeavy && taxes.rate[of] !== 'heavy' ? ' disabled' : ''}>${words.rates[rate]}</label>`;
   return html(
     `<div class="tax" role="radiogroup" aria-label="${TAX_CLASS_NAMES[of].name}" data-key="tax-${of}">`,
     `<p class="sum"><b>${TAX_CLASS_NAMES[of].name}</b><span class="dim">${words.people(peopleOfClass(town, of))}</span><b>${words.year(coins)}</b></p>`,
     `<div class="rates">${RATES.map(choice).join('')}</div>`,
-    linesOf(of),
+    !compact && linesOf(of),
     '</div>',
   );
 }
@@ -83,7 +83,7 @@ function clerksWanted(): string {
 export function taxesHtml(): string {
   const { town } = game;
   if (!showsTaxes(town)) return '';
-  const classes = TAX_CLASSES.map(classHtml).join('');
+  const classes = TAX_CLASSES.map((of) => classHtml(of)).join('');
   if (!classes) return '';
   const possible = possibleTax(town);
   return html(
@@ -109,3 +109,7 @@ onAction({
     goToTrouble({ key: 'tax', about: 'home', text, ids: possible.lack, why: text });
   },
 });
+
+export function taxControls() {
+  return showsTaxes(game.town) ? TAX_CLASSES.map((of) => classHtml(of, true)).join('') : '';
+}

@@ -1,5 +1,4 @@
-// The list of tools on the right. With few tools all groups lie open. With more, each group is one row, and one group
-// at a time opens to the left of its row. The search opens in the same place.
+// The selected subject stays in place. Find borrows its space until the player takes a tool.
 
 import { box as boxLog } from '../blackbox/box';
 import { DESIGNS, type DesignTool, PIECES, type PieceKind } from '../data/beauty';
@@ -16,22 +15,36 @@ import {
   TOOL_ACTIONS,
 } from '../data/text';
 import { GARDEN_VISIT } from '../data/text/beauty';
+import { FACT, SCREEN } from '../data/text/screen';
 import { PAVING_TOOL } from '../data/text/stone';
+import { LOW_GATE, WALLS } from '../data/war/walls';
 import { piecesOf } from '../sim/beautyLayout';
 import { needsLand } from '../sim/buildSites';
 import { hasCoastTool } from '../sim/coastSites';
 import { gardenVisit } from '../sim/gardenVisit';
 import { toolsOfSteps } from '../sim/story/tools';
 import type { Kind } from '../sim/types';
+import { isArmed } from '../sim/war/book';
 import { ask } from './ask';
 import { clearBlock } from './blockTool';
+import { Discovery } from './discovery';
 import { clearDistrict } from './districts';
-import { $, asText, html, onAction, paint, setHidden } from './dom';
+import { $, asText, html, onAction, setHidden } from './dom';
 import { cropsHtml, dropBrush, hasFieldTool, takeNextCrop } from './fieldTool';
+import { firstCost } from './firstCost';
 import { commands, dropDrag, game, type Tool } from './game';
 import { formOf, isDesign, isPiece, nextForm, setForm, toolOfPiece } from './gardens';
-import { godRow, godsPageHtml, goToTemple, hasGodsPage, isGodTool, templesRow } from './gods';
-import { ALL_OPEN, findTools, type GroupName, groupOf, groupsWith, type ToolName } from './groups';
+import { godRow, goToTemple, isGodTool } from './gods';
+import {
+  ALL_OPEN,
+  BAR_TOOLS,
+  findTools,
+  GROUPS,
+  type GroupName,
+  groupOf,
+  groupsWith,
+  type ToolName,
+} from './groups';
 import { helpButton, toolTopic } from './handbook/topics';
 import { svg } from './icons';
 import { showInfo } from './info';
@@ -41,12 +54,16 @@ import { painted } from './paint';
 import { hasSurfaces, type Surface, setSurface, surfaceNow } from './paving';
 import { findBank } from './pumpPanel';
 import { dropQuarry } from './quarryCard';
+import { gameIdOf } from './saves';
+import { askAllSubjects, showsAllSubjects } from './settings';
+import { renderPanel, showTradeTools } from './subjectPanel';
+import { subjectTabs, wireTabs } from './subjectTabs';
 import { dropTheatre } from './theatreCard';
+import { renderBar } from './toolBar';
 import { nameOf } from './toolNames';
 
 /** Letters on the keyboard, for what you do all the time. T and a name finds the others. */
 export const TOOL_KEYS: Partial<Record<Tool, string>> = { street: 's', round: 'r', plot: 'h', remove: 'x' };
-const ACTION_KEYS = { find: 't', copy: 'c' };
 
 export { nameOf };
 export const isBuilding = (tool: Tool): tool is Kind => tool in BUILDINGS;
@@ -57,9 +74,16 @@ export const toolsNow = (): ToolName[] =>
 export const hasTool = (tool: Tool) => toolsNow().includes(tool as ToolName);
 
 /** Tools that the player has seen. A tool that comes later has a mark until you look at it. */
+let discovery = new Discovery();
 let known = new Set<Tool>();
 export function knowTools() {
-  closeDrawer();
+  subject = limitedStory(toolsNow()) ? 'story' : 'today';
+  discovery = new Discovery();
+  expanded = showsAllSubjects(gameIdOf(game.town));
+  guideReady = false;
+  searching = false;
+  hasMore = false;
+  folded = false;
   known = new Set(toolsNow());
 }
 
@@ -81,158 +105,171 @@ const costOf = (tool: ToolName) =>
 /** "extra" stands on the button too. */
 function toolRow(tool: ToolName, extra = '') {
   if (isGodTool(tool)) return godRow(tool, extra);
-  const cost = costOf(tool);
+  const cost = costOf(tool) || (isBuilding(tool) ? firstCost(tool) : 0);
+  const price =
+    tool === 'townGate'
+      ? `${LOW_GATE.coins} / ${WALLS.gate.coins}`
+      : tool === 'townTower'
+        ? WALLS.tower.coins
+        : tool === 'townWall' || tool === 'townFence' || isDesign(tool) || tool === 'field'
+          ? SCREEN.perTile
+          : tool === 'theatre' || tool === 'aqueduct'
+            ? FACT.from(cost)
+            : cost;
+  const dear = cost > game.town.state.money - game.town.creditLimit;
   const key = TOOL_KEYS[tool];
   return html(
     `<button class="tool" data-do="tool" data-tool="${tool}" data-key="${tool}" aria-pressed="${game.tool === tool}"`,
     key && ` aria-keyshortcuts="${key}"`,
     `${extra}><i>${painted(tool)}${known.has(tool) ? '' : `<em aria-label="${NEW_TOOL}"></em>`}</i>`,
     `<span>${nameOf(tool)}</span>${key ? `<kbd>${key.toUpperCase()}</kbd>` : ''}`,
-    cost > 0 && `<small>${cost}</small>`,
+    `<small${dear ? ' class="warn"' : ''}>${price}</small>`,
     '</button>',
   );
 }
-function actionRow(what: keyof typeof ACTION_KEYS, isOn: boolean, extra = '') {
-  const key = ACTION_KEYS[what];
-  return html(
-    `<button class="tool" data-do="${what}" data-key="${what}" aria-pressed="${isOn}" aria-keyshortcuts="${key}"`,
-    `><i>${svg(what)}</i><span>${TOOL_ACTIONS[what]}</span><kbd>${key.toUpperCase()}</kbd>${extra}</button>`,
+let subject: GroupName | 'story' = 'today';
+let expanded = false;
+let folded = false;
+let guideReady = true;
+let searching = false;
+let hasMore = false;
+
+export const isFinding = () => searching;
+export function closeFind() {
+  if (!searching) return;
+  searching = false;
+  beforeFind = null;
+  refreshTools();
+}
+
+/** Escape, when nothing else is open. A panel that the player folded stays folded. */
+export function backToToday() {
+  if (subject === 'today') return;
+  const wasFolded = folded;
+  selectSubject('today');
+  if (wasFolded) foldPanel();
+}
+export function foldPanel() {
+  folded = !folded;
+  if (folded) searching = false;
+  refreshTools();
+  $('tabs').querySelector<HTMLElement>('[aria-selected=true]')?.focus({ preventScroll: true });
+}
+function selectSubject(name: GroupName | 'story') {
+  if (game.drag) dropDrag();
+  searching = false;
+  folded = false;
+  if (name !== subject) hasMore = false;
+  subject = name;
+
+  closeLedgerAndInfo();
+  refreshTools();
+}
+function limitedStory(now: ToolName[]) {
+  const story = game.town.state.story;
+  return (
+    !!story &&
+    new Set([...now, ...toolsOfSteps(story.episode)].filter((t) => t !== 'remove')).size <= ALL_OPEN
   );
 }
-
-// ---------- the list ----------
-/** What stands open beside the list: a group, or the search. */
-let drawer: GroupName | 'find' | null = null;
-export const hasDrawer = () => drawer !== null;
-/** The rest of a long group is open too. */
-let hasMore = false;
-/** The page with all gods lies over the group Town. */
-let hasGods = false;
-
-/** Every tool that this town will have. An episode opens them one by one. */
-function toolsLater(now: ToolName[]): ToolName[] {
-  const { story } = game.town.state;
-  if (!story) return now;
-  return [...new Set([...now, ...toolsOfSteps(story.episode)])];
-}
-/** The list keeps its form for a whole episode: open, or in groups. It has groups when there will be many tools, or when
- * the window is too low for all of them. */
-let form = { key: '', hasGroups: false };
-function hasGroups(now: ToolName[]) {
-  const all = toolsLater(now);
-  const key = [all.length, innerWidth, innerHeight].join();
-  if (form.key !== key) {
-    const box = $('tools');
-    paint(box, openList(all));
-    const isMany = all.filter((tool) => tool !== 'remove').length > ALL_OPEN;
-    form = { key, hasGroups: isMany || box.scrollHeight > box.clientHeight + 1 };
+function currentGroups(now: ToolName[]) {
+  const t = game.town;
+  const free = t.state.freePlay;
+  if (!free || free.scenario || free.saga) expanded = true;
+  const available = groupsWith(now);
+  if (!expanded && subject !== 'story') {
+    const guide = [...$('guide').querySelectorAll<HTMLElement>('[data-tool],[data-page]')].flatMap(
+      ({ dataset }) => {
+        const name = dataset.tool
+          ? groupOf(dataset.tool)
+          : dataset.page === 'goods'
+            ? 'trade'
+            : dataset.page === 'people'
+              ? 'homes'
+              : dataset.page;
+        return name && GROUPS.some((g) => g.name === name) ? [name as GroupName] : [];
+      },
+    );
+    discovery.update(t, subject, guideReady ? guide : []);
+    guideReady = true;
   }
-  return form.hasGroups;
+  const groups = GROUPS.flatMap(({ name }) => {
+    const group = available.find((g) => g.name === name);
+    if (!expanded && !discovery.shown.has(name)) return [];
+    if (
+      !group &&
+      name !== 'today' &&
+      !(free && name === 'works' && t.state.blds.some((b) => b.work)) &&
+      !(free && name === 'money')
+    )
+      return [];
+    return [group ?? { name, tools: [], more: [] }];
+  });
+  return groups;
 }
-
 export function refreshTools() {
   const now = toolsNow();
-  // The story took a tool back, or another town opened.
   const extra = game.town.rules.blocks && (game.tool === 'copy' || game.tool === 'district');
-  if (game.tool !== 'hand' && !extra && !now.includes(game.tool as ToolName)) setTool('hand');
-  const box = $('tools');
-  const isOpen = !hasGroups(now);
-  if (isOpen && drawer !== 'find') closeDrawer();
-  const list = isOpen ? openList(now) : closedList(now);
-  paint(box, game.tool === 'district' ? helpButton('districts') + list : list);
-  refreshDrawer(now);
+  if (game.tool !== 'hand' && !extra && !now.includes(game.tool as ToolName)) return setTool('hand');
+  const short = limitedStory(now);
+  const groups = short
+    ? [
+        { name: 'today' as const, tools: [], more: [] },
+        { name: 'story' as const, tools: now, more: [] },
+      ]
+    : currentGroups(now);
+  if (short) expanded = true;
+  const group = groups.find((g) => g.name === subject) ?? groups[0];
+  subject = group.name;
+  const brief = subject === 'story';
+  const panel = $('panel');
+  document.body.classList.toggle('panel-folded', folded);
+  setHidden(panel, folded);
+  subjectTabs(groups, subject, known, folded, expanded || groups.length === GROUPS.length, discovery.fresh);
+  renderBar(now, searching, !!kindToCopy());
+  if (folded) return;
+  const { tool } = game;
+  const rows = searching
+    ? findHtml(now)
+    : brief
+      ? groupsWith(now)
+          .map((g) => `<h3>${GROUP_NAMES[g.name]}</h3>${groupHtml(g)}`)
+          .join('')
+      : groupHtml({ ...group, name: group.name === 'story' ? 'today' : group.name });
+  const form = !searching && tool === 'field' && (subject === 'food' || brief);
+  $('subject-list').classList.toggle('crops', form);
+  const options = searching
+    ? ''
+    : form
+      ? `<div id="crop-options">${cropsHtml()}</div>`
+      : isDesign(tool) && subject === 'gardens'
+        ? formsHtml(tool)
+        : tool === 'street' && hasSurfaces()
+          ? surfacesHtml()
+          : '';
+  const help = tool !== 'hand' && !form ? helpButton(toolTopic(tool)) : '';
+  renderPanel(subject === 'story' ? 'today' : subject, options + rows, searching, brief, help);
+  if ($('subject-list').dataset.options !== (options ? tool : '')) {
+    $('subject-list').dataset.options = options ? tool : '';
+    if (options) $('subject-list').scrollTop = 0;
+  }
+  if (!searching) for (const one of group.tools) known.add(one);
 }
 
-/** Give the held tool its own button beside the row. The row itself still opens the drawer. */
-function held(row: string, tool: Tool | undefined) {
-  if (!tool || game.tool !== tool) return row;
-  return `<span class="held-tool">${row}${helpButton(toolTopic(tool))}</span>`;
-}
-
-/** Copy with a drag takes a block, so it needs no last building. In the story it does. */
-function copyRow() {
-  if (game.town.rules.blocks) return held(actionRow('copy', game.tool === 'copy'), 'copy');
-  const copied = kindToCopy();
-  return copied ? actionRow('copy', false, `<small>${svg(copied)}</small>`) : '';
-}
-const removeRow = (now: ToolName[]) => (now.includes('remove') ? held(toolRow('remove'), 'remove') : '');
-const openList = (now: ToolName[]) =>
-  html(
-    ...groupsWith(now).map(
-      ({ name, tools }) =>
-        `<div role="group" aria-label="${GROUP_NAMES[name]}"><h3>${GROUP_NAMES[name]}</h3>${tools.map((tool) => held(toolRow(tool), tool)).join('')}</div>`,
-    ),
-    `<div>${game.town.rules.blocks ? copyRow() : ''}${removeRow(now)}</div>`,
-  );
-
-function closedList(now: ToolName[]) {
-  return html(
-    `<div>${groupsWith(now).map(groupRow).join('')}</div>`,
-    `<div>${actionRow('find', drawer === 'find')}`,
-    copyRow(),
-    `${removeRow(now)}</div>`,
-  );
-}
-function groupRow({ name, tools, more }: ReturnType<typeof groupsWith>[number]) {
-  const isOpen = drawer === name;
-  const inHand = [...tools, ...more].find((tool) => tool === game.tool);
-  const isNew = !isOpen && tools.some((tool) => !known.has(tool));
-  return held(
-    html(
-      `<button class="tool group" data-do="group" data-group="${name}" data-key="${name}"`,
-      ` aria-expanded="${isOpen}" aria-pressed="${!!inHand}">`,
-      `${painted(inHand ?? (name === 'food' ? 'sheaf' : name))}<span>${GROUP_NAMES[name]}</span>`,
-      isNew
-        ? `<strong class="new">${NEW_TOOL}</strong>`
-        : inHand
-          ? `<small title="${nameOf(inHand)}">${svg('check', 16)}</small>`
-          : '<i class="pull" aria-hidden="true"></i>',
-      '</button>',
-    ),
-    inHand,
-  );
-}
-
-// ---------- the drawer ----------
 /** The words in the search, and the row that Enter takes. */
 let words = '';
 let chosen = 0;
 let beforeFind: HTMLElement | null = null;
+const moneyFound = () =>
+  ['tax', 'taxes', 'tax rate'].includes(words.trim().toLowerCase()) && !game.town.isTest;
 const found = (now: ToolName[]) => {
   const inOrder = [
+    ...BAR_TOOLS.filter((t) => now.includes(t)),
     ...groupsWith(now).flatMap(({ tools, more }) => [...tools, ...more]),
-    ...now.filter((tool) => !groupOf(tool)),
+    ...now.filter((tool) => !groupOf(tool) && !BAR_TOOLS.includes(tool)),
   ];
   return findTools(words, inOrder, nameOf);
 };
-
-function refreshDrawer(now: ToolName[]) {
-  const box = $('drawer');
-  const group = groupsWith(now).find(({ name }) => name === drawer);
-  // Its last tool is gone.
-  if (drawer !== 'find' && !group) drawer = null;
-  const { tool } = game;
-  const isForm = !drawer && (isDesign(tool) || tool === 'field' || (tool === 'street' && hasSurfaces()));
-  setHidden(box, !drawer && !isForm);
-  box.classList.toggle('forms', isForm);
-  box.classList.toggle('crops', isForm && tool === 'field');
-  if (box.hidden) return;
-  if (isForm) paint(box, isDesign(tool) ? formsHtml(tool) : tool === 'field' ? cropsHtml() : surfacesHtml());
-  else if (group) paint(box, groupHtml(group));
-  else paint(box, findHtml(now));
-  // Beside its row, and always whole in the window.
-  const list = $('tools').getBoundingClientRect();
-  const name = drawer ?? groupOf(tool);
-  const row = $('tools').querySelector(`[data-group="${name}"]`)?.getBoundingClientRect() ?? list;
-  const bar = $('bar').getBoundingClientRect();
-  const highest = box.offsetLeft < bar.right + 12 ? bar.bottom + 12 : list.top;
-  // In a narrow window the plans lie below it.
-  const plans = $('plans').getBoundingClientRect();
-  const end =
-    box.offsetLeft < plans.right && box.offsetLeft + box.offsetWidth > plans.left ? plans.top : innerHeight;
-  const lowest = end - 12 - box.offsetHeight;
-  box.style.top = `${Math.round(Math.max(highest, Math.min(row.top - 4, lowest)))}px`;
-}
 
 function gardenLink() {
   const visit = gardenVisit(game.town);
@@ -243,23 +280,33 @@ function gardenLink() {
 }
 
 function groupHtml({ name, tools, more }: ReturnType<typeof groupsWith>[number]) {
-  const isTown = name === 'town' && hasGodsPage();
-  if (isTown && hasGods) return godsPageHtml();
-  const rows = (some: ToolName[]) =>
-    some.map((tool) => (isTown && tool === 'temple' ? templesRow() : toolRow(tool))).join('');
+  const rows = (some: ToolName[]) => some.map((one) => toolRow(one)).join('');
+  if (name === 'safety' && isArmed(game.town)) {
+    const fire = (one: ToolName) => one === 'watch' || one === 'yard';
+    return html(
+      `<h3>${SCREEN.fire}</h3>`,
+      rows(tools.filter(fire)),
+      `<h3>${SCREEN.war}</h3>`,
+      rows(tools.filter((t) => !fire(t))),
+    );
+  }
   // What you draw with one drag stands apart from what you place piece by piece.
   const drawn = tools.filter(isDesign);
   const single = tools.filter((tool) => !isDesign(tool));
+  const related = name === 'gods' ? 'temple' : name === 'works' ? 'aqueduct' : undefined;
   return html(
     name === 'gardens' && gardenLink(),
     drawn.length > 0 && `<div data-key="${name}-drawn">${rows(drawn)}</div>`,
     `<div data-key="${name}">${rows(single)}`,
     more.length > 0 &&
-      !isTown &&
       (hasMore
         ? rows(more)
         : `<button class="tool" data-do="more-tools" data-key="more"><i>${svg('down')}</i><span>${TOOL_ACTIONS.more}</span></button>`),
     '</div>',
+    related &&
+      hasTool(related) &&
+      !limitedStory(toolsNow()) &&
+      `<button class="flat item" data-do="group" data-to="${groupOf(related)}"><span>${nameOf(related)}</span>${svg('next', 16)}</button>`,
   );
 }
 
@@ -303,9 +350,13 @@ function formChanged() {
 function findHtml(now: ToolName[]) {
   const tools = found(now);
   chosen = Math.max(0, Math.min(chosen, tools.length - 1));
-  const rows = tools.map((tool, i) =>
-    toolRow(tool, ` id="found-${i}" role="option" tabindex="-1" aria-selected="${i === chosen}"`),
-  );
+  const rows = moneyFound()
+    ? [
+        `<button class="tool" data-do="group" data-to="money" id="found-0" role="option" aria-selected="true">${painted('coin')}<span>${GROUP_NAMES.money}</span></button>`,
+      ]
+    : tools.map((tool, i) =>
+        toolRow(tool, ` id="found-${i}" role="option" tabindex="-1" aria-selected="${i === chosen}"`),
+      );
   return html(
     `<div data-key="find" class="find"><label>${svg('find')}`,
     `<input type="text" data-change="find-words" value="${asText(words)}" aria-label="${FIND.label}" role="combobox"`,
@@ -317,42 +368,22 @@ function findHtml(now: ToolName[]) {
   );
 }
 
-/** The ledger covers the drawer on a narrow screen, even if the player was already typing. */
-function makeRoomForFind() {
-  if (!isLedgerOpen() || getComputedStyle($('drawer')).visibility !== 'hidden') return;
-  closeLedger();
-  if (drawer === 'find' && document.activeElement === document.body)
-    $('drawer').querySelector('input')?.focus();
-}
-
-function openDrawer(next: typeof drawer) {
+export function toggleFind() {
+  if (searching) return closeFind();
   if (game.drag) dropDrag();
-  closeDrawer();
-  if (next === 'find') makeRoomForFind();
-  if (next === 'find' && document.activeElement instanceof HTMLElement) beforeFind = document.activeElement;
-  drawer = next;
-  hasMore = false;
-  hasGods = false;
+  beforeFind = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  if (getComputedStyle($('panel')).visibility === 'hidden') closeLedgerAndInfo();
+  folded = false;
+  searching = true;
   words = '';
   chosen = 0;
-  if (next !== 'find') closeLedgerAndInfo();
   refreshTools();
-  if (next === 'find') $('drawer').querySelector('input')!.focus();
+  $('subject-list').querySelector('input')!.focus();
 }
-/** A temple that stands gets a visit, and the drawer makes room for its panel. */
 function visitTemple(tool: ToolName) {
   if (!goToTemple(tool)) return false;
-  closeDrawer();
-  refreshTools();
+  closeFind();
   return true;
-}
-/** To the page of the gods and back. The keyboard goes along. */
-function showGods(on: boolean) {
-  const hadFocus = $('drawer').contains(document.activeElement);
-  hasGods = on;
-  refreshTools();
-  const row = on ? '[data-do=gods-back]' : '[data-do=gods-page]';
-  if (hadFocus) $('drawer').querySelector<HTMLElement>(row)?.focus();
 }
 /** One panel at a time. */
 function closeLedgerAndInfo() {
@@ -361,39 +392,27 @@ function closeLedgerAndInfo() {
   game.view.chosen = {};
   showInfo();
 }
-/** Who had a group open has seen what is in it. */
-export function closeDrawer() {
-  if (!drawer) return;
-  const name = drawer;
-  drawer = null;
-  setHidden($('drawer'), true);
-  if (name === 'find') beforeFind = null;
-  else for (const tool of toolsNow()) if (groupOf(tool) === name) known.add(tool);
-}
-export const toggleFind = () => {
-  if (drawer === 'find') closeDrawer();
-  else openDrawer('find');
-  refreshTools();
-};
-export function closeFind() {
-  if (drawer === 'find') toggleFind();
-}
-
 /** The keys of the search. The letters go into its field by themselves. */
 function findKey(e: KeyboardEvent) {
-  if (drawer !== 'find' || e.isComposing) return;
+  if (!searching || e.isComposing) return;
   if (e.repeat && (e.key === 'Enter' || e.key === 'Escape')) {
     e.preventDefault();
     return;
   }
   const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
   const tools = found(toolsNow());
-  if (e.key in steps && tools.length) {
+  if (e.key in steps && tools.length && !moneyFound()) {
     chosen = (chosen + steps[e.key] + tools.length) % tools.length;
     refreshTools();
     $(`found-${chosen}`).scrollIntoView({ block: 'nearest' });
   } else if (e.key === 'Enter') {
-    if (tools[chosen] && !visitTemple(tools[chosen])) setTool(tools[chosen]);
+    if (moneyFound()) {
+      selectSubject('money');
+      e.preventDefault();
+      return;
+    }
+    const one = tools[chosen];
+    if (one && !visitTemple(one) && !$(`found-${chosen}`)?.hasAttribute('aria-disabled')) setTool(one);
   } else if (e.key === 'Escape') {
     const back = beforeFind;
     toggleFind();
@@ -423,7 +442,15 @@ export function setTool(tool: Tool) {
   known.add(tool);
   view.drawing = tool === 'round';
   dropDrag();
-  if (tool !== 'hand' || drawer === 'find') closeDrawer();
+  const owner = groupOf(tool);
+  if (owner && limitedStory(toolsNow())) subject = 'story';
+  else if (owner) {
+    if (owner !== subject) hasMore = false;
+    subject = owner;
+    if (owner === 'trade') showTradeTools();
+    if (GROUPS.find((g) => g.name === owner)?.more?.includes(tool as ToolName)) hasMore = true;
+  }
+  searching = false;
   if (tool !== 'hand') {
     closeLedger();
     view.chosen = {};
@@ -456,15 +483,25 @@ export function kindToCopy(): ToolName | undefined {
 
 /** Who looks at a new tool knows it. */
 export function wireTools() {
-  for (const box of [$('tools'), $('drawer')])
-    for (const event of ['pointerover', 'focusin'])
-      box.addEventListener(event, (e) => {
-        const row = (e.target as Element).closest<HTMLElement>('[data-tool]');
-        if (row) known.add(row.dataset.tool as Tool);
-      });
-  $('drawer').addEventListener('keydown', findKey);
+  wireTabs();
+  // Share the remaining height between whole rows. Longer names can still wrap.
+  new ResizeObserver(([entry]) => {
+    const height = entry.contentRect.height;
+    const count = Math.floor(height / 44);
+    $('subject-list').style.setProperty('--row-height', count > 0 ? `${height / count}px` : '44px');
+  }).observe($('subject-list'));
+  for (const event of ['pointerover', 'focusin'])
+    $('tools').addEventListener(event, (e) => {
+      const row = (e.target as Element).closest<HTMLElement>('[data-tool]');
+      if (row) known.add(row.dataset.tool as Tool);
+    });
+  $('subject-list').addEventListener('keydown', findKey);
   window.addEventListener('resize', () => {
-    if (drawer === 'find') makeRoomForFind();
+    if (searching && isLedgerOpen() && getComputedStyle($('panel')).visibility === 'hidden') {
+      closeLedger();
+      // Hiding the panel during resize also takes focus out of the word being typed.
+      $('subject-list').querySelector('input')?.focus({ preventScroll: true });
+    }
   });
 }
 
@@ -474,29 +511,32 @@ onAction({
   'visit-garden': (button) => {
     const visit = gardenVisit(game.town);
     if (!visit || visit.piece.id !== Number(button.dataset.id)) return commands.refresh();
-    closeDrawer();
+    closeFind();
     setTool('hand');
     game.view.chosen = { piece: visit.piece.id };
     showInfo();
     showPlace(visit.piece.tile);
   },
   take: (button) => commands.setTool(button.dataset.tool as Tool),
-  group: (button) => {
-    const name = button.dataset.group as GroupName;
-    if (drawer === name) closeDrawer();
-    else openDrawer(name);
+  group: (button) => selectSubject((button.dataset.group ?? button.dataset.to) as GroupName | 'story'),
+  'fold-panel': foldPanel,
+  'all-subjects': () => {
+    expanded = true;
+    askAllSubjects(gameIdOf(game.town));
     refreshTools();
+    // The button is gone, and the keyboard goes on with the subjects.
+    $('tabs').querySelector<HTMLElement>('[aria-selected=true]')?.focus({ preventScroll: true });
   },
   god: (button) => {
     const tool = button.dataset.tool as ToolName;
     if (visitTemple(tool) || button.getAttribute('aria-disabled')) return;
     toggleTool(tool);
   },
-  'gods-page': () => showGods(true),
-  'gods-back': () => showGods(false),
-  'more-tools': () => {
+  'more-tools': (button) => {
+    const before = button.previousElementSibling as HTMLElement | null;
     hasMore = true;
     refreshTools();
+    (before?.nextElementSibling as HTMLElement | null)?.focus({ preventScroll: true });
   },
   form: (button) => {
     if (isDesign(game.tool)) setForm(game.tool, button.dataset.form!);

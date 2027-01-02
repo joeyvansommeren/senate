@@ -167,8 +167,6 @@ export const TOWN_ORDER = {
   /** Beside his reason: this order takes from our own table. */
   fish: 'Fish is our food too.',
   asks: ({ partner }: TownOrder) => `${BUYERS[partner]} of ${PARTNER_NAMES[partner]} asks`,
-  what: (order: TownOrder) => `${amount(order)} before ${DAY}`,
-  day: `before ${DAY}`,
   short: (order: TownOrder) => `${amount(order)} for ${PARTNER_NAMES[order.partner]}`,
   /** The question. The first words are those on the button. The coins count what he adds when all of it is there in time. */
   offer: (good: Good, coins: number) => `of ${small(good)} before December, for ${number(coins)} coins.`,

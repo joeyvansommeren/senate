@@ -96,7 +96,12 @@ export const warChecks = (newTown: () => Promise<Page>): Record<string, () => Pr
     const page = await newTown();
     await page.setViewportSize({ width: 900, height: 640 });
     await prepare(page, 2);
-    await page.evaluate(() => turnPage('defence'));
+    await page.click('#tab-safety');
+    deepEqual(await page.locator('#subject-list h3').allInnerTexts(), ['Fire', 'War']);
+    equal(await page.locator('#tab-defence').count(), 0);
+    for (const kind of ['watch', 'townWall', 'townFence', 'townTower', 'townGate', 'armoury'])
+      equal(await page.locator(`#subject-list [data-tool=${kind}]`).count(), 1);
+    await page.click('#subject-foot [data-page=defence]');
     await page.focus('#ledger [data-unit=levy]');
     await page.keyboard.press('Enter');
     const men = await page.locator('#ledger .men li').count();
@@ -294,7 +299,8 @@ export const warChecks = (newTown: () => Promise<Page>): Record<string, () => Pr
       for (const side of [-1, 0, 1]) town.state.roads[street + side] = 1;
       town.rebuild(true);
       game.setSpeed(0);
-      document.querySelector<HTMLElement>('#tools [data-tool=townWall]')?.click();
+      document.querySelector<HTMLElement>('#tab-safety')!.click();
+      document.querySelector<HTMLElement>('#subject-list [data-tool=townWall]')!.click();
       view.turn = 0;
       view.goTo(town, street, [550, 330]);
       for (let i = 0; i < 12; i++) step(300);

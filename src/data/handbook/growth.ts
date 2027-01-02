@@ -162,7 +162,7 @@ export function growth(rules: Rules): Page[] {
         [`[rank-start|${NO_RANK.roman}]`, 'Your starting land', 'Build a village.'],
         ...ranks,
       ],
-      tip: `${top} is the highest rank. After it the [council|council] goes on, and you can choose an aim of your own under Town in the ledger.`,
+      tip: `${top} is the highest rank. After it the [council|council] goes on, and you can choose an aim of your own under Goals and council in the ledger.`,
       more: ['quiet', 'food', 'families'],
       find: 'level up evolve upgrade progression house tier ranks population',
     },

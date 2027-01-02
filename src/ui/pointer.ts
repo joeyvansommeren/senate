@@ -124,7 +124,7 @@ import { isCalm } from './screens';
 import { play } from './sound';
 import { pieceNote, placeSays } from './surroundings';
 import { dropTheatre, holdTheatre, placeTheatre } from './theatreCard';
-import { closeDrawer, hasTool, isBuilding, kindToCopy, setTool, takePiece } from './tools';
+import { closeFind, hasTool, isBuilding, kindToCopy, setTool, takePiece } from './tools';
 import {
   fingerDown,
   fingerLost,
@@ -156,7 +156,7 @@ let pressTimer = 0;
 // ---------- the note beside the pointer ----------
 /** Until then this note stays, whatever the pointer meets. */
 let heldUntil = 0;
-function showTip(words: string, isBad = false) {
+function showTip(words: string, isBad = false, warning = false) {
   // What goes wrong now is more important than a lesson.
   if (isBad) heldUntil = 0;
   if (performance.now() < heldUntil) return;
@@ -164,6 +164,7 @@ function showTip(words: string, isBad = false) {
   tip.hidden = !words;
   tip.textContent = words;
   tip.classList.toggle('bad', isBad);
+  tip.classList.toggle('warning', warning && !isBad);
   placeTip();
 }
 function placeTip() {
@@ -293,6 +294,7 @@ export function refreshHand() {
   const tip = $('tip');
   const old = { hints: view.hints, squares: view.marks.squares, tip: tip.textContent, isHidden: tip.hidden };
   const isBad = !tip.hidden && tip.classList.contains('bad');
+  const warning = tip.classList.contains('warning');
   const wasBad = lossSaid ? lossSaid.wasBad : isBad;
   const wasLoss = lossSaid;
   lookNow();
@@ -304,7 +306,7 @@ export function refreshHand() {
   if (wasLoss) clearTimeout(lossTimer);
   lossSaid = wasLoss;
   view.hints = old.hints;
-  showTip(old.isHidden ? '' : old.tip!, isBad);
+  showTip(old.isHidden ? '' : old.tip!, isBad, warning);
 }
 const isSameSquares = (a: ReadonlyMap<number, Square>, b: ReadonlyMap<number, Square>) =>
   a.size === b.size && [...a].every(([tile, state]) => b.get(tile) === state);
@@ -472,7 +474,7 @@ function showLoss(tile: number, question: string) {
   if (!says) return;
   view.hints.loses = [...loss.homes, ...loss.places];
   redrawMarks();
-  showTip([question, says].filter(Boolean).join('. '), true);
+  showTip([question, says].filter(Boolean).join('. '), false, true);
 }
 
 /** Shift takes fields away, as it does with the ground of a district. */
@@ -518,7 +520,7 @@ function showTrough(tile: number) {
   const { crops } = cropsUnder([tile]);
   if (crops) {
     view.hints.alone = [tile];
-    showTip(crops, true);
+    showTip(crops, false, true);
     return;
   }
   view.hints.marks = folds.map((b) => b!.id);
@@ -541,7 +543,7 @@ function askPrice(tile: number, says: string, build: (copy: Town) => unknown) {
     redrawMarks();
     const tip = $('tip');
     lossSaid = { wasBad: !tip.hidden && tip.classList.contains('bad') };
-    showTip([says, HOMES_LOSE[lost.what](lost.homes.length)].filter(Boolean).join('. '), true);
+    showTip([says, HOMES_LOSE[lost.what](lost.homes.length)].filter(Boolean).join('. '), false, true);
   }, LOSS_DELAY);
 }
 
@@ -594,7 +596,7 @@ function lookStreet(tile: number) {
     const says = [drag && TIPS.streets(count, count * STREET_COST), crops, herds, rock]
       .filter(Boolean)
       .join('. ');
-    if (says) showTip(says, !!crops);
+    if (says) showTip(says, false, !!crops || !!herds || !!rock);
     if (count) askPrice(tile, says, (copy) => copy.pave(tiles));
   }
 }
@@ -790,7 +792,7 @@ function lookBuilding(kind: Kind, tile: number) {
   const lacks = missingStore(kind, x, y);
   const river = riverTip([{ kind, x, y }]);
   const tip = [lacks || notes.join('. '), river].filter(Boolean).join('. ');
-  if (tip) showTip(tip, !!lacks || poorer.length > 0);
+  if (tip) showTip(tip, false, !!lacks || poorer.length > 0 || !!river);
   // Less water has said it already.
   if (!drag && !poorer.length) askPrice(tile, tip, (copy) => copy.place(kind, x, y));
   // Once for each tile, so that a click on the street does not fill both sides.
@@ -868,7 +870,7 @@ function pointerDown(e: PointerEvent) {
   if (game.drag || game.smallPointer !== undefined) return; // a second finger
   const tile = moveMouse(e);
   boxLog.note('map', tool, tile);
-  closeDrawer();
+  closeFind();
   // With one button on a trackpad, Control and a click are the right one.
   const isRight = e.button === 2 || (e.button === 0 && e.ctrlKey);
   if (e.button === 0 && !isRight && (clickCrossing(mouse.x, mouse.y) || clickTower(mouse.x, mouse.y))) return;
@@ -1070,8 +1072,13 @@ function mayRemove({ onlyWalls, onlyWild, onlyFields }: Drag, tile: number) {
 }
 
 function isOnCanvas(e: PointerEvent) {
-  const { width, height } = game.view.app.screen;
-  return e.clientX >= 0 && e.clientY >= 0 && e.clientX < width && e.clientY < height;
+  // A captured drag continues to send canvas events over the controls. Keep the last visible tile.
+  return (
+    e.clientX >= 0 &&
+    e.clientY >= $('bar').getBoundingClientRect().bottom &&
+    e.clientX < $('tools').getBoundingClientRect().left &&
+    e.clientY < $('plans').getBoundingClientRect().top
+  );
 }
 
 /** The line of a round follows the streets to the pointer. */
@@ -1436,7 +1443,7 @@ const hands: Hands = {
   move: (at) => pointerMove(asMouse(at)),
   lift: (at) => asAction(() => pointerUp(asMouse(at))),
   hover(at) {
-    closeDrawer();
+    closeFind();
     const tile = moveMouse(asMouse(at));
     moveCard(...at);
     look(tile);

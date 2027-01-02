@@ -22,7 +22,7 @@ export function safetySign(t: Town, b: Bld) {
 
 /** In the plans, and while you draw a round, the town lies flat so that the streets are free. */
 export const isFlat = (v: View) =>
-  ['rounds', 'errands', 'busy', 'safety'].includes(v.lens) ||
+  ['rounds', 'errands', 'busy', 'safety', 'drinking', 'labour', 'meals', 'worship'].includes(v.lens) ||
   v.drawing ||
   !!v.hints.round ||
   !!v.hints.near ||

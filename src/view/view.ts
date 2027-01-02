@@ -42,6 +42,7 @@ import { newCarts } from './carts';
 import { type CrossingPicture, crossingUnder, drawCrossings, forgetCrossings } from './crossings';
 import type { CrossingPlan } from './decks';
 import type { Line } from './ditchLook';
+import { drawDrinkingWater } from './drinkingWater';
 import { type Dust, drawDust, forgetDust, type Haze } from './effects';
 import { fadeHills, findHidingBuildings } from './fade';
 import { drawFeast, forgetFeast, newFeastPicture } from './feast';
@@ -75,7 +76,16 @@ import { drawArrows, drawWalls, forgetWalls, newWallPicture, wallUnder } from '.
 import { forgetCranes } from './yard';
 
 /** The plans of the town, and none. */
-export type Lens = 'none' | 'rounds' | 'errands' | 'missing' | 'busy' | 'beauty' | 'safety';
+export type Lens =
+  | 'none'
+  | 'rounds'
+  | 'errands'
+  | 'missing'
+  | 'busy'
+  | 'beauty'
+  | 'safety'
+  | 'drinking'
+  | import('./servicePlans').Service;
 
 /** A building that you hold and that is not there yet. */
 export interface Ghost {
@@ -197,6 +207,7 @@ export class View {
     /** What the player has in his hand. Its name tells art.ts that the town does not wait for it. */
     ghost: new Container({ label: IN_HAND }),
     signs: new Container(),
+    drinking: new Graphics(),
     labels: new Container(),
   };
 
@@ -374,6 +385,7 @@ export class View {
       top,
       ghost,
       signs,
+      this.layers.drinking,
       labels,
     );
     ground.isRenderGroup = true;
@@ -456,7 +468,9 @@ export class View {
     }
     drawFeast(this, t, now);
     if (!this.isPhoto) {
-      if (drawMarks(this, t, stamp)) findHidingBuildings(this, t);
+      const changed = drawMarks(this, t, stamp);
+      if (changed) findHidingBuildings(this, t);
+      drawDrinkingWater(this, t, changed);
       fadeHills(this, now);
       drawMarker(this, t);
     }

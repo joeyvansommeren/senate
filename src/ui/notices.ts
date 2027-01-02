@@ -263,7 +263,7 @@ function noticeHtml(notice: Notice) {
     isNewsNotice(notice.key) &&
       place === undefined &&
       `<button data-do="page" data-page="goods">${NEWS_WORDS.open}</button>`,
-    isFavourNotice(notice.key) && `<button data-do="page" data-page="town">${FAVOUR.open}</button>`,
+    isFavourNotice(notice.key) && `<button data-do="page" data-page="goals">${FAVOUR.open}</button>`,
     notice.key.startsWith('trust-warn-') &&
       `<button data-do="page" data-page="people">${PAGE_NAMES.people}</button>`,
     notice.key.startsWith('plate-') && `<button data-do="read-plate">${PLATE.open}</button>`,

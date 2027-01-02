@@ -2,6 +2,7 @@ import { isDistrictName, nameKey, QUARTERS } from '../data/districts';
 import { BEST_QUALITY, PEOPLE_PER_FLOOR } from '../data/homes';
 import { DISTRICT } from '../data/text/blocks';
 import { beautyOf, beautyWord } from './beauty';
+import { stillHungry } from './doorShop';
 import { hasRoof, heatStep } from './fire';
 import { neighbours, tileAt, tilesOf } from './ground';
 import { missingNeeds, needsOf } from './homes';
@@ -176,7 +177,7 @@ export function districtReport(t: Town, district: District) {
     if (need) missing.set(need, (missing.get(need) ?? 0) + 1);
   }
   const most = [...missing].sort((a, b) => b[1] - a[1])[0];
-  const hungry = homes.filter((home) => home.hungry > 0);
+  const hungry = homes.filter(stillHungry);
   // The door to go to first: the hungriest one, else the poorest of those that miss what most of them miss.
   const [worst] = hungry.length
     ? hungry.sort((a, b) => b.hungry - a.hungry || a.q - b.q)

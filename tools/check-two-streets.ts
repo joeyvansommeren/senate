@@ -35,6 +35,8 @@ const arrive = (page: Page) =>
   });
 /** The notice on the map says this. Others can stand before it, and he puts them away. */
 async function hearNotice(page: Page, words: string) {
+  const fold = page.locator('#guide .guide-fold[aria-expanded=false]');
+  if (await fold.isVisible()) await fold.click();
   for (let i = 0; i < 6; i++) {
     if ((await page.locator('#notice').innerText()).includes(words)) return;
     await page.click('#notice [data-do=close-notice]');
@@ -43,7 +45,7 @@ async function hearNotice(page: Page, words: string) {
   ok(false, `the notice "${words}" is heard`);
 }
 async function openQuestion(page: Page) {
-  await page.evaluate(() => turnPage('town'));
+  await page.evaluate(() => turnPage('goals'));
   await page.locator('#ledger [data-do=council]').first().click();
 }
 /** The whole question stands in the window, without a scrollbar. */

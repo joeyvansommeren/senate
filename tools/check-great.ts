@@ -229,8 +229,11 @@ export const greatChecks = (newTown: () => Promise<Page>): Record<string, () => 
       Object.assign(b, { god: { whole: true, opened: 0 } });
       Object.assign(b.work!, { done: 6, god: 'jupiter', answer: 'shops' });
       town.rebuild();
-      // The work stands where its panel opens.
-      view.goTo(town, (b.y + 4) * town.map.size + b.x + 4, [innerWidth - 300, innerHeight / 2]);
+      // Centre the work near the edge of the usable map, inside the town.
+      view.goTo(town, (b.y + 4) * town.map.size + b.x + 4, [
+        document.getElementById('panel')!.getBoundingClientRect().left - 140,
+        innerHeight / 2,
+      ]);
       for (let i = 0; i < 40; i++) step();
     });
     const where = () =>
@@ -240,7 +243,8 @@ export const greatChecks = (newTown: () => Promise<Page>): Record<string, () => 
       });
     const box = page.viewportSize()!;
     const before = await where();
-    await page.mouse.click(box.width - 300, box.height / 2);
+    const aimed = (await page.locator('#panel').boundingBox())!.x - 140;
+    await page.mouse.click(aimed, box.height / 2);
     const freed = await where();
     notEqual(freed.join(), before.join(), 'the map moved');
     const side = (await page.locator('#info').boundingBox())!;
@@ -249,7 +253,7 @@ export const greatChecks = (newTown: () => Promise<Page>): Record<string, () => 
     await where();
     await picture(page, 'temple-free');
     // Its middle went as far to the side as half of its picture needs.
-    const middle = box.width - 300 + freed[0] - before[0];
+    const middle = aimed + freed[0] - before[0];
     equal(middle + 320 <= side.x + 1 || middle - 320 >= side.x + side.width - 1, true, `${middle} ${side.x}`);
     await page.evaluate(() => {
       game.view.world.x += 90;

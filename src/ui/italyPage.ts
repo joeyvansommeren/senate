@@ -130,19 +130,24 @@ async function paintLand(): Promise<void> {
   if (land?.width === width && land.height === height) return showLand();
   if (painting) return;
   painting = true;
+  const picture = await italyLandscape(width, height).finally(() => {
+    painting = false;
+  });
+  if (width !== frame().width || height !== innerHeight) return paintLand();
+  land = picture;
+  showLand();
+}
+export async function italyLandscape(width: number, height: number) {
   const order: LandOrder = { colours: groundColours(MORNING).colours, width, height };
   let pixels: Uint8ClampedArray;
   try {
     pixels = await pictureFrom<Uint8ClampedArray>(ITALY_PAINTER, order);
   } catch {
     pixels = paintItaly(order.colours, width, height).pixels;
-  } finally {
-    painting = false;
   }
-  if (width !== frame().width || height !== innerHeight) return paintLand();
-  land = Object.assign(document.createElement('canvas'), { width, height });
-  land.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
-  showLand();
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels), width, height), 0, 0);
+  return canvas;
 }
 function showLand() {
   const shown = document.querySelector<HTMLCanvasElement>('#screen-places .land');

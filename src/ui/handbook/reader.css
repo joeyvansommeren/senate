@@ -678,24 +678,7 @@ button.book-help {
 #info .house-name h1 {
   padding-right: 0;
 }
-#tools .held-tool {
-  display: flex;
-  align-items: center;
-  background: var(--roof-red) var(--grain);
-  padding-right: 4px;
-}
-#tools .held-tool .tool {
-  flex: 1;
-}
-#tools .held-tool .tool :is(kbd, .new) {
-  display: none;
-}
-#tools .held-tool .group span {
-  white-space: normal;
-  text-align: left;
-  line-height: 1.04;
-}
-#drawer.crops h3 {
+#subject-list.crops h3 {
   align-items: center;
   padding-top: 0;
 }

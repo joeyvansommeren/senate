@@ -88,21 +88,6 @@ export function placeSays({ good, units, land, shares, store }: PlaceFacts) {
 }
 
 // ---------- the pages ----------
-/** What stands on the page "Town": one thing each. */
-export interface TownFacts {
-  people: number;
-  /** How many things need the player. */
-  things: number;
-  isPoor: boolean;
-  isHungry: boolean;
-}
-/** How much there is to do, and what comes first. */
-export function townSays({ people, things, isPoor, isHungry }: TownFacts) {
-  if (!things) return people ? SAY.calm : SAY.nobody;
-  const first = things > 1 && (isHungry ? SAY.foodFirst : isPoor && SAY.moneyFirst);
-  return [SAY.things(things), first].filter(Boolean).join(' ');
-}
-
 /** Places without hands: their names, and how many of each. */
 export type Still = [name: string, count: number][];
 export function peopleSay(facts: { people: number; short: number; free: number; still: Still }) {

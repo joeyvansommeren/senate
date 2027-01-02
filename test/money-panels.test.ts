@@ -350,7 +350,7 @@ const ROWS: Row[] = [
       t.state.freePlay!.queue = [];
       const said = after(
         read(t, () => ui.orderAsked()!.says),
-        'for',
+        ', for',
       );
       return { said, true: paidFor({ ...order, sent: order.units, state: 'done' }) };
     },

@@ -514,6 +514,7 @@ const isInRightMode = ({ job, trip }: Walker, isFree: boolean) =>
   !!trip === (isFree && (job === 'merchant' || job === 'barge')) && (job !== 'barge' || isFree);
 const isTrip = (trip: TradeTrip) =>
   isLike(trip, TRIP) &&
+  isMaybe(trip.month, (m) => isWholeNumber(m, 1, 12)) &&
   Object.hasOwn(PARTNER_DEFS, trip.partner) &&
   isStock(trip.load) &&
   isMaybe(trip.from, areNumbers) &&

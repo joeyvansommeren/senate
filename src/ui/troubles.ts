@@ -8,6 +8,7 @@ import { ELITE_WORDS } from '../data/text/elite';
 import { MONTH } from '../data/year';
 import { crossingsOf } from '../sim/crossingLine';
 import { crossingJobs, monthsOfDeck } from '../sim/crossingSites';
+import { stillHungry } from '../sim/doorShop';
 import { houseGoal } from '../sim/elite';
 import { firstCause } from '../sim/eliteCause';
 import { fullPlace } from '../sim/errands';
@@ -16,7 +17,7 @@ import { tileAt } from '../sim/ground';
 import { countPeople, missingNeeds } from '../sim/homes';
 import { inTents, ruinsOf } from '../sim/ruins';
 import { jobsOf } from '../sim/staff';
-import type { Bld, Crossing } from '../sim/types';
+import type { Bld, Crossing, Need } from '../sim/types';
 import { bestQuality, wantedBy } from '../view/plans';
 import { nameOfBuilding } from './buildingName';
 import { countOf, joinedTrouble, lower } from './conclusions';
@@ -30,7 +31,7 @@ import { standsStill } from './standsStill';
 export interface Trouble {
   key: string;
   /** What it is about. A round has no building: then "beat" says which one. */
-  about: 'building' | 'home' | 'round' | 'crossing' | 'fire';
+  about: 'building' | 'home' | 'wish' | 'round' | 'crossing' | 'fire';
   text: string;
   /** The buildings. */
   ids: number[];
@@ -42,6 +43,7 @@ export interface Trouble {
   why: string;
 }
 
+const KINDS: Need[] = ['variety', 'thirdFood'];
 const LAST_MONTHS = 3;
 function findTroubles(): Trouble[] {
   const { town } = game;
@@ -49,8 +51,8 @@ function findTroubles(): Trouble[] {
   const isEmpty = !countPeople(town);
   const best = bestQuality(town);
   const groups = new Map<string, { name: string; why: string; about: Trouble['about']; ids: number[] }>();
-  const add = (about: 'building' | 'home', name: string, why: string, id: number) => {
-    const key = `${name}: ${why}`;
+  const add = (about: 'building' | 'home' | 'wish', name: string, why: string, id: number) => {
+    const key = `${about} ${name}: ${why}`;
     const group = groups.get(key);
     if (group) group.ids.push(id);
     else groups.set(key, { name, why, about, ids: [id] });
@@ -67,12 +69,28 @@ function findTroubles(): Trouble[] {
       );
       continue;
     }
-    const why = home ? homeLoses(b, best) : standsStill(town, b);
+    if (home) {
+      if (stillHungry(b)) add('home', TROUBLES.home, HUNGRY, b.id);
+      if (b.at.water === undefined) add('home', TROUBLES.home, 'water', b.id);
+      const lost = missingNeeds(town, b, b.q).find((need) => need !== 'food' && need !== 'water');
+      // More kinds on the table are a wish, also for who had them once.
+      if (lost) add(KINDS.includes(lost) ? 'wish' : 'home', TROUBLES.home, lost, b.id);
+      else if (!stillHungry(b) && b.at.water !== undefined && !b.change) {
+        const wish = homeWishes(b, best);
+        if (wish && wish !== 'food') add('wish', TROUBLES.home, wish, b.id);
+      }
+      continue;
+    }
+    if (isEmpty && b.kind === 'family') continue;
+    const why = standsStill(town, b);
     if (isEmpty && why === TROUBLE.workers(jobsOf(town, b))) continue;
-    if (why) add(home ? 'home' : 'building', home ? TROUBLES.home : nameOfBuilding(game.town, b), why, b.id);
+    if (why) add('building', nameOfBuilding(town, b), why, b.id);
   }
   const lines = [...groups].map(([key, { name, why, about, ids }]): Trouble => {
-    const text = about === 'home' ? homesText(why, ids.length) : joinedTrouble(name, ids.length, why);
+    const text =
+      about === 'home' || about === 'wish'
+        ? homesText(why, ids.length)
+        : joinedTrouble(name, ids.length, why);
     return { key, about, text, ids, why };
   });
   const cut = town.state.beats
@@ -109,7 +127,7 @@ function findTroubles(): Trouble[] {
       return { key: `ruin ${r.id}`, about: 'fire', text, ids: [], ruin: r.id, why: '' };
     });
   // Homes first: people go before plates. Then what stands still in most places.
-  const isHome = ({ about }: Trouble) => Number(about === 'home');
+  const isHome = ({ about, why }: Trouble) => (why === HUNGRY ? 2 : Number(about === 'home'));
   // A warm roof waits for nobody, and a tent is no home.
   const rest = [...cut, ...decks, ...still, ...lines].sort(
     (a, b) => isHome(b) - isHome(a) || b.ids.length - a.ids.length,
@@ -119,11 +137,8 @@ function findTroubles(): Trouble[] {
 
 const HUNGRY = 'hungry';
 // Start with losses, then the same next need as the Missing plan.
-function homeLoses(home: Bld, best: number): string {
+function homeWishes(home: Bld, best: number): string {
   const { town } = game;
-  if (home.hungry > 0) return HUNGRY;
-  const lost = missingNeeds(town, home, home.q)[0];
-  if (lost || home.change) return lost ?? '';
   const next = wantedBy(town, home, best);
   if (next) return next;
   if (home.floors >= MAX_FLOORS[home.q]) return '';
@@ -142,16 +157,27 @@ function homesText(why: string, n: number) {
 }
 
 /** The way from each building to the gate takes time, so the list lives for a moment. */
-let known = { town: undefined as unknown, revision: -1, part: -1, list: [] as Trouble[] };
+let known = { town: undefined as unknown, revision: -1, part: -1, hunger: '', list: [] as Trouble[] };
 /** So many looks in one month. */
 const LOOKS = 40;
-export function troublesNow(): Trouble[] {
+function allLines(): Trouble[] {
   const { town } = game;
   const { revision } = town;
   const part = Math.floor((town.state.tick * LOOKS) / MONTH);
-  if (known.town !== town || known.revision !== revision || known.part !== part)
-    known = { town, revision, part, list: findTroubles() };
+  // A delivery can end hunger between two street checks, even on a paused map.
+  const hunger = town.state.blds
+    .filter(stillHungry)
+    .map((b) => b.id)
+    .join();
+  if (known.town !== town || known.revision !== revision || known.part !== part || known.hunger !== hunger)
+    known = { town, revision, part, hunger, list: findTroubles() };
   return known.list;
+}
+export const troublesNow = () => allLines().filter((t) => t.about !== 'wish');
+/** One need stands in one list: what some homes lost already is a trouble. */
+export function homeWishesNow() {
+  const lost = new Set(allLines().flatMap((t) => (t.about === 'home' ? t.why : [])));
+  return allLines().filter((t) => t.about === 'wish' && !lost.has(t.why));
 }
 
 // ---------- the way past them ----------
@@ -240,7 +266,7 @@ onAction({
     goToPlace({ ...tour, ids, at: (here + Number(button.dataset.by) + ids.length) % ids.length });
   },
   trouble: (row) => {
-    const trouble = troublesNow().find(({ key }) => key === row.dataset.trouble);
+    const trouble = allLines().find(({ key }) => key === row.dataset.trouble);
     if (trouble) goToTrouble(trouble);
   },
 });

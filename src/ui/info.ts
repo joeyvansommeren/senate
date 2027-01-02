@@ -1,12 +1,13 @@
 // The panel about the thing that you click on: a home, a building, a great work, a round or a person.
 import { isGreat } from '../data/greatWorks';
-
 import { CLOSE, WALK_ALONG } from '../data/text';
+import { FACT } from '../data/text/screen';
 import { isWarKind } from '../data/war/pieces';
 import { crossingsOf } from '../sim/crossingLine';
 import { ruinAt } from '../sim/ruins';
 import type { Bld } from '../sim/types';
 import { screenRectOf } from '../view/buildings';
+import { onScreen, placeOf } from '../view/meet';
 import { councilStone } from './council';
 import { crossingHtml, forgetMending } from './crossingPanel';
 import { ditchHtml, ditchUnder } from './ditchPanel';
@@ -27,7 +28,7 @@ import { tentsSay } from './speech';
 import { chosenPiece, pieceHtml } from './surroundings';
 import { hear } from './talk';
 import { forgetTheatre, theatreHtml } from './theatre';
-import { closeDrawer, nameOf } from './tools';
+import { closeFind, nameOf } from './tools';
 import { beginTour, tourHtml } from './troubles';
 import { warBuildingHtml } from './war/shop';
 import { chosenWall, wallHtml } from './war/wallPanel';
@@ -64,7 +65,7 @@ export function walkWith(walker: number, says: string, line = 0) {
 export function chooseAt(screenX: number, screenY: number) {
   const { town, view } = game;
   closeLedger();
-  closeDrawer();
+  closeFind();
   const walker = view.walkerUnder(town, screenX, screenY);
   if (walker) {
     // The second click on somebody walks along with him.
@@ -119,6 +120,7 @@ export function showInfo(says = '', tour: Parameters<typeof beginTour>[0] = null
   forgetMending();
   redrawMarks();
   refreshInfo();
+  $('info').scrollTop = 0;
   chooseSide();
   const work = game.town.bld(game.view.chosen.bld);
   if (work && isGreat(work.kind)) freeWork(work);
@@ -130,8 +132,13 @@ function chooseSide() {
   const box = $('info');
   const b = town.bld(view.chosen.bld);
   box.classList.remove('left');
-  if (box.hidden || !b) return;
-  const thing = screenRectOf(view, town, b);
+  // A great work can span 640 pixels. Keep the whole width between its sheet and the guide.
+  const large = !!b && !view.chosen.walker && isGreat(b.kind);
+  box.classList.toggle('monument', large);
+  if (box.hidden || large || innerWidth <= 1000) return;
+  const person = view.chosen.walker && placeOf(view, town, { is: 'person', id: view.chosen.walker });
+  const thing = person ? onScreen(view, person.rect) : b && screenRectOf(view, town, b);
+  if (!thing) return;
   const covered = () => {
     const panel = box.getBoundingClientRect();
     const wide = Math.min(panel.right, thing.right) - Math.max(panel.left, thing.left);
@@ -198,6 +205,7 @@ export function refreshInfo() {
       ditch,
       tourHtml(b?.id),
       '</div>',
+      `<button class="flat back" data-do="close-info">${svg('back', 16)}${FACT.back}</button>`,
       helpButton(topic),
       `<button class="flat icon close" data-do="close-info" aria-label="${CLOSE}">${svg('close')}</button>`,
     ),

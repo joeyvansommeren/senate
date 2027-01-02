@@ -84,7 +84,7 @@ function partnerComes(t: Town, partner: Partner) {
     else sendSecond(t, { partner, stops: [] }, isBoat);
     return;
   }
-  const trip: TradeTrip = { partner, year: today(t).year, stops: [], load: {} };
+  const trip: TradeTrip = { partner, year: today(t).year, month: today(t).month, stops: [], load: {} };
   const start = isBoat ? [...wayFor(t, partner, post!)].reverse() : [t.map.gate];
   // The trip is on the map before it is planned, so that each stop is a promise for the next one.
   const trader = send(t, isBoat ? 'barge' : 'merchant', isBoat ? post!.id : 0, start, { trip, units: 0 });

@@ -47,7 +47,14 @@ export const wayOfShip = (t: Town, { kind }: Ship, quay: Bld) =>
 /** She loads and leaves. False, and nothing happens, if there is nothing to sell and nothing to fetch. */
 export function sailOut(t: Town, ship: Ship, quay: Bld, partner: Partner): boolean {
   const way = wayOfShip(t, ship, quay)!;
-  const trip: TradeTrip = { partner, year: today(t).year, stops: [], load: {}, own: ship.id };
+  const trip: TradeTrip = {
+    partner,
+    year: today(t).year,
+    month: today(t).month,
+    stops: [],
+    load: {},
+    own: ship.id,
+  };
   const w = send(t, 'barge', quay.id, way, { trip, units: 0 });
   // What she would bring is planned once now, only to know if the way is worth it.
   const room = roomOfShip(ship, quay);

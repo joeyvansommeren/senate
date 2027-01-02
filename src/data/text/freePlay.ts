@@ -324,14 +324,13 @@ export const FREE_LINES: Record<FreeEventId, FreeLine> = {
     `More goes out than comes in. In ${coins} ${plural(coins, 'month', 'months')} the chest is empty. The ledger says where it goes.`,
   limit: ({ exports }) =>
     `Our limit is ${exports} loads this year. Check sales under Goods and trade. The count starts again on 1 January.`,
-  marketHall:
-    'So many mouths, and so many small shops. One hall for two streets would do. Look under Stores and trade.',
+  marketHall: 'So many mouths, and so many small shops. One hall for two streets would do. Look under Trade.',
   aqueduct:
     'The Old conduit gives all that it has. There are other springs in these hills. Look under Water.',
   largeBaths:
     'A hundred families want a bath, and they all want it now. Think of one large house for them. Look under Water.',
   theatre:
-    'Several homes sent the same wish: an afternoon at the theatre. It can wait. Look under Town. A hill carries the seats for less.',
+    'Several homes sent the same wish: an afternoon at the theatre. It can wait. Look under Shows. A hill carries the seats for less.',
   gardens:
     'These homes have all that they need. So now they want what nobody needs: a tree, a flower, a bench. Look under Gardens.',
   districts:

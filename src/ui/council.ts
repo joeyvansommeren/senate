@@ -1,4 +1,4 @@
-// The town council: a row on the page Town, the card on which one or two of them ask for a work, and the name on its stone.
+// The town council: a row on the page Goals and council, the card on which one or two of them ask for a work, and the name on its stone.
 
 import { LOAD } from '../data/goods';
 import {

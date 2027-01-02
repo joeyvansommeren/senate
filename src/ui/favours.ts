@@ -1,5 +1,5 @@
 // A favour that somebody asks of the town: the question on the panel of the sign writer, one line while the town works for
-// it, and all of it on the page "Town".
+// it, and all of it on the page "Goals and council".
 
 import { FAVOUR, FAVOUR_WORDS } from '../data/text/favours';
 import { annalDate } from '../sim/annals';
@@ -56,7 +56,7 @@ function question(favour: Favour, isPage = false) {
 /** The question. Undefined if nobody waits for an answer, or if the page that says the same is open. */
 export function favourPanel(): { title: string; says: string; buttons: string } | undefined {
   const favour = favourAsked(game.town);
-  if (!favour || isPageOpen('town')) return;
+  if (!favour || isPageOpen('goals')) return;
   if (favourIsWaiting(game.town) || hasFavourPriorityNotice()) return;
   const title = FAVOUR.asks(favour.id);
   return {
@@ -68,10 +68,10 @@ export function favourPanel(): { title: string; says: string; buttons: string } 
 /** One line that opens the page: what the town promised, or a question that waits behind something more urgent. */
 export function favourLine(): string {
   const favour = favourNow(game.town);
-  if (!favour || isPageOpen('town')) return '';
+  if (!favour || isPageOpen('goals')) return '';
   if (favour.state === 'asked' && !favourPanel()) return '';
   const { short, so } = wordsOf(favour);
-  const page = pageFor('town');
+  const page = pageFor('goals');
   const isTaken = favour.state === 'taken';
   return html(
     `<section class="goals" data-key="favour-${favour.state}"><button class="fold"${page ? ` data-do="page" data-page="${page}"` : ' disabled'}>`,
@@ -80,7 +80,7 @@ export function favourLine(): string {
     `${svg('next', 16)}</button></section>`,
   );
 }
-/** On the page "Town". */
+/** On the page "Goals and council". */
 export function favourSection(): string {
   if (isHidden(game.town, 'favours')) return '';
   const { town } = game;

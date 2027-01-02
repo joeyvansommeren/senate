@@ -528,6 +528,8 @@ export interface BoughtUnits {
 }
 export type BoughtLoads = Partial<Record<Good, BoughtUnits[]>>;
 export interface TradeTrip {
+  /** Older journeys record only the year. */
+  month?: number;
   partner: Partner;
   /** The year in which it left. Its goods count for the limits of this year. */
   year: number;

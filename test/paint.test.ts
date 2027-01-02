@@ -4,7 +4,7 @@ import { DESIGNS, PIECES } from '../src/data/beauty';
 import { ALL_GOODS } from '../src/data/goods';
 import { GOOD_ICONS, NEED_NAMES } from '../src/data/text';
 import { GROUPS } from '../src/ui/groups';
-import { painted } from '../src/ui/paint';
+import { painted, paintedTab, TAB_NAMES } from '../src/ui/paint';
 
 test('each group, tool, form and home sign has a painted picture', () => {
   const tools = GROUPS.flatMap(({ name, tools, more = [] }) => [name, ...tools, ...more]);
@@ -29,5 +29,18 @@ test('each picture for the great works, the hill, the mint, visitors and letters
   for (const name of Object.keys(more)) {
     expect(painted(name), name).toContain('class="paint more"');
     expect(painted(name, true), name).toContain('class="paint moreLarge"');
+  }
+});
+
+test('each tab of the screen has its own picture, open or not, with and without the seal, in both sizes', () => {
+  expect(TAB_NAMES.length).toBe(12);
+  for (const size of [24, 32] as const) {
+    const pictures = TAB_NAMES.flatMap((name) =>
+      [false, true].flatMap((isOpen) =>
+        [false, true].map((waits) => paintedTab(name, { isOpen, waits, size })),
+      ),
+    );
+    for (const picture of pictures) expect(picture).toMatch(/position:-\d+px -\d+px/);
+    expect(new Set(pictures).size).toBe(48);
   }
 });

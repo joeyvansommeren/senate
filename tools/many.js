@@ -11,13 +11,13 @@ if (document.querySelector('#screen-title')) {
 game.setSpeed(0);
 
 const more = {
-  streets: ['Bridge', 'Street gate', 'Milestone'],
+  works: ['Market gate', 'Arena', 'Milestone'],
   homes: ['Great house', 'Garden', 'Statue'],
   water: ['Water tower', 'Aqueduct', 'Physician'],
   food: ['Garden farm', 'Olive grove', 'Vineyard'],
   work: ["Master's kiln", 'Brickyard', 'Olive press', 'Quarry'],
   trade: ['Trade yard', 'Harbour'],
-  town: ['Forum', 'Tax office', 'School', 'Theatre'],
+  money: ['Courthouse', 'Tax office', 'School', 'Bank'],
 };
 for (const [name, names] of Object.entries(more))
   for (const building of names) {
@@ -27,7 +27,7 @@ for (const [name, names] of Object.entries(more))
     GROUPS.find((group) => group.name === name).tools.push(kind);
   }
 const all = GROUPS.flatMap(({ tools }) => tools);
-game.ask.tools = () => [...all, 'remove'];
+game.ask.tools = () => ['street', 'round', ...all, 'remove'];
 
 const goods = 'Olives Oil Grapes Wine Bricks Marble Iron Tools'.split(' ');
 const { town } = game;

@@ -1,0 +1,194 @@
+{
+ "today": [
+  0,
+  0
+ ],
+ "today-open": [
+  0,
+  32
+ ],
+ "today-waits": [
+  0,
+  64
+ ],
+ "today-open-waits": [
+  0,
+  96
+ ],
+ "homes": [
+  32,
+  0
+ ],
+ "homes-open": [
+  32,
+  32
+ ],
+ "homes-waits": [
+  32,
+  64
+ ],
+ "homes-open-waits": [
+  32,
+  96
+ ],
+ "water": [
+  64,
+  0
+ ],
+ "water-open": [
+  64,
+  32
+ ],
+ "water-waits": [
+  64,
+  64
+ ],
+ "water-open-waits": [
+  64,
+  96
+ ],
+ "safety": [
+  96,
+  0
+ ],
+ "safety-open": [
+  96,
+  32
+ ],
+ "safety-waits": [
+  96,
+  64
+ ],
+ "safety-open-waits": [
+  96,
+  96
+ ],
+ "food": [
+  128,
+  0
+ ],
+ "food-open": [
+  128,
+  32
+ ],
+ "food-waits": [
+  128,
+  64
+ ],
+ "food-open-waits": [
+  128,
+  96
+ ],
+ "workshops": [
+  160,
+  0
+ ],
+ "workshops-open": [
+  160,
+  32
+ ],
+ "workshops-waits": [
+  160,
+  64
+ ],
+ "workshops-open-waits": [
+  160,
+  96
+ ],
+ "trade": [
+  192,
+  0
+ ],
+ "trade-open": [
+  192,
+  32
+ ],
+ "trade-waits": [
+  192,
+  64
+ ],
+ "trade-open-waits": [
+  192,
+  96
+ ],
+ "money": [
+  224,
+  0
+ ],
+ "money-open": [
+  224,
+  32
+ ],
+ "money-waits": [
+  224,
+  64
+ ],
+ "money-open-waits": [
+  224,
+  96
+ ],
+ "gods": [
+  256,
+  0
+ ],
+ "gods-open": [
+  256,
+  32
+ ],
+ "gods-waits": [
+  256,
+  64
+ ],
+ "gods-open-waits": [
+  256,
+  96
+ ],
+ "gardens": [
+  288,
+  0
+ ],
+ "gardens-open": [
+  288,
+  32
+ ],
+ "gardens-waits": [
+  288,
+  64
+ ],
+ "gardens-open-waits": [
+  288,
+  96
+ ],
+ "shows": [
+  320,
+  0
+ ],
+ "shows-open": [
+  320,
+  32
+ ],
+ "shows-waits": [
+  320,
+  64
+ ],
+ "shows-open-waits": [
+  320,
+  96
+ ],
+ "greatWorks": [
+  352,
+  0
+ ],
+ "greatWorks-open": [
+  352,
+  32
+ ],
+ "greatWorks-waits": [
+  352,
+  64
+ ],
+ "greatWorks-open-waits": [
+  352,
+  96
+ ]
+}

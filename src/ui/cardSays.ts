@@ -1,3 +1,4 @@
+import { stillHungry } from '../sim/doorShop';
 // What a card says now. The lines are in src/data/text/cards.ts, each for the moments in which it is true. Something that
 // stands still, burns or waits speaks only about that: a line about the busy life of a shut bakery would not be true.
 
@@ -98,7 +99,7 @@ export function momentOfPiece(t: Town, p: BeautyBuilding): CardMoment {
 /** All that is true now, the most important first. "own" is the state of the thing itself. */
 export function momentsNow(t: Town, own?: CardMoment): CardMoment[] {
   if (own && ALONE.includes(own)) return [own];
-  const isHungry = t.state.blds.some((b) => b.live && b.hungry > 0);
+  const isHungry = t.state.blds.some(stillHungry);
   const moments = [
     own,
     isHungry && 'hungry',
@@ -111,7 +112,7 @@ export function momentsNow(t: Town, own?: CardMoment): CardMoment[] {
 /** A plot is about one family, and not about the whole town. */
 export function momentsOfPlot(t: Town, home: Bld): CardMoment[] {
   if (stateOf(t, home) === 'burns') return ['burns'];
-  if (home.hungry > 0) return ['hungry'];
+  if (stillHungry(home)) return ['hungry'];
   const now = momentsNow(t, home.live ? 'works' : undefined).filter((one) => one !== 'hungry');
   // Nobody buys a larger window for an empty plot.
   return home.live ? now : now.filter((one) => one !== 'rich');

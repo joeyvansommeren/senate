@@ -64,7 +64,7 @@ let front = 0;
 export const frontInHand = (kind: Kind) => (isOblong(kind) ? front : 0);
 /** True if there is something to turn. */
 export function turnBuildingInHand(): boolean {
-  if (!isOblong(game.tool as Kind)) return false;
+  if (!(game.tool in BUILDINGS) || !isOblong(game.tool as Kind)) return false;
   front = (front + 1) % 4;
   return true;
 }

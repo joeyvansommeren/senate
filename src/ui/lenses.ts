@@ -1,9 +1,9 @@
-// The plans at the bottom, with the buttons that turn the map and take a step back.
+// Plan numbers never depend on the rules of the current town.
+
 import { WORDS } from '../data/beauty';
 import { ELITE_SIGNS } from '../data/elite';
 import { BEST_QUALITY } from '../data/homes';
 import {
-  BAR,
   BUILDING_NAMES,
   CARTS,
   FIRE_PANEL,
@@ -14,51 +14,98 @@ import {
   RIVER_WORDS,
 } from '../data/text';
 import { ELITE_WORDS } from '../data/text/elite';
+import { SCREEN } from '../data/text/screen';
 import { hasRoof, heatStep, openRoofs } from '../sim/fire';
 import { sendersPast } from '../sim/quiet';
 import type { Need } from '../sim/types';
 import { leavesOf } from '../view/beautyMap';
 import { askedNow, bestQuality, wantedBy } from '../view/plans';
+import { isService, type Service, serviceSigns } from '../view/servicePlans';
 import type { Lens } from '../view/view';
+import { sources, waterCounts } from '../view/waterPlan';
 import { $, html, onAction, paint, setHidden } from './dom';
 import { housesWant } from './elite';
 import { game, redrawMarks } from './game';
+import type { GroupName } from './groups';
 import { svg } from './icons';
 import { showInfo } from './info';
 import { closeLedger } from './ledger';
 import { showBuilding } from './look';
 
-/** The keys 1 to 6 choose these. */
-const ALL_LENSES = ['rounds', 'errands', 'missing', 'busy', 'beauty', 'safety'] as const satisfies Lens[];
+const ALL_LENSES = [
+  'rounds',
+  'errands',
+  'missing',
+  'busy',
+  'beauty',
+  'safety',
+  'drinking',
+  'labour',
+  'meals',
+  'worship',
+] as const satisfies Lens[];
+const owners: Partial<Record<GroupName, Lens[]>> = {
+  today: ['rounds', 'errands'],
+  homes: ['missing'],
+  trade: ['busy'],
+  gardens: ['beauty'],
+  water: ['drinking'],
+  work: ['labour'],
+  food: ['meals'],
+  gods: ['worship'],
+  safety: ['safety'],
+};
 export function lensesNow() {
   const { beauty, fire } = game.town.rules;
-  return ALL_LENSES.filter((lens) => (lens !== 'beauty' || beauty) && (lens !== 'safety' || fire));
+  return ALL_LENSES.map((name) =>
+    (name === 'beauty' && !beauty) || (name === 'safety' && !fire) ? undefined : name,
+  );
 }
-
+export function planButtons(subject: GroupName | 'story', before = '') {
+  const all = lensesNow();
+  const names = subject === 'story' ? all : (owners[subject] ?? []);
+  const plans = names.map((name) => {
+    if (!name || name === 'none') return '';
+    const key = String((all.indexOf(name) + 1) % 10);
+    return key
+      ? `<button class="flat" data-do="lens" data-lens="${name}" aria-pressed="${game.view.lens === name}" aria-keyshortcuts="${key}">${LENS_NAMES[name]}<kbd>${key}</kbd></button>`
+      : '';
+  });
+  return `<div class="views">${before}${plans.join('')}</div>`;
+}
 export function refreshLenses() {
-  const { lens } = game.view;
-  const plans = lensesNow().map(
-    (name, i) =>
-      `<button class="flat" data-do="lens" data-lens="${name}" aria-pressed="${lens === name}" title="${LENS_NAMES[name]} (${i + 1})"><kbd>${i + 1}</kbd>${LENS_NAMES[name]}</button>`,
-  );
-  const { canUndo, undoEnds, undoGives, undoLoses } = game.town;
-  const undo = undoGives === undefined ? BAR.undo : BAR.undoGives(undoGives, undoLoses);
-  // Nothing is left to take back, because a giant stands where something else stood.
-  const noUndo = !canUndo && undoEnds ? BAR.undoEnds(BUILDING_NAMES[undoEnds]) : '';
-  const button = (what: string, name: string, key: string, off = false, why = '') =>
-    `<button class="flat icon" data-do="${what}" aria-label="${name}" title="${why || `${name} (${key})`}"${off ? ' disabled' : ''}>${svg(what)}</button>`;
-  paint(
-    $('plans'),
-    html(
-      `<div>${plans.join('')}</div><div>`,
-      button('left', BAR.turnLeft, 'Q'),
-      button('right', BAR.turnRight, 'E'),
-      // The same key has another name on a Mac.
-      button('undo', undo, /Mac|iP(?:hone|ad)/.test(navigator.platform) ? '⌘Z' : 'Ctrl Z', !canUndo, noUndo),
-      '</div>',
-    ),
-  );
+  for (const button of $('subject').querySelectorAll<HTMLElement>('[data-lens]'))
+    button.setAttribute('aria-pressed', String(game.view.lens === button.dataset.lens));
   refreshLegend();
+}
+function serviceLegend(lens: Service) {
+  const rows = new Map<string, number>();
+  for (const { mark, words } of serviceSigns(game.town, lens)) {
+    const n = Number(mark.replace('!', ''));
+    const symbol =
+      mark === '!' || Number.isNaN(n) ? mark : (mark.startsWith('!') ? '! ' : '') + ('●'.repeat(n) || '○');
+    const label = `${symbol} ${words}`;
+    rows.set(label, (rows.get(label) ?? 0) + 1);
+  }
+  return (
+    [...rows].map(([label, count]) => `<li class="service">${label} <b>${count}</b></li>`).join('') ||
+    `<li>${NOTHING_MISSING}</li>`
+  );
+}
+function waterLegend() {
+  const counts = waterCounts(game.town);
+  const shapes = {
+    fountain: 'M10 1 L16 10 C20 21 0 21 4 10 Z',
+    well: 'M10 4 a6 6 0 1 1 -.01 0',
+    pipe: 'M3 5 H14 V17',
+    dry: 'M4 4 L16 16 M4 16 L16 4',
+  };
+  return sources
+    .map(
+      (name) =>
+        `<li data-key="${name}"><svg width="20" height="20" aria-hidden="true"><path d="${shapes[name]}" stroke="${name === 'dry' ? '#873d33' : '#214f65'}" fill="${name === 'fountain' ? '#214f65' : 'none'}" stroke-width="3"/></svg>${SCREEN[name]} <b>${counts[name]}</b></li>`,
+    )
+    .join('');
 }
 
 /** The names of the signs in the plan "Missing", and how many homes have each of them. */
@@ -69,12 +116,22 @@ function refreshLegend() {
   const isCarts = view.lens === 'busy' && best >= BEST_QUALITY;
   const isBeauty = view.lens === 'beauty';
   const isSafety = view.lens === 'safety';
-  setHidden(box, view.lens !== 'missing' && !isCarts && !isBeauty && !isSafety);
+  setHidden(
+    box,
+    !isService(view.lens) &&
+      view.lens !== 'drinking' &&
+      view.lens !== 'missing' &&
+      !isCarts &&
+      !isBeauty &&
+      !isSafety,
+  );
   if (box.hidden) {
     keepRoom(0);
     return;
   }
-  if (isCarts) paint(box, cartsLegend());
+  if (isService(view.lens)) paint(box, serviceLegend(view.lens));
+  else if (view.lens === 'drinking') paint(box, waterLegend());
+  else if (isCarts) paint(box, cartsLegend());
   else if (isSafety) paint(box, safetyLegend());
   // The colours of the map keep their words, also when the player asked about some homes.
   else if (isBeauty) paint(box, needRows(askedRow()) + beautyLegend());

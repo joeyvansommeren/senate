@@ -2,6 +2,7 @@
 import { box as boxLog } from '../blackbox/box';
 import { BAR, coins, dateName, MONTH_NAMES, months, number, type PageName, SHOW_BAR } from '../data/text';
 import { SAGA_WORDS } from '../data/text/sagas';
+import { ITALY } from '../data/text/screen';
 import { DAY } from '../data/theatre';
 import { type Season, today } from '../sim/calendar';
 import { countPeople } from '../sim/homes';
@@ -57,6 +58,7 @@ export function refreshBar() {
       ),
       '</div><div class="more">',
       `<button class="flat" data-do="ledger" aria-pressed="${isLedgerOpen()}" aria-keyshortcuts="l" title="${BAR.ledger} (L)">${svg('ledger')}${BAR.ledger}</button>`,
+      `<button class="flat" data-do="italy" aria-keyshortcuts="j" title="${ITALY.title} (J)">${ITALY.title}</button>`,
       `<button class="flat icon" data-do="settings" aria-label="${BAR.settings}" title="${BAR.settings} (,)">${svg('settings')}</button>`,
       '</div>',
     ),

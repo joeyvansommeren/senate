@@ -95,27 +95,18 @@ export const RANK_PAGE = {
   good: (n: number) => `${number(n)} Comfortable or Handsome ${plural(n, 'home', 'homes')}`,
   restore: `Keep ${COMFORTABLE_HOMES} homes Comfortable or Handsome for ${RESTORE_MONTHS} months in a row.`,
   /** On the wall. The page has the task. */
-  fewer: `For ${RESTORE_MONTHS} months we had fewer than ${COMFORTABLE_HOMES} good homes. I’ve put the board out again. See Town in the ledger.`,
+  fewer: `For ${RESTORE_MONTHS} months we had fewer than ${COMFORTABLE_HOMES} good homes. I’ve put the board out again. See Goals and council in the ledger.`,
   restored: `For ${RESTORE_MONTHS} months I counted at least ${COMFORTABLE_HOMES} good homes. I’ve put the board away.`,
   stay: 'Keep building',
   nowOf: (now: number, wants: number) => `${number(now)} of ${number(wants)}`,
-  /** One word for the folded card in the corner. */
-  short: {
-    people: 'People',
-    food: 'Fed',
-    trade: 'Sales',
-    table: 'Good meals',
-    homes: 'Homes',
-    comfort: 'Good months',
-  },
-  /** Rows of the Town page. */
+  /** Rows of the Goals and council page. */
   steps: {
     people: 'People',
     food: 'Fed by our own land',
     trade: 'Coins from sales in 12 months',
     table: 'Eat bread and a second food',
     homes: 'Comfortable homes or better',
-    comfort: `Good months`,
+    comfort: `Months with ${COMFORTABLE_HOMES} Comfortable homes`,
   },
 };
 /** What stops the next rank. The reasons of homes are in NEED_REASONS. */

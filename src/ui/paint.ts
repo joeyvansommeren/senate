@@ -1,5 +1,5 @@
 // One sheet for goods and groups, one for the tools, and one for the great works, the hill, the mint, visitors and letters.
-// The first and the last also have a copy of twice the size.
+// The first and the last also have a copy of twice the size. The tabs of the screen have sheets of their own, for 24 and for 32 pixels.
 
 import small from '../../art/icons/icons-24.json';
 import smallUrl from '../../art/icons/icons-24.png';
@@ -9,6 +9,12 @@ import more from '../../art/icons/more-24.json';
 import moreUrl from '../../art/icons/more-24.png';
 import moreLarge from '../../art/icons/more-48.json';
 import moreLargeUrl from '../../art/icons/more-48.png';
+import tabs24 from '../../art/icons/tabs-24.json';
+import tabs24Url from '../../art/icons/tabs-24.png';
+import tabs32 from '../../art/icons/tabs-32.json';
+import tabs32Url from '../../art/icons/tabs-32.png';
+import tabs48Url from '../../art/icons/tabs-48.png';
+import tabs64Url from '../../art/icons/tabs-64.png';
 import tools from '../../art/icons/tools.json';
 import toolsUrl from '../../art/icons/tools.png';
 import { GOD_IDS } from '../data/gods';
@@ -19,12 +25,23 @@ const sheets = {
   tools: { url: toolsUrl, cells: tools },
   more: { url: moreUrl, cells: more },
   moreLarge: { url: moreLargeUrl, cells: moreLarge },
+  tabs24: { url: tabs24Url, cells: tabs24 },
+  tabs32: { url: tabs32Url, cells: tabs32 },
+  // The same two for a sharp screen. Only the page reads them, at half their size: see .paint.tabs24 in index.html.
+  tabs48: { url: tabs48Url, cells: tabs24 },
+  tabs64: { url: tabs64Url, cells: tabs32 },
 };
 type Sheet = keyof typeof sheets;
 type Picture = keyof typeof small | keyof typeof tools | keyof typeof more;
 
 // A workshop shows what it makes. The group Food carries a sheaf, the food shop a bowl.
 const symbols: Record<string, Picture> = {
+  today: 'month',
+  safety: 'watch',
+  money: 'coin',
+  shows: 'theatre',
+  works: 'crane',
+  gods: 'shrine',
   sheaf: 'food',
   street: 'streets',
   plot: 'homes',
@@ -121,6 +138,20 @@ export function painted(name: string, big = false) {
   const at = cell(name, big);
   if (!at) return '';
   return `<i class="paint ${at.sheet}" aria-hidden="true" style="background-position:-${at.x}px -${at.y}px"></i>`;
+}
+
+/** The twelve subjects of the screen. They have their own names: "water" is also a tool. */
+export const TAB_NAMES = [
+  ...['today', 'homes', 'water', 'safety', 'food', 'workshops'],
+  ...['trade', 'money', 'gods', 'gardens', 'shows', 'greatWorks'],
+] as TabName[];
+export type TabName = Exclude<keyof typeof tabs24, `${string}-${string}`>;
+/** isOpen: it lies on the red. waits: a seal at its upper left. */
+export function paintedTab(name: TabName, { isOpen = false, waits = false, size = 24 as 24 | 32 } = {}) {
+  const key = [name, isOpen && 'open', waits && 'waits'].filter(Boolean).join('-');
+  const cells: Record<string, number[]> = size === 32 ? tabs32 : tabs24;
+  const [x, y] = cells[key];
+  return `<i class="paint tabs${size}" aria-hidden="true" style="background-position:-${x}px -${y}px"></i>`;
 }
 
 export function paintSign(pen: CanvasRenderingContext2D, name: string) {

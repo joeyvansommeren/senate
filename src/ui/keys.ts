@@ -22,16 +22,19 @@ import { closeScreen, isCalm, isOnTop, isOpen } from './screens';
 import { shortcutKey } from './shortcuts';
 import { toggleSmallMap } from './smallMap';
 import {
-  closeDrawer,
+  backToToday,
+  closeFind,
   FORM_KEY,
-  hasDrawer,
+  foldPanel,
   hasTool,
+  isFinding,
   setTool,
   TOOL_KEYS,
   takeNextForm,
   toggleFind,
   toggleTool,
 } from './tools';
+import { showItaly } from './tradeMap';
 import { nextTrouble } from './troubles';
 import { fightKey } from './war/command';
 
@@ -53,11 +56,12 @@ const toolOfKey = (key: string) => (Object.keys(TOOL_KEYS) as Tool[]).find((tool
 function closeTop() {
   if (hasCard()) closeCard();
   else if (game.tool !== 'hand') setTool('hand');
-  else if (hasDrawer()) closeDrawer();
+  else if (isFinding()) closeFind();
   else if (isLedgerOpen()) closeLedger();
   else if (hasInfo()) closeInfo();
   else if (hasNotice()) closeNotice();
   else if (game.view.lens !== 'none') setLens(game.view.lens);
+  else backToToday();
 }
 
 function keyDown(e: KeyboardEvent) {
@@ -76,6 +80,7 @@ function keyDown(e: KeyboardEvent) {
   if (isOpen()) {
     // The key that opened a screen also closes it.
     if (key === ',' && isOnTop('settings')) closeScreen('settings');
+    if (key === 'j' && isOnTop('italy')) closeScreen('italy');
     if (key === 'd' && isOnTop('wall')) closeScreen('wall');
     return;
   }
@@ -111,9 +116,11 @@ function keyDown(e: KeyboardEvent) {
     if (!e.repeat) togglePause();
     return;
   }
+  if (key === 'p') foldPanel();
+  if (key === 'j') showItaly();
   if (key === 'l') toggleLedger();
   // A town in which nothing waits says so itself.
-  if (key === 'n' && !nextTrouble()) openPage('town');
+  if (key === 'n' && !nextTrouble()) openPage('goals');
   if (key === 'm') toggleSmallMap();
   if (key === 'c') copyTool();
   if (key === 'i') meetChosen(pointerOnMap());
@@ -133,7 +140,8 @@ function keyDown(e: KeyboardEvent) {
   const arrow = ARROWS[key];
   // There the sign minus stands in that row too, and without NumLock the pad has arrows. Such a key has done its work.
   const isFree = !arrow && !'+=-'.includes(key);
-  const lens = lensesNow()[Number(/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]) - 1];
+  const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
+  const lens = digit && lensesNow()[(Number(digit) + 9) % 10];
   if (lens && isFree) setLens(lens);
   // In the annals the years go by, and the map stands still.
   if (arrow?.[0] && isPageOpen('annals')) {

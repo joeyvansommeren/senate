@@ -20,12 +20,14 @@ import { showInfo } from './info';
 import { showBuilding } from './look';
 import { districtsPage } from './pageDistricts';
 import { foodPage } from './pageFood';
+import { goalsPage } from './pageGoals';
 import { goodsPage, hasShelves } from './pageGoods';
 import { moneyPage } from './pageMoney';
 import { peoplePage } from './pagePeople';
-import { townPage } from './pageTown';
+import { adviser } from './reportFacts';
 import { keepRows, letGo, watchPointer } from './steady';
-import { closeDrawer, hasTool } from './tools';
+import { subjectPage } from './subjectPages';
+import { closeFind, hasTool } from './tools';
 import { defencePage, hasDefence } from './war/defence';
 import { forgetRefusal } from './workplace';
 
@@ -50,7 +52,7 @@ const hasDistricts = () =>
 const has = (kind: Bld['kind']) => game.town.state.blds.some((b) => b.kind === kind);
 /** In the order of the list. */
 const PAGES: Page[] = [
-  { name: 'town', key: 't', exists: () => true, html: townPage },
+  { name: 'goals', key: 't', exists: () => true, html: goalsPage },
   {
     name: 'people',
     key: 'p',
@@ -75,13 +77,37 @@ const PAGES: Page[] = [
   },
   { name: 'money', key: 'm', exists: () => !game.town.isTest, html: moneyPage },
   { name: 'defence', key: 'x', exists: hasDefence, html: defencePage },
+  {
+    name: 'water',
+    key: 'w',
+    exists: () => hasTool('well') || has('well') || has('fountain'),
+    html: () => subjectPage('water'),
+  },
+  {
+    name: 'safety',
+    key: 's',
+    exists: () => game.town.rules.fire || hasDefence() || hasTool('watch'),
+    html: () => subjectPage('safety'),
+  },
+  {
+    name: 'culture',
+    key: 'c',
+    exists: () => hasTool('shrine') || hasTool('theatre') || has('shrine'),
+    html: () => subjectPage('culture'),
+  },
+  {
+    name: 'works',
+    key: 'b',
+    exists: () => hasTool('temple') || game.town.state.blds.some((b) => !!b.work),
+    html: () => subjectPage('works'),
+  },
   { name: 'annals', key: 'a', exists: hasAnnals, html: annalsPage },
 ];
 const pagesNow = () => PAGES.filter((page) => page.exists());
 
 /** The page that is open, and the one that was open last. */
 let now: PageName | null = null;
-let last: PageName = 'town';
+let last: PageName = 'goals';
 let beforeLedger: HTMLElement | null = null;
 export const isLedgerOpen = () => now !== null;
 export const isPageOpen = (name: PageName) => now === name;
@@ -118,7 +144,7 @@ export function openPage(name: PageName) {
   if (game.tool === 'district' || game.tool === 'copy') commands.setTool('hand');
   if (game.drag) dropDrag();
   if (now !== page) forgetRefusal();
-  closeDrawer();
+  closeFind();
   if (Object.keys(game.view.chosen).length) {
     game.view.chosen = {};
     showInfo();
@@ -144,17 +170,17 @@ export function closeLedger() {
 }
 export function toggleLedger() {
   if (now) closeLedger();
-  else openPage(pageFor(last) ?? 'town');
+  else openPage(pageFor(last) ?? 'goals');
 }
 /** Another town opens. */
 export function forgetPages() {
   closeLedger();
-  last = 'town';
+  last = 'goals';
 }
 
 export function refreshLedger() {
   const box = $('ledger');
-  if (now && !pageFor(now)) now = 'town';
+  if (now && !pageFor(now)) now = 'goals';
   setHidden(box, !now);
   document.body.classList.toggle('reads', !!now);
   if (!now) return;
@@ -165,7 +191,7 @@ export function refreshLedger() {
   box.classList.toggle('alone', pages.length < 2);
   const words = html(
     pages.length > 1 && `<nav aria-label="Pages">${pages.map(pageRow).join('')}</nav>`,
-    `<article tabindex="-1" aria-label="${PAGE_NAMES[now]}" data-key="${now}"><h1>${sentences(says)}</h1>${body}</article>`,
+    `<article tabindex="-1" aria-label="${PAGE_NAMES[now]}" data-key="${now}">${adviser(now)}<h1>${sentences(says)}</h1>${body}</article>`,
     helpButton(ledgerTopics[now]),
     `<button class="flat icon close" data-do="close-ledger" aria-label="${CLOSE}">${svg('close')}</button>`,
   );

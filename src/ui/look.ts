@@ -40,8 +40,8 @@ export function isInSight(tile: number, room?: Rect) {
 /** The part of the screen that no panel covers. */
 export function freeRoom(): Rect {
   const side = (id: string) => ($(id).hidden ? undefined : $(id).getBoundingClientRect());
-  const isLeft = $('info').classList.contains('left');
-  // A tall cabinet holds the guide on the right, above the map. Only a separate guide takes room on the left.
+  const isLeft = innerWidth > 1000 && $('info').classList.contains('left');
+  // A folded guide leaves the street on the left free.
   const folded = $('guide').querySelector('.guide-fold[aria-expanded=false]')?.getClientRects().length;
   const guide = folded ? undefined : side('guide');
   const left = (isLeft && side('info')?.right) || (guide?.left === 0 ? guide.right : 0);

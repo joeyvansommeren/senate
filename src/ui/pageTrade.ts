@@ -152,7 +152,7 @@ function moreHtml(good: Good, rows: TradeRow[]) {
   const says = [!town.state.freePlay?.scenario && TRADE.more, beds].filter(Boolean).join(' ');
   return says && `<p class="dim">${says}</p>`;
 }
-function detail(good: Good, rows: TradeRow[], place: number | undefined) {
+function detail(good: Good, rows: TradeRow[], place: number | undefined, compact = false) {
   const winter = good === 'grain' && currentDeal(game.town);
   const first = rows.find(isOn);
   const kept = Math.max(...rows.map((row) => row.kept));
@@ -170,16 +170,16 @@ function detail(good: Good, rows: TradeRow[], place: number | undefined) {
         isOn(row) &&
           !rows.slice(i + 1).some((later) => isOn(later) && waitText(later) === waitText(row)) &&
           waitHtml(row),
-        priceStrip(row),
+        !compact && priceStrip(row),
       ),
     ),
-    resold && `<p class="dim">${TRADE.resold(resold.units)}</p>`,
+    !compact && resold && `<p class="dim">${TRADE.resold(resold.units)}</p>`,
     rows.some((row) => row.way === 'sell') && deliveryHtml(good),
-    `<p class="dim">${TRADE.counted}</p>`,
-    rows.some((row) => row.way === 'sell') && moreHtml(good, rows),
+    !compact && `<p class="dim">${TRADE.counted}</p>`,
+    !compact && rows.some((row) => row.way === 'sell') && moreHtml(good, rows),
     first &&
       `<div class="limit"><span>${name}</span><div class="stepper">${step(first.order.loads - 1, 'less')}<output>${first.order.loads}</output>${step(first.order.loads + 1, 'more')}</div></div>`,
-    first && priceWish(good, first.way, first.order),
+    !compact && first && priceWish(good, first.way, first.order),
     first?.way === 'sell' && kept > 0 && `<p class="dim">${TRADE.kept(inLoads(kept))}</p>`,
     place !== undefined &&
       `<button class="link" data-do="go" data-id="${place}">${svg('pin', 16)}${GUIDE_WORDS.show}</button>`,
@@ -232,3 +232,29 @@ onAction({
     commands.refresh();
   },
 });
+
+export function tradeControls() {
+  if (!game.town.state.freePlay) return '';
+  const all = tradeRows(game.town);
+  const { town } = game;
+  const seen = (good: Good) =>
+    ask.stockOf(town, good) > 0 ||
+    Object.values(town.state.flows[good] ?? {}).some((list) => Array.isArray(list) && list.some(Boolean)) ||
+    all.some((row) => row.good === good && row.done);
+  return [...new Set(all.map((row) => row.good))]
+    .filter(seen)
+    .sort((a, b) => Number(b === 'pottery') - Number(a === 'pottery'))
+    .map((good) =>
+      html(
+        `<button class="flat item" data-do="open-good" data-good="${good}" aria-expanded="${openGood === good}">${goodPicture(good)}<span>${GOOD_NAMES[good]}</span>${inLoads(ask.stockOf(game.town, good))}${svg(openGood === good ? 'up' : 'down', 16)}</button>`,
+        openGood === good &&
+          `<div class="order-detail">${detail(
+            good,
+            all.filter((row) => row.good === good),
+            undefined,
+            true,
+          )}</div>`,
+      ),
+    )
+    .join('');
+}

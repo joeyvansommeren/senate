@@ -12,7 +12,7 @@ import { missingNeeds } from '../src/sim/homes';
 import { loadTown, saveTown } from '../src/sim/save';
 import { tools } from '../src/sim/story';
 import { Town } from '../src/sim/town';
-import { groupOf } from '../src/ui/groups';
+import { BAR_TOOLS, groupOf } from '../src/ui/groups';
 import { lossOf } from '../src/ui/losses';
 import { potter } from './beauty-town';
 import { put, valley } from './small-valley';
@@ -25,7 +25,7 @@ test('every piece has a tool, and only free play has gardens', () => {
   const others = DRAWN_PIECES.filter((kind) => !(free as string[]).includes(kind));
   expect(new Set(others)).toEqual(new Set([...DESIGNS.border, 'trophy'] as const));
   expect(free).toContain('border');
-  for (const tool of free) if (tool !== 'remove') expect(groupOf(tool), tool).toBeDefined();
+  for (const tool of free) if (!BAR_TOOLS.includes(tool)) expect(groupOf(tool), tool).toBeDefined();
   for (const mode of ['story', 'test'] as const) expect(tools(valley(mode))).not.toContain('garden');
 });
 

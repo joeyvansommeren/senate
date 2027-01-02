@@ -10,6 +10,7 @@ import {
   STAFF_GROUP_NAMES,
 } from '../data/text';
 import { ELITE_WORDS } from '../data/text/elite';
+import { stillHungry } from '../sim/doorShop';
 import { elitesOf } from '../sim/elite';
 import { countPeople } from '../sim/homes';
 import { jobsOf } from '../sim/staff';
@@ -57,7 +58,7 @@ function homeRows() {
   const rows = QUALITY_NAMES.map((name, quality) => {
     const these = homes.filter((b) => b.q === quality);
     if (!these.length) return '';
-    const hungry = these.filter((b) => b.hungry > 0);
+    const hungry = these.filter(stillHungry);
     const wants = new Map<Need, Bld[]>();
     for (const b of these) {
       const need = wantedBy(town, b, best);

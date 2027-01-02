@@ -104,7 +104,7 @@ export const FAVOUR_LINES: Record<FavourId, FavourLines> = {
   },
 };
 
-/** On the panel of the sign writer and on the page Town. */
+/** On the panel of the sign writer and on the page Goals and council. */
 export const FAVOUR = {
   asks: (id: FavourId) => `${FAVOUR_WORDS[id].name} asks a favour`,
   yes: 'Yes',

@@ -159,7 +159,7 @@ export function readPage() {
     throw Error(`No save for ${slot}`);
   const modal = top?.id ?? (document.querySelector('#card.open') ? 'card' : '');
   const ledger = document.querySelector<HTMLElement>('#ledger:not([hidden]) article')?.dataset.key;
-  const panel = ['drawer', 'ledger', 'info', 'notice'].find((id) => {
+  const panel = ['subject-list', 'ledger', 'info', 'notice'].find((id) => {
     const box = document.getElementById(id)!;
     return (id !== 'notice' || box.querySelector('[data-do=close-notice]')) && visible(box);
   });

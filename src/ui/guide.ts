@@ -45,6 +45,9 @@ import { withdrawnPrice } from './withdrawnPrice';
 /** The step that is on the screen. */
 let lastTown: typeof game.town | undefined;
 let step = '';
+let autoFold = 0;
+let wasSmall = false;
+const smallGuide = () => innerWidth <= 1080 && innerHeight <= 700;
 /** What the player chose from the offers of the land, until it stands there. */
 let chosen: ToolName | undefined;
 
@@ -80,9 +83,15 @@ export function refreshGuide() {
     : (orderAsked() ?? favourPanel() ?? patronPanel() ?? eliteGiftPanel() ?? aimPanel());
   const now = asked ? null : thought;
   const order = asked ? asked.says : orderLine() + favourLine();
-  if (lastTown !== town || step !== (now?.id ?? '')) {
+  if (smallGuide() && !wasSmall) box.classList.remove('expanded');
+  wasSmall = smallGuide();
+  const taskKey = asked?.title ?? now?.id ?? '';
+  if (lastTown !== town || step !== taskKey) {
+    const changed = lastTown === town && !!taskKey;
+    if (smallGuide()) box.classList.toggle('expanded', changed);
+    autoFold = changed && smallGuide() ? performance.now() + 9000 : 0;
     lastTown = town;
-    step = now?.id ?? '';
+    step = taskKey;
     chosen = undefined;
     hideMark();
   }
@@ -97,9 +106,15 @@ export function refreshGuide() {
   const task = choice
     ? (choice.needsStreet ? FREE_STREET : FREE_CHOSEN)(nameOf(choice.tool).toLowerCase())
     : now && ((hasFields(town) && FARMHOUSE_TASKS[now.task]) || now.task);
+  if (autoFold && performance.now() >= autoFold && !box.matches(':hover,:focus-within')) {
+    if (smallGuide()) box.classList.remove('expanded');
+    autoFold = 0;
+  }
   const expanded = box.classList.contains('expanded');
   const first = task?.split('. ')[0] ?? '';
-  const cue = warnings || (asked ? asked.title : first.length <= 24 ? first : tool ? nameOf(tool) : '');
+  const notice = $('notice').querySelector('.box:not(.unsaved) p')?.textContent;
+  const cue =
+    notice || warnings || (asked ? asked.title : first.length <= 24 ? first : tool ? nameOf(tool) : '');
   const play = playOf(town);
   const journey = play?.book.state === 'won' && play.def.after;
   const following = story?.ended
@@ -138,7 +153,7 @@ export function refreshGuide() {
         `<button class="flat guide-fold" data-do="fold-guide" aria-expanded="${expanded}">${GUIDE_WORDS.guide}`,
         !expanded &&
           cue &&
-          `<span${warnings || urgentStep(now) ? ' class="warn"' : ''}>${asText(cue)}</span>`,
+          `<span title="${asText(cue)}"${warnings || urgentStep(now) ? ' class="warn"' : ''}>${asText(cue)}</span>`,
         `${svg(expanded ? 'down' : 'up', 16)}</button>`,
         // The text scrolls if it must. The answers stay in sight below it.
         '<div class="told" data-key="told">',
@@ -239,9 +254,13 @@ function wallHtml() {
 }
 
 onAction({
-  'fold-guide': () => {
-    $('guide').classList.toggle('expanded');
+  'fold-guide': (button) => {
+    autoFold = 0;
+    const guide = $('guide');
+    const open = button.dataset.open === 'true';
+    guide.classList.toggle('expanded', open || !guide.classList.contains('expanded'));
     commands.refresh();
+    if (open) guide.querySelector<HTMLElement>('footer button')?.focus();
   },
   'count-now': () => {
     game.town.countNow();

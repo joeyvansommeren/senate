@@ -1,4 +1,4 @@
-// Peace, raids or wars: three buttons and one line. At the founding, and later on the page Town, where peace begins at once and the others wait for 1 January.
+// Peace, raids or wars: three buttons and one line. At the founding, and later on the page Goals and council, where peace begins at once and the others wait for 1 January.
 
 import { MODES } from '../../data/modes';
 import { WAR_CHANGE, WAR_CHOICE, WAR_LINES, WAR_SETTINGS } from '../../data/text/war';

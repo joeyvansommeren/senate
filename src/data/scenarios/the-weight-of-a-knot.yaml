@@ -17,7 +17,7 @@ early count: 2
 cards:
   - You keep the chest at Comum. Vettia of Clavenna paid for bronze by weight. She bit one coin and sent all 10 bags back. Each weighed one coin less than Sura wrote. His name is on our scales.
   - Settle all 10 bags by 1 December 19 BCE. Keep 200 people in town and 4 months of food. Each full load of wool sold to Clavenna settles 1 bag. A public weighing in November settles 2 more.
-  - Place two Sheepfolds by the meadow now. Or open Ledger, then Town, then A coin of our own. Choose Strike our own. Place the Mint and Gold washers before November. Keep 120 coins from gold for 8 bags in April.
+  - Place two Sheepfolds by the meadow. Or open Ledger, Goals and council, then A coin of our own. Choose Strike our own. Place the Mint and Gold washers before November. Keep 120 coins from gold for 8 bags in April.
 
 people:
   sura: { name: Sura, who: keeps the scales at Comum, face: salvius }
@@ -67,8 +67,8 @@ guide:
   - say: "People in town, {people} of 200 needed. A Plain home has room for 20 people."
     task: Check water and food. Add a House plot by a Street if you need room.
     until: { at least: { people: 200 } }
-  - say: Extend the Street past the Store to the meadow. For bronze, open Ledger, then Town, then A coin of our own.
-    task: Place two Sheepfolds under Work or choose Strike our own.
+  - say: Extend the Street past the Store to the meadow. For bronze, open Ledger, then Goals and council, then A coin of our own.
+    task: Place two Sheepfolds under Workshops or choose Strike our own.
     until: { date: November 20 BCE }
   - say: Gold washers work from November to February. Brown water halves the catch below. Bronze needs 60 coins for 4 bags or 120 for 8.
     task: Check Money. Keep the coins from gold until April.

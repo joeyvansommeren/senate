@@ -477,7 +477,7 @@ function layOut(
 /** The side that hides the least: the shade itself first, then how many of what the tool marks, then the panels. */
 function bestSide(shade: Box, words: Point, buttons: Point): Side {
   const marked = markedBoxes();
-  const panels = ['guide', 'drawer', 'notice', 'crossing', 'block', 'info'].flatMap((id) =>
+  const panels = ['guide', 'subject-list', 'notice', 'crossing', 'block', 'info'].flatMap((id) =>
     $(id).hidden ? [] : [$(id).getBoundingClientRect() as Box],
   );
   const cost = (side: Side) => {

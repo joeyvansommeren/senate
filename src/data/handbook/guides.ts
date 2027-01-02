@@ -528,7 +528,7 @@ export function guides(r: Rules): Page[] {
     guide(
       'favours',
       'A favour',
-      'Now and then somebody of the town asks for something that no coin buys. Read it under Town in the ledger, and say yes or no.',
+      'Now and then somebody of the town asks for something that no coin buys. Read it under Goals and council in the ledger, and say yes or no.',
       {
         paragraphs: [
           ...OFFERED_FAVOURS.map(
@@ -581,7 +581,7 @@ export function guides(r: Rules): Page[] {
         headings: [0],
         paragraphs: [
           'Your own coin earns nothing. You choose its picture from the life of the town: a bridge, a kiln, a sheep. It then stands beside Money, below our answers to other towns, and in the annals.',
-          'You can still strike one after you waited or cut the old ones. Open the page Town in the ledger and look for Our coin.',
+          'You can still strike one after you waited or cut the old ones. Open the page Goals and council in the ledger and look for Our coin.',
         ],
         tip: 'Is the chest thin? Cut them in half, and strike your own in a better year.',
         more: ['b-mint', 'money', 'council', ...(r.silver ? ['silver'] : [])],
@@ -816,9 +816,15 @@ export function guides(r: Rules): Page[] {
         ['L · D · M', 'Ledger, wall of notices, small map.'],
         [
           'G then T, P, D, F, G, M or A',
-          'Open Town, People, Districts, Food, Goods and trade, Money or Annals when available.',
+          'Open Goals and council, People, Districts, Food, Goods and trade, Money or Annals when available.',
         ],
-        ['1 to 6', 'The plans, in the order of their buttons. The same key closes one.'],
+        [
+          'G then W, S, C, B or X',
+          'Open Water, Safety, Gods and shows, Great works or Defence when available.',
+        ],
+        ['P', 'Fold or open the side panel.'],
+        ['J', 'Open or close Italy.'],
+        ['1 to 9 and 0', 'Open a map view. The same key closes it.'],
         ['N', 'Look for the next trouble.'],
         ['Comma', 'Open and close the settings.'],
         ['Command Z or Ctrl Z', 'Undo.'],

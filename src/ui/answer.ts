@@ -53,7 +53,7 @@ import type { Town } from '../sim/town';
 import type { Bld, Kind, Walker } from '../sim/types';
 import { stopsFor } from '../sim/visits';
 import { mournedAt } from '../sim/war/book';
-import { isAsked, monthsToRaid, raidOf } from '../sim/war/raids';
+import { isAsked, isAtGate, monthsToRaid, raidOf } from '../sim/war/raids';
 import { fetchesWater, templeOfGuest } from '../view/guests';
 import { lookOf, memberOf } from '../view/looks';
 import { handsFree, handsShort } from './numbers';
@@ -339,10 +339,9 @@ export function thoughts(
   }
   const raid = raidOf(t);
   if (raid) {
-    // They may wait three weeks before a shut gate, and then the month in which they were expected is over.
-    const left = monthsToRaid(t, raid);
-    const isHere = raid.waits !== undefined || left < 0;
-    const due = isHere ? FACT.raidHere : FACT.raid(MONTH_NAMES[(month - 1 + left) % 12]);
+    const due = isAtGate(t, raid)
+      ? FACT.raidHere
+      : FACT.raid(MONTH_NAMES[(month - 1 + monthsToRaid(t, raid)) % 12]);
     town('raid', due, isAsked(t, raid) ? t.bld(raid.aim) : undefined);
     if (home && speaker !== 'child' && isBandOut(t))
       add('raid', rotate(VOICES.bandOut, textHash(w.id, 'bandOut')).slice(0, 2), due);

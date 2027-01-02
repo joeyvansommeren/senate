@@ -68,7 +68,13 @@ views['1 cart limit'] = async (page) => {
   const button = page.locator('#info [data-do=show-place]');
   ok((await page.locator('#info .state').innerText()).includes('43 tiles'));
   equal((await button.innerText()).trim(), '3 too far');
-  await fits(page, '#info');
+  await fits(page, '#info .state');
+  // A long list of goods can scroll. Its first remedy must be visible without scrolling.
+  ok(
+    await button.evaluate(
+      (b) => b.getBoundingClientRect().bottom <= b.closest('#info')!.getBoundingClientRect().bottom,
+    ),
+  );
   await button.click();
   equal(await page.evaluate(() => game.view.markedTile), end);
   ok(await page.evaluate(() => game.view.marks.labels.includes('Carts reach this far')));
@@ -215,7 +221,7 @@ views['7 fifth home'] = async (page) => {
     Object.assign(near, { q: 2, family: 3 });
     town.state.freePlay!.rank = town.state.freePlay!.rankSeen = 3;
     town.rebuild();
-    turnPage('town');
+    turnPage('goals');
     return near.id;
   });
   const label = await page.locator('#ledger [data-step=homes]').innerText();
@@ -231,7 +237,7 @@ views['8 missing tax'] = async (page) => {
     town.state.freePlay!.coin = { state: 'short', since: 0 };
     town.state.tick = 2 * 840 + 1;
     town.state.coins = { taxes: [...Array(9).fill(0), 95, 95, 0] };
-    turnPage('town');
+    turnPage('goals');
   });
   await page.click('#ledger [data-do=coin]');
   const cost = await page.locator('#screen-coin .dim').innerText();
@@ -318,11 +324,12 @@ views['10 failing bed'] = async (page) => {
     step();
     return free.pieces[35].tile;
   });
+  if (await page.isVisible('[data-do=all-subjects]')) await page.click('[data-do=all-subjects]');
   await page.click('[data-group=gardens]');
-  const button = page.locator('#drawer [data-do=visit-garden]');
-  const label = await page.locator('#drawer [data-key=garden-visit]').innerText();
+  const button = page.locator('#subject-list [data-do=visit-garden]');
+  const label = await page.locator('#subject-list [data-key=garden-visit]').innerText();
   ok(label.includes('35 of 48') && label.includes('No gardener'), label);
-  await fits(page, '#drawer [data-key=garden-visit]');
+  await fits(page, '#subject-list [data-key=garden-visit]');
   await button.click();
   equal(await page.evaluate(() => game.view.chosen.piece), 36);
   equal(await page.evaluate(() => game.view.markedTile), tile);

@@ -97,7 +97,7 @@ export const touchChecks = (
         await t.take(tool);
         const before = await t.now();
         const [x, y] = await t.place(14, 24);
-        // The second one lands to the left: to the right lies the drawer of the gardens.
+        // The second one lands to the left: to the right lies the panelList of the gardens.
         await t.touch('touchStart', [x, y]);
         if (wait) await t.page.waitForTimeout(wait);
         if (slip) await t.touch('touchMove', [x + slip, y + slip / 2]);
@@ -320,6 +320,7 @@ export const touchChecks = (
       for (const y of [19, 20, 21, 22]) town.state.roads[y * town.map.size + 22] = 1;
       town.rebuild(true);
       view.centre(town, 21, 21);
+      view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
       step();
     });
     const walls = () => t.page.evaluate(() => (game.town.state.freePlay!.war!.walls ?? []).length);

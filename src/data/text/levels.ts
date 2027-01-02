@@ -1,7 +1,7 @@
 import { LEVELS, type Level } from '../levels';
 import { number } from './format';
 
-/** Chosen when a free town begins. The Town page says it in the same word. */
+/** Chosen when a free town begins. The Goals and council page says it in the same word. */
 export const LEVEL_NAMES: Record<Level, string> = { calm: 'Calm', roman: 'Steady', stern: 'Stern' };
 export const LEVEL_CHOICE = 'Difficulty';
 /** The table in the handbook: src/data/handbook/guides.ts. */

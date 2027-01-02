@@ -34,6 +34,7 @@ import {
 import { HOUSE_VOICES, HOUSE_WHO } from '../data/text/elite';
 import { GREAT_FOR } from '../data/text/greatWorks';
 import { PLATE } from '../data/text/plate';
+import { FACT } from '../data/text/screen';
 import { GROVE_TOOL } from '../data/text/vines';
 import { WALL_CARDS } from '../data/text/wallCards';
 import { WALL_NAMES } from '../data/text/war';
@@ -78,7 +79,7 @@ import { freeRoom, showPlace } from './look';
 import { isOpen as isScreenOpen } from './screens';
 import { homeSays, tentsSay } from './speech';
 import { hear } from './talk';
-import { closeDrawer, hasDrawer, hasTool } from './tools';
+import { closeFind, hasTool, isFinding } from './tools';
 
 interface Card {
   topic: string;
@@ -330,11 +331,12 @@ function meet(met: Met): boolean {
   storage.set(KNOWS_CARDS, 'yes');
   if (hasInfo()) closeInfo();
   closeLedger();
-  if (hasDrawer()) closeDrawer();
+  if (isFinding()) closeFind();
   const wasOpen = !!card;
   // In its next line the thing does not introduce itself again: only what it says changes.
   card = { ...words, met, turn, topic: words.topic ?? cardTopic(met) };
   if (!isAgain) {
+    $('card').scrollTop = 0;
     renewPortrait();
     spot = undefined;
   }
@@ -396,20 +398,22 @@ export function refreshCard() {
   const { name, purpose, about, who, says, truth, facts, turn, buttons } = card;
   paint(
     $('card-words'),
-    talking
-      ? conversation(card)
-      : html(
-          `<header><h1 id="card-name">${name}</h1>${purpose ? `<p><b>${purpose}</b></p>` : ''}${about ? `<p>${about}</p>` : ''}</header>`,
-          facts &&
-            `<dl>${facts.map(([row, value]) => `<div><dt>${row}</dt><dd>${value}</dd></div>`).join('')}</dl>`,
-          says &&
-            `<blockquote data-key="${turn} ${name}" aria-live="polite">${who ? `<small>${who}</small>` : ''}${says}</blockquote>`,
-          truth && `<p class="truth">${truth}</p>`,
-          buttons.length > 0 &&
-            `<footer>${buttons.map((one) => `<button data-do="card-${one}">${BUTTONS[one]}</button>`).join('')}</footer>`,
-          helpButton(card.topic),
-          `<button class="flat icon close" data-do="close-card" aria-label="${CLOSE}">${svg('close')}</button>`,
-        ),
+    `${
+      talking
+        ? conversation(card)
+        : html(
+            `<header><h1 id="card-name">${name}</h1>${purpose ? `<p><b>${purpose}</b></p>` : ''}${about ? `<p>${about}</p>` : ''}</header>`,
+            facts &&
+              `<dl>${facts.map(([row, value]) => `<div><dt>${row}</dt><dd>${value}</dd></div>`).join('')}</dl>`,
+            says &&
+              `<blockquote data-key="${turn} ${name}" aria-live="polite">${who ? `<small>${who}</small>` : ''}${says}</blockquote>`,
+            truth && `<p class="truth">${truth}</p>`,
+            buttons.length > 0 &&
+              `<footer>${buttons.map((one) => `<button data-do="card-${one}">${BUTTONS[one]}</button>`).join('')}</footer>`,
+            helpButton(card.topic),
+            `<button class="flat icon close" data-do="close-card" aria-label="${CLOSE}">${svg('close')}</button>`,
+          )
+    }<button class="flat back" data-do="close-card">${FACT.back}</button>`,
   );
   placeCard();
   const { classList } = $('card');
@@ -457,6 +461,15 @@ function placeCard() {
   const box = $('card');
   const [width, height] = [box.offsetWidth, box.offsetHeight];
   const thing = onScreen(view, place.rect);
+  // Upper floors and projecting roofs can be picked above the building's footprint.
+  if (card?.met.is === 'building') thing.top -= 32 * view.world.scale.y;
+  if (innerWidth <= 1000) {
+    if (card?.person) markSpeaker(thing);
+    $('card-tail').hidden = true;
+    hideBehind($('tools').getBoundingClientRect());
+    spot = undefined;
+    return;
+  }
   const rectAt = ([left, top]: Point): Rect => ({ left, top, right: left + width, bottom: top + height });
   // The bar, the tools and the plans stay free: the next click is often there.
   const { top: roof, right: wall, bottom: floor } = freeRoom();
@@ -488,7 +501,7 @@ function placeCard() {
   }
   const isInside = ([, top]: Point) => top + height <= floor - EDGE;
   if (view.glide && spot) return;
-  if (spot && isInside(spot) && !shared(rectAt(spot), thing)) {
+  if (spot && spot[0] + width <= wall && isInside(spot) && !shared(rectAt(spot), thing)) {
     pointTo(rectAt(spot), thing);
     hideBehind(rectAt(spot));
     return;
@@ -523,7 +536,7 @@ function placeCard() {
   const away = isRight ? best[0] - GAP - half : best[0] + width + GAP + half;
   if (shared(rectAt(best), thing) && !view.follow) {
     const [px, py] = [(place.rect.left + place.rect.right) / 2, (place.rect.top + place.rect.bottom) / 2];
-    glideTo(view, town, [px, py], [away, middle[1]]);
+    glideTo(view, town, [px, py], [away, py * view.world.scale.y + view.world.y]);
   }
   spot = best;
   box.style.translate = `${Math.round(best[0])}px ${Math.round(best[1])}px`;

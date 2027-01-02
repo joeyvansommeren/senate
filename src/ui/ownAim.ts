@@ -1,4 +1,4 @@
-// An aim of one's own, after the last rank: the one question in the corner, the cards to choose from, a part of the page "Town", and
+// An aim of one's own, after the last rank: the one question in the corner, the cards to choose from, a part of the page "Goals and council", and
 // the last page when people say it. The list of its goals is in goals.ts.
 
 import { box as boxLog } from '../blackbox/box';

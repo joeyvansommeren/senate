@@ -87,6 +87,7 @@ export const squareChecks = (
     const tile = await page.evaluate(() => {
       const { town, view } = freeTown();
       view.centre(town, 12, 27);
+      view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
       game.setTool('hand');
       step();
       return 27 * town.map.size + 12;
@@ -237,6 +238,7 @@ export const squareChecks = (
       const { view, town } = freeTown();
       view.zoom(0.5);
       view.centre(town, 31, 27);
+      view.world.x -= document.getElementById('tools')!.offsetWidth / 2;
       game.setTool('street');
       step();
     });

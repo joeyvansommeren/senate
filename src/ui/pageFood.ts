@@ -4,7 +4,9 @@ import { FOOD_KINDS } from '../data/freePlay';
 import { FARM, LOAD } from '../data/goods';
 import { PEOPLE_PER_FLOOR } from '../data/homes';
 import { FOOD_PAGE, LEDGER, loadCount, loadsOf, months, WINTER_WORDS } from '../data/text';
+import { REPORT } from '../data/text/screen';
 import { today } from '../sim/calendar';
+import { stillHungry } from '../sim/doorShop';
 import { isForecastNew } from '../sim/farms';
 import { countsOf, yearOf } from '../sim/fieldWork';
 import { floorsOfFields } from '../sim/food';
@@ -22,6 +24,7 @@ import { foodNow } from './numbers';
 
 export function foodPage(): PageHtml {
   const { town } = game;
+  const hungry = town.state.blds.filter(stillHungry);
   const farms = town.state.blds.filter((b) => b.kind === 'farm');
   return {
     says: foodSays({
@@ -32,6 +35,8 @@ export function foodPage(): PageHtml {
     }),
     body: html(
       isWinterBreak(town) && `<p class="dim">${WINTER_WORDS.carts}</p>`,
+      hungry.length > 0 &&
+        `<button class="flat item" data-do="show-building" data-id="${hungry[0].id}">${REPORT.hunger(hungry.length)}</button>`,
       foodTable(farms),
       harvestHtml(),
     ),

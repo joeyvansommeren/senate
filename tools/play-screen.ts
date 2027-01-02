@@ -63,7 +63,7 @@ function inspect() {
   const broken = wordsIn(scope).matchAll(/.{0,30}\b(?:undefined|NaN|Infinity)\b.{0,30}|\[object Object\]/g);
   for (const match of broken) issues.push(`${scope.id || 'town'} text "${match[0]}"`);
   const panels = scope.querySelectorAll<HTMLElement>(
-    '#ledger, #ledger article, #info, #info > div, #drawer, #guide, #guide .writer, #bar, #tools, .report, .book article, #screen-places > section, #screen-cards > p, #screen-letter > p',
+    '#ledger, #ledger article, #info, #info > div, #panel, #rail, #guide, #guide .writer, #bar, #tools, .report, .book article, #screen-places > section, #screen-cards > p, #screen-letter > p',
   );
   for (const panel of [scope, ...panels]) {
     if (panel !== document.body && visible(panel) && !wordsIn(panel))
@@ -117,7 +117,7 @@ function advance(until: number) {
     tick,
     ended,
     task:
-      document.querySelector('#guide:not([hidden]) .writer .task')?.textContent?.trim() ||
+      document.querySelector('#guide:not([hidden]) .task')?.textContent?.trim() ||
       document.querySelector('#guide:not([hidden]) .writer:not(.terms) p')?.textContent?.trim() ||
       '',
     title: ended === 'lost' ? game.ask.ruin(town)?.title : game.ask.report(town)?.title,

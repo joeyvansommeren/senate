@@ -223,10 +223,10 @@ test('an aim of ones own counts on in a town with raids, stands still in a fight
   expect(read(saveTown(t)).state).toEqual(t.state);
   const { game } = await import('../../src/ui/game');
   const back = standInPage();
-  const { townPage } = await import('../../src/ui/pageTown');
+  const { goalsPage } = await import('../../src/ui/pageGoals');
   const { town } = game;
   game.town = t;
-  const words = JSON.stringify(townPage());
+  const words = JSON.stringify(goalsPage());
   game.town = town;
   back();
   expect(words).toContain(AIM_WORDS[id].name);
@@ -257,7 +257,9 @@ test('a town from before the war, with carts on their way, goes on as it was', a
         return JSON.stringify(opened.state);
       });
     const now = play(true);
-    if (now) asked++;
+    // A town that knows raids opens only with the rules of the war.
+    if (!now) continue;
+    asked++;
     expect([name, now === play(false)]).toEqual([name, true]);
   }
   expect(asked).toBeGreaterThan(5);

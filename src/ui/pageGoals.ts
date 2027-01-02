@@ -1,80 +1,60 @@
-// The page "Town": what needs me now? The troubles, each with a way to its place, and the great works.
+// Goals, ranks and council decisions. The water and building tables have their own pages.
 
 import { FOUNTAINS } from '../data/fountains';
-import { isTemple } from '../data/gods';
 import {
   BUILDING_NAMES,
   LEDGER,
   LEVEL_NAMES,
   levelDescription,
-  type PageName,
   RANK_CARDS,
   RANK_PAGE,
-  TOWN_PAGE,
   WALL,
   WATER_TABLE,
   WORK,
 } from '../data/text';
+import { REPORT } from '../data/text/screen';
 import { waterAt, waterFor } from '../sim/aqueduct';
 import { care } from '../sim/beautyCare';
-import { canOffer } from '../sim/bigPlans';
 import { drinks } from '../sim/fountains';
 import { dryPlaces, waterUsed } from '../sim/ground';
-import { countPeople } from '../sim/homes';
 import { nearHome } from '../sim/nearHome';
 import { nextRank, rankOf } from '../sim/rank';
 import type { Town } from '../sim/town';
 import type { Bld } from '../sim/types';
 import { stagesOf, waterSupply } from '../sim/works';
 import { ask } from './ask';
-import { nameOfBuilding } from './buildingName';
+
 import { coinRow } from './coin';
-import { LITTLE_FOOD, townSays } from './conclusions';
 import { councilRow } from './council';
 import { asText, html } from './dom';
 import { favourSection } from './favours';
 import { game } from './game';
-import { godsLine } from './gods';
+import { goalRows, untilDay } from './goals';
 import { homeTitle } from './home';
 import { mark, svg } from './icons';
 import { type PageHtml, placeRow } from './ledger';
-import { foodNow } from './numbers';
 import { aimSection } from './ownAim';
 import { wordsOfRank } from './rankCard';
 import { afterRankHtml, isStepOpen, whyHtml } from './rankWhy';
-import { hasTool } from './tools';
-import { troublesNow } from './troubles';
+import { projects, workName } from './subjectCounts';
 import { warChangeHtml, warWord } from './war/choice';
 import { workState } from './work';
 
-/** One line. It leads to a place on the map, or to the page that knows more. */
-const line = (key: string, text: string, does: string) =>
-  `<tr class="leads" data-key="${key}" ${does}><th scope="row"><button class="go"><span class="warn"></span>${text}</button></th><td class="end">${svg('next', 16)}</td></tr>`;
-const pageLine = (page: PageName, text: string) => line(page, text, `data-do="page" data-page="${page}"`);
-
-export function townPage(): PageHtml {
+// Keep G T and the old internal key for saved links to ranks, loans and the council.
+export function goalsPage(): PageHtml {
   const { town } = game;
-  const money = Math.floor(town.state.money);
-  const food = foodNow(town);
-  const [isPoor, isHungry] = [money < 0, food !== undefined && food <= LITTLE_FOOD];
-  const rows = [
-    isHungry && pageLine('food', food ? TOWN_PAGE.food(food) : TOWN_PAGE.noFood),
-    isPoor && pageLine('money', TOWN_PAGE.debt(-money)),
-    ...troublesNow().map(({ key, text }) => line(key, text, `data-do="trouble" data-trouble="${key}"`)),
-  ].filter(Boolean);
+  const goals = ask.goals(town);
   return {
-    says: townSays({ people: countPeople(town), things: rows.length, isPoor, isHungry }),
+    says: REPORT.goals,
     body: html(
-      rows.length > 0 && `<table class="lines"><tbody>${rows.join('')}</tbody></table>`,
+      goals.length > 0 && `<ul class="marks">${goalRows(goals)}</ul>`,
+      untilDay() && `<p>${untilDay()}</p>`,
       favourSection(),
       councilRow(),
       coinRow(),
-      godsLine(),
-      worksTable(),
-      waterTable(),
       rankTable(),
       aimSection(),
-      town.state.freePlay && !town.state.freePlay.scenario && deedsLink(),
+      !town.isTest && deedsLink(),
     ),
   };
 }
@@ -123,12 +103,12 @@ function deedsLink() {
 }
 
 /** Where the water comes from, and who takes it. It comes when the water is nearly used up. */
-function waterTable() {
+export function waterTable() {
   const { town } = game;
   const all = waterSupply(town);
-  if (!all || !canOffer(town, 'aqueduct')) return '';
+  if (!all) return '';
   const { blds } = town.state;
-  const row = (name: string, units: number, b?: Bld) =>
+  const row = (name: string, units: number | string, b?: Bld) =>
     b
       ? placeRow(name, [`<td class="end">${units}</td>`], b)
       : `<tr><th scope="row"><span>${name}</span></th><td class="end">${units}</td><td></td></tr>`;
@@ -145,25 +125,22 @@ function waterTable() {
     `<table class="water"><thead><tr><th colspan="3">${WATER_TABLE.title} <small>${WATER_TABLE.used(waterUsed(town), all)}</small></th></tr></thead><tbody>`,
     old && row(WATER_TABLE.old, all - brought.reduce((sum, n) => sum + n, 0), old),
     ...lines.map((b, i) => row(BUILDING_NAMES.aqueduct, brought[i], b)),
-    row(WATER_TABLE.fountains, -taken(...FOUNTAINS)),
-    baths > 0 && row(WATER_TABLE.baths, -baths),
-    gardens > 0 && row(WATER_TABLE.gardens, -gardens),
+    row(WATER_TABLE.fountains, WATER_TABLE.taken(taken(...FOUNTAINS))),
+    baths > 0 && row(WATER_TABLE.baths, WATER_TABLE.taken(baths)),
+    gardens > 0 && row(WATER_TABLE.gardens, WATER_TABLE.taken(gardens)),
     '</tbody></table>',
     dry.size > 0 && `<p class="warn">${WATER_TABLE.dry(dry.size)}</p>`,
   );
 }
 
-function worksTable() {
-  // A finished work needs nobody.
-  const works = game.town.state.blds.filter(
-    (b) => b.work && b.work.done < stagesOf(game.town, b).length && (isTemple(b.kind) || hasTool('fountain')),
-  );
+export function worksTable() {
+  const works = projects(game.town);
   if (!works.length) return '';
   const rows = works.map((b) => {
     const stage = WORK.stageOf(b.work!.done + 1, stagesOf(game.town, b).length);
     const why = b.work!.running && !b.paused && ask.waiting(game.town, b);
     const state = why ? `<span class="waits">${svg('wait', 16)}${why}</span>` : workState(b);
-    return placeRow(nameOfBuilding(game.town, b), [`<td>${stage}</td>`, `<td>${state}</td>`], b);
+    return placeRow(workName(game.town, b), [`<td>${stage}</td>`, `<td>${state}</td>`], b);
   });
   return `<table class="works"><thead><tr><th colspan="4">${LEDGER.works}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
